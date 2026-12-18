@@ -55,7 +55,6 @@ import testStrip from './test.strip.js';
 import testArrayConcat from './test.arrayConcat.js';
 import testArraysConcat from './test.arraysConcat.js';
 import testSetMarketsFromExchange from './test.setMarketsFromExchange.js';
-import testSleep from './test.sleep.js';
 import testEthMethods from './test.ethMethods.js';
 import testTimeframes from './test.timeframes.js';
 import testKeysort from './test.keysort.js';
@@ -64,6 +63,7 @@ import testUrlencodeNested from './test.urlencodeNested.js';
 import testClone from './test.clone.js';
 import testStringToBase16 from './test.stringToBase16.js';
 import testCapitalize from './test.capitalize.js';
+import testArraySlice from './test.arraySlice.js';
 import testIncrementingNonce from './test.incrementingNonce.js';
 import testBinaryConcat from './test.binaryConcat.js';
 import testConstants from './test.constants.js';
@@ -71,6 +71,8 @@ import testBase58ToBinary from './test.base58ToBinary.js';
 import testIsJsonEncodedObject from './test.isJsonEncodedObject.js';
 import testIsDictionary from './test.isDictionary.js';
 import testEncodeDecode from './test.encodeDecode.js';
+// import testParseMarkets from './test.parseMarkets.js';
+import testModPow from './test.modPow.js';
 async function baseTestsInit() {
     await testLanguageSpecific();
     testConstants();
@@ -88,6 +90,7 @@ async function baseTestsInit() {
     testDecimalToPrecision();
     testCapitalize();
     testIncrementingNonce();
+    testArraySlice();
     testIsDictionary();
     testNumberToString();
     testPrecise();
@@ -134,11 +137,12 @@ async function baseTestsInit() {
     testImplodeParams();
     testUnique();
     testUrlencodeNested();
-    await testSleep();
     await testFetchHistory();
     testIo();
     testIsJsonEncodedObject();
     testEncodeDecode();
+    testModPow();
+    // testParseMarkets ();
     return true;
 }
 export default baseTestsInit;

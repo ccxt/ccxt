@@ -1,8 +1,8 @@
 import poloniexRest from '../poloniex.js';
-import type { Tickers, Int, OHLCV, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Balances, Num, Dict, Bool, Market } from '../base/types.js';
+import type { Tickers, Int, OHLCV, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Balances, Num, Dict, Market, NullableDict } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class poloniex extends poloniexRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @ignore
      * @method
@@ -10,7 +10,7 @@ export default class poloniex extends poloniexRest {
      * @see https://api-docs.poloniex.com/spot/websocket/authentication
      * @returns {object} response from exchange
      */
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<NullableDict>;
     /**
      * @ignore
      * @method
@@ -22,7 +22,18 @@ export default class poloniex extends poloniexRest {
      * @param {object} [params] extra parameters specific to the poloniex api
      * @returns {object} data from the websocket stream
      */
-    subscribe(name: string, messageHash: string, isPrivate: boolean, symbols?: Strings, params?: Dict): Promise<any>;
+    subscribe(name: string, messageHash: string, isPrivate: boolean, symbols?: Strings, params?: Dict): Promise<unknown>;
+    /**
+     * @ignore
+     * @method
+     * @description unsubscribes from a public websocket channel
+     * @param {string} name name of the channel
+     * @param {string[]} symbols CCXT market symbols
+     * @param {string[]} messageHashes unique identifiers resolved once the exchange acknowledges the unsubscribe
+     * @param {object} [params] extra parameters specific to the poloniex api
+     * @returns {object} true once the exchange acknowledges the unsubscribe
+     */
+    unSubscribe(name: string, symbols: string[], messageHashes: string[], params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -31,7 +42,7 @@ export default class poloniex extends poloniexRest {
      * @param {object} [params] extra parameters specific to the poloniex api
      * @returns {object} data from the websocket stream
      */
-    tradeRequest(name: string, params?: Dict): Promise<any>;
+    tradeRequest(name: string, params?: Dict): Promise<Order[]>;
     /**
      * @method
      * @name poloniex#createOrderWs
@@ -105,6 +116,17 @@ export default class poloniex extends poloniexRest {
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     /**
      * @method
+     * @name poloniex#unWatchOHLCV
+     * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+     * @see https://api-docs.poloniex.com/spot/websocket/market-data#candlesticks
+     * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
+    /**
+     * @method
      * @name poloniex#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://api-docs.poloniex.com/spot/websocket/market-data#ticker
@@ -147,6 +169,26 @@ export default class poloniex extends poloniexRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     watchTradesForSymbols(symbols: string[], since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    /**
+     * @method
+     * @name poloniex#unWatchTrades
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://api-docs.poloniex.com/spot/websocket/market-data#trades
+     * @param {string} symbol unified symbol of the market to unwatch trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
+    /**
+     * @method
+     * @name poloniex#unWatchTradesForSymbols
+     * @description unWatches the list of most recent trades for a list of symbols
+     * @see https://api-docs.poloniex.com/spot/websocket/market-data#trades
+     * @param {string[]} symbols unified symbols of the markets to unwatch trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name poloniex#watchOrderBook
@@ -193,21 +235,22 @@ export default class poloniex extends poloniexRest {
     watchBalance(params?: Dict): Promise<Balances>;
     setBalanceCache(client: Client, type: string): void;
     loadBalanceSnapshot(client: Client, messageHash: string, type: string): Promise<void>;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     handleOHLCV(client: Client, message: Dict): Dict;
     handleTrade(client: Client, message: Dict): Dict;
-    parseWsTrade(trade: any, market?: Market): Trade;
+    parseWsTrade(trade: Dict, market?: Market): Trade;
     parseStatus(status: Str): Str;
     parseWsOrderTrade(trade: Dict, market?: Market): Trade;
     handleOrder(client: Client, message: Dict): Dict;
-    parseWsOrder(order: any, market?: Market): Order;
+    parseWsOrder(order: Dict, market?: Market): Order;
     handleTicker(client: Client, message: Dict): Dict;
     handleOrderBook(client: Client, message: Dict): void;
     handleBalance(client: Client, message: Dict): void;
     handleMyTrades(client: Client, parsedTrade: Trade): void;
     handlePong(client: Client): void;
     handleMessage(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleUnsubscription(client: Client, message: Dict): void;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleAuthenticate(client: Client, message: Dict): Dict;
     ping(client: Client): Dict;
 }

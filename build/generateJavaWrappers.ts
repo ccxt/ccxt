@@ -11,10 +11,9 @@
  * Usage: tsx build/generateJavaWrappers.ts
  */
 
-import Transpiler from "ast-transpiler";
 import * as fs from 'fs';
 import { fileURLToPath } from 'node:url';
-import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js';
+import ts from 'typescript6';
 import { typedReturnTable } from './javaTypedCore.js';
 import type { JavaTier } from './javaTypedCore.js';
 import { applyJavaImports, nativeTypedList } from './javaUtilImports.js';
@@ -38,7 +37,7 @@ const KNOWN_TYPES = new Set([
     'LastPrice', 'LastPrices', 'LongShortRatio',
     'BorrowInterest', 'CrossBorrowRate', 'CrossBorrowRates',
     'IsolatedBorrowRate', 'IsolatedBorrowRates',
-    'FundingHistory', 'DepositWithdrawFee', 'DepositWithdrawFees',
+    'FundingHistory', 'DepositWithdrawFee', 'DepositWithdrawFeeNetworkEntry', 'DepositWithdrawFees',
     'OrderBooks',
     'OrderRequest', 'CancellationRequest', 'WithdrawalResponse',
     // native dedicated prediction-market types (io.github.ccxt.types.Prediction*)
@@ -218,55 +217,69 @@ const WATCH_ZERO_ARG_WHITELIST = new Set([
 ]);
 
 export function parseMethodsFromTS(sourceFile: string = TS_BASE_FILE): MethodInfo[] {
-    const transpiler = new Transpiler({ verbose: false, csharp: { parser: { ELEMENT_ACCESS_WRAPPER_OPEN: "getValue(", ELEMENT_ACCESS_WRAPPER_CLOSE: ")" } } });
-    const strippedBaseFile = writeOverloadStrippedFile (sourceFile);
-    const baseFile: any = transpiler.transpileJavaByPath(strippedBaseFile);
-    removeOverloadStrippedFile (strippedBaseFile, sourceFile);
-    const methodsTypes = restoreParamsBagInitializers (baseFile.methodsTypes || []);
-
+    const sourceText = fs.readFileSync(sourceFile, 'utf8');
+    const sf = ts.createSourceFile(sourceFile, sourceText, ts.ScriptTarget.Latest, true);
     const methods: MethodInfo[] = [];
 
-    for (const m of methodsTypes) {
-        if (!m.async) continue;
-        if (!shouldCreateWrapper(m.name)) continue;
+    for (const stmt of sf.statements) {
+        if (!ts.isClassDeclaration(stmt)) continue;
+        for (const member of stmt.members) {
+            if (!ts.isMethodDeclaration(member) || member.body === undefined || !ts.isIdentifier(member.name)) continue;
+            if (!member.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword)) continue;
+            const methodName = member.name.text;
+            if (!shouldCreateWrapper(methodName)) continue;
 
-        const ret = tsReturnTypeToJava(m.name, m.returnType);
-        if (!ret) continue;
+            const rawReturnType = member.type ? member.type.getText(sf).trim() : '';
+            const ret = tsReturnTypeToJava(methodName, rawReturnType);
+            if (!ret) continue;
 
-        const requiredParams: ParamInfo[] = [];
-        const optionalParams: ParamInfo[] = [];
+            const requiredParams: ParamInfo[] = [];
+            const optionalParams: ParamInfo[] = [];
 
-        for (const p of m.parameters) {
-            const isOptional = p.optional || p.initializer !== undefined;
-            const isParams = p.name === 'params';
-            const javaType = tsTypeToJavaType(p.type, false);
-
-            if (isParams) {
-                optionalParams.push({ name: 'params', javaType: 'Map<String, Object>', isOptional: true, defaultValue: 'null' });
-            } else if (isOptional) {
-                let defaultValue: string | null = null;
-                if (p.initializer && p.initializer !== 'undefined' && p.initializer !== '{}') {
-                    defaultValue = p.initializer.replace(/'/g, '"');
+            for (const p of member.parameters) {
+                const paramName = ts.isIdentifier(p.name) ? p.name.text : p.name.getText(sf);
+                const isOptional = Boolean(p.questionToken || p.initializer);
+                const isParams = paramName === 'params';
+                let rawParamType = p.type?.getText(sf).trim();
+                if (!p.type && p.initializer) {
+                    if (ts.isStringLiteral(p.initializer) || ts.isNoSubstitutionTemplateLiteral(p.initializer)) {
+                        rawParamType = 'StringLiteral';
+                    } else if (ts.isNumericLiteral(p.initializer)) {
+                        rawParamType = 'NumericLiteral';
+                    } else if (p.initializer.kind === ts.SyntaxKind.TrueKeyword || p.initializer.kind === ts.SyntaxKind.FalseKeyword) {
+                        rawParamType = 'BooleanLiteral';
+                    }
                 }
-                optionalParams.push({ name: safeName(p.name), javaType, isOptional: true, defaultValue });
-            } else {
-                requiredParams.push({ name: safeName(p.name), javaType, isOptional: false, defaultValue: null });
+                const javaType = tsTypeToJavaType(rawParamType, false);
+                const rawInit = p.initializer ? p.initializer.getText(sf).trim() : undefined;
+
+                if (isParams) {
+                    optionalParams.push({ name: 'params', javaType: 'Map<String, Object>', isOptional: true, defaultValue: 'null' });
+                } else if (isOptional) {
+                    let defaultValue: string | null = null;
+                    if (rawInit && rawInit !== 'undefined' && rawInit !== '{}') {
+                        defaultValue = rawInit.replace(/'/g, '"');
+                    }
+                    optionalParams.push({ name: safeName(paramName), javaType, isOptional: true, defaultValue });
+                } else {
+                    requiredParams.push({ name: safeName(paramName), javaType, isOptional: false, defaultValue: null });
+                }
             }
-        }
 
-        if (!optionalParams.some(p => p.name === 'params')) {
-            optionalParams.push({ name: 'params', javaType: 'Map<String, Object>', isOptional: true, defaultValue: 'null' });
-        }
+            if (!optionalParams.some(p => p.name === 'params')) {
+                optionalParams.push({ name: 'params', javaType: 'Map<String, Object>', isOptional: true, defaultValue: 'null' });
+            }
 
-        methods.push({
-            name: m.name,
-            javaReturnType: ret.javaType,
-            isArray: ret.isArray,
-            elementType: ret.elementType,
-            requiredParams,
-            optionalParams,
-            isWatch: m.name.startsWith('watch'),
-        });
+            methods.push({
+                name: methodName,
+                javaReturnType: ret.javaType,
+                isArray: ret.isArray,
+                elementType: ret.elementType,
+                requiredParams,
+                optionalParams,
+                isWatch: methodName.startsWith('watch'),
+            });
+        }
     }
 
     return methods;
@@ -359,7 +372,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
 
     const lines: string[] = [];
 
-    // Sync methods block with Helpers.joinUnwrapped so ccxt errors surface as their own
+    // Sync methods block with BaseExchange.joinUnwrapped so ccxt errors surface as their own
     // exception type (InsufficientFunds, NetworkError, ...) instead of a CompletionException.
     // The full arity belongs to the typed core (it returns the future): no sync overload there.
     suppressedSyncDefaults.push(m.name);
@@ -376,7 +389,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
             const presentParams = [...required, ...optional.slice(0, k)];
             const presentDecl = presentParams.map(p => `${p.javaType} ${p.name}`).join(', ');
             const allArgs = [...presentParams.map(p => p.name), ...optional.slice(k).map(defaultArg)].join(', ');
-            const call = `Helpers.joinUnwrapped(this.${methodName}(${allArgs}))`;
+            const call = `BaseExchange.joinUnwrapped(this.${methodName}(${allArgs}))`;
             if (typedCore) {
                 lines.push(`    default ${m.javaReturnType} ${methodName}(${presentDecl}) { return ${call}; }`);
             } else {
@@ -419,7 +432,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
                 ? `${p.name} == null ? null : java.util.Arrays.asList(${p.name})`
                 : p.name
         ).join(', ');
-        lines.push(`    default ${m.javaReturnType} ${methodName}(${stringArrDecl}) { return Helpers.joinUnwrapped(${methodName}Async(${delegateArgs})); }`);
+        lines.push(`    default ${m.javaReturnType} ${methodName}(${stringArrDecl}) { return BaseExchange.joinUnwrapped(${methodName}Async(${delegateArgs})); }`);
         lines.push(`    default CompletableFuture<${m.javaReturnType}> ${methodName}Async(${stringArrDecl}) { return ${methodName}Async(${delegateArgs}); }`);
     }
 
@@ -528,7 +541,11 @@ export function generateTypedSurfaceInterface(ifaceName: string, methods: Method
     const table = typedReturnTable(tier);
     coreParamTypes = readCoreParamTypes(coreFiles);
     // one name, one return family on every tier: the surface spells what the core declares
-    methods = methods.map(m => table.get(m.name) ?? m);
+    methods = methods.map(m => {
+        const t = table.get(m.name);
+        // a raw-typed core keeps its structure-typed surface (LOAD_SOURCE_CORES)
+        return t === undefined ? m : (t as { surface?: MethodInfo }).surface ?? t;
+    });
     const lines: string[] = [];
     lines.push(`// PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:`);
     lines.push(`// https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code`);
@@ -552,17 +569,19 @@ export function generateTypedSurfaceInterface(ifaceName: string, methods: Method
     lines.push(``);
     lines.push(`    // --- loadMarkets (special: first arg is boolean reload) ---`);
     lines.push(`    default Map<String, MarketInterface> loadMarkets(boolean reload) {`);
-    lines.push(`        return Helpers.joinUnwrapped(this.loadMarketsAsync(reload));`);
+    lines.push(`        return BaseExchange.joinUnwrapped(this.loadMarketsAsync(reload));`);
     lines.push(`    }`);
     lines.push(`    @SuppressWarnings("unchecked")`);
     lines.push(`    default CompletableFuture<Map<String, MarketInterface>> loadMarketsAsync(boolean reload) {`);
-    lines.push(`        return this.loadMarkets(reload, new java.util.HashMap<String, Object>()).thenApply(res -> {`);
-    lines.push(`            java.util.LinkedHashMap<String, MarketInterface> result = new java.util.LinkedHashMap<>();`);
-    lines.push(`            for (Map.Entry<String, Object> entry : ((Map<String, Object>) res).entrySet()) {`);
-    lines.push(`                result.put(entry.getKey(), new MarketInterface(entry.getValue()));`);
-    lines.push(`            }`);
-    lines.push(`            return result;`);
-    lines.push(`        });`);
+    lines.push(`        return this.loadMarkets(reload, new java.util.HashMap<String, Object>()).thenApply(${ifaceName}::wrapMarkets);`);
+    lines.push(`    }`);
+    lines.push(`    @SuppressWarnings("unchecked")`);
+    lines.push(`    private static Map<String, MarketInterface> wrapMarkets(Object res) {`);
+    lines.push(`        java.util.LinkedHashMap<String, MarketInterface> result = new java.util.LinkedHashMap<>();`);
+    lines.push(`        for (Map.Entry<String, Object> entry : ((Map<String, Object>) res).entrySet()) {`);
+    lines.push(`            result.put(entry.getKey(), new MarketInterface(entry.getValue()));`);
+    lines.push(`        }`);
+    lines.push(`        return result;`);
     lines.push(`    }`);
     lines.push(``);
     for (const m of methods) {

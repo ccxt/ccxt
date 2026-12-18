@@ -8,8 +8,8 @@ namespace ccxt\async;
 use Exception; // a common import
 use ccxt\async\abstract\bitopro as Exchange;
 use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\InvalidOrder;
+use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -17,11 +17,11 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class bitopro extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitopro',
             'name' => 'BitoPro',
-            'countries' => array( 'TW' ), // Taiwan
+            'countries' => array('TW'),
             'version' => 'v3',
             'rateLimit' => 100,
             'pro' => true,
@@ -153,9 +153,7 @@ class bitopro extends Exchange {
                     'rest' => 'https://api.bitopro.com/v3',
                 ),
                 'www' => 'https://www.bitopro.com',
-                'doc' => array(
-                    'https://github.com/bitoex/bitopro-offical-api-docs/blob/master/v3-1/rest-1/rest.md',
-                ),
+                'doc' => array('https://github.com/bitoex/bitopro-offical-api-docs/blob/master/v3-1/rest-1/rest.md'),
                 'fees' => 'https://www.bitopro.com/fees',
             ),
             'requiredCredentials' => array(
@@ -165,42 +163,94 @@ class bitopro extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'order-book/{pair}' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
-                        'tickers/{pair}' => array( 'cost' => 1 ),
-                        'trades/{pair}' => array( 'cost' => 1 ),
-                        'provisioning/currencies' => array( 'cost' => 1 ),
-                        'provisioning/trading-pairs' => array( 'cost' => 1 ),
-                        'provisioning/limitations-and-fees' => array( 'cost' => 1 ),
-                        'trading-history/{pair}' => array( 'cost' => 1 ),
-                        'price/otc/{currency}' => array( 'cost' => 1 ),
+                        'order-book/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'provisioning/currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'provisioning/trading-pairs' => array(
+                            'cost' => 1,
+                        ),
+                        'provisioning/limitations-and-fees' => array(
+                            'cost' => 1,
+                        ),
+                        'trading-history/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'price/otc/{currency}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'accounts/balance' => array( 'cost' => 1 ),
-                        'orders/history' => array( 'cost' => 1 ),
-                        'orders/all/{pair}' => array( 'cost' => 1 ),
-                        'orders/trades/{pair}' => array( 'cost' => 1 ),
-                        'orders/{pair}/{orderId}' => array( 'cost' => 1 ),
-                        'wallet/withdraw/{currency}/{serial}' => array( 'cost' => 1 ),
-                        'wallet/withdraw/{currency}/id/{id}' => array( 'cost' => 1 ),
-                        'wallet/depositHistory/{currency}' => array( 'cost' => 1 ),
-                        'wallet/withdrawHistory/{currency}' => array( 'cost' => 1 ),
-                        'orders/open' => array( 'cost' => 1 ),
+                        'accounts/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/history' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/all/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/trades/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{pair}/{orderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet/withdraw/{currency}/{serial}' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet/withdraw/{currency}/id/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet/depositHistory/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet/withdrawHistory/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/open' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'orders/{pair}' => array( 'cost' => 1 / 2 ), // 1200/m => 20/s => 10/20 = 1/2
-                        'orders/batch' => array( 'cost' => 20 / 3 ), // 90/m => 1.5/s => 10/1.5 = 20/3
-                        'wallet/withdraw/{currency}' => array( 'cost' => 10 ), // 60/m => 1/s => 10/1 = 10
+                        'orders/{pair}' => array(
+                            'cost' => 1 / 2,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 20 / 3,
+                        ),
+                        'wallet/withdraw/{currency}' => array(
+                            'cost' => 10,
+                        ),
                     ),
                     'put' => array(
-                        'orders' => array( 'cost' => 5 ), // 2/s => 10/2 = 5
+                        'orders' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'delete' => array(
-                        'orders/{pair}/{id}' => array( 'cost' => 2 / 3 ), // 900/m => 15/s => 10/15 = 2/3
-                        'orders/all' => array( 'cost' => 5 ), // 2/s => 10/2 = 5
-                        'orders/{pair}' => array( 'cost' => 5 ), // 2/s => 10/2 = 5
+                        'orders/{pair}/{id}' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'orders/all' => array(
+                            'cost' => 5,
+                        ),
+                        'orders/{pair}' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
             ),
@@ -212,22 +262,22 @@ class bitopro extends Exchange {
                     'taker' => $this->parse_number('0.002'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('3000000'), $this->parse_number('0.00194') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('30000000'), $this->parse_number('0.0014') ),
-                            array( $this->parse_number('300000000'), $this->parse_number('0.0013') ),
-                            array( $this->parse_number('550000000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('1300000000'), $this->parse_number('0.0011') ),
+                            array($this->parse_number('0'), $this->parse_number('0.002')),
+                            array($this->parse_number('3000000'), $this->parse_number('0.00194')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0015')),
+                            array($this->parse_number('30000000'), $this->parse_number('0.0014')),
+                            array($this->parse_number('300000000'), $this->parse_number('0.0013')),
+                            array($this->parse_number('550000000'), $this->parse_number('0.0012')),
+                            array($this->parse_number('1300000000'), $this->parse_number('0.0011')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('3000000'), $this->parse_number('0.00097') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0007') ),
-                            array( $this->parse_number('30000000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('300000000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('550000000'), $this->parse_number('0.0004') ),
-                            array( $this->parse_number('1300000000'), $this->parse_number('0.0003') ),
+                            array($this->parse_number('0'), $this->parse_number('0.001')),
+                            array($this->parse_number('3000000'), $this->parse_number('0.00097')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0007')),
+                            array($this->parse_number('30000000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('300000000'), $this->parse_number('0.0005')),
+                            array($this->parse_number('550000000'), $this->parse_number('0.0004')),
+                            array($this->parse_number('1300000000'), $this->parse_number('0.0003')),
                         ),
                     ),
                 ),
@@ -239,7 +289,7 @@ class bitopro extends Exchange {
                     'BEP20' => 'BSC',
                 ),
                 'fetchCurrencies' => array(
-                    'fiatCurrencies' => array( 'TWD' ), // the only fiat currency for exchange
+                    'fiatCurrencies' => array('TWD'),
                 ),
             ),
             'features' => array(
@@ -249,7 +299,7 @@ class bitopro extends Exchange {
                         'marginMode' => false,
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
-                        'triggerDirection' => true, // todo implement
+                        'triggerDirection' => true,
                         'stopLossPrice' => false,
                         'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
@@ -324,21 +374,20 @@ class bitopro extends Exchange {
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    'Unsupported currency.' => '\\ccxt\\BadRequest', // {"error":"Unsupported currency."}
-                    'Unsupported order type' => '\\ccxt\\BadRequest', // {"error":"Unsupported order type"}
-                    'Invalid body' => '\\ccxt\\BadRequest', // {"error":"Invalid body"}
-                    'Invalid Signature' => '\\ccxt\\AuthenticationError', // {"error":"Invalid Signature"}
+                    'Unsupported currency.' => '\\ccxt\\BadRequest',
+                    'Unsupported order type' => '\\ccxt\\BadRequest',
+                    'Invalid body' => '\\ccxt\\BadRequest',
+                    'Invalid Signature' => '\\ccxt\\AuthenticationError',
                     'Address not in whitelist.' => '\\ccxt\\BadRequest',
                 ),
                 'broad' => array(
-                    'Invalid amount' => '\\ccxt\\InvalidOrder', // {"error":"Invalid amount 0.0000000001, decimal limit is 8."}
-                    'Balance for ' => '\\ccxt\\InsufficientFunds', // {"error":"Balance for eth not enough, only has 0, but ordered 0.01."}
-                    'Invalid ' => '\\ccxt\\BadRequest', // {"error":"Invalid price -1."}
-                    'Wrong parameter' => '\\ccxt\\BadRequest', // {"error":"Wrong parameter: from"}
+                    'Invalid amount' => '\\ccxt\\InvalidOrder',
+                    'Balance for ' => '\\ccxt\\InsufficientFunds',
+                    'Invalid ' => '\\ccxt\\BadRequest',
+                    'Wrong parameter' => '\\ccxt\\BadRequest',
                 ),
             ),
-            'commonCurrencies' => array(
-            ),
+            'commonCurrencies' => array(),
         ));
     }
 
@@ -348,12 +397,12 @@ class bitopro extends Exchange {
 
     private function do_fetch_currencies($params = array()) {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_currency_info.md
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         $response = Async\await($this->publicGetProvisioningCurrencies($params));
         //
@@ -382,12 +431,13 @@ class bitopro extends Exchange {
         $code = $this->safe_currency_code($currencyId);
         $deposit = $this->safe_bool($rawCurrency, 'deposit');
         $withdraw = $this->safe_bool($rawCurrency, 'withdraw');
-        $isFiat = $this->in_array($code, $fiatCurrencies);
+        $isFiat = in_array($code, $fiatCurrencies, true);
+        $currencyType = $isFiat ? 'fiat' : 'crypto';
         return $this->safe_currency_structure(array(
             'id' => $currencyId,
             'code' => $code,
             'info' => $rawCurrency,
-            'type' => $isFiat ? 'fiat' : 'crypto',
+            'type' => $currencyType,
             'name' => null,
             'active' => (($deposit === true) && ($withdraw === true)),
             'deposit' => $deposit,
@@ -414,7 +464,7 @@ class bitopro extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for bitopro
+         * retrieves data on all markets for bitopro
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_trading_pair_info.md
          *
@@ -446,7 +496,7 @@ class bitopro extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $active = (!$this->safe_bool($market, 'maintain', false));
         $id = $this->safe_string($market, 'pair');
         if ($id === null) {
@@ -559,13 +609,13 @@ class bitopro extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_ticker_data.md
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -598,13 +648,13 @@ class bitopro extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_ticker_data.md
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -639,10 +689,10 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_orderbook_data.md
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -718,8 +768,8 @@ class bitopro extends Exchange {
         $type = $this->safe_string_lower($trade, 'type');
         $side = $this->safe_string_lower($trade, 'action');
         if ($side === null) {
-            $isBuyer = $this->safe_bool($trade, 'isBuyer');
-            if ($isBuyer === true) {
+            $isBuyer = $this->safe_bool($trade, 'isBuyer', false);
+            if ($isBuyer) {
                 $side = 'buy';
             } else {
                 $side = 'sell';
@@ -771,15 +821,15 @@ class bitopro extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_trades_data.md
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -816,7 +866,7 @@ class bitopro extends Exchange {
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_limitations_and_fees.md
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -920,11 +970,11 @@ class bitopro extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_ohlc_data.md
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -942,17 +992,22 @@ class bitopro extends Exchange {
         );
         // we need to have a limit argument because "to" and "from" are required
         // supports slightly more than 75k candles atm, but limit here to avoid errors
-        $limitResolved = ($limit === null) ? 500 : min($limit, 75000);
+        $limitResolved = 500;
+        if ($limit !== null) {
+            $limitResolved = $this->parse_to_int(min($limit, 75000));
+        }
         $timeframeInSeconds = $this->parse_timeframe($timeframe);
+        $timeframeInMilliseconds = $timeframeInSeconds * 1000;
         $alignedSince = null;
         if ($since === null) {
-            $request['to'] = $this->seconds();
-            $request['from'] = $request['to'] - ($limitResolved * $timeframeInSeconds);
+            $toSeconds = $this->seconds();
+            $request['to'] = $toSeconds;
+            $request['from'] = $toSeconds - ($limitResolved * $timeframeInSeconds);
         } else {
-            $timeframeInMilliseconds = $timeframeInSeconds * 1000;
-            $alignedSince = (int) floor($since / $timeframeInMilliseconds) * $timeframeInMilliseconds;
-            $request['from'] = (int) floor($since / 1000);
-            $request['to'] = $this->sum($request['from'], $limitResolved * $timeframeInSeconds);
+            $alignedSince = $this->parse_to_int(((int) floor($since / $timeframeInMilliseconds))) * $timeframeInMilliseconds;
+            $fromSeconds = ((int) floor($since / 1000));
+            $request['from'] = $fromSeconds;
+            $request['to'] = ($fromSeconds + ($limitResolved * $timeframeInSeconds));
         }
         $response = Async\await($this->publicGetTradingHistoryPair($this->extend($request, $params)));
         $data = $this->safe_list($response, 'data', array());
@@ -971,10 +1026,10 @@ class bitopro extends Exchange {
         //     }
         //
         $sparse = $this->parse_ohlcvs($data, $market, $timeframe, $since, $limitResolved);
-        return $this->insert_missing_candles($sparse, $timeframeInSeconds, $alignedSince, $limitResolved);
+        return $this->insert_missing_candles($sparse, $timeframeInMilliseconds, $alignedSince, $limitResolved);
     }
 
-    public function insert_missing_candles(mixed $candles, float $distance, ?int $since, float $limit) {
+    public function insert_missing_candles(array $candles, int $distanceInMs, ?int $since, int $limit): array {
         // the exchange doesn't send zero volume candles so we emulate them instead
         // otherwise sending a limit arg leads to unexpected results
         $length = count($candles);
@@ -982,39 +1037,40 @@ class bitopro extends Exchange {
             return $candles;
         }
         $result = array();
-        $copyFrom = $candles[0];
-        $timestamp = null;
+        $firstCandle = $this->safe_list($candles, 0, array());
+        $copyFrom = $firstCandle;
+        $timestamp = 0;
         if ($since === null) {
-            $timestamp = $copyFrom[0];
+            $firstTimestamp = $this->safe_integer($firstCandle, 0);
+            if ($firstTimestamp === null) {
+                return $candles;
+            }
+            $timestamp = $this->parse_to_int($firstTimestamp);
         } else {
-            $timestamp = $since;
+            $timestamp = $this->parse_to_int($since);
         }
         $i = 0;
         $candleLength = count($candles);
         $resultLength = 0;
         while (($resultLength < $limit) && ($i < $candleLength)) {
-            $candle = $candles[$i];
-            if ($candle[0] === $timestamp) {
+            $candle = $this->safe_list($candles, $i, array());
+            $candleTimestamp = $this->safe_integer($candle, 0);
+            if ($candleTimestamp === $timestamp) {
                 $result[] = $candle;
-                $i = $this->sum($i, 1);
+                $i = $i + 1;
             } else {
-                $copy = $this->array_concat(array(), $copyFrom);
-                $copy[0] = $timestamp;
                 // set open, high, low to close
-                $copy[1] = $copy[4];
-                $copy[2] = $copy[4];
-                $copy[3] = $copy[4];
-                $copy[5] = $this->parse_number('0');
-                $result[] = $copy;
+                $closeValue = $this->safe_number($copyFrom, 4);
+                $result[] = array($timestamp, $closeValue, $closeValue, $closeValue, $closeValue, $this->parse_number('0'));
             }
-            $timestamp = $this->sum($timestamp, $distance * 1000);
+            $timestamp = $this->parse_to_int(($timestamp + $distanceInMs));
             $resultLength = count($result);
-            $copyFrom = $result[$resultLength - 1];
+            $copyFrom = $this->safe_list($result, $resultLength - 1, array());
         }
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         //
         //     [{
         //         "currency":"twd",
@@ -1027,8 +1083,9 @@ class bitopro extends Exchange {
         $result = array(
             'info' => $response,
         );
-        for ($i = 0; $i < count($response); $i++) {
-            $balance = $this->safe_dict($response, $i);
+        $rows = $this->to_array($response);
+        for ($i = 0; $i < count($rows); $i++) {
+            $balance = $this->safe_dict($rows, $i);
             $currencyId = $this->safe_string($balance, 'currency');
             $code = $this->safe_currency_code($currencyId);
             $amount = $this->safe_string($balance, 'amount');
@@ -1055,7 +1112,7 @@ class bitopro extends Exchange {
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_account_balance.md
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1075,10 +1132,10 @@ class bitopro extends Exchange {
         //         ]
         //     }
         //
-        return $this->parse_balance($balances);
+        return $this->parse_balance_list($balances);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             '-1' => 'open',
             '0' => 'open',
@@ -1088,7 +1145,10 @@ class bitopro extends Exchange {
             '4' => 'canceled',
             '6' => 'canceled',
         );
-        return ($status === null) ? null : $this->safe_string($statuses, $status);
+        if ($status === null) {
+            return null;
+        }
+        return $this->safe_string($statuses, $status);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -1193,14 +1253,14 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/create_an_order.md
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->triggerPrice] the $price at which a trigger order is triggered at
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {array} [$params.triggerPrice] the price at which a trigger order is triggered at
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1232,8 +1292,8 @@ class bitopro extends Exchange {
                 $request['condition'] = $condition;
             }
         }
-        $paramsOmitted = ($orderType === 'STOP_LIMIT') ? $this->omit($params, array( 'triggerPrice', 'stopPrice' )) : $params;
-        $postOnly = $this->is_post_only($orderType === 'MARKET', null, $paramsOmitted);
+        $paramsOmitted = ($orderType === 'STOP_LIMIT') ? $this->omit($params, array('triggerPrice', 'stopPrice')) : $params;
+        $postOnly = $this->is_post_only($orderType === 'MARKET', false, $paramsOmitted);
         if ($postOnly) {
             $request['timeInForce'] = 'POST_ONLY';
         }
@@ -1261,10 +1321,10 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/cancel_an_order.md
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -1290,12 +1350,12 @@ class bitopro extends Exchange {
         return $this->parse_order($response, $market);
     }
 
-    public function parse_cancel_orders(mixed $data) {
-        $dataKeys = is_array($data) ? array_keys($data) : array();
+    public function parse_cancel_orders(array $data): array {
+        $dataKeys = (is_array($data) ? array_keys($data) : array());
         $orders = array();
         for ($i = 0; $i < count($dataKeys); $i++) {
             $marketId = $dataKeys[$i];
-            $orderIds = $data[$marketId];
+            $orderIds = $this->safe_list($data, $marketId, array());
             for ($j = 0; $j < count($orderIds); $j++) {
                 $orders[] = $this->safe_order(array(
                     'info' => $orderIds[$j],
@@ -1317,10 +1377,10 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/cancel_batch_orders.md
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument');
@@ -1329,7 +1389,7 @@ class bitopro extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $id = $market['uppercaseId'];
+        $id = $this->safe_string($market, 'uppercaseId');
         $request = array();
         if ($id !== null) {
             $request[$id] = $ids;
@@ -1345,7 +1405,7 @@ class bitopro extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_cancel_orders($data);
     }
 
@@ -1359,24 +1419,22 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/cancel_all_orders.md
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'pair': market['id'], // optional
-        );
-        $response = null;
+        $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['pair'] = $market['id'];
-            $response = Async\await($this->privateDeleteOrdersPair($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->privateDeleteOrdersAll($this->extend($request, $params)));
+            $pairResponse = Async\await($this->privateDeleteOrdersPair($this->extend($request, $params)));
+            $pairOrders = $this->safe_dict($pairResponse, 'data', array());
+            return $this->parse_cancel_orders($pairOrders);
         }
+        $response = Async\await($this->privateDeleteOrdersAll($this->extend($request, $params)));
         $data = $this->safe_dict($response, 'data', array());
         //
         //     {
@@ -1401,10 +1459,10 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_an_order_data.md
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -1450,15 +1508,15 @@ class bitopro extends Exchange {
 
     private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_orders_data.md
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -1469,10 +1527,6 @@ class bitopro extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'pair' => $market['id'],
-            // 'startTimestamp': 0,
-            // 'endTimestamp': 0,
-            // 'statusKind': '',
-            // 'orderId': '',
         );
         if ($since !== null) {
             $request['startTimestamp'] = $since;
@@ -1520,15 +1574,15 @@ class bitopro extends Exchange {
 
     private function do_fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all unfilled currently open $orders
+         * fetch all unfilled currently open orders
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_open_orders_data.md
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1545,21 +1599,25 @@ class bitopro extends Exchange {
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_closed_orders(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetches information on multiple closed orders made by the user
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_orders_data.md
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'statusKind' => 'DONE',
         );
-        return $this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params));
+        return Async\await($this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params)));
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1568,15 +1626,15 @@ class bitopro extends Exchange {
 
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_trades_data.md
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1612,7 +1670,7 @@ class bitopro extends Exchange {
         return $this->parse_trades($trades, $market, $since, $limit);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $states = array(
             'COMPLETE' => 'ok',
             'INVALID' => 'failed',
@@ -1720,11 +1778,11 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_deposit_invoices_data.md
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($code === null) {
             throw new ArgumentsRequired($this->id . ' fetchDeposits() requires the code argument');
@@ -1735,9 +1793,6 @@ class bitopro extends Exchange {
         $currency = $this->safe_currency($code);
         $request = array(
             'currency' => $currency['id'],
-            // 'endTimestamp': 0,
-            // 'id': '',
-            // 'statuses': '', // 'ROCESSING,COMPLETE,INVALID,WAIT_PROCESS,CANCELLED,FAILED'
         );
         if ($since !== null) {
             $request['startTimestamp'] = $since;
@@ -1766,7 +1821,9 @@ class bitopro extends Exchange {
         //         ]
         //     }
         //
-        return $this->parse_transactions($result, $currency, $since, $limit, array( 'type' => 'deposit' ));
+        return $this->parse_transactions($result, $currency, $since, $limit, array(
+            'type' => 'deposit',
+        ));
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1779,11 +1836,11 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_withdraw_invoices_data.md
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($code === null) {
             throw new ArgumentsRequired($this->id . ' fetchWithdrawals() requires the code argument');
@@ -1794,9 +1851,6 @@ class bitopro extends Exchange {
         $currency = $this->safe_currency($code);
         $request = array(
             'currency' => $currency['id'],
-            // 'endTimestamp': 0,
-            // 'id': '',
-            // 'statuses': '', // 'PROCESSING,COMPLETE,EXPIRED,INVALID,WAIT_PROCESS,WAIT_CONFIRMATION,EMAIL_VERIFICATION,CANCELLED'
         );
         if ($since !== null) {
             $request['startTimestamp'] = $since;
@@ -1824,7 +1878,9 @@ class bitopro extends Exchange {
         //         ]
         //     }
         //
-        return $this->parse_transactions($result, $currency, $since, $limit, array( 'type' => 'withdrawal' ));
+        return $this->parse_transactions($result, $currency, $since, $limit, array(
+            'type' => 'withdrawal',
+        ));
     }
 
     public function fetch_withdrawal(string $id, ?string $code = null, $params = array()): PromiseInterface {
@@ -1833,14 +1889,14 @@ class bitopro extends Exchange {
 
     private function do_fetch_withdrawal(string $id, ?string $code = null, $params = array()) {
         /**
-         * fetch data on a $currency withdrawal via the withdrawal $id
+         * fetch data on a currency withdrawal via the withdrawal id
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_an_withdraw_invoice_data.md
          *
-         * @param {string} $id withdrawal $id
-         * @param {string} $code unified $currency $code of the $currency withdrawn, default is null
+         * @param {string} $id withdrawal id
+         * @param {string} $code unified currency code of the currency withdrawn, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transaction-structure transaction structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($code === null) {
             throw new ArgumentsRequired($this->id . ' fetchWithdrawal() requires the code argument');
@@ -1884,12 +1940,12 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/create_an_withdraw_invoice.md
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
@@ -1902,17 +1958,18 @@ class bitopro extends Exchange {
             'amount' => $this->number_to_string($amount),
             'address' => $address,
         );
-        $hasNetwork = (is_array($paramsWithdrawTag) && array_key_exists('network' ?? '', $paramsWithdrawTag));
+        $hasNetwork = (is_array($paramsWithdrawTag) && array_key_exists('network', $paramsWithdrawTag));
         $paramsOmitted = $paramsWithdrawTag;
         if ($hasNetwork) {
-            $paramsOmitted = $this->omit($paramsWithdrawTag, array( 'network' ));
+            $paramsOmitted = $this->omit($paramsWithdrawTag, array('network'));
         }
         if ($hasNetwork) {
-            $networks = $this->safe_dict($this->options, 'networks', array());
+            $networks = $this->options['networks'];
             $requestedNetwork = $this->safe_string_upper($paramsWithdrawTag, 'network');
             $networkId = ($requestedNetwork === null) ? null : $this->safe_string($networks, $this->safe_string($this->networkAliases, $requestedNetwork, $requestedNetwork));
             if ($networkId === null) {
-                throw new ExchangeError($this->id . ' invalid network ' . $requestedNetwork);
+                $networkText = ($requestedNetwork !== null) ? $requestedNetwork : '';
+                throw new ExchangeError($this->id . ' invalid network ' . $networkText);
             }
             $request['protocol'] = $networkId;
         }
@@ -1937,7 +1994,7 @@ class bitopro extends Exchange {
         return $this->parse_transaction($result, $currency);
     }
 
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //    {
         //        "currency":"eth",
         //        "withdrawFee":"0.007",
@@ -1972,9 +2029,9 @@ class bitopro extends Exchange {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_currency_info.md
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2000,10 +2057,13 @@ class bitopro extends Exchange {
         return $this->parse_deposit_withdraw_fees($data, $codes, 'currency');
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $url = '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
+        // keep `Object.keys (x).length` in one expression: the PHP transpiler rewrites that exact shape into
+        // count(x), while a hoisted key list is printed as an array and `.length` then becomes strlen(array)
+        $queryLength = count($query);
         $requestHeaders = array();
         $isSignedBody = ($apiName === 'private') && (($method === 'POST') || ($method === 'PUT'));
         $signedBody = $this->json($params);
@@ -2021,7 +2081,7 @@ class bitopro extends Exchange {
                 $requestHeaders['X-BITOPRO-PAYLOAD'] = $payload;
                 $requestHeaders['X-BITOPRO-SIGNATURE'] = $signature;
             } elseif ($method === 'GET' || $method === 'DELETE') {
-                if (count($query) > 0) {
+                if ($queryLength > 0) {
                     $url .= '?' . $this->urlencode($query);
                 }
                 $nonce = $this->milliseconds();
@@ -2036,23 +2096,29 @@ class bitopro extends Exchange {
                 $requestHeaders['X-BITOPRO-SIGNATURE'] = $signature;
             }
         } elseif ($apiName === 'public' && $method === 'GET') {
-            if (count($query) > 0) {
+            if ($queryLength > 0) {
                 $url .= '?' . $this->urlencode($query);
             }
         }
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $fullUrl = $apiUrl . $url;
-        return array( 'url' => $fullUrl, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $fullUrl,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to the default error handler
         }
-        if ($code >= 200 && $code < 300) {
+        $statusCode = $this->parse_to_int($code);
+        if ($statusCode >= 200 && $statusCode < 300) {
             return null;
         }
         $feedback = $this->id . ' ' . $body;

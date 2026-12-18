@@ -1,14 +1,16 @@
 import Exchange from './abstract/lighter.js';
-import type { Dict, FundingRate, FundingRates, Int, int, Market, OHLCV, OrderBook, Strings, Ticker, Tickers, OrderType, OrderSide, Num, Order, Balances, Position, Str, TransferEntry, Currency, CurrencyInterface, Currencies, Transaction, Trade, Account, MarginModification, NullableDict, Status } from './base/types.js';
+import type { Dict, FundingRate, FundingRates, Int, List, int, Market, OHLCV, OrderBook, Strings, Ticker, Tickers, OrderType, OrderSide, Num, Order, Balances, Position, Str, Bool, TransferEntry, Currency, CurrencyInterface, Currencies, Transaction, Trade, Account, MarginModification, NullableDict, Status } from './base/types.js';
 /**
  * @class lighter
  * @augments Exchange
  */
 export default class lighter extends Exchange {
-    describe(): any;
-    loadAccount(chainId: any, privateKey: Str, apiKeyIndex: string, accountIndex: string, params?: Dict): Promise<any>;
+    describe(): Dict;
+    getLighterSigner(auth: Dict): unknown;
+    loadAccount(chainId: Int, privateKey: Str, apiKeyIndex: string, accountIndex: string, params?: Dict): Promise<unknown>;
+    setAuthEntry(accIdx: string, keyIdx: string, entry: Dict): void;
     initAuthObject(strAccountIndex: string, strApiKeyIndex: string): void;
-    getLighterPrivateKey(strAccountIndex: string, strApiKeyIndex: string): any;
+    getLighterPrivateKey(strAccountIndex: string, strApiKeyIndex: string): Str;
     /**
      * @method
      * @name lighter#preLoadLighterLibrary
@@ -17,22 +19,22 @@ export default class lighter extends Exchange {
      * @returns {boolean} true if the signer was loaded, false otherwise
      */
     preLoadLighterLibrary(params?: Dict): Promise<boolean>;
-    handleApiKeyIndex(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: any): [Int, Dict];
-    handleAccountIndex(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: any): Promise<[Int, Dict]>;
+    handleApiKeyIndex(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: Int): [int, Dict];
+    handleAccountIndex(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: Int): Promise<[int, Dict]>;
     createSubAccount(name: string, params?: Dict): Promise<Dict>;
     createAuth(params?: Dict): Str;
-    pow(n: string, m: string): string | undefined;
+    pow(n: string, m: string): Str;
     hashMessage(message: string): string;
-    signHash(hash: any, privateKey: any): string;
-    signL1AndPrepareTxInfo(txInfo: any, message: any, privateKey: any): string;
+    signHash(hash: string, privateKey: string): string;
+    signL1AndPrepareTxInfo(txInfo: string, message: string, privateKey: string): string;
     handleBuilderFeeApproval(accountIndex: number, apiKeyIndex: number): Promise<boolean>;
     checkIfStandardTier(accountIndex: number): Promise<boolean>;
     approveBuilderFee(builder: number, takerFeeRate: number, makerFeeRate: number, accountIndex: number, apiKeyIndex: number, params?: Dict): Promise<Dict>;
-    changeApiKey(params?: Dict): Promise<any>;
+    changeApiKey(params?: Dict): Promise<unknown>;
     setSandboxMode(enable: boolean): void;
-    createOrderRequest(symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): any[];
-    fetchNonce(accountIndex: any, apiKeyIndex: any, params?: Dict): Promise<Int>;
-    signAndCreateOrder(method: string, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price?: Num, params?: Dict): Promise<any[]>;
+    createOrderRequest(symbol: string, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict[];
+    fetchNonce(accountIndex: Int, apiKeyIndex: Int, params?: Dict): Promise<Int>;
+    signAndCreateOrder(method: string, symbol: string, type: OrderType, side: OrderSide, amount: Num, price?: Num, params?: Dict): Promise<List>;
     /**
      * @method
      * @name lighter#createOrder
@@ -139,7 +141,7 @@ export default class lighter extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name lighter#fetchOHLCV
@@ -154,7 +156,7 @@ export default class lighter extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
     /**
      * @method
      * @name lighter#fetchFundingRates
@@ -167,7 +169,7 @@ export default class lighter extends Exchange {
     fetchFundingRates(symbols?: Strings, params?: Dict): Promise<FundingRates>;
     /**
      * @method
-     * @name ligher#fetchBalance
+     * @name lighter#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://apidocs.lighter.xyz/reference/account-1
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -245,7 +247,7 @@ export default class lighter extends Exchange {
     parseOrderType(type: Str): Str;
     parseOrderTypeInteger(typeInteger: Int): Str;
     parseOrderTimeInForce(tif: Str): Str;
-    parseOrderTimeInForceInteger(tifInteger: any): Str;
+    parseOrderTimeInForceInteger(tifInteger: number): Str;
     /**
      * @method
      * @name lighter#transfer
@@ -378,7 +380,7 @@ export default class lighter extends Exchange {
      */
     setMarginMode(marginMode: string, symbol?: Str, params?: Dict): Promise<Dict>;
     modifyLeverageAndMarginMode(leverage: int, marginMode: string, symbol?: Str, params?: Dict): Promise<Dict>;
-    signAndCancelOrder(method: string, id: string, symbol?: Str, params?: Dict): Promise<any[]>;
+    signAndCancelOrder(method: string, id: string, symbol?: Str, params?: Dict): Promise<List>;
     /**
      * @method
      * @name lighter#cancelOrder
@@ -391,7 +393,7 @@ export default class lighter extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
-    signAndCancelAllOrders(method: string, symbol?: Str, params?: Dict): Promise<any[]>;
+    signAndCancelAllOrders(method: string, symbol?: Str, params?: Dict): Promise<List>;
     /**
      * @method
      * @name lighter#cancelAllOrders
@@ -445,16 +447,6 @@ export default class lighter extends Exchange {
      */
     setMargin(symbol: string, amount: number, params?: Dict): Promise<MarginModification>;
     parseMarginModification(data: Dict, market?: Market): MarginModification;
-    sign(path: string, api?: string[], method?: string, params?: {}): {
-        url: string;
-        method: string;
-        body: {};
-        headers: Dict;
-    } | {
-        url: string;
-        method: string;
-        body: undefined;
-        headers: NullableDict;
-    };
-    handleErrors(httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

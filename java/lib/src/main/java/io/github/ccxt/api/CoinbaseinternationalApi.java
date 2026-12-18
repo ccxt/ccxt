@@ -7,7 +7,6 @@
 
 package io.github.ccxt.api;
 import io.github.ccxt.Exchange;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -22,642 +21,130 @@ public class CoinbaseinternationalApi extends Exchange
         super(options);
     }
 
-    /**
-     * Calls the v1PublicGetAssets endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PublicGetAssets (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetAssets", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetAssetsAssets endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PublicGetAssetsAssets (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetAssetsAssets", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetAssetsAssetNetworks endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PublicGetAssetsAssetNetworks (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetAssetsAssetNetworks", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetInstruments endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PublicGetInstruments (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetInstruments", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetInstrumentsInstrument endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PublicGetInstrumentsInstrument (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetInstrumentsInstrument", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetInstrumentsInstrumentQuote endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PublicGetInstrumentsInstrumentQuote (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetInstrumentsInstrumentQuote", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetInstrumentsInstrumentFunding endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PublicGetInstrumentsInstrumentFunding (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetInstrumentsInstrumentFunding", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetInstrumentsInstrumentCandles endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PublicGetInstrumentsInstrumentCandles (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetInstrumentsInstrumentCandles", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetInstrumentsVolumesDaily endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PublicGetInstrumentsVolumesDaily (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetInstrumentsVolumesDaily", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetPositionOffsets endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PublicGetPositionOffsets (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetPositionOffsets", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PublicGetFeeRateTiers endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PublicGetFeeRateTiers (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PublicGetFeeRateTiers", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetAddressBook endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PrivateGetAddressBook (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetAddressBook", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetOrders endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetOrders (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetOrders", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetOrdersId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetOrdersId (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetOrdersId", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetIndexIndexComposition endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetIndexIndexComposition (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetIndexIndexComposition", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetIndexIndexCompositionHistory endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetIndexIndexCompositionHistory (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetIndexIndexCompositionHistory", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetIndexIndexPrice endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetIndexIndexPrice (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetIndexIndexPrice", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetIndexIndexCandles endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetIndexIndexCandles (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetIndexIndexCandles", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfolios endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PrivateGetPortfolios (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfolios", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolio endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolio (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolio", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioDetail endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioDetail (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioDetail", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioSummary endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioSummary (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioSummary", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioBalances endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PrivateGetPortfoliosPortfolioBalances (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioBalances", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioBalancesAsset endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioBalancesAsset (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioBalancesAsset", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioPositions endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PrivateGetPortfoliosPortfolioPositions (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioPositions", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioPositionsInstrument endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioPositionsInstrument (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioPositionsInstrument", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioPositionLimits endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioPositionLimits (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioPositionLimits", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioPositionLimitsPositions endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PrivateGetPortfoliosPortfolioPositionLimitsPositions (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioPositionLimitsPositions", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioPositionLimitsPositionsInstrument endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioPositionLimitsPositionsInstrument (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioPositionLimitsPositionsInstrument", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosFills endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosFills (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosFills", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioFills endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioFills (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioFills", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosFeeRates endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PrivateGetPortfoliosFeeRates (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosFeeRates", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioLoans endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PrivateGetPortfoliosPortfolioLoans (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioLoans", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioLoansAsset endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioLoansAsset (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioLoansAsset", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioLoansAssetAvailability endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioLoansAssetAvailability (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioLoansAssetAvailability", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetPortfoliosPortfolioMarginCallStatus endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetPortfoliosPortfolioMarginCallStatus (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetPortfoliosPortfolioMarginCallStatus", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetTransfers endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetTransfers (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetTransfers", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetTransfersTransferUuid endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetTransfersTransferUuid (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetTransfersTransferUuid", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateGetTransfersWithdrawPortfolioAssetCounterpartyWithdrawalLimit endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateGetTransfersWithdrawPortfolioAssetCounterpartyWithdrawalLimit (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateGetTransfersWithdrawPortfolioAssetCounterpartyWithdrawalLimit", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostOrders endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostOrders (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostOrders", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostPortfolios endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostPortfolios (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostPortfolios", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostPortfoliosMargin endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostPortfoliosMargin (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostPortfoliosMargin", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostPortfoliosPortfolioCrossCollateralEnabled endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostPortfoliosPortfolioCrossCollateralEnabled (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostPortfoliosPortfolioCrossCollateralEnabled", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostPortfoliosPortfolioAutoMarginEnabled endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostPortfoliosPortfolioAutoMarginEnabled (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostPortfoliosPortfolioAutoMarginEnabled", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostPortfoliosPortfolioLoansAsset endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostPortfoliosPortfolioLoansAsset (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostPortfoliosPortfolioLoansAsset", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostPortfoliosPortfolioLoansAssetPreview endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostPortfoliosPortfolioLoansAssetPreview (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostPortfoliosPortfolioLoansAssetPreview", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostPortfoliosTransfer endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostPortfoliosTransfer (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostPortfoliosTransfer", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostPortfoliosTransferPosition endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostPortfoliosTransferPosition (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostPortfoliosTransferPosition", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostTransfersWithdraw endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostTransfersWithdraw (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostTransfersWithdraw", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostTransfersAddress endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostTransfersAddress (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostTransfersAddress", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostTransfersCreateCounterpartyId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostTransfersCreateCounterpartyId (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostTransfersCreateCounterpartyId", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostTransfersValidateCounterpartyId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostTransfersValidateCounterpartyId (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostTransfersValidateCounterpartyId", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePostTransfersWithdrawCounterparty endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePostTransfersWithdrawCounterparty (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePostTransfersWithdrawCounterparty", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePutOrdersId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePutOrdersId (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePutOrdersId", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePutPortfoliosPortfolio endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePutPortfoliosPortfolio (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePutPortfoliosPortfolio", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateDeleteOrders endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  v1PrivateDeleteOrders (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateDeleteOrders", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivateDeleteOrdersId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivateDeleteOrdersId (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivateDeleteOrdersId", optionalArgs);
-    }
-
-    /**
-     * Calls the v1PrivatePatchPortfoliosPortfolio endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  v1PrivatePatchPortfoliosPortfolio (Object... optionalArgs)
-    {
-        return this.callAsync ("v1PrivatePatchPortfoliosPortfolio", optionalArgs);
-    }
-
+    public CompletableFuture<Map<String, Object>> publicPostAuth (Object... optionalArgs) { return this.callAsync ("publicPostAuth", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetDisableHeartbeat (Object... optionalArgs) { return this.callAsync ("publicGetDisableHeartbeat", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetAnnouncements (Object... optionalArgs) { return this.callAsync ("publicGetGetAnnouncements", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetBlockRfqTrades (Object... optionalArgs) { return this.callAsync ("publicGetGetBlockRfqTrades", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetBookSummaryByCurrency (Object... optionalArgs) { return this.callAsync ("publicGetGetBookSummaryByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetBookSummaryByInstrument (Object... optionalArgs) { return this.callAsync ("publicGetGetBookSummaryByInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetComboDetails (Object... optionalArgs) { return this.callAsync ("publicGetGetComboDetails", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetComboIds (Object... optionalArgs) { return this.callAsync ("publicGetGetComboIds", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetCombos (Object... optionalArgs) { return this.callAsync ("publicGetGetCombos", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetContractSize (Object... optionalArgs) { return this.callAsync ("publicGetGetContractSize", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetCurrencies (Object... optionalArgs) { return this.callAsync ("publicGetGetCurrencies", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetDeliveryPrices (Object... optionalArgs) { return this.callAsync ("publicGetGetDeliveryPrices", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetExpirations (Object... optionalArgs) { return this.callAsync ("publicGetGetExpirations", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetFundingChartData (Object... optionalArgs) { return this.callAsync ("publicGetGetFundingChartData", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetFundingRateHistory (Object... optionalArgs) { return this.callAsync ("publicGetGetFundingRateHistory", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetFundingRateValue (Object... optionalArgs) { return this.callAsync ("publicGetGetFundingRateValue", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetHistoricalVolatility (Object... optionalArgs) { return this.callAsync ("publicGetGetHistoricalVolatility", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetIndexChartData (Object... optionalArgs) { return this.callAsync ("publicGetGetIndexChartData", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetIndexPrice (Object... optionalArgs) { return this.callAsync ("publicGetGetIndexPrice", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetIndexPriceNames (Object... optionalArgs) { return this.callAsync ("publicGetGetIndexPriceNames", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetInstrument (Object... optionalArgs) { return this.callAsync ("publicGetGetInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetInstruments (Object... optionalArgs) { return this.callAsync ("publicGetGetInstruments", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetLastSettlementsByCurrency (Object... optionalArgs) { return this.callAsync ("publicGetGetLastSettlementsByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetLastSettlementsByInstrument (Object... optionalArgs) { return this.callAsync ("publicGetGetLastSettlementsByInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetLastTradesByCurrency (Object... optionalArgs) { return this.callAsync ("publicGetGetLastTradesByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetLastTradesByCurrencyAndTime (Object... optionalArgs) { return this.callAsync ("publicGetGetLastTradesByCurrencyAndTime", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetLastTradesByInstrument (Object... optionalArgs) { return this.callAsync ("publicGetGetLastTradesByInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetLastTradesByInstrumentAndTime (Object... optionalArgs) { return this.callAsync ("publicGetGetLastTradesByInstrumentAndTime", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetMarkPriceHistory (Object... optionalArgs) { return this.callAsync ("publicGetGetMarkPriceHistory", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetOrderBook (Object... optionalArgs) { return this.callAsync ("publicGetGetOrderBook", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetOrderBookByInstrumentId (Object... optionalArgs) { return this.callAsync ("publicGetGetOrderBookByInstrumentId", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetSupportedIndexNames (Object... optionalArgs) { return this.callAsync ("publicGetGetSupportedIndexNames", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetTime (Object... optionalArgs) { return this.callAsync ("publicGetGetTime", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetTradeVolumes (Object... optionalArgs) { return this.callAsync ("publicGetGetTradeVolumes", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetTradingviewChartData (Object... optionalArgs) { return this.callAsync ("publicGetGetTradingviewChartData", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetGetVolatilityIndexData (Object... optionalArgs) { return this.callAsync ("publicGetGetVolatilityIndexData", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetHello (Object... optionalArgs) { return this.callAsync ("publicGetHello", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetSetHeartbeat (Object... optionalArgs) { return this.callAsync ("publicGetSetHeartbeat", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetStatus (Object... optionalArgs) { return this.callAsync ("publicGetStatus", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetSubscribe (Object... optionalArgs) { return this.callAsync ("publicGetSubscribe", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetTest (Object... optionalArgs) { return this.callAsync ("publicGetTest", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetTicker (Object... optionalArgs) { return this.callAsync ("publicGetTicker", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetTickersByCurrency (Object... optionalArgs) { return this.callAsync ("publicGetTickersByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetUnsubscribe (Object... optionalArgs) { return this.callAsync ("publicGetUnsubscribe", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetUnsubscribeAll (Object... optionalArgs) { return this.callAsync ("publicGetUnsubscribeAll", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetAcceptBlockRfq (Object... optionalArgs) { return this.callAsync ("privateGetAcceptBlockRfq", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetAddBlockRfqQuote (Object... optionalArgs) { return this.callAsync ("privateGetAddBlockRfqQuote", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetApproveBlockTrade (Object... optionalArgs) { return this.callAsync ("privateGetApproveBlockTrade", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetBuy (Object... optionalArgs) { return this.callAsync ("privateGetBuy", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancel (Object... optionalArgs) { return this.callAsync ("privateGetCancel", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelAll (Object... optionalArgs) { return this.callAsync ("privateGetCancelAll", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelAllBlockRfqQuotes (Object... optionalArgs) { return this.callAsync ("privateGetCancelAllBlockRfqQuotes", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelAllByCurrency (Object... optionalArgs) { return this.callAsync ("privateGetCancelAllByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelAllByCurrencyPair (Object... optionalArgs) { return this.callAsync ("privateGetCancelAllByCurrencyPair", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelAllByInstrument (Object... optionalArgs) { return this.callAsync ("privateGetCancelAllByInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelAllByKindOrType (Object... optionalArgs) { return this.callAsync ("privateGetCancelAllByKindOrType", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelBlockRfq (Object... optionalArgs) { return this.callAsync ("privateGetCancelBlockRfq", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelBlockRfqQuote (Object... optionalArgs) { return this.callAsync ("privateGetCancelBlockRfqQuote", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelBlockRfqTrigger (Object... optionalArgs) { return this.callAsync ("privateGetCancelBlockRfqTrigger", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCancelByLabel (Object... optionalArgs) { return this.callAsync ("privateGetCancelByLabel", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetChangeMarginModel (Object... optionalArgs) { return this.callAsync ("privateGetChangeMarginModel", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetClosePosition (Object... optionalArgs) { return this.callAsync ("privateGetClosePosition", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCreateBlockRfq (Object... optionalArgs) { return this.callAsync ("privateGetCreateBlockRfq", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetCreateCombo (Object... optionalArgs) { return this.callAsync ("privateGetCreateCombo", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetDisableCancelOnDisconnect (Object... optionalArgs) { return this.callAsync ("privateGetDisableCancelOnDisconnect", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetEdit (Object... optionalArgs) { return this.callAsync ("privateGetEdit", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetEditBlockRfqQuote (Object... optionalArgs) { return this.callAsync ("privateGetEditBlockRfqQuote", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetEditByLabel (Object... optionalArgs) { return this.callAsync ("privateGetEditByLabel", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetEnableCancelOnDisconnect (Object... optionalArgs) { return this.callAsync ("privateGetEnableCancelOnDisconnect", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetExecuteBlockTrade (Object... optionalArgs) { return this.callAsync ("privateGetExecuteBlockTrade", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetAccessLog (Object... optionalArgs) { return this.callAsync ("privateGetGetAccessLog", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetAccountSummaries (Object... optionalArgs) { return this.callAsync ("privateGetGetAccountSummaries", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetAccountSummary (Object... optionalArgs) { return this.callAsync ("privateGetGetAccountSummary", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBlockRfqMakers (Object... optionalArgs) { return this.callAsync ("privateGetGetBlockRfqMakers", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBlockRfqQuotes (Object... optionalArgs) { return this.callAsync ("privateGetGetBlockRfqQuotes", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBlockRfqUserInfo (Object... optionalArgs) { return this.callAsync ("privateGetGetBlockRfqUserInfo", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBlockRfqs (Object... optionalArgs) { return this.callAsync ("privateGetGetBlockRfqs", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBlockTrade (Object... optionalArgs) { return this.callAsync ("privateGetGetBlockTrade", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBlockTradeRequests (Object... optionalArgs) { return this.callAsync ("privateGetGetBlockTradeRequests", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBlockTrades (Object... optionalArgs) { return this.callAsync ("privateGetGetBlockTrades", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBrokerTradeRequests (Object... optionalArgs) { return this.callAsync ("privateGetGetBrokerTradeRequests", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetBrokerTrades (Object... optionalArgs) { return this.callAsync ("privateGetGetBrokerTrades", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetCancelOnDisconnect (Object... optionalArgs) { return this.callAsync ("privateGetGetCancelOnDisconnect", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetLegPrices (Object... optionalArgs) { return this.callAsync ("privateGetGetLegPrices", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetLeverage (Object... optionalArgs) { return this.callAsync ("privateGetGetLeverage", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetMargins (Object... optionalArgs) { return this.callAsync ("privateGetGetMargins", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetMaxOrderSize (Object... optionalArgs) { return this.callAsync ("privateGetGetMaxOrderSize", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOpenOrders (Object... optionalArgs) { return this.callAsync ("privateGetGetOpenOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOpenOrdersByCurrency (Object... optionalArgs) { return this.callAsync ("privateGetGetOpenOrdersByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOpenOrdersByInstrument (Object... optionalArgs) { return this.callAsync ("privateGetGetOpenOrdersByInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOpenOrdersByLabel (Object... optionalArgs) { return this.callAsync ("privateGetGetOpenOrdersByLabel", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOrderHistoryByCurrency (Object... optionalArgs) { return this.callAsync ("privateGetGetOrderHistoryByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOrderHistoryByInstrument (Object... optionalArgs) { return this.callAsync ("privateGetGetOrderHistoryByInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOrderMarginByIds (Object... optionalArgs) { return this.callAsync ("privateGetGetOrderMarginByIds", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOrderState (Object... optionalArgs) { return this.callAsync ("privateGetGetOrderState", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetOrderStateByLabel (Object... optionalArgs) { return this.callAsync ("privateGetGetOrderStateByLabel", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetPmeParams (Object... optionalArgs) { return this.callAsync ("privateGetGetPmeParams", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetPosition (Object... optionalArgs) { return this.callAsync ("privateGetGetPosition", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetPositions (Object... optionalArgs) { return this.callAsync ("privateGetGetPositions", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetRiskProfile (Object... optionalArgs) { return this.callAsync ("privateGetGetRiskProfile", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetSettlementHistoryByCurrency (Object... optionalArgs) { return this.callAsync ("privateGetGetSettlementHistoryByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetSettlementHistoryByInstrument (Object... optionalArgs) { return this.callAsync ("privateGetGetSettlementHistoryByInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetSubaccounts (Object... optionalArgs) { return this.callAsync ("privateGetGetSubaccounts", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetSubaccountsDetails (Object... optionalArgs) { return this.callAsync ("privateGetGetSubaccountsDetails", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetTradingLimits (Object... optionalArgs) { return this.callAsync ("privateGetGetTradingLimits", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetTransactionLog (Object... optionalArgs) { return this.callAsync ("privateGetGetTransactionLog", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetTriggerOrderHistory (Object... optionalArgs) { return this.callAsync ("privateGetGetTriggerOrderHistory", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetUserLocks (Object... optionalArgs) { return this.callAsync ("privateGetGetUserLocks", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetUserTradesByCurrency (Object... optionalArgs) { return this.callAsync ("privateGetGetUserTradesByCurrency", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetUserTradesByCurrencyAndTime (Object... optionalArgs) { return this.callAsync ("privateGetGetUserTradesByCurrencyAndTime", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetUserTradesByInstrument (Object... optionalArgs) { return this.callAsync ("privateGetGetUserTradesByInstrument", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetUserTradesByInstrumentAndTime (Object... optionalArgs) { return this.callAsync ("privateGetGetUserTradesByInstrumentAndTime", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetGetUserTradesByOrder (Object... optionalArgs) { return this.callAsync ("privateGetGetUserTradesByOrder", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetInvalidateBlockTradeSignature (Object... optionalArgs) { return this.callAsync ("privateGetInvalidateBlockTradeSignature", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetLogout (Object... optionalArgs) { return this.callAsync ("privateGetLogout", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetPmeSimulate (Object... optionalArgs) { return this.callAsync ("privateGetPmeSimulate", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetRejectBlockTrade (Object... optionalArgs) { return this.callAsync ("privateGetRejectBlockTrade", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetSell (Object... optionalArgs) { return this.callAsync ("privateGetSell", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetSetLeverage (Object... optionalArgs) { return this.callAsync ("privateGetSetLeverage", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetSimulateBlockTrade (Object... optionalArgs) { return this.callAsync ("privateGetSimulateBlockTrade", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetSimulatePortfolio (Object... optionalArgs) { return this.callAsync ("privateGetSimulatePortfolio", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetSubscribe (Object... optionalArgs) { return this.callAsync ("privateGetSubscribe", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetSubmitTransferBetweenSubaccounts (Object... optionalArgs) { return this.callAsync ("privateGetSubmitTransferBetweenSubaccounts", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetUnsubscribe (Object... optionalArgs) { return this.callAsync ("privateGetUnsubscribe", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetUnsubscribeAll (Object... optionalArgs) { return this.callAsync ("privateGetUnsubscribeAll", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetVerifyBlockTrade (Object... optionalArgs) { return this.callAsync ("privateGetVerifyBlockTrade", optionalArgs); }
 }

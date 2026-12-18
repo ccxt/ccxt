@@ -6,27 +6,28 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.delta import ImplicitAPI
 import hashlib
-from ccxt.base.types import ADL, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Greeks, Int, LedgerEntry, Leverage, MarginMode, MarginModification, Market, Num, Option, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, MarketInterface
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
+from typing import Optional
+from ccxt.base.types import ADL, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, FundingRate, FundingRates, Greeks, Int, LedgerEntry, Leverage, MarginMode, MarginModification, Market, MarketInterface, Num, OpenInterest, Option, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class delta(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(delta, self).describe(), {
             'id': 'delta',
             'name': 'Delta Exchange',
-            'countries': ['VC'],  # Saint Vincent and the Grenadines
+            'countries': ['VC'],
             'rateLimit': 300,
             'version': 'v2',
             # new metainfo interface
@@ -61,7 +62,7 @@ class delta(Exchange, ImplicitAPI):
                 'fetchIndexOHLCV': True,
                 'fetchLedger': True,
                 'fetchLeverage': True,
-                'fetchLeverageTiers': False,  # An infinite number of tiers, see examples/js/delta-maintenance-margin-rate-max-leverage.js
+                'fetchLeverageTiers': False,
                 'fetchMarginMode': True,
                 'fetchMarginModes': False,
                 'fetchMarketLeverageTiers': False,
@@ -129,78 +130,182 @@ class delta(Exchange, ImplicitAPI):
                     'private': 'https://api.delta.exchange',
                 },
                 'www': 'https://www.delta.exchange',
-                'doc': [
-                    'https://docs.delta.exchange',
-                ],
+                'doc': ['https://docs.delta.exchange'],
                 'fees': 'https://www.delta.exchange/fees',
                 'referral': 'https://www.delta.exchange/app/signup/?code=IULYNB',
             },
             'api': {
                 'public': {
                     'get': {
-                        'assets': {'cost': 1},
-                        'indices': {'cost': 1},
-                        'products': {'cost': 1},
-                        'products/{symbol}': {'cost': 1},
-                        'tickers': {'cost': 1},
-                        'tickers/{symbol}': {'cost': 1},
-                        'l2orderbook/{symbol}': {'cost': 1},
-                        'trades/{symbol}': {'cost': 1},
-                        'stats': {'cost': 1},
-                        'history/candles': {'cost': 1},
-                        'history/sparklines': {'cost': 1},
-                        'settings': {'cost': 1},
+                        'assets': {
+                            'cost': 1,
+                        },
+                        'indices': {
+                            'cost': 1,
+                        },
+                        'products': {
+                            'cost': 1,
+                        },
+                        'products/{symbol}': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'tickers/{symbol}': {
+                            'cost': 1,
+                        },
+                        'l2orderbook/{symbol}': {
+                            'cost': 1,
+                        },
+                        'trades/{symbol}': {
+                            'cost': 1,
+                        },
+                        'stats': {
+                            'cost': 1,
+                        },
+                        'history/candles': {
+                            'cost': 1,
+                        },
+                        'history/sparklines': {
+                            'cost': 1,
+                        },
+                        'settings': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'orders': {'cost': 1},
-                        'orders/{order_id}': {'cost': 1},
-                        'orders/client_order_id/{client_oid}': {'cost': 1},
-                        'products/{product_id}/orders/leverage': {'cost': 1},
-                        'positions/margined': {'cost': 1},
-                        'positions': {'cost': 1},
-                        'orders/history': {'cost': 1},
-                        'fills': {'cost': 1},
-                        'fills/history/download/csv': {'cost': 1},
-                        'wallet/balances': {'cost': 1},
-                        'wallet/transactions': {'cost': 1},
-                        'wallet/transactions/download': {'cost': 1},
-                        'wallets/sub_accounts_transfer_history': {'cost': 1},
-                        'users/trading_preferences': {'cost': 1},
-                        'sub_accounts': {'cost': 1},
-                        'profile': {'cost': 1},
-                        'rate_limits/quota': {'cost': 1},
-                        'heartbeat': {'cost': 1},
-                        'deposits/address': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{order_id}': {
+                            'cost': 1,
+                        },
+                        'orders/client_order_id/{client_oid}': {
+                            'cost': 1,
+                        },
+                        'products/{product_id}/orders/leverage': {
+                            'cost': 1,
+                        },
+                        'positions/margined': {
+                            'cost': 1,
+                        },
+                        'positions': {
+                            'cost': 1,
+                        },
+                        'orders/history': {
+                            'cost': 1,
+                        },
+                        'fills': {
+                            'cost': 1,
+                        },
+                        'fills/history/download/csv': {
+                            'cost': 1,
+                        },
+                        'wallet/balances': {
+                            'cost': 1,
+                        },
+                        'wallet/transactions': {
+                            'cost': 1,
+                        },
+                        'wallet/transactions/download': {
+                            'cost': 1,
+                        },
+                        'wallets/sub_accounts_transfer_history': {
+                            'cost': 1,
+                        },
+                        'users/trading_preferences': {
+                            'cost': 1,
+                        },
+                        'sub_accounts': {
+                            'cost': 1,
+                        },
+                        'profile': {
+                            'cost': 1,
+                        },
+                        'rate_limits/quota': {
+                            'cost': 1,
+                        },
+                        'heartbeat': {
+                            'cost': 1,
+                        },
+                        'deposits/address': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'orders': {'cost': 1},
-                        'orders/bracket': {'cost': 1},
-                        'orders/batch': {'cost': 1},
-                        'products/{product_id}/orders/leverage': {'cost': 1},
-                        'positions/change_margin': {'cost': 1},
-                        'positions/close_all': {'cost': 1},
-                        'wallets/sub_account_balance_transfer': {'cost': 1},
-                        'heartbeat/create': {'cost': 1},
-                        'heartbeat': {'cost': 1},
-                        'orders/cancel_after': {'cost': 1},
-                        'orders/leverage': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/bracket': {
+                            'cost': 1,
+                        },
+                        'orders/batch': {
+                            'cost': 1,
+                        },
+                        'products/{product_id}/orders/leverage': {
+                            'cost': 1,
+                        },
+                        'positions/change_margin': {
+                            'cost': 1,
+                        },
+                        'positions/close_all': {
+                            'cost': 1,
+                        },
+                        'wallets/sub_account_balance_transfer': {
+                            'cost': 1,
+                        },
+                        'heartbeat/create': {
+                            'cost': 1,
+                        },
+                        'heartbeat': {
+                            'cost': 1,
+                        },
+                        'orders/cancel_after': {
+                            'cost': 1,
+                        },
+                        'orders/leverage': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'orders': {'cost': 1},
-                        'orders/bracket': {'cost': 1},
-                        'orders/batch': {'cost': 1},
-                        'positions/auto_topup': {'cost': 1},
-                        'users/update_mmp': {'cost': 1},
-                        'users/reset_mmp': {'cost': 1},
-                        'users/margin_mode': {'cost': 1},
-                        'users/trading_preferences': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/bracket': {
+                            'cost': 1,
+                        },
+                        'orders/batch': {
+                            'cost': 1,
+                        },
+                        'positions/auto_topup': {
+                            'cost': 1,
+                        },
+                        'users/update_mmp': {
+                            'cost': 1,
+                        },
+                        'users/reset_mmp': {
+                            'cost': 1,
+                        },
+                        'users/margin_mode': {
+                            'cost': 1,
+                        },
+                        'users/trading_preferences': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'orders': {'cost': 1},
-                        'orders/all': {'cost': 1},
-                        'orders/batch': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/all': {
+                            'cost': 1,
+                        },
+                        'orders/batch': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -232,7 +337,7 @@ class delta(Exchange, ImplicitAPI):
                     },
                 },
             },
-            'userAgent': self.userAgents['chrome39'],  # needed for C#
+            'userAgent': self.userAgents['chrome39'],
             'options': {
                 'networks': {
                     'TRC20': 'TRC20(TRON)',
@@ -244,39 +349,30 @@ class delta(Exchange, ImplicitAPI):
                     'sandbox': True,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': True,  # todo implement
-                        # todo implement
-                        'triggerPriceType': {
-                            'last': True,
-                            'mark': True,
-                            'index': True,
-                        },
+                        'triggerPrice': False,
+                        'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
-                        'attachedStopLossTakeProfit': {
-                            'triggerPriceType': None,
-                            'price': True,
-                        },
-                        # todo implementation
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
+                        'attachedStopLossTakeProfit': None,
                         'timeInForce': {
-                            'IOC': True,
-                            'FOK': True,
-                            'PO': True,
+                            'IOC': False,
+                            'FOK': False,
+                            'PO': False,
                             'GTD': False,
                         },
                         'hedged': False,
                         'selfTradePrevention': False,
-                        'trailing': False,  # todo: implement
+                        'trailing': False,
                         'iceberg': False,
                         'leverage': False,
                         'marketBuyByCost': False,
                         'marketBuyRequiresPrice': False,
                     },
-                    'createOrders': None,  # todo: implement
+                    'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
-                        'limit': 100,  # todo: revise
+                        'limit': 100,
                         'daysBack': 100000,
                         'untilDays': 100000,
                         'symbolRequired': False,
@@ -284,7 +380,7 @@ class delta(Exchange, ImplicitAPI):
                     'fetchOrder': None,
                     'fetchOpenOrders': {
                         'marginMode': False,
-                        'limit': 100,  # todo: revise
+                        'limit': 100,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -301,7 +397,7 @@ class delta(Exchange, ImplicitAPI):
                         'symbolRequired': False,
                     },
                     'fetchOHLCV': {
-                        'limit': 2000,  # todo: recheck
+                        'limit': 2000,
                     },
                 },
                 'spot': {
@@ -332,22 +428,21 @@ class delta(Exchange, ImplicitAPI):
             'exceptions': {
                 'exact': {
                     # Margin required to place order with selected leverage and quantity is insufficient.
-                    'insufficient_margin': InsufficientFunds,  # {"error":{"code":"insufficient_margin","context":{"available_balance":"0.000000000000000000","required_additional_balance":"1.618626000000000000000000000"}},"success":false}
-                    'order_size_exceed_available': InvalidOrder,  # The order book doesn't have sufficient liquidity, hence the order couldnt be filled, for example, ioc orders
-                    'risk_limits_breached': BadRequest,  # orders couldn't be placed as it will breach allowed risk limits.
-                    'invalid_contract': BadSymbol,  # The contract/product is either doesn't exist or has already expired.
-                    'immediate_liquidation': InvalidOrder,  # Order will cause immediate liquidation.
-                    'out_of_bankruptcy': InvalidOrder,  # Order prices are out of position bankruptcy limits.
-                    'self_matching_disrupted_post_only': InvalidOrder,  # Self matching is not allowed during auction.
-                    'immediate_execution_post_only': InvalidOrder,  # orders couldn't be placed as it includes post only orders which will be immediately executed
-                    'bad_schema': BadRequest,  # {"error":{"code":"bad_schema","context":{"schema_errors":[{"code":"validation_error","message":"id is required","param":""}]}},"success":false}
-                    'invalid_api_key': AuthenticationError,  # {"success":false,"error":{"code":"invalid_api_key"}}
-                    'invalid_signature': AuthenticationError,  # {"success":false,"error":{"code":"invalid_signature"}}
-                    'open_order_not_found': OrderNotFound,  # {"error":{"code":"open_order_not_found"},"success":false}
-                    'unavailable': ExchangeNotAvailable,  # {"error":{"code":"unavailable"},"success":false}
+                    'insufficient_margin': InsufficientFunds,
+                    'order_size_exceed_available': InvalidOrder,
+                    'risk_limits_breached': BadRequest,
+                    'invalid_contract': BadSymbol,
+                    'immediate_liquidation': InvalidOrder,
+                    'out_of_bankruptcy': InvalidOrder,
+                    'self_matching_disrupted_post_only': InvalidOrder,
+                    'immediate_execution_post_only': InvalidOrder,
+                    'bad_schema': BadRequest,
+                    'invalid_api_key': AuthenticationError,
+                    'invalid_signature': AuthenticationError,
+                    'open_order_not_found': OrderNotFound,
+                    'unavailable': ExchangeNotAvailable,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
         })
 
@@ -356,21 +451,20 @@ class delta(Exchange, ImplicitAPI):
         quote = 'USDT'
         optionParts = symbol.split('-')
         symbolBase = symbol.split('/')
-        base = None
-        expiry = None
-        optionType = None
-        if symbol.find('/') > -1:
-            base = self.safe_string(symbolBase, 0)
-            expiry = self.safe_string(optionParts, 1)
-            optionType = self.safe_string(optionParts, 3)
-        else:
-            base = self.safe_string(optionParts, 1)
-            expiry = self.safe_string(optionParts, 3)
-            optionType = self.safe_string(optionParts, 0)
-        if expiry is not None:
-            expiry = expiry[4:] + expiry[2:4] + expiry[0:2]
+        hasSlash = symbol.find('/') > -1
+        base = self.safe_string(optionParts, 1, '')
+        if hasSlash:
+            base = self.safe_string(symbolBase, 0, '')
+        optionTypeIndex = 3 if hasSlash else 0
+        optionType = self.safe_string(optionParts, optionTypeIndex, '')
+        expiryIndex = 1 if hasSlash else 3
+        rawExpiry = self.safe_string(optionParts, expiryIndex, '')
+        expiryYear = rawExpiry[4:]
+        expiryMonth = rawExpiry[2:4]
+        expiryDay = rawExpiry[0:2]
+        expiry = expiryYear + expiryMonth + expiryDay
         settle = quote
-        strike = self.safe_string(optionParts, 2)
+        strike = self.safe_string(optionParts, 2, '')
         datetime = self.convert_expire_date(expiry)
         timestamp = self.parse8601(datetime)
         optionTypeUnified = 'put'
@@ -423,7 +517,7 @@ class delta(Exchange, ImplicitAPI):
 
     def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
         isOption = (marketId is not None) and ((marketId.endswith('-C')) or (marketId.endswith('-P')) or (marketId.startswith('C-')) or (marketId.startswith('P-')))
-        if isOption and ((self.markets_by_id is None) or not (marketId in self.markets_by_id)):
+        if (marketId is not None) and isOption and ((self.markets_by_id is None) or not (marketId in self.markets_by_id)):
             # handle expired option contracts
             return self.create_expired_option_market(marketId)
         return super(delta, self).safe_market(marketId, market, delimiter, marketType)
@@ -610,14 +704,17 @@ class delta(Exchange, ImplicitAPI):
             'numericId': numericId,
             'code': code,
             'name': self.safe_string(rawCurrency, 'name'),
-            'info': rawCurrency,  # the original payload
+            'info': rawCurrency,
             'active': None,
             'deposit': self.safe_string(rawCurrency, 'deposit_status') == 'enabled',
             'withdraw': self.safe_string(rawCurrency, 'withdrawal_status') == 'enabled',
             'fee': self.safe_number(rawCurrency, 'base_withdrawal_fee'),
             'precision': self.parse_number(self.parse_precision(self.safe_string(rawCurrency, 'precision'))),
             'limits': {
-                'amount': {'min': None, 'max': None},
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
                 'withdraw': {
                     'min': self.safe_number(rawCurrency, 'min_withdrawal_amount'),
                     'max': None,
@@ -627,7 +724,8 @@ class delta(Exchange, ImplicitAPI):
             'type': 'crypto',
         })
 
-    def load_markets(self, reload=False, params: dict = {}):
+    # A literal union keeps the PHP override compatible with the untyped base $reload parameter.
+    def load_markets(self, reload: object = False, params: dict = {}) -> dict:
         markets = super(delta, self).load_markets(reload, params)
         currenciesByNumericId = self.safe_dict(self.options, 'currenciesByNumericId')
         if (currenciesByNumericId is None) or reload:
@@ -637,14 +735,14 @@ class delta(Exchange, ImplicitAPI):
             self.options['marketsByNumericId'] = self.index_by_stringified_numeric_id(self.markets)
         return markets
 
-    def index_by_stringified_numeric_id(self, input: dict):
+    def index_by_stringified_numeric_id(self, input: dict) -> Optional[dict]:
         result = {}
         if input is None:
             return None
         keys = list(input.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            item = input[key]
+            item = self.safe_dict(input, key, {})
             numericIdString = self.safe_string(item, 'numericId')
             if numericIdString is None:
                 continue
@@ -884,9 +982,11 @@ class delta(Exchange, ImplicitAPI):
             optionType = None
             symbol = base + '/' + quote
             if swap or future or option:
-                symbol = symbol + ':' + settle
+                settleCode = self.safe_currency_code(settleId)
+                symbol = symbol + ':' + settleCode
                 if future or option:
-                    symbol = symbol + '-' + self.yymmdd(expiry)
+                    expiryCode = self.yymmdd(expiry)
+                    symbol = symbol + '-' + expiryCode
                     if option:
                         type = 'option'
                         letter = 'C'
@@ -897,13 +997,14 @@ class delta(Exchange, ImplicitAPI):
                         elif moveOptions:
                             letter = 'M'
                             optionType = 'move'
-                        symbol = symbol + '-' + strike + '-' + letter
+                        strikeString = self.safe_string(market, 'strike_price', '')
+                        symbol = symbol + '-' + strikeString + '-' + letter
                     else:
                         type = 'future'
                 else:
                     type = 'swap'
             state = self.safe_string(market, 'state')
-            result.append(self.safe_market_structure({
+            marketStructure = {
                 'id': id,
                 'numericId': numericId,
                 'symbol': symbol,
@@ -921,13 +1022,13 @@ class delta(Exchange, ImplicitAPI):
                 'option': option,
                 'active': (state == 'live'),
                 'contract': not spot,
-                'linear': None if spot else linear,
-                'inverse': None if spot else not linear,
+                'linear': None,
+                'inverse': None,
                 'taker': self.safe_number(market, 'taker_commission_rate'),
                 'maker': self.safe_number(market, 'maker_commission_rate'),
-                'contractSize': None if spot else contractSize,
+                'contractSize': None,
                 'expiry': expiry,
-                'expiryDatetime': self.iso8601(expiry),  # do not use raw expiry string
+                'expiryDatetime': self.iso8601(expiry),
                 'strike': self.parse_number(strike),
                 'optionType': optionType,
                 'precision': {
@@ -954,7 +1055,12 @@ class delta(Exchange, ImplicitAPI):
                 },
                 'created': self.parse8601(self.safe_string(market, 'launch_time')),
                 'info': market,
-            }))
+            }
+            if not spot:
+                marketStructure['linear'] = linear
+                marketStructure['inverse'] = not linear
+                marketStructure['contractSize'] = contractSize
+            result.append(self.safe_market_structure(marketStructure))
         return result
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
@@ -1076,7 +1182,7 @@ class delta(Exchange, ImplicitAPI):
         timestamp = self.safe_integer_product(ticker, 'timestamp', 0.001)
         marketId = self.safe_string(ticker, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'close')
         quotes = self.safe_dict(ticker, 'quotes', {})
         # turnover_symbol names the currency turnover is denominated in, and on
@@ -1399,12 +1505,11 @@ class delta(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'result', [])
         result = {}
         for i in range(0, len(tickers)):
-            rawTicker = tickers[i]
-            contractType = self.safe_string(rawTicker, 'contract_type')
+            contractType = self.safe_string(tickers[i], 'contract_type')
             if (contractType == 'options_combos') or (contractType == 'binary_call_options') or (contractType == 'binary_put_options'):
                 # these instruments are excluded from the unified markets, see fetchMarkets
                 continue
-            ticker = self.parse_ticker(rawTicker)
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}))
             symbol = ticker['symbol']
             if symbol is not None:
                 result[symbol] = ticker
@@ -1412,7 +1517,7 @@ class delta(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.delta.exchange/#get-l2-orderbook
 
@@ -1581,7 +1686,7 @@ class delta(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         return self.parse_trades(result, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "time":1605393120,
@@ -1622,29 +1727,31 @@ class delta(Exchange, ImplicitAPI):
         }
         duration = self.parse_timeframe(timeframe)
         limitValue = 2000
+        windowSeconds = 2000 * duration
         if limit is not None and limit is not None and limit != 0:
             limitValue = limit  # max 2000
+            windowSeconds = limit * duration
         until = self.safe_integer_product(params, 'until', 0.001)
-        untilIsDefined = (until is not None)
-        if untilIsDefined:
-            until = self.parse_to_int(until)
         if since is None:
-            end = until if untilIsDefined else self.seconds()
+            end = self.seconds()
+            if until is not None:
+                end = self.parse_to_int(until)
             request['end'] = end
-            if end is None:
-                raise ExchangeError(self.id + ' fetchOHLCV() missing end')
-            request['start'] = end - limitValue * duration
+            request['start'] = end - windowSeconds
         else:
             start = self.parse_to_int(since / 1000)
             request['start'] = start
-            request['end'] = until if untilIsDefined else self.sum(start, limitValue * duration)
+            request['end'] = until if (until is not None) else (start + windowSeconds)
         price = self.safe_string(params, 'price')
+        marketId = self.safe_string(market, 'id', '')
         if price == 'mark':
-            request['symbol'] = 'MARK:' + market['id']
+            request['symbol'] = 'MARK:' + marketId
         elif price == 'index':
-            request['symbol'] = market['info']['spot_index']['symbol']
+            marketInfo = self.safe_dict(market, 'info')
+            spotIndex = self.safe_dict(marketInfo, 'spot_index')
+            request['symbol'] = self.safe_string(spotIndex, 'symbol')
         else:
-            request['symbol'] = market['id']
+            request['symbol'] = marketId
         paramsOmitted = self.omit(params, ['price', 'until'])
         response = self.publicGetHistoryCandles(self.extend(request, paramsOmitted))
         #
@@ -1660,19 +1767,24 @@ class delta(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         return self.parse_ohlcvs(result, market, timeframe, since, limitValue)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_list(response, 'result', [])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         currenciesByNumericId = self.safe_dict(self.options, 'currenciesByNumericId', {})
         for i in range(0, len(balances)):
             balance = self.safe_dict(balances, i)
             currencyId = self.safe_string(balance, 'asset_id')
             currency = self.safe_dict(currenciesByNumericId, currencyId)
-            code = currencyId if (currency is None) else currency['code']
+            code = currencyId
+            if currency is not None:
+                code = self.safe_string(currency, 'code')
             account = self.account()
             account['total'] = self.safe_string(balance, 'balance')
             account['free'] = self.safe_string(balance, 'available_balance')
-            result[code] = account
+            if code is not None:
+                result[code] = account
         return self.safe_balance(result)
 
     def fetch_balance(self, params: dict = {}) -> Balances:
@@ -1804,7 +1916,7 @@ class delta(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'product_symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_product(position, 'timestamp', 0.001)
         sizeString = self.safe_string(position, 'size')
         side = None
@@ -1821,7 +1933,7 @@ class delta(Exchange, ImplicitAPI):
             'marginMode': self.safe_string(position, 'margin_mode'),
             'liquidationPrice': self.safe_number(position, 'liquidation_price'),
             'entryPrice': self.safe_number(position, 'entry_price'),
-            'unrealizedPnl': None,  # todo - realized_pnl ?
+            'unrealizedPnl': None,
             'percentage': None,
             'contracts': self.parse_number(sizeString),
             'contractSize': self.safe_number(marketResolved, 'contractSize'),
@@ -1842,7 +1954,7 @@ class delta(Exchange, ImplicitAPI):
             'takeProfitPrice': None,
         })
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'open': 'open',
             'pending': 'open',
@@ -1920,12 +2032,12 @@ class delta(Exchange, ImplicitAPI):
                 timestamp = self.safe_integer_product(order, 'created_at', 0.001)
         marketId = self.safe_string(order, 'product_id')
         marketsByNumericId = self.safe_dict(self.options, 'marketsByNumericId', {})
-        marketValue = self.safe_value(marketsByNumericId, marketId, market)
+        marketValue = self.safe_dict(marketsByNumericId, marketId, market)
         symbol = None
         if marketValue is None:
             symbol = marketId
         else:
-            symbol = marketValue['symbol']
+            symbol = self.safe_string(marketValue, 'symbol')
         status = self.parse_order_status(self.safe_string(order, 'state'))
         side = self.safe_string(order, 'side')
         type = self.safe_string(order, 'order_type')
@@ -1940,7 +2052,8 @@ class delta(Exchange, ImplicitAPI):
         if feeCostString is not None:
             feeCurrencyCode = None
             if marketValue is not None:
-                settlingAsset = self.safe_dict(marketValue['info'], 'settling_asset', {})
+                marketInfo = self.safe_dict(marketValue, 'info')
+                settlingAsset = self.safe_dict(marketInfo, 'settling_asset', {})
                 feeCurrencyId = self.safe_string(settlingAsset, 'symbol')
                 feeCurrencyCode = self.safe_currency_code(feeCurrencyId)
             fee = {
@@ -1980,25 +2093,22 @@ class delta(Exchange, ImplicitAPI):
         :param float amount: how much of currency you want to trade in units of base currency
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool [params.reduceOnly]: *contract only* indicates if self order is to reduce the size of a position
+        :param bool [params.reduceOnly]: *contract only* indicates if this order is to reduce the size of a position
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         self.load_markets()
         orderType = type + '_order'
         market = self.market(symbol)
+        precisionSymbol = market['symbol']
         request = {
             'product_id': market['numericId'],
             # 'limit_price': this.priceToPrecision (market['symbol'], price),
-            'size': self.amount_to_precision(market['symbol'], amount),
+            'size': self.amount_to_precision(precisionSymbol, amount),
             'side': side,
             'order_type': orderType,
-            # 'client_order_id': 'string',
-            # 'time_in_force': 'gtc', // gtc, ioc, fok
-            # 'post_only': 'false', // 'true',
-            # 'reduce_only': 'false', // 'true',
         }
         if type == 'limit':
-            request['limit_price'] = self.price_to_precision(market['symbol'], price)
+            request['limit_price'] = self.price_to_precision(precisionSymbol, price)
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'client_order_id')
         paramsOmitted = self.omit(params, ['clientOrderId', 'client_order_id'])
         if clientOrderId is not None:
@@ -2065,16 +2175,14 @@ class delta(Exchange, ImplicitAPI):
         self.load_markets()
         market = self.market(symbol)
         request = {
-            'id': int(id),
+            'id': self.parse_to_int(id),
             'product_id': market['numericId'],
-            # "limit_price": this.priceToPrecision (symbol, price),
-            # "size": this.amountToPrecision (symbol, amount),
         }
         if amount is not None:
             sizeString = self.amount_to_precision(symbol, amount)
             if sizeString is None:
                 sizeString = '0'
-            request['size'] = int(sizeString)
+            request['size'] = self.parse_to_int(sizeString)
         if price is not None:
             request['limit_price'] = self.price_to_precision(symbol, price)
         response = self.privatePutOrders(self.extend(request, params))
@@ -2114,7 +2222,7 @@ class delta(Exchange, ImplicitAPI):
         self.load_markets()
         market = self.market(symbol)
         request = {
-            'id': int(id),
+            'id': self.parse_to_int(id),
             'product_id': market['numericId'],
         }
         response = self.privateDeleteOrders(self.extend(request, params))
@@ -2173,8 +2281,6 @@ class delta(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'product_id': market['numericId'],
-            # 'cancel_limit_orders': 'true',
-            # 'cancel_stop_orders': 'true',
         }
         response = self.privateDeleteOrdersAll(self.extend(request, params))
         #
@@ -2209,13 +2315,12 @@ class delta(Exchange, ImplicitAPI):
         clientOrderId = self.safe_string_n(params, ['clientOrderId', 'client_oid', 'clientOid'])
         paramsOmitted = self.omit(params, ['clientOrderId', 'client_oid', 'clientOid'])
         request = {}
-        response = None
         if clientOrderId is not None:
             request['client_oid'] = clientOrderId
-            response = self.privateGetOrdersClientOrderIdClientOid(self.extend(request, paramsOmitted))
         else:
             request['order_id'] = id
-            response = self.privateGetOrdersOrderId(self.extend(request, paramsOmitted))
+        requestParams = self.extend(request, paramsOmitted)
+        response = self.privateGetOrdersClientOrderIdClientOid(requestParams) if (clientOrderId is not None) else self.privateGetOrdersOrderId(requestParams)
         #
         #     {
         #         "success": true,
@@ -2273,29 +2378,19 @@ class delta(Exchange, ImplicitAPI):
 
     def fetch_orders_with_method(self, method: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         self.load_markets()
-        request = {
-            # 'product_ids': market['id'], // comma-separated
-            # 'contract_types': types, // comma-separated, futures, perpetual_futures, call_options, put_options, interest_rate_swaps, move_options, spreads
-            # 'order_types': types, // comma-separated, market, limit, stop_market, stop_limit, all_stop
-            # 'start_time': since * 1000,
-            # 'end_time': this.microseconds (),
-            # 'after', // after cursor for pagination
-            # 'before', // before cursor for pagination
-            # 'page_size': limit, // number of records per page
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['product_ids'] = market['numericId']  # accepts a comma-separated list of ids
         if since is not None:
-            request['start_time'] = str(since) + '000'
+            request['start_time'] = self.number_to_string(since * 1000)
         if limit is not None:
             request['page_size'] = limit
-        response = None
-        if method == 'privateGetOrders':
-            response = self.privateGetOrders(self.extend(request, params))
-        elif method == 'privateGetOrdersHistory':
-            response = self.privateGetOrdersHistory(self.extend(request, params))
+        if (method != 'privateGetOrders') and (method != 'privateGetOrdersHistory'):
+            return self.parse_orders([], market, since, limit)
+        requestParams = self.extend(request, params)
+        response = self.privateGetOrders(requestParams) if (method == 'privateGetOrders') else self.privateGetOrdersHistory(requestParams)
         #
         #     {
         #         "success": true,
@@ -2335,21 +2430,13 @@ class delta(Exchange, ImplicitAPI):
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         self.load_markets()
-        request = {
-            # 'product_ids': market['id'], // comma-separated
-            # 'contract_types': types, // comma-separated, futures, perpetual_futures, call_options, put_options, interest_rate_swaps, move_options, spreads
-            # 'start_time': since * 1000,
-            # 'end_time': this.microseconds (),
-            # 'after', // after cursor for pagination
-            # 'before', // before cursor for pagination
-            # 'page_size': limit, // number of records per page
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['product_ids'] = market['numericId']  # accepts a comma-separated list of ids
         if since is not None:
-            request['start_time'] = str(since) + '000'
+            request['start_time'] = self.number_to_string(since * 1000)
         if limit is not None:
             request['page_size'] = limit
         response = self.privateGetFills(self.extend(request, params))
@@ -2414,13 +2501,7 @@ class delta(Exchange, ImplicitAPI):
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         self.load_markets()
-        request = {
-            # 'asset_id': currency['numericId'],
-            # 'end_time': this.seconds (),
-            # 'after': 'string', // after cursor for pagination
-            # 'before': 'string', // before cursor for pagination
-            # 'page_size': limit,
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2452,7 +2533,7 @@ class delta(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         return self.parse_ledger(result, currency, since, limit)
 
-    def parse_ledger_entry_type(self, type: Str):
+    def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
             'pnl': 'pnl',
             'deposit': 'transaction',
@@ -2463,9 +2544,8 @@ class delta(Exchange, ImplicitAPI):
             # 'withdrawal_cancellation': 'withdrawal_cancellation',
             'referral_bonus': 'referral',
             'commission_rebate': 'rebate',
-            # 'promo_credit': 'promo_credit',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -2485,10 +2565,8 @@ class delta(Exchange, ImplicitAPI):
         #
         id = self.safe_string(item, 'uuid')
         direction = None
-        account = None
         metaData = self.safe_dict(item, 'meta_data', {})
         referenceId = self.safe_string(metaData, 'transaction_id')
-        referenceAccount = None
         type = self.safe_string(item, 'transaction_type')
         if (type == 'deposit') or (type == 'commission_rebate') or (type == 'referral_bonus') or (type == 'pnl') or (type == 'withdrawal_cancellation') or (type == 'promo_credit'):
             direction = 'in'
@@ -2497,8 +2575,8 @@ class delta(Exchange, ImplicitAPI):
         type = self.parse_ledger_entry_type(type)
         currencyId = self.safe_string(item, 'asset_id')
         currenciesByNumericId = self.safe_dict(self.options, 'currenciesByNumericId')
-        currencyValue = self.safe_value(currenciesByNumericId, currencyId, currency)
-        code = None if (currencyValue is None) else currencyValue['code']
+        currencyValue = self.safe_dict(currenciesByNumericId, currencyId, currency)
+        code = self.safe_string(currencyValue, 'code')
         amount = self.safe_string(item, 'amount')
         timestamp = self.parse8601(self.safe_string(item, 'created_at'))
         after = self.safe_string(item, 'balance')
@@ -2508,9 +2586,9 @@ class delta(Exchange, ImplicitAPI):
             'info': item,
             'id': id,
             'direction': direction,
-            'account': account,
+            'account': None,
             'referenceId': referenceId,
-            'referenceAccount': referenceAccount,
+            'referenceAccount': None,
             'type': type,
             'currency': code,
             'amount': self.parse_number(amount),
@@ -2524,7 +2602,7 @@ class delta(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.network]: unified network code
@@ -2600,7 +2678,7 @@ class delta(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'symbol': market['id'],
@@ -2720,7 +2798,7 @@ class delta(Exchange, ImplicitAPI):
         rates = self.safe_list(response, 'result', [])
         return self.parse_funding_rates(rates, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "close": 30600.5,
@@ -2814,10 +2892,10 @@ class delta(Exchange, ImplicitAPI):
         """
         return self.modify_margin_helper(symbol, amount, 'reduce', params)
 
-    def modify_margin_helper(self, symbol: str, amount: object, type: str, params: dict = {}) -> MarginModification:
+    def modify_margin_helper(self, symbol: str, amount: float, type: str, params: dict = {}) -> MarginModification:
         self.load_markets()
         market = self.market(symbol)
-        amountString = str(amount)
+        amountString = self.number_to_string(amount)
         deltaMargin = Precise.string_mul(amountString, '-1') if (type == 'reduce') else amountString
         request = {
             'product_id': market['numericId'],
@@ -2894,11 +2972,11 @@ class delta(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         request = {
             'symbol': market['id'],
@@ -2959,7 +3037,7 @@ class delta(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_open_interest(result, market)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #         "close": 894.0,
@@ -3246,10 +3324,11 @@ class delta(Exchange, ImplicitAPI):
             'datetime': datetime,
         }
 
-    def parse_settlements(self, settlements: list[object], market: Market) -> list[dict]:
+    def parse_settlements(self, settlements: list[dict], market: Market) -> list[dict]:
         result = []
         for i in range(0, len(settlements)):
-            result.append(self.parse_settlement(settlements[i], market))
+            settlementRow = self.extend({}, settlements[i])
+            result.append(self.parse_settlement(settlementRow, market))
         return result
 
     def fetch_greeks(self, symbol: str, params: dict = {}) -> Greeks:
@@ -3414,13 +3493,13 @@ class delta(Exchange, ImplicitAPI):
         request = {
             'close_all_portfolio': True,
             'close_all_isolated': True,
-            # 'user_id': 12345,
         }
         response = self.privatePostPositionsCloseAll(self.extend(request, params))
         #
         # {"result":{},"success":true}
         #
-        position = self.parse_position(self.safe_dict(response, 'result', {}))
+        positionRow = self.safe_dict(response, 'result', {})
+        position = self.parse_position(positionRow)
         return [position]
 
     def fetch_margin_mode(self, symbol: str, params: dict = {}) -> MarginMode:
@@ -3507,7 +3586,7 @@ class delta(Exchange, ImplicitAPI):
     def parse_margin_mode(self, marginMode: dict, market: Market = None) -> MarginMode:
         symbol = None
         if market is not None:
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol')
         return {
             'info': marginMode,
             'symbol': symbol,
@@ -4044,43 +4123,49 @@ class delta(Exchange, ImplicitAPI):
             'datetime': datetime,
         }
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         requestPath = '/' + self.version + '/' + self.implode_params(path, params)
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + requestPath
         query = self.omit(params, self.extract_params(path))
         requestBody = None
         requestHeaders = None
         if apiName == 'public':
-            if len(query) > 0:
+            if not self.is_empty(query):
                 url += '?' + self.urlencode(query)
         elif apiName == 'private':
             self.check_required_credentials()
             timestamp = str(self.seconds())
-            requestHeaders = {
+            privateHeaders = {
                 'api-key': self.apiKey,
                 'timestamp': timestamp,
             }
             auth = method + timestamp + requestPath
             if method == 'GET':
-                if len(query) > 0:
+                if not self.is_empty(query):
                     queryString = '?' + self.urlencode(query)
-                    auth += queryString
+                    auth = method + timestamp + requestPath + queryString
                     url += queryString
             else:
                 requestBody = self.json(query)
-                auth += requestBody
-                requestHeaders['Content-Type'] = 'application/json'
+                auth = method + timestamp + requestPath + requestBody
+                privateHeaders['Content-Type'] = 'application/json'
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
-            requestHeaders['signature'] = signature
+            privateHeaders['signature'] = signature
+            requestHeaders = privateHeaders
         bodyResult = requestBody
         headersResult = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersResult,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

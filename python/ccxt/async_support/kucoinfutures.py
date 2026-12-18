@@ -11,7 +11,7 @@ from ccxt.base.errors import BadRequest
 
 class kucoinfutures(kucoin, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(kucoinfutures, self).describe(), {
             'id': 'kucoinfutures',
             'name': 'KuCoin Futures',
@@ -73,47 +73,15 @@ class kucoinfutures(kucoin, ImplicitAPI):
             'amount': amountToPrecision,
         }
         toAccountString = self.parse_transfer_type(toAccount)
-        response: dict
-        if toAccountString == 'TRADE' or toAccountString == 'MAIN':
+        transferOut = (toAccountString == 'TRADE') or (toAccountString == 'MAIN')
+        if transferOut:
             request['recAccountType'] = toAccountString
-            response = await self.futuresPrivatePostTransferOut(self.extend(request, params))
-            #
-            #     {
-            #         "code": "200000",
-            #         "data": {
-            #             "applyId": "6738754373ceee00011ec3f8",
-            #             "bizNo": "6738754373ceee00011ec3f7",
-            #             "payAccountType": "CONTRACT",
-            #             "payTag": "DEFAULT",
-            #             "remark": "",
-            #             "recAccountType": "MAIN",
-            #             "recTag": "DEFAULT",
-            #             "recRemark": "",
-            #             "recSystem": "KUCOIN",
-            #             "status": "PROCESSING",
-            #             "currency": "USDT",
-            #             "amount": "5",
-            #             "fee": "0",
-            #             "sn": 1519769124846692,
-            #             "reason": "",
-            #             "createdAt": 1731753283000,
-            #             "updatedAt": 1731753283000
-            #         }
-            #     }
-            #
         elif toAccount == 'future' or toAccount == 'swap' or toAccount == 'contract':
             request['payAccountType'] = self.parse_transfer_type(fromAccount)
-            response = await self.futuresPrivatePostTransferIn(self.extend(request, params))
-            #
-            #    {
-            #        "code": "200000",
-            #        "data": {
-            #            "applyId": "5bffb63303aa675e8bbe18f9" // Transfer-out request ID
-            #        }
-            #    }
-            #
         else:
             raise BadRequest(self.id + ' transfer() only supports transfers between future/swap, spot and funding accounts')
+        query = self.extend(request, params)
+        response = await self.futuresPrivatePostTransferOut(query) if transferOut else await self.futuresPrivatePostTransferIn(query)
         data = self.safe_dict(response, 'data', {})
         return self.extend(self.parse_transfer(data, currency), {
             'amount': self.parse_number(amountToPrecision),

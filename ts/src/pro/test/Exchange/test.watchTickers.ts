@@ -24,7 +24,7 @@ async function testWatchTickersHelper (exchange: Exchange, skippedProperties: ob
         let shouldReturn = false;
         const startTime = exchange.milliseconds ();
         try {
-            response = await exchange.watchTickers (argSymbols, argParams);
+            response = await exchange.watchTickers (argSymbols);
         } catch (e) {
             // for some exchanges, specifically watchTickers method not subscribe
             // to "all tickers" itself, and it requires symbols to be set
@@ -45,7 +45,7 @@ async function testWatchTickersHelper (exchange: Exchange, skippedProperties: ob
         if (shouldReturn) {
             return false;
         }
-        if (success === true) {
+        if (success) {
             assert (exchange.isDictionary (response), exchange.id + ' ' + method + ' ' + exchange.json (argSymbols) + ' must return a dictionary. ' + exchange.json (response));
             const values = Object.values (response);
             let checkedSymbol: Str = undefined;
@@ -54,12 +54,12 @@ async function testWatchTickersHelper (exchange: Exchange, skippedProperties: ob
             }
             testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, values, checkedSymbol);
             for (let i = 0; i < values.length; i++) {
-                const ticker = values[i];
+                const ticker: any = exchange.safeDict (values, i, {});
                 try {
                     testTicker (exchange, skippedProperties, method, ticker, checkedSymbol);
                 } catch (ex) {
                     let ohlcv = undefined;
-                    const tickerSymbol = ticker['symbol'];
+                    const tickerSymbol = exchange.safeString (ticker, 'symbol');
                     if ((tickerSymbol !== undefined) && testSharedMethods.tickerExceptionNeedsOhlcv (ex, exchange, ticker)) {
                         ohlcv = await exchange.fetchOHLCV (tickerSymbol, '1d', undefined, 5);
                     }

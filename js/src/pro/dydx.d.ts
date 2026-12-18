@@ -1,8 +1,9 @@
 import dydxRest from '../dydx.js';
-import type { Int, Trade, Dict, OrderBook, OHLCV, Market } from '../base/types.js';
+import type { Int, Trade, Dict, List, OrderBook, OHLCV, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class dydx extends dydxRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name dydx#watchTrades
@@ -24,7 +25,7 @@ export default class dydx extends dydxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     /**
@@ -47,9 +48,9 @@ export default class dydx extends dydxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
+    handleDelta(bookside: OrderBookSide, delta: Dict | List): void;
     /**
      * @method
      * @name dydx#watchOHLCV
@@ -74,7 +75,7 @@ export default class dydx extends dydxRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
     handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;

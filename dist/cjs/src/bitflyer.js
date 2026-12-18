@@ -228,7 +228,7 @@ class bitflyer extends bitflyer$1["default"] {
     parseExpiryDate(expiry) {
         const day = expiry.slice(0, 2);
         const monthName = expiry.slice(2, 5);
-        const year = expiry.slice(5, 9);
+        const expiryYear = expiry.slice(5, 9);
         const months = {
             'JAN': '01',
             'FEB': '02',
@@ -247,7 +247,7 @@ class bitflyer extends bitflyer$1["default"] {
         if (month === undefined) {
             return undefined;
         }
-        return this.parse8601(year + '-' + month + '-' + day + 'T00:00:00Z');
+        return this.parse8601(expiryYear + '-' + month + '-' + day + 'T00:00:00Z');
     }
     safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
         // Bitflyer has a different type of conflict in markets, because
@@ -367,6 +367,8 @@ class bitflyer extends bitflyer$1["default"] {
                     symbol = symbol + '-' + this.yymmdd(expiry);
                 }
             }
+            const linear = spot ? undefined : true;
+            const inverse = spot ? undefined : false;
             result.push({
                 'id': id,
                 'symbol': symbol,
@@ -384,8 +386,8 @@ class bitflyer extends bitflyer$1["default"] {
                 'option': false,
                 'active': true,
                 'contract': contract,
-                'linear': spot ? undefined : true,
-                'inverse': spot ? undefined : false,
+                'linear': linear,
+                'inverse': inverse,
                 'taker': taker,
                 'maker': maker,
                 'contractSize': undefined,
@@ -421,7 +423,7 @@ class bitflyer extends bitflyer$1["default"] {
         }
         return result;
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const result = { 'info': response };
         for (let i = 0; i < response.length; i++) {
             const balance = this.safeDict(response, i);
@@ -468,7 +470,7 @@ class bitflyer extends bitflyer$1["default"] {
         //         }
         //     ]
         //
-        return this.parseBalance(response);
+        return this.parseBalanceList(response);
     }
     /**
      * @method
@@ -573,10 +575,7 @@ class bitflyer extends bitflyer$1["default"] {
         }
         let order = undefined;
         if (side !== undefined) {
-            const idInner = side + '_child_order_acceptance_id';
-            if (idInner in trade) {
-                order = this.safeString(trade, idInner);
-            }
+            order = this.safeString(trade, side + '_child_order_acceptance_id');
         }
         if (order === undefined) {
             order = this.safeString(trade, 'child_order_acceptance_id');
@@ -813,11 +812,8 @@ class bitflyer extends bitflyer$1["default"] {
             'count': limit,
         };
         const response = await this.privateGetGetchildorders(this.extend(request, params));
-        let orders = this.parseOrders(response, market, since, limit);
-        if (symbol !== undefined) {
-            orders = this.filterBy(orders, 'symbol', symbol);
-        }
-        return orders;
+        const marketSymbol = market['symbol'];
+        return this.filterBy(this.parseOrders(response, market, since, limit), 'symbol', marketSymbol);
     }
     /**
      * @method
@@ -869,8 +865,8 @@ class bitflyer extends bitflyer$1["default"] {
         }
         const orders = await this.fetchOrders(symbol);
         const ordersById = this.indexBy(orders, 'id');
-        if (id in ordersById) {
-            const found = this.safeDict(ordersById, id);
+        const found = this.safeDict(ordersById, id);
+        if (found !== undefined) {
             return found;
         }
         throw new errors.OrderNotFound(this.id + ' No order found with id ' + id);
@@ -1134,10 +1130,10 @@ class bitflyer extends bitflyer$1["default"] {
         let type = undefined;
         let status = undefined;
         let fee = undefined;
-        if ('fee' in transaction) {
+        const feeCost = this.safeString(transaction, 'fee');
+        if (feeCost !== undefined) {
             type = 'withdrawal';
             status = this.parseWithdrawalStatus(rawStatus);
-            const feeCost = this.safeString(transaction, 'fee');
             const additionalFee = this.safeString(transaction, 'additional_fee');
             fee = { 'currency': code, 'cost': this.parseNumber(Precise["default"].stringAdd(feeCost, additionalFee)) };
         }
@@ -1234,25 +1230,25 @@ class bitflyer extends bitflyer$1["default"] {
         }
         request += path;
         if (method === 'GET') {
-            if (Object.keys(params).length > 0) {
-                request += '?' + this.urlencode(params);
+            const query = this.urlencode(params);
+            if (query !== '') {
+                request += '?' + query;
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
-        const baseUrl = this.implodeHostname(apiUrl);
-        const url = baseUrl + request;
+        const url = this.implodeHostname(apiUrl) + request;
         if (apiName === 'private') {
             this.checkRequiredCredentials();
             const nonce = this.nonce().toString();
-            const content = [nonce, method, request];
-            let auth = content.join('');
+            let auth = nonce + method + request;
             if (Object.keys(params).length > 0) {
                 if (method !== 'GET') {
-                    bodySigned = this.json(params);
-                    auth += bodySigned;
+                    const body = this.json(params);
+                    bodySigned = body;
+                    auth += body;
                 }
             }
             headersSigned = {
@@ -1273,7 +1269,7 @@ class bitflyer extends bitflyer$1["default"] {
         const feedback = this.id + ' ' + body;
         // i.e. {"status":-2,"error_message":"Under maintenance","data":null}
         const errorMessage = this.safeString(response, 'error_message');
-        const statusCode = this.safeInteger(response, 'status');
+        const statusCode = this.safeString(response, 'status');
         if (errorMessage !== undefined) {
             this.throwExactlyMatchedException(this.exceptions['exact'], statusCode, feedback);
             throw new errors.ExchangeError(feedback);

@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\UnsubscribeError;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
-use ccxt\UnsubscribeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -17,7 +17,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheBySymbolBySide;
 
 class derive extends \ccxt\async\derive {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -57,15 +57,16 @@ class derive extends \ccxt\async\derive {
         ));
     }
 
-    public function request_id(string $url): float {
+    public function request_id(string $url): int {
         $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
-        $newValue = $this->sum($previousValue, 1);
-        $this->options['requestId'][$url] = $newValue;
+        $newValue = ($previousValue + 1);
+        $options[$url] = $newValue;
+        $this->options['requestId'] = $options;
         return $newValue;
     }
 
-    public function watch_public(string $messageHash, array $message, array $subscription) {
+    public function watch_public(string $messageHash, array $message, array $subscription): PromiseInterface {
         return Async\async(self::do_watch_public(...))($messageHash, $message, $subscription);
     }
 
@@ -88,27 +89,25 @@ class derive extends \ccxt\async\derive {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.derive.xyz/api-reference/channels/orderbook
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $limitResolved = ($limit === null) ? 10 : $limit;
         $market = $this->market($symbol);
-        $topic = 'orderbook.' . $market['id'] . '.10.' . $this->number_to_string($limitResolved);
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'orderbook.' . $marketId . '.10.' . $this->number_to_string($limitResolved);
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -121,7 +120,7 @@ class derive extends \ccxt\async\derive {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // {
         //     method: 'subscription',
@@ -141,7 +140,7 @@ class derive extends \ccxt\async\derive {
         $data = $this->safe_dict($params, 'data', array());
         $marketId = $this->safe_string($data, 'instrument_name');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $topic = $this->safe_string($params, 'channel');
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $defaultLimit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
@@ -162,25 +161,23 @@ class derive extends \ccxt\async\derive {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://docs.derive.xyz/api-reference/channels/tickerslim
          *
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $topic = 'ticker_slim.' . $market['id'] . '.100'; // v3 removed the fat ticker channel, ticker_slim is the only ticker feed
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'ticker_slim.' . $marketId . '.100'; // v3 removed the fat ticker channel, ticker_slim is the only ticker feed
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -197,26 +194,25 @@ class derive extends \ccxt\async\derive {
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         * unsubscribe from the ticker channel; note that the bid ask feed of the same $symbol shares the channel and stops as well
+         * unsubscribe from the ticker channel; note that the bid ask feed of the same symbol shares the channel and stops as well
          *
          * @see https://docs.derive.xyz/api-reference/channels/tickerslim
          *
-         * @param {string} $symbol unified $symbol of the $market to unwatch the ticker for
+         * @param {string} $symbol unified symbol of the market to unwatch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {any} status of the unwatch $request
+         * @return {any} status of the unwatch request
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $topic = 'ticker_slim.' . $market['id'] . '.100';
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'ticker_slim.' . $marketId . '.100';
         $messageHash = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -231,13 +227,13 @@ class derive extends \ccxt\async\derive {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols; the data is sourced from the same ticker_slim channel the $ticker uses
+         * watches best bid & ask for symbols; the data is sourced from the same ticker_slim channel the ticker uses
          *
          * @see https://docs.derive.xyz/api-reference/channels/tickerslim
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the bids and asks for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the bids and asks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -247,8 +243,10 @@ class derive extends \ccxt\async\derive {
         $messageHashes = array();
         for ($i = 0; $i < count($symbolsResolved); $i++) {
             $market = $this->market($symbolsResolved[$i]);
-            $topics[] = 'ticker_slim.' . $market['id'] . '.100';
-            $messageHashes[] = 'bidask:' . $market['symbol'];
+            $marketId = $this->safe_string($market, 'id', '');
+            $marketSymbol = $market['symbol'];
+            $topics[] = 'ticker_slim.' . $marketId . '.100';
+            $messageHashes[] = 'bidask:' . $marketSymbol;
         }
         $url = $this->urls['api']['ws'];
         $requestId = $this->request_id($url);
@@ -266,7 +264,8 @@ class derive extends \ccxt\async\derive {
         $ticker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $params), $messageHashes, $subscription));
         if ($this->newUpdates) {
             $result = array();
-            $result[$ticker['symbol']] = $ticker;
+            $tickerSymbol = $this->safe_string($ticker, 'symbol', '');
+            $result[$tickerSymbol] = $ticker;
             return $result;
         }
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsResolved);
@@ -343,27 +342,24 @@ class derive extends \ccxt\async\derive {
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
          * unsubscribe from the orderbook channel
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] orderbook $limit, default is null
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] orderbook limit, default is undefined
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $limit = $this->safe_integer($params, 'limit');
-        if ($limit === null) {
-            $limit = 10;
-        }
+        $limitRaw = $this->safe_integer($params, 'limit');
+        $limit = ($limitRaw === null) ? 10 : $limitRaw;
         $market = $this->market($symbol);
-        $topic = 'orderbook.' . $market['id'] . '.10.' . $this->number_to_string($limit);
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'orderbook.' . $marketId . '.10.' . ((string) $limit);
         $messageHash = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -379,22 +375,21 @@ class derive extends \ccxt\async\derive {
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
          * unsubscribe from the trades channel
-         * @param {string} $symbol unified $symbol of the $market to unwatch the trades for
+         * @param {string} $symbol unified symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {any} status of the unwatch $request
+         * @return {any} status of the unwatch request
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $topic = 'trades.' . $market['id'];
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'trades.' . $marketId;
         $messageHah = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -403,7 +398,7 @@ class derive extends \ccxt\async\derive {
         return Async\await($this->un_watch_public($messageHah, $request, $subscription));
     }
 
-    public function un_watch_public(string $messageHash, array $message, array $subscription) {
+    public function un_watch_public(string $messageHash, array $message, array $subscription): PromiseInterface {
         return Async\async(self::do_un_watch_public(...))($messageHash, $message, $subscription);
     }
 
@@ -420,7 +415,7 @@ class derive extends \ccxt\async\derive {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash, $subscriptionExtended));
     }
 
-    public function handle_order_book_un_subscription(Client $client, string $topic) {
+    public function handle_order_book_un_subscription(Client $client, string $topic): void {
         $parsedTopic = explode('.', $topic);
         $marketId = $this->safe_string($parsedTopic, 1);
         $market = $this->safe_market($marketId);
@@ -428,25 +423,27 @@ class derive extends \ccxt\async\derive {
         if (is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) {
             unset($this->orderbooks[$symbol]);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
-    public function handle_trades_un_subscription(Client $client, string $topic) {
+    public function handle_trades_un_subscription(Client $client, string $topic): void {
         $parsedTopic = explode('.', $topic);
         $marketId = $this->safe_string($parsedTopic, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         if (is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades)) {
             unset($this->trades[$symbol]);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
-    public function handle_ticker_un_subscription(Client $client, string $topic) {
+    public function handle_ticker_un_subscription(Client $client, string $topic): void {
         $parsedTopic = explode('.', $topic);
         $marketId = $this->safe_string($parsedTopic, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         if (is_array($this->tickers) && array_key_exists($symbol ?? '', $this->tickers)) {
             unset($this->tickers[$symbol]);
         }
@@ -459,17 +456,20 @@ class derive extends \ccxt\async\derive {
             $error = new UnsubscribeError($this->id . ' ' . $bidAskHash);
             $client->reject($error, $bidAskHash);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
-    public function handle_orders_un_subscription(Client $client, string $topic) {
+    public function handle_orders_un_subscription(Client $client, string $topic): void {
         $this->orders = null;
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic, true);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash, true);
     }
 
-    public function handle_my_trades_un_subscription(Client $client, string $topic) {
+    public function handle_my_trades_un_subscription(Client $client, string $topic): void {
         $this->myTrades = null;
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic, true);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash, true);
     }
 
     public function handle_un_subscribe(Client $client, array $message): array {
@@ -485,7 +485,7 @@ class derive extends \ccxt\async\derive {
         $result = $this->safe_dict($message, 'result');
         $status = $this->safe_dict($result, 'status');
         if ($status !== null) {
-            $topics = is_array($status) ? array_keys($status) : array();
+            $topics = (is_array($status) ? array_keys($status) : array());
             for ($i = 0; $i < count($topics); $i++) {
                 $topic = $topics[$i];
                 $parsedTopic = explode('.', $topic);
@@ -512,27 +512,26 @@ class derive extends \ccxt\async\derive {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
          * @see https://docs.derive.xyz/api-reference/channels/tradesbyinstrument
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $topic = 'trades.' . $market['id'];
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'trades.' . $marketId;
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -548,30 +547,29 @@ class derive extends \ccxt\async\derive {
         return $this->filter_by_symbol_since_limit($trades, $symbol, $since, $limitResolved, true);
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         //
         $params = $this->safe_dict($message, 'params');
-        $data = $this->safe_dict($params, 'data', array());
+        $data = $this->safe_list($params, 'data', array());
         $topic = $this->safe_string($params, 'channel', '');
         $parsedTopic = explode('.', $topic);
         $marketId = $this->safe_string($parsedTopic, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        $tradesArray = $this->safe_value($this->trades, $symbol);
-        if ($tradesArray === null) {
+        $symbol = $this->safe_string($market, 'symbol', '');
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $tradesArray = new ArrayCache($limit);
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $tradesArray = $this->trades[$symbol];
         for ($i = 0; $i < count($data); $i++) {
-            $trade = $this->parse_trade($data[$i]);
+            $trade = $this->parse_trade($this->safe_dict($data, $i, array()));
             $tradesArray->append($trade);
         }
-        $this->trades[$symbol] = $tradesArray;
         $client->resolve($tradesArray, $topic);
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -581,15 +579,14 @@ class derive extends \ccxt\async\derive {
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_dict($client->subscriptions, $messageHash);
         if ($authenticated === null) {
             $requestId = $this->request_id($url);
             $now = $this->number_to_string($this->nonce());
-            $signature = $this->signMessage($now, $this->privateKey);
-            $deriveWalletAddress = $this->safe_string($this->options, 'deriveWalletAddress');
-            if (($deriveWalletAddress === null) || ($deriveWalletAddress === '')) {
-                $deriveWalletAddress = $this->walletAddress; // v3: the owner wallet is the user's own EOA
-            }
+            $signature = $this->sign_message($now, $this->privateKey);
+            $configuredWalletAddress = $this->safe_string($this->options, 'deriveWalletAddress');
+            // v3: the owner wallet is the user's own EOA
+            $deriveWalletAddress = (($configuredWalletAddress === null) || ($configuredWalletAddress === '')) ? $this->walletAddress : $configuredWalletAddress;
             $request = array(
                 'id' => $requestId,
                 'method' => 'public/login',
@@ -610,7 +607,7 @@ class derive extends \ccxt\async\derive {
         return Async\await($future);
     }
 
-    public function watch_private(string $messageHash, array $message, array $subscription) {
+    public function watch_private(string $messageHash, array $message, array $subscription): PromiseInterface {
         return Async\async(self::do_watch_private(...))($messageHash, $message, $subscription);
     }
 
@@ -634,33 +631,32 @@ class derive extends \ccxt\async\derive {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.derive.xyz/api-reference/channels/subaccountorders
          *
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount_id] *required* the subaccount id
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.subaccount_id] *required* the subaccount id
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('watchOrders', $params);
-        $topic = $this->number_to_string($subaccountId) . '.orders';
+        list($subaccountId, $paramsDeriveSubaccountId) = $this->handle_derive_subaccount_id('watchOrders', $params);
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.orders';
         $messageHash = $topic;
-        $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
-        if ($symbolResolved !== null) {
+        $symbolResolved = null;
+        if ($symbol !== null) {
+            $symbolResolved = $this->symbol($symbol);
             $messageHash .= ':' . $symbolResolved;
         }
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -676,7 +672,7 @@ class derive extends \ccxt\async\derive {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         // {
         //     method: 'subscription',
@@ -724,8 +720,8 @@ class derive extends \ccxt\async\derive {
         for ($i = 0; $i < count($rawOrders); $i++) {
             $data = $rawOrders[$i];
             $parsed = $this->parse_order($data);
-            $symbol = $this->safe_string($parsed, 'symbol');
-            $orderId = $this->safe_string($parsed, 'id');
+            $symbol = $parsed['symbol'];
+            $orderId = $parsed['id'];
             if ($symbol !== null) {
                 if ($this->orders === null) {
                     $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
@@ -737,11 +733,11 @@ class derive extends \ccxt\async\derive {
                 if ($order !== null) {
                     $fee = $this->safe_dict($order, 'fee');
                     if ($fee !== null) {
-                        $parsed['fee'] = $fee;
+                        ($parsed)['fee'] = $fee;
                     }
                     $fees = $this->safe_list($order, 'fees');
                     if ($fees !== null) {
-                        $parsed['fees'] = $fees;
+                        ($parsed)['fees'] = $fees;
                     }
                     $parsed['trades'] = $this->safe_list($order, 'trades');
                     $parsed['timestamp'] = $this->safe_integer($order, 'timestamp');
@@ -769,21 +765,20 @@ class derive extends \ccxt\async\derive {
          *
          * @param {string} [$symbol] not used by derive unWatchOrders, the whole subaccount channel is unsubscribed
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount_id] *required* the subaccount id
-         * @return {any} status of the unwatch $request
+         * @param {string} [$params.subaccount_id] *required* the subaccount id
+         * @return {any} status of the unwatch request
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('unWatchOrders', $params);
-        $topic = $this->number_to_string($subaccountId) . '.orders';
+        list($subaccountId, $paramsDeriveSubaccountId) = $this->handle_derive_subaccount_id('unWatchOrders', $params);
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.orders';
         $messageHash = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -799,33 +794,32 @@ class derive extends \ccxt\async\derive {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.derive.xyz/api-reference/channels/subaccounttrades
          *
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount_id] *required* the subaccount id
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {string} [$params.subaccount_id] *required* the subaccount id
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('watchMyTrades', $params);
-        $topic = $this->number_to_string($subaccountId) . '.trades';
+        list($subaccountId, $paramsDeriveSubaccountId) = $this->handle_derive_subaccount_id('watchMyTrades', $params);
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.trades';
         $messageHash = $topic;
-        $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
-        if ($symbolResolved !== null) {
+        $symbolResolved = null;
+        if ($symbol !== null) {
+            $symbolResolved = $this->symbol($symbol);
             $messageHash .= ':' . $symbolResolved;
         }
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -841,7 +835,7 @@ class derive extends \ccxt\async\derive {
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //
         $myTrades = $this->myTrades;
@@ -854,7 +848,7 @@ class derive extends \ccxt\async\derive {
         $topic = $this->safe_string($params, 'channel');
         $rawTrades = $this->safe_list($params, 'data', array());
         for ($i = 0; $i < count($rawTrades); $i++) {
-            $trade = $this->parse_trade($rawTrades[$i]);
+            $trade = $this->parse_trade($this->safe_dict($rawTrades, $i, array()));
             $myTrades->append($trade);
             $client->resolve($myTrades, $topic);
             if ($topic !== null) {
@@ -876,21 +870,20 @@ class derive extends \ccxt\async\derive {
          *
          * @param {string} [$symbol] not used by derive unWatchMyTrades, the whole subaccount channel is unsubscribed
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount_id] *required* the subaccount id
-         * @return {any} status of the unwatch $request
+         * @param {string} [$params.subaccount_id] *required* the subaccount id
+         * @return {any} status of the unwatch request
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('unWatchMyTrades', $params);
-        $topic = $this->number_to_string($subaccountId) . '.trades';
+        list($subaccountId, $paramsDeriveSubaccountId) = $this->handle_derive_subaccount_id('unWatchMyTrades', $params);
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.trades';
         $messageHash = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -911,21 +904,24 @@ class derive extends \ccxt\async\derive {
          * @see https://docs.derive.xyz/api-reference/channels/subaccountbalances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount_id] *required* the subaccount id
-         * @param {boolean} [$params->fetchBalanceSnapshot] default true, the channel only streams changed totals, so an initial $snapshot is loaded over rest before subscribing
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.subaccount_id] *required* the subaccount id
+         * @param {boolean} [$params.fetchBalanceSnapshot] default true, the channel only streams changed totals, so an initial snapshot is loaded over rest before subscribing
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         list($fetchSnapshot, $paramsSnapshot) = $this->handle_option_bool_and_params($params, 'watchBalance', 'fetchBalanceSnapshot', true);
-        list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('watchBalance', $paramsSnapshot);
+        list($subaccountId, $paramsDeriveSubaccountId) = $this->handle_derive_subaccount_id('watchBalance', $paramsSnapshot);
         if ($this->balance === null) {
             $emptyBalances = array();
             $this->balance = $emptyBalances;
         }
         // the balance state and the snapshot are tracked per subaccount, mirroring the subaccount-scoped channel and fetchBalance (params.subaccount_id)
         $subaccountIdKey = $this->number_to_string($subaccountId);
+        if ($subaccountIdKey === null) {
+            throw new ExchangeError($this->id . ' watchBalance() could not resolve the subaccount id');
+        }
         if ($fetchSnapshot && !(is_array($this->balance) && array_key_exists($subaccountIdKey ?? '', $this->balance))) {
             $snapshotRequest = array(
                 'subaccount_id' => $subaccountId,
@@ -936,13 +932,12 @@ class derive extends \ccxt\async\derive {
             $seeded = $this->extend($snapshot, $emptyBalance); // the extra extend keeps the csharp assignment dictionary-typed (CS0266 otherwise)
             $this->balance[$subaccountIdKey] = $seeded;
         }
-        $topic = $this->number_to_string($subaccountId) . '.balances';
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.balances';
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -963,30 +958,28 @@ class derive extends \ccxt\async\derive {
          *
          * @see https://docs.derive.xyz/api-reference/channels/subaccountbalances
          *
-         * @param {string[]} [$symbols] list of unified market $symbols to watch positions for
+         * @param {string[]} [$symbols] list of unified market symbols to watch positions for
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount_id] *required* the subaccount id
-         * @param {boolean} [$params->fetchPositionsSnapshot] default true, the channel only streams size changes, so an initial snapshot is loaded over rest before subscribing
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {string} [$params.subaccount_id] *required* the subaccount id
+         * @param {boolean} [$params.fetchPositionsSnapshot] default true, the channel only streams size changes, so an initial snapshot is loaded over rest before subscribing
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsResolved = $this->market_symbols($symbols, null, true);
         list($fetchSnapshot, $paramsSnapshot) = $this->handle_option_bool_and_params($params, 'watchPositions', 'fetchPositionsSnapshot', true);
-        list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('watchPositions', $paramsSnapshot);
-        if ($this->positions === null) {
-            $emptyCaches = array();
-            $this->positions = $emptyCaches;
+        list($subaccountId, $paramsDeriveSubaccountId) = $this->handle_derive_subaccount_id('watchPositions', $paramsSnapshot);
+        if ($this->is_empty($this->positionsByType)) {
             $emptySnapshots = array();
             $this->options['loadedPositionsSnapshots'] = $emptySnapshots;
         }
         // the cache and the snapshot are tracked per subaccount, so subaccounts holding the same instrument and side do not overwrite each other
         $subaccountIdKey = $this->number_to_string($subaccountId);
-        if (!(is_array($this->positions) && array_key_exists($subaccountIdKey ?? '', $this->positions))) {
-            $this->positions[$subaccountIdKey] = new ArrayCacheBySymbolBySide();
+        if (!(is_array($this->positionsByType) && array_key_exists($subaccountIdKey ?? '', $this->positionsByType))) {
+            $this->positionsByType[$subaccountIdKey] = new ArrayCacheBySymbolBySide();
         }
         $loadedSnapshots = $this->safe_dict($this->options, 'loadedPositionsSnapshots', array());
         if ($fetchSnapshot && !(is_array($loadedSnapshots) && array_key_exists($subaccountIdKey ?? '', $loadedSnapshots))) {
@@ -995,21 +988,19 @@ class derive extends \ccxt\async\derive {
             );
             $snapshotParams = $this->extend($snapshotRequest, $paramsDeriveSubaccountId);
             $positionsSnapshot = Async\await($this->fetch_positions(null, $snapshotParams));
-            $cache = $this->positions[$subaccountIdKey];
+            $cache = $this->positionsByType[$subaccountIdKey];
             for ($i = 0; $i < count($positionsSnapshot); $i++) {
                 $cache->append($positionsSnapshot[$i]);
             }
             $loadedSnapshots[$subaccountIdKey] = true;
             $this->options['loadedPositionsSnapshots'] = $loadedSnapshots;
         }
-        $topic = $this->number_to_string($subaccountId) . '.balances';
+        $topic = $subaccountIdKey . '.balances';
         $messageHash = 'positions:' . $topic;
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array(
-                    $topic,
-                ),
+                'channels' => array($topic),
             ),
         );
         $subscription = array(
@@ -1021,18 +1012,19 @@ class derive extends \ccxt\async\derive {
         if ($this->newUpdates) {
             return $newPositions;
         }
-        return $this->filter_by_symbols_since_limit($this->positions[$subaccountIdKey], $symbolsResolved, $since, $limit, true);
+        $positions = $this->positionsByType[$subaccountIdKey];
+        return $this->filter_by_symbols_since_limit($positions, $symbolsResolved, $since, $limit, true);
     }
 
     public function handle_position_delta(string $subaccountIdKey, array $entry): array {
         $marketId = $this->safe_string($entry, 'name');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $newSize = $this->safe_string($entry, 'new_balance', '0');
         $isShort = Precise::string_lt($newSize, '0');
         $side = $isShort ? 'short' : 'long';
         $contracts = Precise::string_abs($newSize);
-        $cache = $this->positions[$subaccountIdKey];
+        $cache = $this->positionsByType[$subaccountIdKey];
         $symbolPositions = $this->safe_dict($cache->hashmap, $symbol, array());
         // a fill through zero flattens the opposite side first
         $oppositeSide = $isShort ? 'long' : 'short';
@@ -1040,8 +1032,8 @@ class derive extends \ccxt\async\derive {
         if ($opposite !== null) {
             $oppositeContracts = $this->safe_string($opposite, 'contracts');
             if (($oppositeContracts !== null) && ($oppositeContracts !== '0')) {
-                $opposite['contracts'] = $this->parse_number('0');
-                $opposite['lastUpdateTimestamp'] = $this->milliseconds();
+                ($opposite)['contracts'] = $this->parse_number('0');
+                ($opposite)['lastUpdateTimestamp'] = $this->milliseconds();
                 $cache->append($opposite);
             }
         }
@@ -1057,15 +1049,15 @@ class derive extends \ccxt\async\derive {
                 'info' => $entry,
             ));
         }
-        $position['contracts'] = $this->parse_number($contracts);
-        $position['side'] = $side;
-        $position['lastUpdateTimestamp'] = $this->milliseconds();
-        $position['info'] = $entry;
+        ($position)['contracts'] = $this->parse_number($contracts);
+        ($position)['side'] = $side;
+        ($position)['lastUpdateTimestamp'] = $this->milliseconds();
+        ($position)['info'] = $entry;
         $cache->append($position);
         return $position;
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "method": "subscription",
@@ -1083,18 +1075,14 @@ class derive extends \ccxt\async\derive {
         //     }
         //
         $params = $this->safe_dict($message, 'params');
-        $topic = $this->safe_string($params, 'channel');
+        $topic = $this->safe_string($params, 'channel', '');
         $topicParts = explode('.', $topic);
         $subaccountIdKey = $this->safe_string($topicParts, 0);
         $data = $this->safe_list($params, 'data', array());
         if ($this->balance === null) {
             $this->balance = array();
         }
-        $subBalance = $this->safe_dict($this->balance, $subaccountIdKey);
-        if ($subBalance === null) {
-            $emptySubBalance = array();
-            $subBalance = $emptySubBalance;
-        }
+        $subBalance = $this->safe_dict($this->balance, $subaccountIdKey, array());
         $updated = false;
         $positionUpdates = array();
         for ($i = 0; $i < count($data); $i++) {
@@ -1102,7 +1090,7 @@ class derive extends \ccxt\async\derive {
             $name = $this->safe_string($entry, 'name', '');
             if (mb_strpos($name, '-') !== false) {
                 // position deltas carry instrument names and do not belong into the balance structure
-                if (($this->positions !== null) && (is_array($this->positions) && array_key_exists($subaccountIdKey ?? '', $this->positions))) {
+                if (is_array($this->positionsByType) && array_key_exists($subaccountIdKey ?? '', $this->positionsByType)) {
                     $position = $this->handle_position_delta($subaccountIdKey, $entry);
                     $positionUpdates[] = $position;
                 }
@@ -1126,7 +1114,7 @@ class derive extends \ccxt\async\derive {
         }
         if ($updated) {
             $this->balance[$subaccountIdKey] = $this->safe_balance($subBalance);
-            $client->resolve($this->balance[$subaccountIdKey], $topic);
+            $client->resolve($this->safe_dict($this->balance, $subaccountIdKey), $topic);
         }
         $positionUpdatesLength = count($positionUpdates);
         if ($positionUpdatesLength > 0) {
@@ -1134,14 +1122,14 @@ class derive extends \ccxt\async\derive {
         }
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         // {
         //     id: '690c6276-0fc6-4121-aafa-f28bf5adedcb',
         //     error: { code: -32600, message: 'Invalid Request' }
         // }
         //
-        if (!(is_array($message) && array_key_exists('error' ?? '', $message))) {
+        if (!(is_array($message) && array_key_exists('error', $message))) {
             return false;
         }
         $errorMessage = $this->safe_dict($message, 'error');
@@ -1167,7 +1155,7 @@ class derive extends \ccxt\async\derive {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -1180,32 +1168,33 @@ class derive extends \ccxt\async\derive {
             'mytrades' => array($this, 'handle_my_trade'),
             'balances' => array($this, 'handle_balance'),
         );
-        $event = null;
+        $event = '';
         $params = $this->safe_dict($message, 'params');
         if ($params !== null) {
             $channel = $this->safe_string($params, 'channel');
             if ($channel !== null) {
                 $parsedChannel = explode('.', $channel);
                 if ((mb_strpos($channel, 'orders') !== false) || (mb_strpos($channel, 'trades') > 0) || (mb_strpos($channel, 'balances') > 0)) {
-                    $event = $this->safe_string($parsedChannel, 1);
+                    $event = $this->safe_string($parsedChannel, 1, '');
                     // {subaccount_id}.trades
                     if ($event === 'trades') {
                         $event = 'mytrades';
                     }
                 } else {
-                    $event = $this->safe_string($parsedChannel, 0);
+                    $event = $this->safe_string($parsedChannel, 0, '');
                 }
             }
         }
-        $method = ($event === null) ? null : $this->safe_value($methods, $event);
-        if ($method !== null) {
+        if (is_array($methods) && array_key_exists($event ?? '', $methods)) {
+            $method = $methods[$event];
             $method($client, $message);
             return;
         }
-        if (is_array($message) && array_key_exists('id' ?? '', $message)) {
+        if (is_array($message) && array_key_exists('id', $message)) {
             $id = $this->safe_string($message, 'id');
             // the subscriptions are scanned with safeString comparisons: an indexBy over the integer ids would need an integer lookup key in python while the object keys are always strings in javascript
-            $subscriptionKeys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+            $subscriptionsByHash = $client->subscriptions;
+            $subscriptionKeys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
             $matched = false;
             for ($i = 0; $i < count($subscriptionKeys); $i++) {
                 $subscription = $this->safe_dict($client->subscriptions, $subscriptionKeys[$i], array());
@@ -1218,7 +1207,6 @@ class derive extends \ccxt\async\derive {
                     } elseif ($subscriptionMethod === 'unsubscribe') {
                         $this->handle_un_subscribe($client, $message);
                     }
-                    // could handleSubscribe
                 }
             }
             if (!$matched) {
@@ -1233,7 +1221,7 @@ class derive extends \ccxt\async\derive {
         }
     }
 
-    public function handle_auth(Client $client, array $message) {
+    public function handle_auth(Client $client, array $message): void {
         //
         // {
         //     id: 1,
@@ -1244,9 +1232,10 @@ class derive extends \ccxt\async\derive {
         $ids = $this->safe_list($message, 'result', array());
         $idsLength = count($ids);
         if ($idsLength > 0) {
-            // client.resolve (message, messageHash);
-            $future = $this->safe_value($client->futures, 'authenticated');
-            $future->resolve(true);
+            if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                $future = $client->futures[$messageHash];
+                $future->resolve(true);
+            }
         } else {
             $error = new AuthenticationError($this->json($message));
             $client->reject($error, $messageHash);

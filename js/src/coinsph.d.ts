@@ -1,11 +1,11 @@
 import Exchange from './abstract/coinsph.js';
-import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, Status } from './base/types.js';
+import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, Status, NullableDict, Bool } from './base/types.js';
 /**
  * @class coinsph
  * @augments Exchange
  */
 export default class coinsph extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name coinsph#fetchCurrencies
@@ -16,7 +16,7 @@ export default class coinsph extends Exchange {
      */
     fetchCurrencies(params?: Dict): Promise<Currencies>;
     parseCurrency(rawCurrency: Dict): CurrencyInterface;
-    calculateRateLimiterCost(api: string[], method: any, path: any, params: any, config?: Dict): any;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): Num;
     /**
      * @method
      * @name coinsph#fetchStatus
@@ -68,6 +68,7 @@ export default class coinsph extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
+    fetchTickerByMethod(method: string, request: Dict): Promise<Dict | List>;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
@@ -94,7 +95,7 @@ export default class coinsph extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name coinsph#fetchTrades
@@ -142,7 +143,7 @@ export default class coinsph extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     /**
      * @method
      * @name coinsph#createOrder
@@ -216,12 +217,12 @@ export default class coinsph extends Exchange {
      */
     cancelAllOrders(symbol?: Str, params?: Dict): Promise<Order[]>;
     parseOrder(order: Dict, market?: Market): Order;
-    parseOrderSide(status: Str): string | undefined;
-    encodeOrderSide(status: Str): string | undefined;
-    parseOrderType(status: Str): string | undefined;
-    encodeOrderType(status: Str): string | undefined;
-    parseOrderStatus(status: Str): string | undefined;
-    parseOrderTimeInForce(status: Str): string | undefined;
+    parseOrderSide(status: Str): Str;
+    encodeOrderSide(status: Str): Str;
+    parseOrderType(status: Str): Str;
+    encodeOrderType(status: Str): Str;
+    parseOrderStatus(status: Str): Str;
+    parseOrderTimeInForce(status: Str): Str;
     /**
      * @method
      * @name coinsph#fetchTradingFee
@@ -280,7 +281,7 @@ export default class coinsph extends Exchange {
      */
     fetchWithdrawals(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
     parseTransaction(transaction: Dict, currency?: Currency): Transaction;
-    parseTransactionStatus(status: Str): string | undefined;
+    parseTransactionStatus(status: Str): Str;
     /**
      * @method
      * @name coinsph#fetchDepositAddress
@@ -294,7 +295,7 @@ export default class coinsph extends Exchange {
     fetchDepositAddress(code: string, params?: Dict): Promise<DepositAddress>;
     parseDepositAddress(depositAddress: Dict, currency?: Currency): DepositAddress;
     urlEncodeQuery(query?: Dict): string;
-    parseArrayParam(array: any, key: string): string;
+    parseArrayParam(array: List, key: string): string;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

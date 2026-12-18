@@ -8,26 +8,13 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestToArray() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var obj1 map[string]any = map[string]any{
-		"a": 1,
-		"b": 3,
-		"c": 2,
-	}
-	var obj2 map[string]any = map[string]any{
-		"a": "x",
-		"b": 2,
-	}
-	var result1 []any = exchange.ToArray(obj1)
-	var result2 []any = exchange.ToArray(obj2)
-	// we can't guarantee order of values in GO lang
-	// assertDeepEqual (exchange, undefined, 'testToArray', exchange.toArray (obj1), [ 1, 3, 2 ]);
-	// assertDeepEqual (exchange, undefined, 'testToArray', exchange.toArray (obj2), [ 'x', 2 ]);
-	//
-	assert((len(result1) == 3), "testToArray: length of result1 should be 3")
-	assert((len(result2) == 2), "testToArray: length of result2 should be 2")
-	assert(ccxt.EvalTruthy(exchange.InArray(1, result1)) && ccxt.EvalTruthy(exchange.InArray(3, result1)) && ccxt.EvalTruthy(exchange.InArray(2, result1)), "testToArray: result1 should include 1, 3, and 2")
-	assert(ccxt.EvalTruthy(exchange.InArray("x", result2)) && ccxt.EvalTruthy(exchange.InArray(2, result2)), "testToArray: result2 should include \"x\" and 2")
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	obj1 := map[string]any{"a": 1, "b": 3, "c": 2}
+	obj2 := map[string]any{"a": "x", "b": 2}
+	result1 := exchange.ToArray(obj1)
+	result2 := exchange.ToArray(obj2)
+	Assert(len(result1) == 3, "testToArray: length of result1 should be 3")
+	Assert(len(result2) == 2, "testToArray: length of result2 should be 2")
+	Assert(exchange.InArray(1, result1) && exchange.InArray(3, result1) && exchange.InArray(2, result1), "testToArray: result1 should include 1, 3, and 2")
+	Assert(exchange.InArray("x", result2) && exchange.InArray(2, result2), "testToArray: result2 should include \"x\" and 2")
 }

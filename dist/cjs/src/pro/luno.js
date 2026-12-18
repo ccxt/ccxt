@@ -53,9 +53,10 @@ class luno extends luno$1["default"] {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const subscriptionHash = '/stream/' + market['id'];
+        const marketId = this.safeString(market, 'id', '');
+        const subscriptionHash = '/stream/' + marketId;
         const subscription = { 'symbol': symbolValue };
-        const wsUrl = this.safeString(this.urls['api'], 'ws');
+        const wsUrl = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchTrades() has no websocket url');
         }
@@ -94,22 +95,21 @@ class luno extends luno$1["default"] {
         if (length === 0) {
             return;
         }
-        const symbol = subscription['symbol'];
+        const symbol = this.safeString(subscription, 'symbol', '');
         const market = this.market(symbol);
-        const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        const symbolValue = market['symbol'];
+        const messageHash = 'trades:' + symbolValue;
+        if (!(symbolValue in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbolValue] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbolValue];
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTrade = rawTrades[i];
             const trade = this.parseTrade(rawTrade, market);
             stored.append(trade);
         }
-        this.trades[symbol] = stored;
-        client.resolve(this.trades[symbol], messageHash);
+        client.resolve(stored, messageHash);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -123,13 +123,7 @@ class luno extends luno$1["default"] {
         //       "order_id": "BXEEU4S2BWF5WRB"
         //     }
         //
-        let symbol = undefined;
-        if (market === undefined) {
-            symbol = undefined;
-        }
-        else {
-            symbol = market['symbol'];
-        }
+        const symbol = this.safeString(market, 'symbol');
         return this.safeTrade({
             'info': trade,
             'id': undefined,
@@ -165,9 +159,10 @@ class luno extends luno$1["default"] {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const subscriptionHash = '/stream/' + market['id'];
+        const marketId = this.safeString(market, 'id', '');
+        const subscriptionHash = '/stream/' + marketId;
         const subscription = { 'symbol': symbolValue };
-        const wsUrl = this.safeString(this.urls['api'], 'ws');
+        const wsUrl = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchOrderBook() has no websocket url');
         }
@@ -214,7 +209,7 @@ class luno extends luno$1["default"] {
         //         "timestamp": 1660598775360
         //     }
         //
-        const symbol = subscription['symbol'];
+        const symbol = this.safeString(subscription, 'symbol', '');
         const messageHash = 'orderbook:' + symbol;
         const timestamp = this.safeInteger(message, 'timestamp');
         if (!(symbol in this.orderbooks)) {
@@ -223,7 +218,7 @@ class luno extends luno$1["default"] {
         const orderbook = this.orderbooks[symbol];
         const asks = this.safeList(message, 'asks');
         if (asks === undefined) {
-            const inSequence = this.isOrderBookDeltaInSequence(client, message, symbol);
+            const inSequence = this.handleOrderBookSequence(client, message, symbol, orderbook);
             if (!inSequence) {
                 return;
             }
@@ -266,8 +261,7 @@ class luno extends luno$1["default"] {
         const amount = this.safeNumber(bidask, amountKey);
         const result = [price, amount];
         if (thirdKey !== undefined) {
-            const thirdValue = this.safeString(bidask, thirdKey);
-            result.push(thirdValue);
+            result.push(this.safeString(bidask, thirdKey));
         }
         return result;
     }
@@ -363,11 +357,12 @@ class luno extends luno$1["default"] {
      * @returns {boolean} true if the order was found in this side, false otherwise
      */
     reduceOrderVolume(orderSide, orderId, tradedAmount) {
-        const sideLength = orderSide.length;
-        for (let i = 0; i < sideLength; i++) {
-            const order = orderSide[i];
+        let searching = true;
+        for (let i = 0; searching; i++) {
+            const order = this.safeList(orderSide, i);
+            searching = (order !== undefined);
             const entryId = this.safeString(order, 2);
-            if (entryId === orderId) {
+            if (searching && (entryId === orderId)) {
                 const price = this.safeNumber(order, 0);
                 const currentAmount = this.safeString(order, 1);
                 const remainingAmount = Precise["default"].stringSub(currentAmount, tradedAmount);
@@ -386,15 +381,15 @@ class luno extends luno$1["default"] {
     /**
      * @ignore
      * @method
-     * @name luno#isOrderBookDeltaInSequence
+     * @name luno#handleOrderBookSequence
      * @description checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
      * @param {object} client the websocket client the frame arrived on
      * @param {object} message the delta frame
      * @param {string} symbol unified market symbol of the book
+     * @param {object} orderbook the stored book for this symbol
      * @returns {boolean} true if the delta can be applied to the stored book, false if it must be discarded
      */
-    isOrderBookDeltaInSequence(client, message, symbol) {
-        const orderbook = this.orderbooks[symbol];
+    handleOrderBookSequence(client, message, symbol, orderbook) {
         const storedNonce = this.safeInteger(orderbook, 'nonce');
         if (storedNonce === undefined) {
             // no snapshot was received yet, deltas cannot be applied to an
@@ -410,7 +405,7 @@ class luno extends luno$1["default"] {
             // an old or replayed frame, discard it
             return false;
         }
-        const expectedSequence = storedNonce + 1;
+        const expectedSequence = this.parseToInt(storedNonce) + 1;
         if (messageSequence !== expectedSequence) {
             // a gap in the sequence means a lost message and the book is
             // unrecoverable on a live connection, because luno only sends
@@ -423,13 +418,15 @@ class luno extends luno$1["default"] {
             // the cached book is kept so references returned by earlier
             // watchOrderBook calls stay live: clearing its nonce discards
             // deltas until the fresh snapshot resets the book in place
-            const error = new errors.InvalidNonce(this.id + ' watchOrderBook() received an out-of-sequence update for ' + symbol + ', expected ' + expectedSequence.toString() + ' but got ' + messageSequence.toString());
             orderbook['nonce'] = undefined;
             const market = this.market(symbol);
-            const subscriptionHash = '/stream/' + market['id'];
+            const symbolValue = market['symbol'];
+            const marketId = this.safeString(market, 'id', '');
+            const subscriptionHash = '/stream/' + marketId;
             if (subscriptionHash in client.subscriptions) {
                 delete client.subscriptions[subscriptionHash];
             }
+            const error = new errors.InvalidNonce(this.id + ' watchOrderBook() received an out-of-sequence update for ' + symbolValue + ', expected ' + expectedSequence.toString() + ' but got ' + messageSequence.toString());
             client.reset(error);
             delete this.clients[client.url];
             return false;
@@ -437,20 +434,16 @@ class luno extends luno$1["default"] {
         return true;
     }
     handleMessage(client, message) {
-        if (message === '') {
-            return;
-        }
-        const subscriptions = Object.values(client.subscriptions);
-        const subscriptionsLength = subscriptions.length;
-        if (subscriptionsLength === 0) {
-            // the subscription was dropped after a sequence gap, ignore the
-            // frames still arriving until the client resubscribes
-            return;
-        }
-        const handlers = [this.handleOrderBook, this.handleTrades];
-        for (let j = 0; j < handlers.length; j++) {
-            const handler = handlers[j];
-            handler.call(this, client, message, subscriptions[0]);
+        const subscriptionsByHash = client.subscriptions;
+        const subscriptions = Object.values(subscriptionsByHash);
+        // After a sequence gap, ignore frames until the stream has a subscription again.
+        for (let i = 0; i < subscriptions.length; i++) {
+            const subscription = this.safeDict(subscriptions, i);
+            if (subscription !== undefined) {
+                this.handleOrderBook(client, message, subscription);
+                this.handleTrades(client, message, subscription);
+                return;
+            }
         }
     }
 }

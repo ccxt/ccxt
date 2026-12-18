@@ -9,11 +9,11 @@ use Exception; // a common import
 use ccxt\abstract\btcturk as Exchange;
 
 class btcturk extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'btcturk',
             'name' => 'BTCTurk',
-            'countries' => array( 'TR' ), // Turkey
+            'countries' => array('TR'),
             'rateLimit' => 100,
             'pro' => false,
             'has' => array(
@@ -131,40 +131,84 @@ class btcturk extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'orderbook' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 0.1 ),
-                        'ticker/currency' => array( 'cost' => 0.1 ),
-                        'trades' => array( 'cost' => 1 ),   // ?last=COUNT (max 50)
-                        'ohlc' => array( 'cost' => 1 ),
-                        'server/exchangeinfo' => array( 'cost' => 1 ),
+                        'orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 0.1,
+                        ),
+                        'ticker/currency' => array(
+                            'cost' => 0.1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'ohlc' => array(
+                            'cost' => 1,
+                        ),
+                        'server/exchangeinfo' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'users/balances' => array( 'cost' => 1 ),
-                        'openOrders' => array( 'cost' => 1 ),
-                        'allOrders' => array( 'cost' => 1 ),
-                        'order/{orderId}' => array( 'cost' => 1 ),
-                        'users/transactions/trade' => array( 'cost' => 1 ),
-                        'users/transactions/crypto' => array( 'cost' => 1 ),
-                        'users/transactions/fiat' => array( 'cost' => 1 ),
-                        'crypto-deposit-declarations' => array( 'cost' => 1 ),
+                        'users/balances' => array(
+                            'cost' => 1,
+                        ),
+                        'openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'allOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'order/{orderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'users/transactions/trade' => array(
+                            'cost' => 1,
+                        ),
+                        'users/transactions/crypto' => array(
+                            'cost' => 1,
+                        ),
+                        'users/transactions/fiat' => array(
+                            'cost' => 1,
+                        ),
+                        'crypto-deposit-declarations' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'users/transactions/crypto' => array( 'cost' => 1 ),
-                        'users/transactions/fiat' => array( 'cost' => 1 ),
-                        'order' => array( 'cost' => 1 ),
-                        'cancelOrder' => array( 'cost' => 1 ),
-                        'crypto-deposit-declarations/confirm' => array( 'cost' => 1 ),
+                        'users/transactions/crypto' => array(
+                            'cost' => 1,
+                        ),
+                        'users/transactions/fiat' => array(
+                            'cost' => 1,
+                        ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'crypto-deposit-declarations/confirm' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'order' => array( 'cost' => 1 ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'graph' => array(
                     'get' => array(
-                        'ohlcs' => array( 'cost' => 1 ),
-                        'klines/history' => array( 'cost' => 1 ),
+                        'ohlcs' => array(
+                            'cost' => 1,
+                        ),
+                        'klines/history' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -251,12 +295,12 @@ class btcturk extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves $data on all $markets for btcturk
+         * retrieves data on all markets for btcturk
          *
          * @see https://docs.btcturk.com/public-endpoints/exchange-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->publicGetServerExchangeinfo($params);
         //
@@ -307,7 +351,7 @@ class btcturk extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $entry): array {
+    public function parse_market(array $entry): ?array {
         $id = $this->safe_string($entry, 'name');
         $baseId = $this->safe_string($entry, 'numerator');
         $quoteId = $this->safe_string($entry, 'denominator');
@@ -385,7 +429,7 @@ class btcturk extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $data = $this->safe_list($response, 'data', array());
         $result = array(
             'info' => $response,
@@ -414,7 +458,7 @@ class btcturk extends Exchange {
          * @see https://docs.btcturk.com/private-endpoints/account-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -441,14 +485,14 @@ class btcturk extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://docs.btcturk.com/public-endpoints/orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -497,7 +541,7 @@ class btcturk extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'pair');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($ticker, 'timestamp');
         $last = $this->safe_string($ticker, 'last');
         $open = $this->safe_string($ticker, 'open');
@@ -537,13 +581,13 @@ class btcturk extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://docs.btcturk.com/public-endpoints/ticker
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -555,18 +599,18 @@ class btcturk extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.btcturk.com/public-endpoints/ticker
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $tickers = $this->fetch_tickers(array( $symbol ), $params);
+        $tickers = $this->fetch_tickers(array($symbol), $params);
         $ticker = $this->safe_dict($tickers, $symbol);
         return $ticker;
     }
@@ -636,15 +680,15 @@ class btcturk extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.btcturk.com/public-endpoints/trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -706,16 +750,16 @@ class btcturk extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1h', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.btcturk.com/public-endpoints/get-kline-data
          *
-         * @param {string} $symbol unified $symbol of the $market $to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] timestamp in ms of the earliest candle $to fetch
-         * @param {int} [$limit] the maximum amount of candles $to fetch
-         * @param {array} [$params] extra parameters specific $to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle $to fetch
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -724,29 +768,37 @@ class btcturk extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            'resolution' => $this->safe_string($this->timeframes, $timeframe, $timeframe), // allows the user to pass custom timeframes if needed
+            'resolution' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
         $until = $this->safe_integer($params, 'until', $this->milliseconds());
-        $request['to'] = $this->parse_to_int(($until / 1000));
+        $untilSeconds = $this->parse_to_int(($until / 1000));
+        $request['to'] = $untilSeconds;
         if ($since !== null) {
             $request['from'] = $this->parse_to_int($since / 1000);
         }
-        $limitDefaulted = $limit;
-        if (($since === null) && ($limit === null)) {
-            $limitDefaulted = 100; // default value
+        $limitResolved = $limit;
+        if ($limit !== null) {
+            if ($limit > 11000) {
+                $limitResolved = 11000; // max 11000 candles diapason can be covered
+            }
+        } elseif ($since === null) {
+            $limitResolved = 100; // default value
         }
-        $limitResolved = ($limitDefaulted !== null) ? min($limitDefaulted, 11000) : null; // max 11000 candles diapason can be covered
-        if ($limitResolved !== null) {
-            if ($timeframe === '1y') { // difficult with leap years
+        if (($limit !== null) || ($since === null)) {
+            if ($timeframe === '1y') {
                 throw new BadRequest($this->id . ' fetchOHLCV () does not accept a limit parameter when timeframe == "1y"');
             }
             $seconds = $this->parse_timeframe($timeframe);
-            $limitSeconds = $seconds * ($limitResolved - 1);
+            $limitCount = ($limit === null) ? 100 : min($limit, 11000);
+            $limitSeconds = $seconds * ($limitCount - 1);
             if ($since !== null) {
-                $to = $this->parse_to_int($since / 1000) . $limitSeconds;
-                $request['to'] = min($request['to'], $to);
+                $sinceSeconds = $this->parse_to_int($since / 1000);
+                $to = $sinceSeconds + $limitSeconds;
+                if ($to < $untilSeconds) {
+                    $request['to'] = $to;
+                }
             } else {
-                $request['from'] = $this->parse_to_int(0 / 1000) - $limitSeconds;
+                $request['from'] = 0 - $limitSeconds;
             }
         }
         $response = $this->graphGetKlinesHistory($this->extend($request, $params));
@@ -785,19 +837,15 @@ class btcturk extends Exchange {
         //        ]
         //    }
         //
-        return $this->parse_ohlcvs($response, $market, $timeframe, $since, $limitResolved);
-    }
-
-    public function parse_ohlcvs(mixed $ohlcvs, mixed $market = null, $timeframe = '1m', ?int $since = null, ?int $limit = null, ?bool $tail = false) {
-        $results = array();
-        $timestamp = $this->safe_list($ohlcvs, 't', array());
-        $high = $this->safe_list($ohlcvs, 'h', array());
-        $open = $this->safe_list($ohlcvs, 'o', array());
-        $low = $this->safe_list($ohlcvs, 'l', array());
-        $close = $this->safe_list($ohlcvs, 'c', array());
-        $volume = $this->safe_list($ohlcvs, 'v', array());
+        $timestamp = $this->safe_list($response, 't', array());
+        $high = $this->safe_list($response, 'h', array());
+        $open = $this->safe_list($response, 'o', array());
+        $low = $this->safe_list($response, 'l', array());
+        $close = $this->safe_list($response, 'c', array());
+        $volume = $this->safe_list($response, 'v', array());
+        $rows = array();
         for ($i = 0; $i < count($timestamp); $i++) {
-            $ohlcv = array(
+            $rows[] = array(
                 'timestamp' => $this->safe_integer($timestamp, $i),
                 'high' => $this->safe_number($high, $i),
                 'open' => $this->safe_number($open, $i),
@@ -805,7 +853,15 @@ class btcturk extends Exchange {
                 'close' => $this->safe_number($close, $i),
                 'volume' => $this->safe_number($volume, $i),
             );
-            $results[] = $this->parse_ohlcv($ohlcv, $market);
+        }
+        return $this->parse_ohlcvs($rows, $market, $timeframe, $since, $limitResolved);
+    }
+
+    public function parse_ohlcvs(?array $ohlcvs, ?array $market = null, $timeframe = '1m', ?int $since = null, ?int $limit = null, ?bool $tail = false): array {
+        $rows = $this->to_array($ohlcvs);
+        $results = array();
+        for ($i = 0; $i < count($rows); $i++) {
+            $results[] = $this->parse_ohlcv($this->safe_dict($rows, $i, array()), $market);
         }
         $sorted = $this->sort_by($results, 0);
         return $this->filter_by_since_limit($sorted, $since, $limit, 0, $tail);
@@ -817,13 +873,13 @@ class btcturk extends Exchange {
          *
          * @see https://docs.btcturk.com/private-endpoints/submit-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -838,9 +894,9 @@ class btcturk extends Exchange {
         if ($type !== 'market') {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        if (is_array($params) && array_key_exists('clientOrderId' ?? '', $params)) {
+        if (is_array($params) && array_key_exists('clientOrderId', $params)) {
             $request['newClientOrderId'] = $params['clientOrderId'];
-        } elseif (!(is_array($params) && array_key_exists('newClientOrderId' ?? '', $params))) {
+        } elseif (!(is_array($params) && array_key_exists('newClientOrderId', $params))) {
             $request['newClientOrderId'] = $this->uuid();
         }
         $response = $this->privatePostOrder($this->extend($request, $params));
@@ -854,10 +910,10 @@ class btcturk extends Exchange {
          *
          * @see https://docs.btcturk.com/private-endpoints/cancel-order
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
             'id' => $id,
@@ -881,11 +937,11 @@ class btcturk extends Exchange {
          *
          * @see https://docs.btcturk.com/private-endpoints/open-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -900,7 +956,7 @@ class btcturk extends Exchange {
         $data = $this->safe_dict($response, 'data', array());
         $bids = $this->safe_list($data, 'bids', array());
         $asks = $this->safe_list($data, 'asks', array());
-        return $this->parse_orders($this->array_concat($bids, $asks), $market, $since, $limit);
+        return $this->parse_orders(array_merge($bids, $asks), $market, $since, $limit);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -909,11 +965,11 @@ class btcturk extends Exchange {
          *
          * @see https://docs.btcturk.com/private-endpoints/all-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -927,7 +983,7 @@ class btcturk extends Exchange {
             $request['last'] = $limit;
         }
         if ($since !== null) {
-            $request['startTime'] = (int) floor($since / 1000);
+            $request['startTime'] = ((int) floor($since / 1000));
         }
         $response = $this->privateGetAllOrders($this->extend($request, $params));
         // {
@@ -954,7 +1010,7 @@ class btcturk extends Exchange {
         return $this->parse_orders($data, $market, $since, $limit);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'Untouched' => 'open',
             'Partial' => 'open',
@@ -1037,11 +1093,11 @@ class btcturk extends Exchange {
          *
          * @see https://docs.btcturk.com/private-endpoints/user-transactions
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1080,11 +1136,11 @@ class btcturk extends Exchange {
         return $this->parse_trades($dataList, $market, $since, $limit);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         if ($this->id === 'btctrader') {
             throw new ExchangeError($this->id . ' is an abstract base API for BTCExchange, BTCTurk');
@@ -1096,8 +1152,9 @@ class btcturk extends Exchange {
         $url = $apiUrl . '/' . $path;
         $isQueryMethod = ($method === 'GET') || ($method === 'DELETE');
         if ($isQueryMethod) {
-            if (count($params) > 0) {
-                $url .= '?' . $this->urlencode($params);
+            $query = $this->urlencode($params);
+            if (strlen($query) > 0) {
+                $url .= '?' . $query;
             }
         }
         $requestBody = null;
@@ -1109,7 +1166,7 @@ class btcturk extends Exchange {
         $privateHeaders = null;
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
+            $nonce = ((string) $this->nonce());
             $secret = base64_decode($this->secret);
             $auth = $this->apiKey . $nonce;
             $privateHeaders = array(
@@ -1119,20 +1176,24 @@ class btcturk extends Exchange {
                 'Content-Type' => 'application/json',
             );
         }
-        $requestHeaders = $privateHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $privateHeaders,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         $errorCode = $this->safe_string($response, 'code', '0');
         $message = $this->safe_string($response, 'message');
-        $output = $message;
-        if ($message === null) {
-            $output = $body;
+        $feedback = $this->id . ' ' . $body;
+        if ($message !== null) {
+            $feedback = $this->id . ' ' . $message;
         }
-        $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $this->id . ' ' . $output);
+        $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
         if (($errorCode !== '0') && ($errorCode !== 'SUCCESS')) {
-            throw new ExchangeError($this->id . ' ' . $output);
+            throw new ExchangeError($feedback);
         }
         return null;
     }

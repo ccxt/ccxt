@@ -10,27 +10,24 @@ from ccxt.base.errors import PermissionDenied
 
 class bybitid(bybit, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         # Bybit Indonesia serves the same v5 API as the global exchange, with the
         # same product categories (spot, linear, inverse, option) but its own
         # listings and accounts, so only the identity and hostname differ here.
         return self.deep_extend(super(bybitid, self).describe(), {
             'id': 'bybitid',
             'name': 'Bybit Indonesia',
-            'countries': ['ID'],  # Indonesia
+            'countries': ['ID'],
             'hostname': 'bybit.id',
             'certified': False,
             'urls': {
                 'logo': 'https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed',
                 'www': 'https://www.bybit.id',
-                'doc': [
-                    'https://bybit-exchange.github.io/docs/v5/intro',
-                    'https://github.com/bybit-exchange',
-                ],
+                'doc': ['https://bybit-exchange.github.io/docs/v5/intro', 'https://github.com/bybit-exchange'],
                 'fees': 'https://help.bybit.com/hc/en-us/articles/360039261154',
                 'referral': None,
             },
             'httpExceptions': {
-                '403': PermissionDenied,  # error:The Amazon CloudFront distribution is configured to block access from your country
+                '403': PermissionDenied,
             },
         })

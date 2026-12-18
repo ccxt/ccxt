@@ -6,14 +6,16 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestConstants() {
-	// assert all
-	assert((ccxt.ROUND == 1), "ROUND should be 1")
-	assert((ccxt.TRUNCATE == 0), "TRUNCATE should be 0")
-	assert((ccxt.ROUND_UP == 2), "ROUND_UP should be 2")
-	assert((ccxt.ROUND_DOWN == 3), "ROUND_DOWN should be 3")
-	assert((ccxt.DECIMAL_PLACES == 2), "DECIMAL_PLACES should be 2")
-	assert((ccxt.SIGNIFICANT_DIGITS == 3), "SIGNIFICANT_DIGITS should be 3")
-	assert((ccxt.TICK_SIZE == 4), "TICK_SIZE should be 4")
-	assert((ccxt.NO_PADDING == 5), "NO_PADDING should be 5")
-	assert((ccxt.PAD_WITH_ZERO == 6), "PAD_WITH_ZERO should be 6")
+	exchange := ccxt.NewExchange().(*ccxt.Exchange)
+	exchange.DerivedExchange = exchange
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	Assert(exchange.ParseToInt(ccxt.ROUND) == int64(1), "ROUND should be 1, current value is "+StringValue(exchange.NumberToString(ccxt.ROUND)))
+	Assert(exchange.ParseToInt(ccxt.TRUNCATE) == int64(0), "TRUNCATE should be 0, current value is "+StringValue(exchange.NumberToString(ccxt.TRUNCATE)))
+	Assert(exchange.ParseToInt(ccxt.ROUND_UP) == int64(2), "ROUND_UP should be 2, current value is "+StringValue(exchange.NumberToString(ccxt.ROUND_UP)))
+	Assert(exchange.ParseToInt(ccxt.ROUND_DOWN) == int64(3), "ROUND_DOWN should be 3, current value is "+StringValue(exchange.NumberToString(ccxt.ROUND_DOWN)))
+	Assert(exchange.ParseToInt(ccxt.DECIMAL_PLACES) == int64(2), "DECIMAL_PLACES should be 2, current value is "+StringValue(exchange.NumberToString(ccxt.DECIMAL_PLACES)))
+	Assert(exchange.ParseToInt(ccxt.SIGNIFICANT_DIGITS) == int64(3), "SIGNIFICANT_DIGITS should be 3, current value is "+StringValue(exchange.NumberToString(ccxt.SIGNIFICANT_DIGITS)))
+	Assert(exchange.ParseToInt(ccxt.TICK_SIZE) == int64(4), "TICK_SIZE should be 4, current value is "+StringValue(exchange.NumberToString(ccxt.TICK_SIZE)))
+	Assert(exchange.ParseToInt(ccxt.NO_PADDING) == int64(5), "NO_PADDING should be 5, current value is "+StringValue(exchange.NumberToString(ccxt.NO_PADDING)))
+	Assert(exchange.ParseToInt(ccxt.PAD_WITH_ZERO) == int64(6), "PAD_WITH_ZERO should be 6, current value is "+StringValue(exchange.NumberToString(ccxt.PAD_WITH_ZERO)))
 }

@@ -9,12 +9,12 @@ use Exception; // a common import
 use ccxt\async\abstract\bequant as hitbtc;
 
 class bequant extends hitbtc {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bequant',
             'name' => 'Bequant',
             'pro' => true,
-            'countries' => array( 'MT' ), // Malta
+            'countries' => array('MT'),
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
@@ -31,12 +31,8 @@ class bequant extends hitbtc {
                     'private' => 'https://api.bequant.io/api/3',
                 ),
                 'www' => 'https://bequant.io',
-                'doc' => array(
-                    'https://api.bequant.io/',
-                ),
-                'fees' => array(
-                    'https://bequant.io/fees-and-limits',
-                ),
+                'doc' => array('https://api.bequant.io/'),
+                'fees' => array('https://bequant.io/fees-and-limits'),
                 'referral' => 'https://bequant.io/referral/dd104e3bee7634ec',
             ),
         ));

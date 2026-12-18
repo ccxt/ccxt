@@ -3,7 +3,7 @@ import Exchange from '../abstract/prediction/kalshi.js';
 import { Precise } from '../base/Precise.js';
 import { rsa } from '../base/functions/rsa.js';
 import { BadSymbol, ArgumentsRequired, BadRequest, OrderNotFillable, InvalidOrder, ExchangeError } from '../base/errors.js';
-import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, PredictionOrderBook, OHLCV, Balances, PredictionOpenInterest, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionSettlement, fetchEventsParams,Bool, Fee, Endpoint } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, PredictionOutcome, PredictionOrderBook, OHLCV, Balances, Status, PredictionOpenInterest, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionSettlement, fetchEventsParams, Bool, Fee, Endpoint, NullableDict, List } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -12,7 +12,7 @@ import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, P
  * @augments Exchange
  */
 export default class kalshi extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'kalshi',
             'name': 'Kalshi',
@@ -220,7 +220,7 @@ export default class kalshi extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         const queriesLength = queries.length;
         // kalshi's public markets endpoint has no free-text search, so a query would otherwise
         // force a client-side scan of every open market (thousands, paged 1000 at a time, which
@@ -229,7 +229,7 @@ export default class kalshi extends Exchange {
         // markets — then flatten those markets.
         if (queriesLength > 0) {
             const eventParams = this.omit (params, [ 'limit' ]);
-            const events = await this.fetchEvents (eventParams);
+            const events: PredictionEvent[] = await this.fetchEvents (eventParams);
             const eventsLength = events.length;
             const queryMarkets: Market[] = [];
             for (let ei = 0; ei < eventsLength; ei++) {
@@ -250,7 +250,10 @@ export default class kalshi extends Exchange {
         let cursor: Str = undefined;
         // don't request a full 1000-market page (3+ MB) when the caller wants fewer
         const pageLimit = this.safeInteger (this.options, 'marketsPageLimit', 1000);
-        const limit = Math.min (maxMarkets, pageLimit);
+        let limit = pageLimit;
+        if (maxMarkets < pageLimit) {
+            limit = maxMarkets;
+        }
         // default to tradeable (open) markets; kalshi has thousands of closed/settled markets and
         // an unfiltered cursor pages through those, so loadMarkets would otherwise return mostly
         // closed markets. Pass params.status (e.g. 'closed', 'settled', 'unopened') to override
@@ -265,17 +268,14 @@ export default class kalshi extends Exchange {
             const rawMarketsLength = rawMarkets.length;
             for (let i = 0; i < rawMarkets.length; i++) {
                 const raw = rawMarkets[i];
-                const parsed = this.parseBinaryMarketToOutcomes (raw);
+                const parsed: Market[] = this.parseBinaryMarketToOutcomes (raw);
                 const eventTicker = this.safeString (raw, 'event_ticker');
                 const eventTitle = this.safeString (raw, 'title', eventTicker);
-                let eventKey: Str = undefined;
-                if (eventTitle !== undefined && eventTitle !== '') {
-                    eventKey = this.shortenSlug (eventTitle);
-                }
                 for (let j = 0; j < parsed.length; j++) {
                     const m = parsed[j];
                     flatMarkets.push (m);
-                    if ((eventKey !== undefined) && (eventKey !== '')) {
+                    if (eventTitle !== undefined && eventTitle !== '') {
+                        const eventKey = this.shortenSlug (eventTitle);
                         if (!(eventKey in eventsDict)) {
                             eventsDict[eventKey] = {
                                 'id': eventTicker,
@@ -285,11 +285,11 @@ export default class kalshi extends Exchange {
                                 'markets': [],
                             };
                         }
-                        const eventEntry = eventsDict[eventKey];
+                        const eventEntry: Dict = eventsDict[eventKey];
                         // push through a local and write the slice back — the go transpiler's
                         // AppendToArray reassigns only a local copy of a map-stored array, so a
                         // direct push on eventEntry['markets'] loses the element in go
-                        const entryMarkets = eventEntry['markets'];
+                        const entryMarkets: Market[] = eventEntry['markets'];
                         entryMarkets.push (m);
                         eventEntry['markets'] = entryMarkets;
                     }
@@ -324,36 +324,31 @@ export default class kalshi extends Exchange {
      * @param {string} outcomeSymbol an outcome id — a kalshi ticker, or a ticker with a '-NO' suffix — or a unified handle like KXBTCD_26JUL1417_53_000_ABOVE:YES
      * @returns {object} the resolved outcome object
      */
-    override async fetchOutcome (outcomeSymbol: string): Promise<any> {
+    override async fetchOutcome (outcomeSymbol: string): Promise<Dict> {
         // a kalshi ticker never contains ':', so only id-form inputs can be fetched by ticker —
         // sending a unified handle (EVENT_MARKET:LABEL) as a ticker is a guaranteed 404.
         // the indexOf comparison must stay INLINE and `< 0` — the php transpiler only rewrites the
         // inline form to mb_strpos's `=== false`; assigned to a variable first, absence (false)
         // never satisfies `< 0` and id-form inputs take the wrong branch
         if (outcomeSymbol.indexOf (':') < 0) {
-            // parseToInt-wrapped .length: the bare `const n = str.length;` statement is the php
-            // transpiler's ARRAY hint (count()), and `.length` inline inside slice() args breaks
-            // the python transpiler — this form emits strlen()/len() correctly in both
-            const symbolLength = this.parseToInt (outcomeSymbol.length);
-            const suffix = outcomeSymbol.slice (symbolLength - 3);
-            const isNo = (suffix === '-NO');
+            // endsWith + negative slice: no .length arithmetic (php count() / python slice traps)
+            const isNo = outcomeSymbol.endsWith ('-NO');
             let baseTicker: Str = outcomeSymbol;
             if (isNo) {
-                baseTicker = outcomeSymbol.slice (0, symbolLength - 3);
+                baseTicker = outcomeSymbol.slice (0, -3);
             }
-            let response = undefined;
+            let rawMarket: NullableDict = undefined;
             try {
-                response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
+                const response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
+                const nested = this.safeDict (response, 'market');
+                rawMarket = (nested !== undefined) ? nested : response;
             } catch (e) {
-                // an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
-                // fall through to the search-driven base resolution; let network failures propagate
+                // An unknown ticker is a miss; let network failures propagate.
                 if (!(e instanceof BadSymbol)) {
                     throw e;
                 }
-                response = undefined;
             }
-            if (response !== undefined) {
-                const rawMarket = this.safeDict (response, 'market', response);
+            if (rawMarket !== undefined) {
                 const parsed = this.parseMarket (rawMarket);
                 if (this.markets === undefined) {
                     this.markets = this.createSafeDictionary ();
@@ -361,7 +356,7 @@ export default class kalshi extends Exchange {
                 if (parsed === undefined) {
                     throw new ExchangeError (this.id + ' fetchOutcome() could not resolve parsed');
                 }
-                this.markets[(parsed as Dict)['market']] = parsed;
+                this.markets[this.safeString (parsed, 'market') as string] = parsed;
                 // index only the market just fetched, not a full O(markets x outcomes) rebuild of the
                 // whole cache — on-demand fetchOutcome (loadAllOutcomes false) is the hot path here
                 this.indexMarketOutcomes (parsed);
@@ -406,20 +401,19 @@ export default class kalshi extends Exchange {
      * @param {string[]} outcomeSymbols kalshi tickers (optionally with a '-NO' suffix) or outcome handles
      * @returns {object} the outcome cache
      */
-    override async fetchOutcomes (outcomeSymbols: string[]): Promise<any> {
+    override async fetchOutcomes (outcomeSymbols: string[]): Promise<NullableDict> {
         const tickers: string[] = [];
         const seen: Dict = {};
-        for (let i = 0; i < outcomeSymbols.length; i++) {
+        const outcomeSymbolsLength = outcomeSymbols.length;
+        for (let i = 0; i < outcomeSymbolsLength; i++) {
             const outcomeSymbol = outcomeSymbols[i];
             if (outcomeSymbol.indexOf (':') >= 0) {
                 continue;
             }
-            // parseToInt-wrapped .length — see the fetchOutcome comment (php count()/python slice traps)
-            const symbolLength = this.parseToInt (outcomeSymbol.length);
-            const suffix = outcomeSymbol.slice (symbolLength - 3);
-            let baseTicker: Str = outcomeSymbol;
-            if (suffix === '-NO') {
-                baseTicker = outcomeSymbol.slice (0, symbolLength - 3);
+            const tickerText: string = this.safeString (outcomeSymbols, i, '');
+            let baseTicker: string = tickerText;
+            if (outcomeSymbol.endsWith ('-NO')) {
+                baseTicker = outcomeSymbol.slice (0, -3);
             }
             if (!(baseTicker in seen)) {
                 seen[baseTicker] = true;
@@ -431,20 +425,20 @@ export default class kalshi extends Exchange {
         }
         const chunkSize = this.safeInteger (this.options, 'fetchOutcomesBatchSize', 100);
         const tickersLength = tickers.length;
-        let startIndex = 0;
-        while (startIndex < tickersLength) {
-            let endIndex = this.sum (startIndex, chunkSize);
-            if (endIndex > tickersLength) {
-                endIndex = tickersLength;
-            }
-            const chunk: any[] = [];
-            for (let i = startIndex; i < endIndex; i++) {
-                chunk.push (tickers[i]);
+        const lastTickerIndex = tickersLength - 1;
+        let chunk: string[] = [];
+        // flush a request every chunkSize tickers and once more for the trailing partial chunk
+        for (let ti = 0; ti < tickersLength; ti++) {
+            chunk.push (tickers[ti]);
+            const chunkLength = chunk.length;
+            if ((chunkLength < chunkSize) && (ti < lastTickerIndex)) {
+                continue;
             }
             const request: Dict = {
                 'tickers': chunk.join (','),
                 'limit': chunkSize,
             };
+            chunk = [];
             const response = await this.kalshiPublicGetMarkets (request);
             const rawMarkets = this.safeList (response, 'markets', []);
             for (let i = 0; i < rawMarkets.length; i++) {
@@ -452,20 +446,20 @@ export default class kalshi extends Exchange {
                 if (parsed === undefined) {
                     throw new ExchangeError (this.id + ' fetchOutcomes() could not resolve parsed');
                 }
-                this.markets[(parsed as Dict)['market']] = parsed;
+                this.markets[this.safeString (parsed, 'market') as string] = parsed;
                 this.indexMarketOutcomes (parsed);
             }
-            startIndex = this.sum (startIndex, chunkSize);
         }
-        for (let i = 0; i < outcomeSymbols.length; i++) {
-            if (!this.hasOutcome (outcomeSymbols[i])) {
-                await this.fetchOutcome (outcomeSymbols[i]);
+        for (let i = 0; i < outcomeSymbolsLength; i++) {
+            const pendingSymbol = this.safeString (outcomeSymbols, i, '');
+            if (!this.hasOutcome (pendingSymbol)) {
+                await this.fetchOutcome (pendingSymbol);
             }
         }
         return this.outcomes;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         // kalshi returns { "error": { "code": "...", ... } } with a 4xx; map known codes to ccxt
         // errors (e.g. not_found -> BadSymbol) so callers can distinguish them from a transport
         // outage (the base otherwise maps a bare 404 to the exchange-not-available error). unmapped codes fall
@@ -489,7 +483,7 @@ export default class kalshi extends Exchange {
         return undefined;
     }
 
-    override calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params: Dict = {}) {
+    override calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params: Dict = {}): { type: string, currency: string, rate: number, cost: number } {
         // kalshi's trading fee is NOT a flat 7% — it is 0.07 * contracts * price * (1 - price), which
         // peaks at price 0.5 and vanishes near 0 or 1. the describe() `taker: 0.07` is only the
         // coefficient; compute the real per-contract formula here so fee estimates are accurate
@@ -567,20 +561,23 @@ export default class kalshi extends Exchange {
         // resolution: kalshi sets `result` to 'yes'/'no' once the market settles (empty while trading)
         const result = this.safeStringLower (raw, 'result');
         const resolved = (status === 'settled') || ((result !== undefined) && (result !== ''));
-        const endDate = this.safeString (raw, 'expiration_time');
+        const endDate = this.safeString2 (raw, 'latest_expiration_time', 'expiration_time');
         const volume = this.safeNumber2 (raw, 'volume_fp', 'volume');
         const liquidity = this.safeNumber2 (raw, 'liquidity_dollars', 'liquidity');
         const openInt = this.safeNumber2 (raw, 'open_interest_fp', 'open_interest');
         // Derive series ticker: drop last hyphen-segment from event_ticker
-        let eventParts: string[] = [];
-        if ((eventTicker !== undefined) && (eventTicker !== '')) {
-            eventParts = eventTicker.split ('-');
-        }
         let seriesTicker = eventTicker;
-        const eventPartsLength = eventParts.length;
-        if (eventPartsLength > 1) {
-            const seriesParts = this.arraySlice (eventParts, 0, eventPartsLength - 1);
-            seriesTicker = seriesParts.join ('-');
+        if ((eventTicker !== undefined) && (eventTicker !== '')) {
+            const eventParts = eventTicker.split ('-');
+            const eventPartsLength = eventParts.length;
+            if (eventPartsLength > 1) {
+                const seriesParts: string[] = [];
+                for (let si = 0; si < eventPartsLength - 1; si++) {
+                    const seriesPart: string = this.safeString (eventParts, si, '');
+                    seriesParts.push (seriesPart);
+                }
+                seriesTicker = seriesParts.join ('-');
+            }
         }
         // market symbol (no outcome suffix)
         let subtitleOrTicker: Str = ticker;
@@ -604,16 +601,17 @@ export default class kalshi extends Exchange {
         };
         // Build outcomes
         const outcomeLabels = [ 'YES', 'NO' ];
-        const outcomeIds = [ ticker, ticker + '-NO' ];
-        const outcomes: any[] = [];
+        const outcomes: PredictionOutcome[] = [];
         let resolvedOutcome: Str = undefined;
+        const resultText: string = this.safeStringLower (raw, 'result', '');
+        const tickerStr = this.safeString (raw, 'ticker', '');
         for (let oi = 0; oi < outcomeLabels.length; oi++) {
             const label = outcomeLabels[oi];
             const outcomeHandle = this.slugToOutcomeSymbol (eventTicker, subtitleOrTicker, label);
             let winnerRaw: Bool = undefined;
             let settleFractionRaw: Num = undefined;
             if (resolved && (result !== undefined) && (result !== '')) {
-                winnerRaw = (label.toLowerCase () === result);
+                winnerRaw = (label.toLowerCase () === resultText);
                 settleFractionRaw = (winnerRaw) ? 1 : 0;
                 if (winnerRaw) {
                     resolvedOutcome = outcomeHandle;
@@ -623,9 +621,14 @@ export default class kalshi extends Exchange {
             // reassigned local into the anonymous inner class it emits for a map literal)
             const winner = winnerRaw;
             const settleFraction = settleFractionRaw;
+            let outcomeSuffix = '';
+            if (oi > 0) {
+                outcomeSuffix = '-NO';
+            }
+            const outcomeId = tickerStr + outcomeSuffix;
             outcomes.push ({
-                'id': outcomeIds[oi],
-                'outcomeId': outcomeIds[oi],
+                'id': outcomeId,
+                'outcomeId': outcomeId,
                 'outcome': outcomeHandle,
                 'market': marketSymbol,
                 'label': label,
@@ -647,6 +650,7 @@ export default class kalshi extends Exchange {
         }
         // effectively-final copy for the market object literal below (reassigned in the loop)
         const marketResolvedOutcome = resolvedOutcome;
+        const expiry = (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined;
         return {
             'id': ticker,
             'market': marketSymbol,
@@ -672,7 +676,7 @@ export default class kalshi extends Exchange {
             'linear': undefined,
             'inverse': undefined,
             'contractSize': undefined,
-            'expiry': (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined,
+            'expiry': expiry,
             'expiryDatetime': endDate,
             'strike': undefined,
             'optionType': undefined,
@@ -713,7 +717,7 @@ export default class kalshi extends Exchange {
      */
     override async fetchTicker (outcome: string, params: Dict = {}): Promise<PredictionTicker> {
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         const ticker = this.safeString (outcomeObj['info'], 'ticker');
         const request: Dict = {
             'ticker': ticker,
@@ -774,8 +778,8 @@ export default class kalshi extends Exchange {
         //         }
         //     }
         //
-        const raw = this.safeValue (response, 'market', response);
-        return this.parsePredictionTicker (raw, outcomeObj as any);
+        const raw = this.extend ({}, this.safeDict (response, 'market', response));
+        return this.parsePredictionTicker (raw, outcomeObj);
     }
 
     /**
@@ -786,14 +790,15 @@ export default class kalshi extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
      */
-    override async fetchStatus (params: Dict = {}): Promise<any> {
+    override async fetchStatus (params: Dict = {}): Promise<Status> {
         const response = await this.kalshiPublicGetExchangeStatus (params);
         //
         //     { "exchange_active": true, "trading_active": true }
         //
         const tradingActive = this.safeBool (response, 'trading_active', false);
+        const status = (tradingActive) ? 'ok' : 'maintenance';
         return {
-            'status': (tradingActive === true) ? 'ok' : 'maintenance',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -812,12 +817,12 @@ export default class kalshi extends Exchange {
      */
     override async fetchOpenInterest (outcome: string, params: Dict = {}): Promise<PredictionOpenInterest> {
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         const ticker = this.safeString (outcomeObj['info'], 'ticker');
         const request: Dict = { 'ticker': ticker };
         const response = await this.kalshiPublicGetMarketsTicker (this.extend (request, params));
         const raw = this.safeDict (response, 'market', response);
-        return this.parsePredictionOpenInterest (raw, outcomeObj as any);
+        return this.parsePredictionOpenInterest (raw, outcomeObj);
     }
 
     override parsePredictionOpenInterest (interest: Dict, market: Market = undefined): PredictionOpenInterest {
@@ -835,10 +840,10 @@ export default class kalshi extends Exchange {
             'datetime': this.iso8601 (timestamp),
             'info': interest,
         }, market);
-        openInterest['outcome'] = this.safeOutcomeSymbol (undefined, market);
-        openInterest['outcomeId'] = this.safeString (market, 'outcomeId');
-        delete openInterest['symbol'];
-        return openInterest as unknown as PredictionOpenInterest;
+        return this.extend (this.omit (openInterest, 'symbol'), {
+            'outcome': this.safeOutcomeSymbol (undefined, market),
+            'outcomeId': this.safeString (market, 'outcomeId'),
+        });
     }
 
     /**
@@ -906,10 +911,9 @@ export default class kalshi extends Exchange {
         //         }
         //     }
         //
-        const marketAny = market;
-        const outcomeObj = this.safeOutcome (this.safeString (marketAny, 'outcome'), marketAny);
-        const outcomeLabel = (market !== undefined && market !== null) ? this.safeString (market, 'label', this.safeString (market['info'], 'outcomeLabel', 'YES')) : 'YES';
-        const isNo = outcomeLabel.toUpperCase () === 'NO';
+        const outcomeObj = this.safeOutcome (this.safeString (market, 'outcome'), market);
+        const outcomeLabel = (market !== undefined && market !== null) ? this.safeStringUpper (market, 'label', this.safeStringUpper (this.safeDict (market, 'info'), 'outcomeLabel', 'YES')) : 'YES';
+        const isNo = outcomeLabel === 'NO';
         const timestamp = this.parse8601 (this.safeString (raw, 'updated_time'));
         const outcome = this.safeString (outcomeObj, 'outcome');
         const yesAsk = this.safeNumber (raw, 'yes_ask_dollars');
@@ -998,15 +1002,11 @@ export default class kalshi extends Exchange {
         }
         // batch-resolve the uncached outcomes (one markets request per 100 tickers)
         await this.loadOutcomes (outcomes);
-        const targets: any[] = [];
-        for (let i = 0; i < outcomes.length; i++) {
-            targets.push (outcomes[i]);
-        }
         // group requested outcomes by their market ticker, yes and no outcomes share one market
         const outcomesByTicker: Dict = {};
-        const tickers: any[] = [];
-        for (let i = 0; i < targets.length; i++) {
-            const outcomeObj = this.outcome (targets[i]);
+        const tickers: string[] = [];
+        for (let i = 0; i < outcomes.length; i++) {
+            const outcomeObj: Market = this.outcome (outcomes[i]);
             const ticker = this.safeString (outcomeObj['info'], 'ticker');
             if (ticker === undefined) {
                 continue;
@@ -1016,45 +1016,44 @@ export default class kalshi extends Exchange {
                 tickers.push (ticker);
             }
             // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            const grouped = outcomesByTicker[ticker];
+            const grouped = this.safeList (outcomesByTicker, ticker, []);
             grouped.push (outcomeObj);
             outcomesByTicker[ticker] = grouped;
         }
         const chunkSize = this.safeInteger (this.options, 'fetchTickersBatchSize', 100);
         const result: PredictionTickers = {};
         const tickersLength = tickers.length;
-        let startIndex = 0;
-        while (startIndex < tickersLength) {
-            let endIndex = this.sum (startIndex, chunkSize);
-            if (endIndex > tickersLength) {
-                endIndex = tickersLength;
-            }
-            const chunk: any[] = [];
-            for (let i = startIndex; i < endIndex; i++) {
-                chunk.push (tickers[i]);
+        const lastTickerIndex = tickersLength - 1;
+        let chunk: string[] = [];
+        // flush a request every chunkSize tickers and once more for the trailing partial chunk
+        for (let ti = 0; ti < tickersLength; ti++) {
+            chunk.push (tickers[ti]);
+            const chunkLength = chunk.length;
+            if ((chunkLength < chunkSize) && (ti < lastTickerIndex)) {
+                continue;
             }
             const request: Dict = {
                 'tickers': chunk.join (','),
                 'limit': chunkSize,
             };
+            chunk = [];
             const response = await this.kalshiPublicGetMarkets (this.extend (request, params));
             const rawMarkets: Dict[] = this.safeList (response, 'markets', []);
             for (let i = 0; i < rawMarkets.length; i++) {
-                const raw = rawMarkets[i];
+                const raw = this.safeDict (rawMarkets, i, {});
                 const marketTicker = this.safeString (raw, 'ticker');
                 if ((marketTicker === undefined) || !(marketTicker in outcomesByTicker)) {
                     continue;
                 }
-                const grouped = outcomesByTicker[marketTicker];
+                const grouped: Dict[] = outcomesByTicker[marketTicker];
                 for (let j = 0; j < grouped.length; j++) {
-                    const ticker = this.parsePredictionTicker (raw, grouped[j]);
+                    const ticker = this.parsePredictionTicker (raw, this.safeDict (grouped, j) as Market);
                     const symbolKey = this.safeString (ticker, 'outcome');
                     if (symbolKey !== undefined) {
                         result[symbolKey] = ticker;
                     }
                 }
             }
-            startIndex = this.sum (startIndex, chunkSize);
         }
         return result;
     }
@@ -1071,9 +1070,9 @@ export default class kalshi extends Exchange {
      */
     override async fetchOrderBook (outcome: string, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrderBook> {
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         const ticker = this.safeString (outcomeObj['info'], 'ticker');
-        const isNo = outcomeObj['label'] === 'NO';
+        const isNo = this.safeString (outcomeObj, 'label') === 'NO';
         const request: Dict = {
             'ticker': ticker,
         };
@@ -1090,13 +1089,13 @@ export default class kalshi extends Exchange {
         //         }
         //     }
         //
-        const book = this.safeValue (response, 'orderbook_fp', response);
+        const book = this.safeDict (response, 'orderbook_fp', response);
         // Kalshi uses YES-side perspective: `yes` = bids, `no` = asks (inverted)
         const rawYes = this.safeList (book, 'yes_dollars', []);
         const rawNo = this.safeList (book, 'no_dollars', []);
         // Convert [price_cents, size] → [price, size]
-        const bids: any[] = [];
-        const asks: any[] = [];
+        const bids: Num[][] = [];
+        const asks: Num[][] = [];
         if (isNo) {
             // NO perspective: NO bids come from rawNo, NO asks invert rawYes (NO ask = 1 - YES bid)
             for (let bi = 0; bi < rawNo.length; bi++) {
@@ -1134,10 +1133,10 @@ export default class kalshi extends Exchange {
      * @param {object[]} asks array of [price, size] ask levels
      * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    sortedOrders (outcome: Str, timestamp: Int, bids: any[], asks: any[]): PredictionOrderBook {
+    sortedOrders (outcome: Str, timestamp: Int, bids: Num[][], asks: Num[][]): PredictionOrderBook {
         // Sort bids descending, asks ascending, match CCXT OrderBook shape
-        const bidsValue: any[] = this.sortBy (bids, 0, true);
-        const asksValue: any[] = this.sortBy (asks, 0);
+        const bidsValue: Num[][] = this.sortBy (bids, 0, true);
+        const asksValue: Num[][] = this.sortBy (asks, 0);
         return {
             'outcome': outcome,
             'bids': bidsValue,
@@ -1162,7 +1161,7 @@ export default class kalshi extends Exchange {
      */
     override async fetchOHLCV (outcome: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         const ticker = this.safeString (outcomeObj['info'], 'ticker');
         const seriesTicker = this.safeString (outcomeObj['info'], 'seriesTicker', ticker);
         const periodMin = this.safeInteger (this.timeframes, timeframe);
@@ -1184,7 +1183,7 @@ export default class kalshi extends Exchange {
             const sinceS = this.parseToInt (since / 1000);
             request['start_ts'] = sinceS;
             if (limit !== undefined) {
-                const end = this.sum (sinceS, limit * tf);
+                const end = this.parseToInt (this.sum (sinceS, limit * tf));
                 request['end_ts'] = (end < now) ? end : now;
             } else {
                 // the candlesticks endpoint requires end_ts - default to now
@@ -1192,7 +1191,10 @@ export default class kalshi extends Exchange {
             }
         } else {
             const defaultLimit = this.safeInteger (this.options, 'defaultFetchOHLCVLimit', 200);
-            const candlesCount = (limit !== undefined) ? limit : defaultLimit;
+            let candlesCount: Int = defaultLimit;
+            if (limit !== undefined) {
+                candlesCount = limit;
+            }
             request['end_ts'] = now;
             request['start_ts'] = now - (candlesCount * tf);
         }
@@ -1233,7 +1235,7 @@ export default class kalshi extends Exchange {
         //         "ticker": "KXGDPSHAREMANU-29"
         //     }
         //
-        const candles = this.safeList (response, 'candlesticks', []);
+        const candles: Dict[] = this.safeList (response, 'candlesticks', []);
         const usableCandles: Dict[] = [];
         for (let i = 0; i < candles.length; i++) {
             const candle = candles[i];
@@ -1247,7 +1249,7 @@ export default class kalshi extends Exchange {
         // kalshi candles carry only the period-END timestamp; thread the candle duration through so
         // parseOHLCV can stamp each candle at its OPEN (the CCXT convention)
         this.options['ohlcvCandleDurationSeconds'] = tf;
-        return this.parseOHLCVs (usableCandles, outcomeObj as any, timeframe, since, limit);
+        return this.parseOHLCVs (usableCandles, outcomeObj, timeframe, since, limit);
     }
 
     /**
@@ -1259,7 +1261,7 @@ export default class kalshi extends Exchange {
      * @param {object} [market] the outcome object the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "end_period_ts": 1776109260,
@@ -1323,7 +1325,7 @@ export default class kalshi extends Exchange {
      */
     override async fetchTrades (outcome: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionTrade[]> {
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         const ticker = this.safeString (outcomeObj['info'], 'ticker');
         const request: Dict = { 'ticker': ticker };
         if (limit !== undefined) {
@@ -1331,7 +1333,7 @@ export default class kalshi extends Exchange {
         }
         const response = await this.kalshiPublicGetMarketsTrades (this.extend (request, params));
         const trades: Dict[] = this.safeList (response, 'trades', []);
-        const filteredTrades: any[] = [];
+        const filteredTrades: Dict[] = [];
         for (let i = 0; i < trades.length; i++) {
             const trade = trades[i];
             const tradeTicker = this.safeString2 (trade, 'ticker', 'market_ticker');
@@ -1354,19 +1356,16 @@ export default class kalshi extends Exchange {
     override parsePredictionTrade (trade: Dict, market: Market = undefined): PredictionTrade {
         const id = this.safeString (trade, 'trade_id');
         const ts = this.parse8601 (this.safeString (trade, 'created_time'));
-        const priceDollars = this.safeNumber2 (trade, 'yes_price_dollars', 'price_dollars');
         const priceCents = this.safeNumber2 (trade, 'yes_price', 'price');
-        let price: Num = undefined;
-        if (priceDollars !== undefined) {
-            price = priceDollars;
-        } else if (priceCents !== undefined) {
-            price = priceCents / 100;
+        let centsPrice: Num = undefined;
+        if (priceCents !== undefined) {
+            centsPrice = priceCents / 100;
         }
+        const price = this.safeNumber2 (trade, 'yes_price_dollars', 'price_dollars', centsPrice);
         const amountFp = this.safeNumber2 (trade, 'count_fp', 'size_fp');
         const amount = this.safeNumber (trade, 'count', amountFp);
         const rawSide = this.safeStringLower (trade, 'taker_side');
-        const marketAny = market;
-        const outcomeObj = this.safeOutcome (this.safeString (marketAny, 'outcome'), marketAny);
+        const outcomeObj = this.safeOutcome (this.safeString (market, 'outcome'), market);
         const marketInfo = this.safeDict (outcomeObj, 'info', {});
         const requestedOutcomeLabel = this.safeStringLower (outcomeObj, 'label', this.safeStringLower (marketInfo, 'outcomeLabel'));
         const outcomeSymbol = this.safeString (outcomeObj, 'outcome');
@@ -1435,15 +1434,13 @@ export default class kalshi extends Exchange {
         const response = await this.kalshiPrivateGetPortfolioFills (this.extend (request, params));
         const fills = this.safeList (response, 'fills', []);
         const fillsLength = fills.length;
-        const trades: any[] = [];
+        const trades: PredictionTrade[] = [];
         for (let i = 0; i < fillsLength; i++) {
             trades.push (this.parseMyTrade (fills[i], outcomeObj));
         }
-        let wantedOutcome: Str = undefined;
-        if (outcome !== undefined) {
-            wantedOutcome = this.safeString (this.outcome (outcome), 'outcome');
-        }
-        const result: any[] = [];
+        const wantedOutcomeObj: Dict = (outcome !== undefined) ? this.outcome (outcome) : {};
+        const wantedOutcome = this.safeString (wantedOutcomeObj, 'outcome');
+        const result: PredictionTrade[] = [];
         for (let i = 0; i < trades.length; i++) {
             const trade = trades[i];
             if ((wantedOutcome === undefined) || (this.safeString (trade, 'outcome') === wantedOutcome)) {
@@ -1481,24 +1478,18 @@ export default class kalshi extends Exchange {
             side = 'sell';
         }
         // price is the price of the leg held; kalshi reports dollars in V2, cents otherwise
-        let price: Num = undefined;
+        let centsKey: Str = 'yes_price';
+        let dollarsKey: Str = 'yes_price_dollars';
         if (sideLeg === 'no') {
-            price = this.safeNumber (fill, 'no_price_dollars');
-            if (price === undefined) {
-                const noCents = this.safeNumber (fill, 'no_price');
-                if (noCents !== undefined) {
-                    price = noCents / 100;
-                }
-            }
-        } else {
-            price = this.safeNumber (fill, 'yes_price_dollars');
-            if (price === undefined) {
-                const yesCents = this.safeNumber (fill, 'yes_price');
-                if (yesCents !== undefined) {
-                    price = yesCents / 100;
-                }
-            }
+            centsKey = 'no_price';
+            dollarsKey = 'no_price_dollars';
         }
+        const legCents = this.safeNumber (fill, centsKey);
+        let centsPrice: Num = undefined;
+        if (legCents !== undefined) {
+            centsPrice = legCents / 100;
+        }
+        const price = this.safeNumber (fill, dollarsKey, centsPrice);
         const amount = this.safeNumber2 (fill, 'count_fp', 'count');
         let cost: Num = undefined;
         if ((price !== undefined) && (amount !== undefined)) {
@@ -1506,7 +1497,7 @@ export default class kalshi extends Exchange {
         }
         const isTaker = this.safeBool (fill, 'is_taker', true);
         let takerOrMaker: Str = 'maker';
-        if (isTaker === true) {
+        if (isTaker) {
             takerOrMaker = 'taker';
         }
         const feeCost = this.safeNumber (fill, 'fee_cost');
@@ -1558,7 +1549,7 @@ export default class kalshi extends Exchange {
      * @param {object} response the raw balance response
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         // Kalshi balance in cents → divide by 100
         const result: Dict = { 'info': response };
         const balanceCents = this.safeNumber (response, 'balance');
@@ -1593,10 +1584,10 @@ export default class kalshi extends Exchange {
         const positions = this.safeList (response, 'market_positions', []);
         // filter by the requested outcomes' market tickers — a kalshi position is per market
         // ticker and covers both the YES and the NO leg
-        const parsed = this.parsePredictionPositions (positions);
         if (outcomesLength === 0) {
-            return parsed as PredictionPosition[];
+            return this.parsePredictionPositions (positions);
         }
+        const parsed: PredictionPosition[] = this.parsePredictionPositions (positions);
         const wantedTickers: Dict = {};
         if (outcomes === undefined) {
             throw new ExchangeError (this.id + ' fetchPositions() missing outcomes');
@@ -1643,15 +1634,13 @@ export default class kalshi extends Exchange {
         const response = await this.kalshiPrivateGetPortfolioSettlements (this.extend (request, params));
         const rawSettlements = this.safeList (response, 'settlements', []);
         const rawSettlementsLength = rawSettlements.length;
-        const parsed: any[] = [];
+        const parsed: Dict[] = [];
         for (let i = 0; i < rawSettlementsLength; i++) {
-            parsed.push (this.parseSettlement (rawSettlements[i]));
+            parsed.push (this.parseSettlement (this.extend ({}, rawSettlements[i])));
         }
-        let wantedOutcome: Str = undefined;
-        if (outcome !== undefined) {
-            wantedOutcome = this.safeString (this.outcome (outcome), 'outcome');
-        }
-        const result: any[] = [];
+        const wantedOutcomeObj: Dict = (outcome !== undefined) ? this.outcome (outcome) : {};
+        const wantedOutcome = this.safeString (wantedOutcomeObj, 'outcome');
+        const result: Dict[] = [];
         for (let i = 0; i < parsed.length; i++) {
             const settlement = parsed[i];
             if ((wantedOutcome === undefined) || (this.safeString (settlement, 'outcome') === wantedOutcome)) {
@@ -1670,36 +1659,33 @@ export default class kalshi extends Exchange {
      * @param {object} [market] a resolved outcome/market hint
      * @returns {object} a prediction settlement structure
      */
-    parseSettlement (settlement: Dict, market: Market = undefined): any {
+    parseSettlement (settlement: Dict, market: Market = undefined): Dict {
         const ticker = this.safeString (settlement, 'ticker');
         // the leg the user actually held (kalshi reports separate yes/no counts + costs)
         const yesCount = this.safeNumber2 (settlement, 'yes_count_fp', 'yes_count', 0);
         const noCount = this.safeNumber2 (settlement, 'no_count_fp', 'no_count', 0);
-        const heldYes = (yesCount >= noCount);
+        const heldYes = !(noCount > yesCount);
         let heldLabel: Str = 'NO';
         if (heldYes) {
             heldLabel = 'YES';
         }
         const tickerMissing = (ticker === undefined);
         const useHeldYesTicker = (heldYes || tickerMissing);
-        let heldTicker: Str = undefined;
-        if (useHeldYesTicker) {
-            heldTicker = ticker;
-        } else {
-            heldTicker = (ticker + '-NO');
+        let heldTicker = ticker;
+        if (!useHeldYesTicker) {
+            heldTicker = this.safeString (settlement, 'ticker', '') + '-NO';
         }
         const mkt = this.safeOutcome (heldTicker, market);
         // which leg won; market_result is yes or no
         const marketResult = this.safeStringUpper (settlement, 'market_result');
         const won = (marketResult === heldLabel);
         // kalshi reports money as dollar keys on V2, else cents
-        let payout = this.safeNumber (settlement, 'revenue_dollars');
-        if (payout === undefined) {
-            const revenueCents = this.safeNumber (settlement, 'revenue');
-            if (revenueCents !== undefined) {
-                payout = revenueCents / 100;
-            }
+        const revenueCents = this.safeNumber (settlement, 'revenue');
+        let centsPayout: Num = undefined;
+        if (revenueCents !== undefined) {
+            centsPayout = revenueCents / 100;
         }
+        const payout = this.safeNumber (settlement, 'revenue_dollars', centsPayout);
         let costKey: Str = 'no_total_cost';
         if (heldYes) {
             costKey = 'yes_total_cost';
@@ -1708,18 +1694,19 @@ export default class kalshi extends Exchange {
         if (heldYes) {
             costDollarsKey = 'yes_total_cost_dollars';
         }
-        let cost = this.safeNumber (settlement, costDollarsKey);
-        if (cost === undefined) {
-            const costCents = this.safeNumber (settlement, costKey);
-            if (costCents !== undefined) {
-                cost = costCents / 100;
-            }
+        const costCents = this.safeNumber (settlement, costKey);
+        let centsCost: Num = undefined;
+        if (costCents !== undefined) {
+            centsCost = costCents / 100;
         }
+        const cost = this.safeNumber (settlement, costDollarsKey, centsCost);
         let pnl: Num = undefined;
         if ((payout !== undefined) && (cost !== undefined)) {
             pnl = payout - cost;
         }
         const ts = this.parse8601 (this.safeString (settlement, 'settled_time'));
+        const amount = (heldYes) ? yesCount : noCount;
+        const price = (won) ? 1 : 0;
         return {
             'info': settlement,
             'id': ticker,
@@ -1731,8 +1718,8 @@ export default class kalshi extends Exchange {
             'event': undefined,
             'result': marketResult,
             'won': won,
-            'amount': (heldYes) ? yesCount : noCount,
-            'price': (won) ? 1 : 0,
+            'amount': amount,
+            'price': price,
             'cost': cost,
             'payout': payout,
             'pnl': pnl,
@@ -1815,7 +1802,7 @@ export default class kalshi extends Exchange {
             request['ticker'] = this.safeString (outcomeObj['info'], 'ticker');
         }
         const response = await this.kalshiPrivateGetPortfolioOrders (this.extend (request, params));
-        const orders = this.safeList (response, 'orders', []) as any[];
+        const orders: Dict[] = this.safeList (response, 'orders', []);
         return this.parsePredictionOrders (orders, outcomeObj, since, limit);
     }
 
@@ -1845,7 +1832,7 @@ export default class kalshi extends Exchange {
             request['ticker'] = this.safeString (outcomeObj['info'], 'ticker');
         }
         const response = await this.kalshiPrivateGetPortfolioOrders (this.extend (request, params));
-        const orders = this.safeList (response, 'orders', []) as any[];
+        const orders: Dict[] = this.safeList (response, 'orders', []);
         return this.parsePredictionOrders (orders, outcomeObj, since, limit);
     }
 
@@ -1863,8 +1850,8 @@ export default class kalshi extends Exchange {
     override async fetchClosedOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         // kalshi's status filter takes a single value (resting|executed|canceled); "closed" spans
         // both executed and canceled, so fetch every order and keep the non-open ones client-side
-        const orders = await this.fetchOrders (outcome, undefined, undefined, params);
-        const result: any[] = [];
+        const orders: PredictionOrder[] = await this.fetchOrders (outcome, undefined, undefined, params);
+        const result: PredictionOrder[] = [];
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
             const status = this.safeString (order, 'status');
@@ -1892,7 +1879,7 @@ export default class kalshi extends Exchange {
             await this.loadOutcome (outcome);
         }
         const response = await this.kalshiPrivateGetPortfolioOrdersOrderId (this.extend ({ 'order_id': id }, params));
-        return this.parsePredictionOrder (this.safeValue (response, 'order', response));
+        return this.parsePredictionOrder (this.extend ({}, this.safeDict (response, 'order', response)));
     }
 
     /**
@@ -2017,9 +2004,9 @@ export default class kalshi extends Exchange {
             throw new ArgumentsRequired (this.id + " createOrder() requires a price - kalshi has only limit orders (no market orders). For immediate execution pass an aggressive price with params { 'time_in_force': 'immediate_or_cancel' }");
         }
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         const ticker = this.safeString (outcomeObj['info'], 'ticker');
-        const isNo = (outcomeObj['label'] === 'NO');
+        const isNo = (this.safeString (outcomeObj, 'label') === 'NO');
         const isBuy = (side === 'buy');
         // kalshi V2 (/portfolio/events/orders) quotes the YES leg only: side 'bid' = buy YES,
         // 'ask' = sell YES, price in dollars. a NO order maps to the complementary YES order
@@ -2028,13 +2015,10 @@ export default class kalshi extends Exchange {
         if (isBuy) {
             bookSide = 'bid';
         }
-        let yesPrice = price;
         if (isNo) {
             bookSide = (isBuy) ? 'ask' : 'bid';
-            if (price !== undefined) {
-                yesPrice = this.parseNumber (Precise.stringSub ('1', this.numberToString (price)));
-            }
         }
+        const yesPrice = (isNo && (price !== undefined)) ? this.parseNumber (Precise.stringSub ('1', this.numberToString (price))) : price;
         const isMarket = (type === 'market');
         // accept the unified `timeInForce` and map it onto kalshi's vocabulary; the native
         // `time_in_force` param (handled below) still overrides
@@ -2079,13 +2063,13 @@ export default class kalshi extends Exchange {
         const filledCount = this.safeNumber (response, 'fill_count');
         if (filledCount !== undefined) {
             order['filled'] = filledCount;
-        } else if ((remainingCount !== undefined) && (amount !== undefined)) {
+        } else if (remainingCount !== undefined) {
             order['filled'] = amount - remainingCount;
         }
         if (remainingCount !== undefined) {
             order['remaining'] = remainingCount;
         }
-        if (order['status'] === undefined) {
+        if (this.safeString (order, 'status') === undefined) {
             let resolvedStatus = 'open';
             if ((remainingCount !== undefined) && (remainingCount === 0)) {
                 resolvedStatus = 'closed';
@@ -2138,18 +2122,19 @@ export default class kalshi extends Exchange {
     override async cancelOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
         let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
+            await this.loadOutcome (outcome);
+            outcomeObj = this.outcome (outcome);
         }
         // v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
         // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
         const response = await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId (this.extend ({ 'order_id': id }, params));
         // the delete response is minimal (no ticker/action/id/status): pass the resolved outcome so
         // the parser can fill outcome/outcomeId/market/label, then backfill the id and canceled status
-        const order = this.parsePredictionOrder (this.safeDict (response, 'order', response), outcomeObj);
-        if (order['id'] === undefined) {
+        const order = this.parsePredictionOrder (this.extend ({}, this.safeDict (response, 'order', response)), outcomeObj);
+        if (this.safeString (order, 'id') === undefined) {
             order['id'] = id;
         }
-        if (order['status'] === undefined) {
+        if (this.safeString (order, 'status') === undefined) {
             order['status'] = 'canceled';
         }
         return order;
@@ -2173,7 +2158,7 @@ export default class kalshi extends Exchange {
         // cancel them one by one via the v2 DELETE /portfolio/events/orders/{order_id}
         const request: Dict = { 'status': 'resting' };
         if (outcome !== undefined) {
-            const outcomeObj = this.outcome (outcome);
+            const outcomeObj: Market = this.outcome (outcome);
             request['ticker'] = this.safeString (outcomeObj['info'], 'ticker');
         }
         const restingResponse = await this.kalshiPrivateGetPortfolioOrders (request);
@@ -2181,13 +2166,12 @@ export default class kalshi extends Exchange {
         const restingOrdersLength = restingOrders.length;
         const canceledOrders: PredictionOrder[] = [];
         for (let i = 0; i < restingOrdersLength; i++) {
-            const restingOrder = restingOrders[i];
-            const orderId = this.safeString (restingOrder, 'order_id');
+            const orderId = this.safeString (restingOrders[i], 'order_id');
             if (orderId !== undefined) {
                 await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId (this.extend ({ 'order_id': orderId }, params));
                 // the DELETE body is minimal — parse the already-fetched resting order instead, which
                 // carries the true side/outcome/price/count, then mark it canceled
-                const parsed = this.parsePredictionOrder (restingOrder);
+                const parsed = this.parsePredictionOrder (this.safeDict (restingOrders, i, {}));
                 parsed['status'] = 'canceled';
                 canceledOrders.push (parsed);
             }
@@ -2211,7 +2195,7 @@ export default class kalshi extends Exchange {
      * @returns {object[]} an array of event structures
      */
     override async fetchEvents (params: fetchEventsParams = {}): Promise<PredictionEvent[]> {
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         if (queries === undefined) {
             throw new ExchangeError (this.id + ' fetchEvents() missing queries');
         }
@@ -2242,35 +2226,42 @@ export default class kalshi extends Exchange {
             this.markets = this.createSafeDictionary ();
         }
         const eventId = this.safeString2 (paramsOmitted, 'eventId', 'slug');
-        let rawEvents: any[] = [];
+        const rawEvents: Dict[] = [];
         if (queriesLength > 0) {
             // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            rawEvents = await this.fetchEventsByQuery (queries, fetchCap, rest);
+            const matches: Dict[] = await this.fetchEventsByQuery (queries, fetchCap, rest);
+            for (let i = 0; i < matches.length; i++) {
+                rawEvents.push (matches[i]);
+            }
         } else if (eventId !== undefined) {
             // kalshi's event id (and slug) is the event_ticker — fetch it directly
             const fullEvent = await this.fetchRawEventByTicker (eventId, rest);
-            rawEvents = [ fullEvent ];
+            rawEvents.push (fullEvent);
         } else {
             // tags / category / series_ticker resolve to a set of series; fetch their events, capped
-            const seriesTickers = await this.resolveEventSeriesTickers (paramsOmitted);
+            const seriesTickers: string[] = await this.resolveEventSeriesTickers (paramsOmitted);
             const seriesTickersLength = seriesTickers.length;
             if (seriesTickersLength === 0) {
                 this.requireEventQuery (paramsOmitted);
             }
-            rawEvents = await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
+            const seriesEvents: Dict[] = await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
+            for (let i = 0; i < seriesEvents.length; i++) {
+                rawEvents.push (seriesEvents[i]);
+            }
         }
         const rawEventsLength = rawEvents.length;
-        const result: any[] = [];
+        const result: Dict[] = [];
         for (let di = 0; di < rawEventsLength; di++) {
-            const parsedEvent = this.parseEvent (rawEvents[di]);
+            const parsedEvent = this.parseEvent (this.extend ({}, rawEvents[di]));
             result.push (parsedEvent);
             // register the parsed markets so populateOutcomes can index their outcomes
-            const parsedMarketsRaw = parsedEvent['markets'];
-            const parsedMarkets = (parsedMarketsRaw !== undefined) ? parsedMarketsRaw : [];
+            const parsedMarkets: List = parsedEvent['markets'];
             const parsedMarketsLength = parsedMarkets.length;
             for (let mi = 0; mi < parsedMarketsLength; mi++) {
-                const m = parsedMarkets[mi];
-                this.markets[m['market']] = m;
+                const marketKey = this.safeString (parsedMarkets[mi], 'market');
+                if (marketKey !== undefined) {
+                    this.markets[marketKey] = parsedMarkets[mi];
+                }
             }
         }
         this.populateOutcomes ();
@@ -2291,7 +2282,7 @@ export default class kalshi extends Exchange {
      * @param {object} [rest] extra params forwarded verbatim to the events endpoint
      * @returns {object[]} raw kalshi event objects with nested markets
      */
-    async fetchEventsByQuery (queries: string[], limit: Int, rest: Dict = {}): Promise<any[]> {
+    async fetchEventsByQuery (queries: string[], limit: Int, rest: Dict = {}): Promise<Dict[]> {
         const pageSize = (limit !== undefined) ? limit : this.safeInteger (this.options, 'searchSeriesLimit', 25);
         // free-text query -> kalshi's series search endpoint (elections web host, ranked server-side)
         const seen: Dict = {};
@@ -2316,11 +2307,14 @@ export default class kalshi extends Exchange {
                 }
             }
         }
-        const rawEvents: any[] = [];
+        const rawEvents: Dict[] = [];
         const eventTickersLength = eventTickers.length;
+        const hasLimit = (limit !== undefined);
+        const limitOrZero = hasLimit ? limit : 0;
+        const limitValue = this.parseToInt (limitOrZero);
         for (let ei = 0; ei < eventTickersLength; ei++) {
             const collectedLength = rawEvents.length;
-            if ((limit !== undefined) && (collectedLength >= limit)) {
+            if (hasLimit && (collectedLength >= limitValue)) {
                 break;
             }
             // the series search can rank a ticker whose /events/{ticker} endpoint 404s (a series-only
@@ -2346,10 +2340,11 @@ export default class kalshi extends Exchange {
      * @param {object} [params] extra params forwarded verbatim to the events endpoint
      * @returns {object} the raw kalshi event object with nested markets
      */
-    async fetchRawEventByTicker (ticker: string, params: Dict = {}): Promise<any> {
+    async fetchRawEventByTicker (ticker: string, params: Dict = {}): Promise<Dict> {
         const request: Dict = { 'event_ticker': ticker, 'with_nested_markets': true };
         const response = await this.kalshiPublicGetEventsEventTicker (this.extend (request, params));
-        const fullEvent = this.safeDict (response, 'event', response);
+        // a typed copy of the event row: the caller-facing dict is never the raw response
+        const fullEvent = this.extend ({}, this.safeDict (response, 'event', response));
         const nestedMarkets = this.safeList (fullEvent, 'markets');
         if (nestedMarkets === undefined) {
             fullEvent['markets'] = this.safeList (response, 'markets', []);
@@ -2366,7 +2361,7 @@ export default class kalshi extends Exchange {
      * @returns {string[]} deduplicated series tickers
      */
     async resolveEventSeriesTickers (params: Dict = {}): Promise<string[]> {
-        const collected: any[] = [];
+        const collected: string[] = [];
         // tags / category -> documented /series listing
         const tags = this.safeList (params, 'tags', []);
         const tagsLength = tags.length;
@@ -2407,7 +2402,7 @@ export default class kalshi extends Exchange {
         const ordered: string[] = [];
         const collectedLength = collected.length;
         for (let ci = 0; ci < collectedLength; ci++) {
-            const st = collected[ci];
+            const st = this.safeString (collected, ci);
             const already = this.safeString (seen, st);
             if ((st !== undefined) && (st !== '') && (already === undefined)) {
                 seen[st] = st;
@@ -2428,21 +2423,25 @@ export default class kalshi extends Exchange {
      * @param {object} [rest] extra params forwarded verbatim to the events endpoint
      * @returns {object[]} raw kalshi event objects with nested markets
      */
-    async fetchSeriesEvents (seriesTickers: string[], status: Str, limit: Int, rest: Dict = {}): Promise<any[]> {
-        const rawEvents: any[] = [];
+    async fetchSeriesEvents (seriesTickers: string[], status: Str, limit: Int, rest: Dict = {}): Promise<Dict[]> {
+        const rawEvents: Dict[] = [];
         const seriesTickersLength = seriesTickers.length;
-        const pageLimit = this.safeInteger (this.options, 'defaultFetchEventsLimit', 200);
+        const pageLimit = this.parseToInt (this.safeInteger (this.options, 'defaultFetchEventsLimit', 200));
         const maxPages = this.safeInteger (this.options, 'maxEventPagesPerSeries', 20);
+        const hasLimit = (limit !== undefined);
+        const limitOrZero = hasLimit ? limit : 0;
+        const limitValue = this.parseToInt (limitOrZero);
         for (let si = 0; si < seriesTickersLength; si++) {
             const collectedLength = rawEvents.length;
-            if ((limit !== undefined) && (collectedLength >= limit)) {
+            if (hasLimit && (collectedLength >= limitValue)) {
                 break;
             }
             let cursor: Str = undefined;
             for (let page = 0; page < maxPages; page++) {
                 let reqLimit = pageLimit;
-                if (limit !== undefined) {
-                    const remaining = limit - rawEvents.length;
+                if (hasLimit) {
+                    const collectedSoFar = rawEvents.length;
+                    const remaining = this.parseToInt (limitValue - collectedSoFar);
                     if (remaining < reqLimit) {
                         reqLimit = remaining;
                     }
@@ -2451,7 +2450,7 @@ export default class kalshi extends Exchange {
                     }
                 }
                 const request: Dict = {
-                    'series_ticker': seriesTickers[si],
+                    'series_ticker': this.safeString (seriesTickers, si),
                     'status': status,
                     'with_nested_markets': true,
                     'limit': reqLimit,
@@ -2467,7 +2466,7 @@ export default class kalshi extends Exchange {
                 }
                 cursor = this.safeString (response, 'cursor');
                 const collectedAfterPage = rawEvents.length;
-                if ((limit !== undefined) && (collectedAfterPage >= limit)) {
+                if (hasLimit && (collectedAfterPage >= limitValue)) {
                     break;
                 }
                 if ((cursor === undefined) || (cursor === '') || (pageEventsLength < reqLimit)) {
@@ -2489,7 +2488,7 @@ export default class kalshi extends Exchange {
      */
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
         const fullEvent = await this.fetchRawEventByTicker (id, params);
-        const event = this.parseEvent (fullEvent);
+        const event = this.parseEvent (this.extend ({}, fullEvent));
         this.indexEventOutcomes (event);
         return event;
     }
@@ -2502,7 +2501,7 @@ export default class kalshi extends Exchange {
      * @param {object} rawEvent the raw event object
      * @returns {object} an event structure
      */
-    parseEvent (rawEvent: Dict): any {
+    parseEvent (rawEvent: Dict): PredictionEvent {
         // {
         //         "available_on_brokers": true,
         //         "category": "Politics",
@@ -2568,16 +2567,18 @@ export default class kalshi extends Exchange {
         //         "title": "Will Trump balance the budget?"
         // }
         const rawMarkets: Dict[] = this.safeList (rawEvent, 'markets', []);
-        const marketsList: any[] = [];
+        const marketsList: Market[] = [];
         // aggregate volume/liquidity from the markets and derive the creation time so sort works;
         // kalshi event payloads carry no status/end_date_iso/resolved of their own, so active,
         // resolved and the resolution deadline are aggregated from the child markets too
         let totalVolume = 0;
         let totalLiquidity = 0;
-        let earliestCreated: Int = undefined;
+        // seeded from the first market, which the loop re-reads, so the min/max stays the same
+        const firstMarket = this.safeDict (rawMarkets, 0, {});
+        let earliestCreated = this.parse8601 (this.safeString (firstMarket, 'open_time'));
         let anyActive = false;
         let allResolved = true;
-        let latestClose: Int = undefined;
+        let latestClose = this.parse8601 (this.safeString (firstMarket, 'close_time'));
         for (let i = 0; i < rawMarkets.length; i++) {
             const rawMarket = rawMarkets[i];
             const parsed = this.parseMarket (rawMarket);
@@ -2662,11 +2663,12 @@ export default class kalshi extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    override sign (path: string, api: string[] = [ 'kalshi' ], method = 'GET', params: Dict = {}) {
+    override sign (path: string, api: string[] = [ 'kalshi' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiGroup: string = api[0];
-        const access: string = this.safeString (api, 1, 'public');
+        const access: string = api[1];
         const baseUrls = this.urls['api'];
-        const baseUrl = this.safeString (baseUrls, apiGroup, baseUrls['kalshi']);
+        const baseUrlDefault: string = this.safeString (baseUrls, 'kalshi', '');
+        const baseUrl: string = this.safeString (baseUrls, apiGroup, baseUrlDefault);
         const implodedPath = this.implodeParams (path, params);
         let url = baseUrl + '/' + implodedPath;
         const query = this.omit (params, this.extractParams (path));
@@ -2675,11 +2677,11 @@ export default class kalshi extends Exchange {
             url += '?' + querystring;
         }
         const existingHeaders = {};
-        let headersValue: any = this.extend ({
+        let headersValue: Dict = this.extend ({
             'Accept': 'application/json',
             'Content-Type': 'application/json',
         }, existingHeaders);
-        let bodyValue: any = undefined;
+        let bodyValue: Str = undefined;
         if (access === 'private') {
             this.checkRequiredCredentials ();
             const timestamp = this.milliseconds ().toString ();

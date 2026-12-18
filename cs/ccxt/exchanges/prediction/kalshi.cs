@@ -8,515 +8,167 @@ public partial class kalshi : PredictionExchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "kalshi" },
-            { "name", "Kalshi" },
-            { "countries", new List<object>() {"US"} },
-            { "rateLimit", 200 },
-            { "certified", false },
-            { "pro", false },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", false },
-                { "margin", false },
-                { "swap", false },
-                { "future", false },
-                { "option", false },
-                { "cancelAllOrders", true },
-                { "cancelOrder", true },
-                { "createOrder", true },
-                { "editOrder", true },
-                { "fetchBalance", true },
-                { "fetchClosedOrders", true },
-                { "fetchCurrencies", false },
-                { "fetchEvent", true },
-                { "fetchEvents", true },
-                { "fetchMarkets", true },
-                { "fetchMyTrades", true },
-                { "fetchOHLCV", true },
-                { "fetchOpenInterest", true },
-                { "fetchOpenOrders", true },
-                { "fetchOrder", true },
-                { "fetchOrderBook", true },
-                { "fetchOrders", true },
-                { "fetchPositions", true },
-                { "fetchSettlements", true },
-                { "fetchStatus", true },
-                { "fetchTicker", true },
-                { "fetchTickers", true },
-                { "fetchTrades", true },
-                { "prediction", true },
-            } },
-            { "timeframes", new Dictionary<string, object>() {
-                { "1m", 1 },
-                { "1h", 60 },
-                { "1d", 1440 },
-            } },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/74fc2acb-58d0-4db0-b316-3124e7dc24db" },
-                { "api", new Dictionary<string, object>() {
-                    { "kalshi", "https://external-api.kalshi.com/trade-api/v2" },
-                    { "elections", "https://api.elections.kalshi.com/v1" },
-                } },
-                { "test", new Dictionary<string, object>() {
-                    { "kalshi", "https://external-api.demo.kalshi.co/trade-api/v2" },
-                    { "elections", "https://api.elections.kalshi.com/v1" },
-                } },
-                { "www", "https://kalshi.com" },
-                { "doc", new List<object>() {"https://trading-api.readme.io/reference/getting-started"} },
-            } },
-            { "api", new Dictionary<string, object>() {
-                { "kalshi", new Dictionary<string, object>() {
-                    { "public", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "events", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "events/multivariate", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "events/fee_changes", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "events/{event_ticker}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "events/{event_ticker}/metadata", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "series", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "series/fee_changes", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "series/{series_ticker}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "series/{series_ticker}/markets/{ticker}/candlesticks", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "series/{series_ticker}/events/{ticker}/candlesticks", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "series/{series_ticker}/events/{ticker}/forecast_percentile_history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/trades", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/orderbooks", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/candlesticks", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{ticker}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{ticker}/orderbook", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "exchange/status", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "exchange/schedule", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "exchange/announcements", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "exchange/user_data_timestamp", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "milestones", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "milestones/{milestone_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "structured_targets", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "structured_targets/{structured_target_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "search/filters_by_sport", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "search/tags_by_categories", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "live_data/batch", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "live_data/milestone/{milestone_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "historical/markets", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "historical/markets/{ticker}/candlesticks", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "historical/trades", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "historical/cutoff_timestamps", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "multivariate_event_collections", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "multivariate_event_collections/{collection_ticker}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "multivariate_event_collections/{collection_ticker}/lookup", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "incentive_programs", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                    { "private", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "portfolio/balance", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/orders/{order_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/orders/{order_id}/queue_position", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/orders/queue_positions", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/positions", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/fills", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/settlements", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/deposits", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/withdrawals", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/order_groups", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/order_groups/{order_group_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/summary/total_resting_order_value", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/subaccounts/balances", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/subaccounts/netting", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/subaccounts/transfers", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "historical/fills", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "historical/orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "post", new Dictionary<string, object>() {
-                            { "portfolio/orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/events/orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/orders/batched", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/orders/{order_id}/amend", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/orders/{order_id}/decrease", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/order_groups/create", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/subaccounts", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/subaccounts/transfer", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "multivariate_event_collections/{collection_ticker}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "put", new Dictionary<string, object>() {
-                            { "portfolio/order_groups/{order_group_id}/reset", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/order_groups/{order_group_id}/trigger", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/order_groups/{order_group_id}/limit", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/subaccounts/netting", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "multivariate_event_collections/{collection_ticker}/lookup", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "delete", new Dictionary<string, object>() {
-                            { "portfolio/orders/{order_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/orders/batched", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/events/orders/{order_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/order_groups/{order_group_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                } },
-                { "elections", new Dictionary<string, object>() {
-                    { "public", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "search/series", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                } },
-            } },
-            { "requiredCredentials", new Dictionary<string, object>() {
-                { "apiKey", true },
-                { "secret", false },
-                { "privateKey", true },
-            } },
-            { "fees", new Dictionary<string, object>() {
-                { "trading", new Dictionary<string, object>() {
-                    { "tierBased", false },
-                    { "percentage", true },
-                    { "maker", 0 },
-                    { "taker", 0.07 },
-                } },
-            } },
-            { "exceptions", new Dictionary<string, object>() {
-                { "exact", new Dictionary<string, object>() {
-                    { "not_found", typeof(BadSymbol) },
-                    { "invalid_order", typeof(InvalidOrder) },
-                    { "fill_or_kill_insufficient_resting_volume", typeof(OrderNotFillable) },
-                } },
-                { "broad", new Dictionary<string, object>() {} },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "defaultFetchEventsLimit", 200 },
-                { "maxFetchMarketsLimit", 1000 },
-                { "searchSeriesLimit", 25 },
-                { "maxFetchEventsResults", 100 },
-                { "maxEventPagesPerSeries", 20 },
-                { "defaultEventStatus", "open" },
-                { "eventScopeParams", new List<object>() {"category", "series_ticker"} },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "kalshi" }, { "name", "Kalshi" }, { "countries", new List<object>() { "US" } }, { "rateLimit", 200 }, { "certified", false }, { "pro", false }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", false }, { "future", false }, { "option", false }, { "cancelAllOrders", true }, { "cancelOrder", true }, { "createOrder", true }, { "editOrder", true }, { "fetchBalance", true }, { "fetchClosedOrders", true }, { "fetchCurrencies", false }, { "fetchEvent", true }, { "fetchEvents", true }, { "fetchMarkets", true }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", true }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrders", true }, { "fetchPositions", true }, { "fetchSettlements", true }, { "fetchStatus", true }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTrades", true }, { "prediction", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", 1 }, { "1h", 60 }, { "1d", 1440 } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/74fc2acb-58d0-4db0-b316-3124e7dc24db" }, { "api", new Dictionary<string, object>() { { "kalshi", "https://external-api.kalshi.com/trade-api/v2" }, { "elections", "https://api.elections.kalshi.com/v1" } } }, { "test", new Dictionary<string, object>() { { "kalshi", "https://external-api.demo.kalshi.co/trade-api/v2" }, { "elections", "https://api.elections.kalshi.com/v1" } } }, { "www", "https://kalshi.com" }, { "doc", new List<object>() { "https://trading-api.readme.io/reference/getting-started" } } } }, { "api", new Dictionary<string, object>() { { "kalshi", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "events", new Dictionary<string, object>() { { "cost", 1 } } }, { "events/multivariate", new Dictionary<string, object>() { { "cost", 1 } } }, { "events/fee_changes", new Dictionary<string, object>() { { "cost", 1 } } }, { "events/{event_ticker}", new Dictionary<string, object>() { { "cost", 1 } } }, { "events/{event_ticker}/metadata", new Dictionary<string, object>() { { "cost", 1 } } }, { "series", new Dictionary<string, object>() { { "cost", 1 } } }, { "series/fee_changes", new Dictionary<string, object>() { { "cost", 1 } } }, { "series/{series_ticker}", new Dictionary<string, object>() { { "cost", 1 } } }, { "series/{series_ticker}/markets/{ticker}/candlesticks", new Dictionary<string, object>() { { "cost", 1 } } }, { "series/{series_ticker}/events/{ticker}/candlesticks", new Dictionary<string, object>() { { "cost", 1 } } }, { "series/{series_ticker}/events/{ticker}/forecast_percentile_history", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/orderbooks", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/candlesticks", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{ticker}", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{ticker}/orderbook", new Dictionary<string, object>() { { "cost", 1 } } }, { "exchange/status", new Dictionary<string, object>() { { "cost", 1 } } }, { "exchange/schedule", new Dictionary<string, object>() { { "cost", 1 } } }, { "exchange/announcements", new Dictionary<string, object>() { { "cost", 1 } } }, { "exchange/user_data_timestamp", new Dictionary<string, object>() { { "cost", 1 } } }, { "milestones", new Dictionary<string, object>() { { "cost", 1 } } }, { "milestones/{milestone_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "structured_targets", new Dictionary<string, object>() { { "cost", 1 } } }, { "structured_targets/{structured_target_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "search/filters_by_sport", new Dictionary<string, object>() { { "cost", 1 } } }, { "search/tags_by_categories", new Dictionary<string, object>() { { "cost", 1 } } }, { "live_data/batch", new Dictionary<string, object>() { { "cost", 1 } } }, { "live_data/milestone/{milestone_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "historical/markets", new Dictionary<string, object>() { { "cost", 1 } } }, { "historical/markets/{ticker}/candlesticks", new Dictionary<string, object>() { { "cost", 1 } } }, { "historical/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "historical/cutoff_timestamps", new Dictionary<string, object>() { { "cost", 1 } } }, { "multivariate_event_collections", new Dictionary<string, object>() { { "cost", 1 } } }, { "multivariate_event_collections/{collection_ticker}", new Dictionary<string, object>() { { "cost", 1 } } }, { "multivariate_event_collections/{collection_ticker}/lookup", new Dictionary<string, object>() { { "cost", 1 } } }, { "incentive_programs", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "portfolio/balance", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/orders/{order_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/orders/{order_id}/queue_position", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/orders/queue_positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/fills", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/settlements", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/deposits", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/withdrawals", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/order_groups", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/order_groups/{order_group_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/summary/total_resting_order_value", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/subaccounts/balances", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/subaccounts/netting", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/subaccounts/transfers", new Dictionary<string, object>() { { "cost", 1 } } }, { "historical/fills", new Dictionary<string, object>() { { "cost", 1 } } }, { "historical/orders", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "portfolio/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/events/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/orders/batched", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/orders/{order_id}/amend", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/orders/{order_id}/decrease", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/order_groups/create", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/subaccounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/subaccounts/transfer", new Dictionary<string, object>() { { "cost", 1 } } }, { "multivariate_event_collections/{collection_ticker}", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "put", new Dictionary<string, object>() { { "portfolio/order_groups/{order_group_id}/reset", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/order_groups/{order_group_id}/trigger", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/order_groups/{order_group_id}/limit", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/subaccounts/netting", new Dictionary<string, object>() { { "cost", 1 } } }, { "multivariate_event_collections/{collection_ticker}/lookup", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "delete", new Dictionary<string, object>() { { "portfolio/orders/{order_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/orders/batched", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/events/orders/{order_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/order_groups/{order_group_id}", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "elections", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "search/series", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", true }, { "secret", false }, { "privateKey", true } } }, { "fees", new Dictionary<string, object>() { { "trading", new Dictionary<string, object>() { { "tierBased", false }, { "percentage", true }, { "maker", 0 }, { "taker", 0.07 } } } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "not_found", typeof(BadSymbol) }, { "invalid_order", typeof(InvalidOrder) }, { "fill_or_kill_insufficient_resting_volume", typeof(OrderNotFillable) } } }, { "broad", new Dictionary<string, object>() {} } } }, { "options", new Dictionary<string, object>() { { "defaultFetchEventsLimit", 200 }, { "maxFetchMarketsLimit", 1000 }, { "searchSeriesLimit", 25 }, { "maxFetchEventsResults", 100 }, { "maxEventPagesPerSeries", 20 }, { "defaultEventStatus", "open" }, { "eventScopeParams", new List<object>() { "category", "series_ticker" } } } } });
     }
 
     /**
-     * @method
-     * @name kalshi#fetchMarkets
-     * @description fetches kalshi markets; with a query it resolves the query via the events endpoint and returns the matched events' markets, otherwise it pages the markets listing
-     * @see https://trading-api.readme.io/reference/getmarkets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.query] a single search query; resolved against the events endpoint (event title/ticker), then the matched events' markets are returned
-     * @param {string[]} [params.queries] multiple search queries (alternative to query); markets from any matching event are returned
-     * @param {int} [params.limit] for an unscoped listing (no query), the max number of markets to collect (defaults to options.maxFetchMarketsLimit, 1000)
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(object parameters = null)
+    * @method
+    * @name kalshi#fetchMarkets
+    * @description fetches kalshi markets; with a query it resolves the query via the events endpoint and returns the matched events' markets, otherwise it pages the markets listing
+    * @see https://trading-api.readme.io/reference/getmarkets
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.query] a single search query; resolved against the events endpoint (event title/ticker), then the matched events' markets are returned
+    * @param {string[]} [params.queries] multiple search queries (alternative to query); markets from any matching event are returned
+    * @param {int} [params.limit] for an unscoped listing (no query), the max number of markets to collect (defaults to options.maxFetchMarketsLimit, 1000)
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async override Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> queries = this.parseSearchQueries(parameters);
-        int queriesLength = (queries?.Count ?? 0);
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         // kalshi's public markets endpoint has no free-text search, so a query would otherwise
         // force a client-side scan of every open market (thousands, paged 1000 at a time, which
         // hangs). Resolve the query against the events endpoint instead — it is bounded by
         // maxPages, scoped server-side, supports multiple topics, and returns each event's parsed
         // markets — then flatten those markets.
-        if (queriesLength > 0)
+        if ((queriesLength > 0L))
         {
-            object eventParams = this.omit(parameters, new List<object>() {"limit"});
-            List<object> events = ccxt.BaseExchange.FromPredictionEventList(await this.FetchEvents(eventParams));
-            int eventsLength = (events?.Count ?? 0);
-            List<object> queryMarkets = new List<object>() {};
-            for (int ei = 0; ei < eventsLength; ei++)
+            Dictionary<string, object> eventParams = this.omit(parameters, new List<object>() { "limit" });
+            List<ccxt.PredictionEvent> events = await this.FetchEvents(eventParams);
+            Int64 eventsLength = ((events)?.Count ?? 0);
+            List<object> queryMarkets = new List<object>();
+            for (int ei = 0; ei < ((int)eventsLength); ei++)
             {
-                List<object> eventMarkets = this.safeList((events != null && ei < events.Count ? events[ei] : null), "markets", new List<object>() {});
-                int eventMarketsLength = eventMarkets.Count;
-                for (int mi = 0; mi < eventMarketsLength; mi++)
+                List<ccxt.PredictionMarket> eventMarkets = ((events[ei]).markets ?? new List<ccxt.PredictionMarket>());
+                Int64 eventMarketsLength = (eventMarkets).Count;
+                for (int mi = 0; mi < ((int)eventMarketsLength); mi++)
                 {
-                    queryMarkets.Add((eventMarkets != null && mi < eventMarkets.Count ? eventMarkets[mi] : null));
+                    queryMarkets.Add(eventMarkets[mi]);
                 }
             }
             return ccxt.BaseExchange.ToMarketInterfaceList(queryMarkets);
         }
-        object rest = this.omit(parameters, new List<object>() {"query", "queries", "limit"});
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "query", "queries", "limit" });
         // no query: page the markets listing directly. Cap the total collected so an unscoped
         // loadMarkets cannot run away through every kalshi market via the cursor.
         Int64? maxMarkets = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "maxFetchMarketsLimit", 1000));
-        List<object> flatMarkets = new List<object>() {};
+        List<object> flatMarkets = new List<object>();
         Dictionary<string, object> eventsDict = new Dictionary<string, object>() {};
-        string? cursor = null;
+        string cursor = null;
         // don't request a full 1000-market page (3+ MB) when the caller wants fewer
         Int64? pageLimit = this.safeInteger(this.options, "marketsPageLimit", 1000);
-        Int64? limit = ((Int64?)mathMin(maxMarkets, pageLimit));
+        Int64? limit = pageLimit;
+        if ((maxMarkets < pageLimit))
+        {
+            limit = maxMarkets;
+        }
         // default to tradeable (open) markets; kalshi has thousands of closed/settled markets and
         // an unfiltered cursor pages through those, so loadMarkets would otherwise return mostly
         // closed markets. Pass params.status (e.g. 'closed', 'settled', 'unopened') to override
-        string? status = this.safeString(rest, "status", "open");
+        string status = this.safeString(rest, "status", "open");
         while (true)
         {
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "limit", limit },
-                { "status", status },
-            };
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "limit", limit }, { "status", status } };
             if ((cursor != null))
             {
                 request["cursor"] = cursor;
             }
             Dictionary<string, object> response = await this.kalshiPublicGetMarkets(this.extend(request, rest));
             List<object> rawMarkets = this.safeList(response, "markets", new List<object>() {});
-            int rawMarketsLength = rawMarkets.Count;
-            for (int i = 0; i < rawMarkets.Count; i++)
+            Int64 rawMarketsLength = (rawMarkets).Count;
+            for (int i = 0; i < (rawMarkets).Count; i++)
             {
-                object raw = rawMarkets[i];
+                IDictionary<string, object> raw = ((IDictionary<string, object>)rawMarkets[i]);
                 List<object> parsed = this.parseBinaryMarketToOutcomes(raw);
-                string? eventTicker = this.safeString(raw, "event_ticker");
-                string? eventTitle = this.safeString(raw, "title", eventTicker);
-                string? eventKey = null;
-                if ((eventTitle != null) && eventTitle != "")
+                string eventTicker = this.safeString(raw, "event_ticker");
+                string eventTitle = this.safeString(raw, "title", eventTicker);
+                for (int j = 0; j < ((parsed)?.Count ?? 0); j++)
                 {
-                    eventKey = this.shortenSlug(eventTitle);
-                }
-                for (int j = 0; j < (parsed?.Count ?? 0); j++)
-                {
-                    object m = parsed[j];
+                    IDictionary<string, object> m = ((IDictionary<string, object>)parsed[j]);
                     flatMarkets.Add(m);
-                    if (((eventKey != null)) && (eventKey != ""))
+                    if (((eventTitle != null) && (eventTitle != "")))
                     {
-                        if (!(((eventKey != null) && (eventsDict?.ContainsKey(eventKey) == true))))
+                        string eventKey = this.shortenSlug(eventTitle);
+                        if (!(((eventsDict != null && eventKey != null && eventsDict.ContainsKey(eventKey)))))
                         {
-                            eventsDict[(string)eventKey] = new Dictionary<string, object>() {
-                                { "id", eventTicker },
-                                { "slug", eventTicker },
-                                { "event", eventKey },
-                                { "title", eventTitle },
-                                { "markets", new List<object>() {} },
-                            };
+                            eventsDict[eventKey] = new Dictionary<string, object>() { { "id", eventTicker }, { "slug", eventTicker }, { "event", eventKey }, { "title", eventTitle }, { "markets", new List<object>() {} } };
                         }
-                        object eventEntry = (eventKey != null && eventsDict.ContainsKey(eventKey) ? eventsDict[eventKey] : null);
+                        IDictionary<string, object> eventEntry = ((IDictionary<string, object>)(eventsDict != null && eventKey != null && eventsDict.ContainsKey(eventKey) ? eventsDict[eventKey] : null));
                         // push through a local and write the slice back — the go transpiler's
                         // AppendToArray reassigns only a local copy of a map-stored array, so a
                         // direct push on eventEntry['markets'] loses the element in go
-                        object entryMarkets = getValue(eventEntry, "markets");
-                        ((IList<object>)entryMarkets).Add(m);
-                        ((IDictionary<string,object>)eventEntry)["markets"] = entryMarkets;
+                        IList<object> entryMarkets = ((IList<object>)(eventEntry != null && eventEntry.ContainsKey("markets") ? eventEntry["markets"] : null));
+                        entryMarkets.Add(m);
+                        eventEntry["markets"] = entryMarkets;
                     }
                 }
             }
             cursor = this.safeString(response, "cursor");
-            int collectedLength = (flatMarkets?.Count ?? 0);
-            if (((cursor == null) || cursor == "") || (rawMarketsLength < limit) || (maxMarkets == null || collectedLength >= maxMarkets))
+            Int64 collectedLength = (flatMarkets).Count;
+            if ((((((cursor == null) || (cursor == ""))) || (rawMarketsLength < limit)) || (collectedLength >= maxMarkets)))
             {
                 break;
             }
         }
         this.events = eventsDict;
-        int flatMarketsLength = (flatMarkets?.Count ?? 0);
-        if (((maxMarkets == null || flatMarketsLength > maxMarkets)))
+        Int64 flatMarketsLength = (flatMarkets).Count;
+        if ((flatMarketsLength > maxMarkets))
         {
             return ccxt.BaseExchange.ToMarketInterfaceList(this.arraySlice(flatMarkets, 0, maxMarkets));
         }
         return ccxt.BaseExchange.ToMarketInterfaceList(flatMarkets);
     }
 
-    public virtual List<object> parseBinaryMarketToOutcomes(object raw)
+    public virtual List<object> parseBinaryMarketToOutcomes(IDictionary<string, object> raw)
     {
-        return new List<object> {this.parseMarket(raw)};
+        return new List<object>() { this.parseMarket(raw) };
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#fetchOutcome
-     * @description resolves a single outcome on demand instead of bulk-loading. kalshi has tens of
-     * thousands of markets, so an id-form miss fetches just the requested market by ticker, and a
-     * handle-form miss resolves through the series-scoped events listing (a handle's first token is
-     * its series ticker); both merge into the cache so repeat lookups are free
-     * @param {string} outcomeSymbol an outcome id — a kalshi ticker, or a ticker with a '-NO' suffix — or a unified handle like KXBTCD_26JUL1417_53_000_ABOVE:YES
-     * @returns {object} the resolved outcome object
-     */
-    public async override Task<Dictionary<string, object>> FetchOutcome(object outcomeSymbol)
+    * @ignore
+    * @method
+    * @name kalshi#fetchOutcome
+    * @description resolves a single outcome on demand instead of bulk-loading. kalshi has tens of
+    * thousands of markets, so an id-form miss fetches just the requested market by ticker, and a
+    * handle-form miss resolves through the series-scoped events listing (a handle's first token is
+    * its series ticker); both merge into the cache so repeat lookups are free
+    * @param {string} outcomeSymbol an outcome id — a kalshi ticker, or a ticker with a '-NO' suffix — or a unified handle like KXBTCD_26JUL1417_53_000_ABOVE:YES
+    * @returns {object} the resolved outcome object
+    */
+    public async override Task<IDictionary<string, object>> FetchOutcome(string? outcomeSymbol)
     {
         // a kalshi ticker never contains ':', so only id-form inputs can be fetched by ticker —
         // sending a unified handle (EVENT_MARKET:LABEL) as a ticker is a guaranteed 404.
         // the indexOf comparison must stay INLINE and `< 0` — the php transpiler only rewrites the
         // inline form to mb_strpos's `=== false`; assigned to a variable first, absence (false)
         // never satisfies `< 0` and id-form inputs take the wrong branch
-        if (((string)outcomeSymbol).IndexOf(":", StringComparison.Ordinal) < 0)
+        if (((outcomeSymbol).IndexOf(":") < 0L))
         {
-            // parseToInt-wrapped .length: the bare `const n = str.length;` statement is the php
-            // transpiler's ARRAY hint (count()), and `.length` inline inside slice() args breaks
-            // the python transpiler — this form emits strlen()/len() correctly in both
-            Int64? symbolLength = this.parseToInt(((string)outcomeSymbol).Length);
-            string? suffix = slice(outcomeSymbol, subtract(symbolLength, 3), null);
-            bool isNo = (suffix == "-NO");
-            object baseTicker = outcomeSymbol;
+            // endsWith + negative slice: no .length arithmetic (php count() / python slice traps)
+            bool isNo = (outcomeSymbol).EndsWith("-NO");
+            string baseTicker = outcomeSymbol;
             if (isNo)
             {
-                baseTicker = slice(outcomeSymbol, 0, subtract(symbolLength, 3));
+                baseTicker = (((outcomeSymbol) is string _ss1) ? _ss1.Substring(0, Math.Max(_ss1.Length - 3, 0)) : null);
             }
-            Dictionary<string, object> response = null;
+            IDictionary<string, object> rawMarket = null;
             try
             {
-                response = await this.kalshiPublicGetMarketsTicker(new Dictionary<string, object>() {
-                    { "ticker", baseTicker },
-                });
-            } catch(Exception e)
+                Dictionary<string, object> response = await this.kalshiPublicGetMarketsTicker(new Dictionary<string, object>() { { "ticker", baseTicker } });
+                IDictionary<string, object> nested = this.safeDict(response, "market");
+                rawMarket = ((((nested != null))) ? nested : response);
+            }
+            catch (Exception e)
             {
-                // an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
-                // fall through to the search-driven base resolution; let network failures propagate
-                if (!(e is BadSymbol))
+                // An unknown ticker is a miss; let network failures propagate.
+                if (!((((e) is BadSymbol))))
                 {
                     throw e;
                 }
-                response = null;
             }
-            if ((response != null))
+            if ((rawMarket != null))
             {
-                IDictionary<string, object> rawMarket = this.safeDict(response, "market", response);
                 Dictionary<string, object> parsed = this.parseMarket(rawMarket);
                 if ((this.markets == null))
                 {
@@ -524,81 +176,82 @@ public partial class kalshi : PredictionExchange
                 }
                 if ((parsed == null))
                 {
-                    throw new ExchangeError ((this.id + " fetchOutcome() could not resolve parsed")) ;
+                    throw new ExchangeError((this.id + " fetchOutcome() could not resolve parsed"));
                 }
-                ((IDictionary<string,object>)this.markets)[(string)(parsed != null && parsed.ContainsKey("market") ? parsed["market"] : null)] = parsed;
+                this.markets[this.safeString(parsed, "market")] = parsed;
                 // index only the market just fetched, not a full O(markets x outcomes) rebuild of the
                 // whole cache — on-demand fetchOutcome (loadAllOutcomes false) is the hot path here
                 this.indexMarketOutcomes(parsed);
-                return ccxt.BaseExchange.ToDict(this.outcome(outcomeSymbol));
+                return this.outcome(outcomeSymbol);
             }
-        } else
+        }
+        else
         {
             // handle-form: handles are shortenSlug(event_ticker) + '_' + <market slug> and kalshi
             // series tickers are single alphanumeric segments, so the handle's first '_' token is
             // its series ticker — fetch that series' open events (server-side filter, one page in
             // the common case) and re-check the cache for the exact handle
-            List<object> handleParts = ((string)outcomeSymbol).Split(new [] {":"}, StringSplitOptions.None).ToList<object>();
-            string? marketPart = this.safeString(handleParts, 0, "");
-            List<object> parts = marketPart.Split(new [] {"_"}, StringSplitOptions.None).ToList<object>();
-            string? seriesTicker = this.safeString(parts, 0);
-            if (((seriesTicker != null)) && (seriesTicker != ""))
+            List<object> handleParts = new List<object>((outcomeSymbol).Split(new string[] { ":" }, StringSplitOptions.None));
+            string marketPart = this.safeString(handleParts, 0, "");
+            List<object> parts = new List<object>((marketPart).Split(new string[] { "_" }, StringSplitOptions.None));
+            string seriesTicker = this.safeString(parts, 0);
+            if ((((seriesTicker != null)) && ((seriesTicker != ""))))
             {
                 try
                 {
-                    ccxt.BaseExchange.FromPredictionEventList(await this.FetchEvents(new Dictionary<string, object>() { { "series_ticker", seriesTicker }, }));
-                } catch(Exception e)
+                    await this.FetchEvents(new Dictionary<string, object>() { { "series_ticker", seriesTicker } });
+                }
+                catch (Exception e)
                 {
                     // an unknown series is a plain miss — the free-text fallback below still runs;
                     // let network failures propagate
-                    if (!(e is BadSymbol))
+                    if (!((((e) is BadSymbol))))
                     {
                         throw e;
                     }
                 }
                 if (this.hasOutcome(outcomeSymbol))
                 {
-                    return ccxt.BaseExchange.ToDict(this.safeOutcome(outcomeSymbol));
+                    return this.safeOutcome(outcomeSymbol);
                 }
             }
         }
         // free-text fallback: the base derives a search query from the handle's words, resolves it
         // through fetchEvents({query}) and re-checks the cache, throwing a guidance-rich BadSymbol
         // on a genuine miss
-        return ccxt.BaseExchange.ToDict(await base.FetchOutcome(outcomeSymbol));
+        return await base.FetchOutcome(outcomeSymbol);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#fetchOutcomes
-     * @description resolves several uncached outcomes at once — ticker-shaped ids are batched through the markets listing's tickers filter (100 per request); anything left unresolved (handle-shaped symbols, unknown tickers) falls back to the single fetch and its guidance-rich BadSymbol
-     * @see https://docs.kalshi.com/api-reference/market/get-markets
-     * @param {string[]} outcomeSymbols kalshi tickers (optionally with a '-NO' suffix) or outcome handles
-     * @returns {object} the outcome cache
-     */
-    public async override Task<Dictionary<string, object>> FetchOutcomes(object outcomeSymbols)
+    * @ignore
+    * @method
+    * @name kalshi#fetchOutcomes
+    * @description resolves several uncached outcomes at once — ticker-shaped ids are batched through the markets listing's tickers filter (100 per request); anything left unresolved (handle-shaped symbols, unknown tickers) falls back to the single fetch and its guidance-rich BadSymbol
+    * @see https://docs.kalshi.com/api-reference/market/get-markets
+    * @param {string[]} outcomeSymbols kalshi tickers (optionally with a '-NO' suffix) or outcome handles
+    * @returns {object} the outcome cache
+    */
+    public async override Task<Dictionary<string, object>> FetchOutcomes(IList<object> outcomeSymbols)
     {
-        List<object> tickers = new List<object>() {};
+        List<object> tickers = new List<object>();
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        for (int i = 0; i < getArrayLength(outcomeSymbols); i++)
+        Int64 outcomeSymbolsLength = ((outcomeSymbols)?.Count ?? 0);
+        for (int i = 0; i < ((int)outcomeSymbolsLength); i++)
         {
-            object outcomeSymbol = getValue(outcomeSymbols, i);
-            if (getIndexOf(outcomeSymbol, ":") >= 0)
+            string outcomeSymbol = ((string)outcomeSymbols[i]);
+            if (((outcomeSymbol).IndexOf(":") >= 0L))
             {
                 continue;
             }
-            // parseToInt-wrapped .length — see the fetchOutcome comment (php count()/python slice traps)
-            Int64? symbolLength = this.parseToInt(((string)outcomeSymbol).Length);
-            string? suffix = slice(outcomeSymbol, subtract(symbolLength, 3), null);
-            object baseTicker = outcomeSymbol;
-            if (suffix == "-NO")
+            string tickerText = this.safeString(outcomeSymbols, i, "");
+            string baseTicker = tickerText;
+            if ((outcomeSymbol).EndsWith("-NO"))
             {
-                baseTicker = slice(outcomeSymbol, 0, subtract(symbolLength, 3));
+                baseTicker = ((outcomeSymbol == null) ? null : outcomeSymbol.Substring(0, Math.Max(outcomeSymbol.Length - 3, 0)));
             }
-            if (!((baseTicker is string inOpKey0 && seen.ContainsKey(inOpKey0))))
+            if (!(((seen != null && baseTicker != null && seen.ContainsKey(baseTicker)))))
             {
-                seen[(string)baseTicker] = true;
+                seen[baseTicker] = true;
                 tickers.Add(baseTicker);
             }
         }
@@ -607,95 +260,86 @@ public partial class kalshi : PredictionExchange
             this.markets = this.createSafeDictionary();
         }
         Int64? chunkSize = this.safeInteger(this.options, "fetchOutcomesBatchSize", 100);
-        int tickersLength = (tickers?.Count ?? 0);
-        object startIndex = 0;
-        while (isLessThan(startIndex, tickersLength))
+        Int64 tickersLength = (tickers).Count;
+        Int64 lastTickerIndex = (tickersLength - 1L);
+        List<object> chunk = new List<object>();
+        // flush a request every chunkSize tickers and once more for the trailing partial chunk
+        for (int ti = 0; ti < ((int)tickersLength); ti++)
         {
-            object endIndex = this.sum(startIndex, chunkSize);
-            if (isGreaterThan(endIndex, tickersLength))
+            chunk.Add(tickers[ti]);
+            Int64 chunkLength = ((chunk)?.Count ?? 0);
+            if ((((chunkLength < chunkSize)) && ((ti < lastTickerIndex))))
             {
-                endIndex = tickersLength;
+                continue;
             }
-            List<object> chunk = new List<object>() {};
-            for (object i = startIndex; isLessThan(i, endIndex); postFixIncrement(ref i))
-            {
-                chunk.Add(getValue(tickers, i));
-            }
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "tickers", String.Join(",", chunk.ToArray()) },
-                { "limit", chunkSize },
-            };
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "tickers", String.Join(",", chunk) }, { "limit", chunkSize } };
+            chunk = new List<object>();
             Dictionary<string, object> response = await this.kalshiPublicGetMarkets(request);
             List<object> rawMarkets = this.safeList(response, "markets", new List<object>() {});
-            for (int i = 0; i < rawMarkets.Count; i++)
+            for (int i = 0; i < (rawMarkets).Count; i++)
             {
                 Dictionary<string, object> parsed = this.parseMarket(rawMarkets[i]);
                 if ((parsed == null))
                 {
-                    throw new ExchangeError ((this.id + " fetchOutcomes() could not resolve parsed")) ;
+                    throw new ExchangeError((this.id + " fetchOutcomes() could not resolve parsed"));
                 }
-                ((IDictionary<string,object>)this.markets)[(string)(parsed != null && parsed.ContainsKey("market") ? parsed["market"] : null)] = parsed;
+                this.markets[this.safeString(parsed, "market")] = parsed;
                 this.indexMarketOutcomes(parsed);
             }
-            startIndex = this.sum(startIndex, chunkSize);
         }
-        for (int i = 0; i < getArrayLength(outcomeSymbols); i++)
+        for (int i = 0; i < ((int)outcomeSymbolsLength); i++)
         {
-            if (!this.hasOutcome(getValue(outcomeSymbols, i)))
+            string pendingSymbol = this.safeString(outcomeSymbols, i, "");
+            if (!(this.hasOutcome(pendingSymbol)))
             {
-                ccxt.BaseExchange.FromDict(await this.FetchOutcome(getValue(outcomeSymbols, i)));
+                await this.FetchOutcome(pendingSymbol);
             }
         }
-        return ccxt.BaseExchange.ToDict(this.outcomes);
+        return this.outcomes;
     }
 
-    public override object handleErrors(object code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         // kalshi returns { "error": { "code": "...", ... } } with a 4xx; map known codes to ccxt
         // errors (e.g. not_found -> BadSymbol) so callers can distinguish them from a transport
         // outage (the base otherwise maps a bare 404 to the exchange-not-available error). unmapped codes fall
         // through to the base http-status handling.
-        if (((response == null)) || ((response == null)))
+        if ((((response == null)) || ((response == null))))
         {
             return null;
         }
         IDictionary<string, object> error = this.safeDict(response, "error");
         if ((error != null))
         {
-            string? errorCode = this.safeString(error, "code");
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("exact") ? ((IDictionary<string, object>)this.exceptions)["exact"] : null), errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("broad") ? ((IDictionary<string, object>)this.exceptions)["broad"] : null), errorCode, feedback);
+            string errorCode = this.safeString(error, "code");
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), errorCode, feedback);
+            this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), errorCode, feedback);
         }
         // a 400 is a client-side bad request (bad params, invalid order), not a transport outage —
         // throw BadRequest instead of letting the base map the bare 400 to a retryable network-unavailable error
-        if (isEqual(code, 400))
+        if ((code == 400L))
         {
-            string feedback = ((this.id + " ") + (body));
-            throw new BadRequest (feedback) ;
+            string feedback = ((this.id + " ") + body);
+            throw new BadRequest(feedback);
         }
         return null;
     }
 
-    public override object calculateFee(string? symbol, string? type, string? side, double? amount, double? price, object takerOrMaker = null, object parameters = null)
+    public override object calculateFee(string? symbol, string? type, string? side, double? amount, double? price, object takerOrMaker = null, IDictionary<string, object> parameters = null)
     {
+        takerOrMaker ??= "taker";
+        parameters ??= new Dictionary<string, object>();
         // kalshi's trading fee is NOT a flat 7% — it is 0.07 * contracts * price * (1 - price), which
         // peaks at price 0.5 and vanishes near 0 or 1. the describe() `taker: 0.07` is only the
         // coefficient; compute the real per-contract formula here so fee estimates are accurate
-        takerOrMaker ??= "taker";
-        parameters ??= new Dictionary<string, object>();
-        string? priceStr = this.numberToString(price);
-        string? amountStr = this.numberToString(amount);
-        string? oneMinusP = Precise.stringSub("1", priceStr);
-        string? feeCost = Precise.stringMul("0.07", amountStr);
+        string priceStr = this.numberToString(price);
+        string amountStr = this.numberToString(amount);
+        string oneMinusP = Precise.stringSub("1", priceStr);
+        string feeCost = Precise.stringMul("0.07", amountStr);
         feeCost = Precise.stringMul(feeCost, priceStr);
         feeCost = Precise.stringMul(feeCost, oneMinusP);
-        return new Dictionary<string, object>() {
-            { "type", takerOrMaker },
-            { "currency", "USD" },
-            { "rate", 0.07 },
-            { "cost", this.parseNumber(feeCost) },
-        };
+        return new Dictionary<string, object>() { { "type", takerOrMaker }, { "currency", "USD" }, { "rate", 0.07 }, { "cost", this.parseNumber(feeCost) } };
     }
 
     public override Dictionary<string, object> parseMarket(object raw)
@@ -750,69 +394,71 @@ public partial class kalshi : PredictionExchange
         //    "yes_bid_size_fp":"",
         //    "yes_sub_title":"During Trump's term"
         // }
-        object ticker = this.safeString(raw, "ticker");
-        string? eventTicker = this.safeString(raw, "event_ticker");
-        string? subtitle = this.safeString(raw, "subtitle", this.safeString(raw, "title"));
+        string ticker = this.safeString(raw, "ticker");
+        string eventTicker = this.safeString(raw, "event_ticker");
+        string subtitle = this.safeString(raw, "subtitle", this.safeString(raw, "title"));
         // markets use status 'active' while events use 'open'
-        string? status = this.safeString(raw, "status");
-        bool active = (status == "active") || (status == "open");
+        string status = this.safeString(raw, "status");
+        bool active = (((status == "active")) || ((status == "open")));
         // resolution: kalshi sets `result` to 'yes'/'no' once the market settles (empty while trading)
-        string? result = this.safeStringLower(raw, "result");
-        bool resolved = (status == "settled") || (((result != null)) && (result != ""));
-        string? endDate = this.safeString(raw, "expiration_time");
+        string result = this.safeStringLower(raw, "result");
+        bool resolved = (((status == "settled")) || ((((result != null)) && ((result != "")))));
+        string endDate = this.safeString2(raw, "latest_expiration_time", "expiration_time");
         double? volume = this.safeNumber2(raw, "volume_fp", "volume");
         double? liquidity = this.safeNumber2(raw, "liquidity_dollars", "liquidity");
         double? openInt = this.safeNumber2(raw, "open_interest_fp", "open_interest");
         // Derive series ticker: drop last hyphen-segment from event_ticker
-        List<object> eventParts = new List<object>() {};
-        if (((eventTicker != null)) && (eventTicker != ""))
+        string seriesTicker = eventTicker;
+        if ((((eventTicker != null)) && ((eventTicker != ""))))
         {
-            eventParts = eventTicker.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
-        }
-        string? seriesTicker = eventTicker;
-        int eventPartsLength = (eventParts?.Count ?? 0);
-        if (eventPartsLength > 1)
-        {
-            List<object> seriesParts = ((List<object>)this.arraySlice(eventParts, 0, (eventPartsLength - 1)));
-            seriesTicker = String.Join("-", seriesParts.ToArray());
+            List<object> eventParts = new List<object>((eventTicker).Split(new string[] { "-" }, StringSplitOptions.None));
+            Int64 eventPartsLength = (eventParts).Count;
+            if ((eventPartsLength > 1L))
+            {
+                List<object> seriesParts = new List<object>();
+                for (int si = 0; si < ((int)(eventPartsLength - 1L)); si++)
+                {
+                    string seriesPart = this.safeString(eventParts, si, "");
+                    seriesParts.Add(seriesPart);
+                }
+                seriesTicker = String.Join("-", seriesParts);
+            }
         }
         // market symbol (no outcome suffix)
-        object subtitleOrTicker = ticker;
+        string subtitleOrTicker = ticker;
         if ((subtitle != null))
         {
             subtitleOrTicker = subtitle;
         }
-        string? marketSymbol = this.slugToMarketSymbol(eventTicker, subtitleOrTicker);
+        string marketSymbol = this.slugToMarketSymbol(eventTicker, subtitleOrTicker);
         // kalshi exposes the per-market price tick via price_ranges[].step (a dollar value,
         // e.g. "0.0010" for deci-cent markets, "0.0100" for cent markets); older responses
         // used tick_size (in cents). amount is a whole number of contracts
         List<object> priceRanges = this.safeList(raw, "price_ranges", new List<object>() {});
         IDictionary<string, object> firstRange = this.safeDict(priceRanges, 0, new Dictionary<string, object>() {});
-        string? stepDollars = this.safeString(firstRange, "step");
+        string stepDollars = this.safeString(firstRange, "step");
         double? pricePrecision = this.parseNumber(Precise.stringDiv(this.safeString(raw, "tick_size", "1"), "100"));
         if ((stepDollars != null))
         {
             pricePrecision = this.parseNumber(stepDollars);
         }
-        Dictionary<string, object> precision = new Dictionary<string, object>() {
-            { "amount", 1 },
-            { "price", pricePrecision },
-        };
+        Dictionary<string, object> precision = new Dictionary<string, object>() { { "amount", 1 }, { "price", pricePrecision } };
         // Build outcomes
-        List<object> outcomeLabels = new List<object>() {"YES", "NO"};
-        List<object> outcomeIds = new List<object>() {ticker, add(ticker, "-NO")};
-        List<object> outcomes = new List<object>() {};
-        string? resolvedOutcome = null;
-        for (int oi = 0; oi < (outcomeLabels?.Count ?? 0); oi++)
+        List<object> outcomeLabels = new List<object>() { "YES", "NO" };
+        List<object> outcomes = new List<object>();
+        string resolvedOutcome = null;
+        string resultText = this.safeStringLower(raw, "result", "");
+        string tickerStr = this.safeString(raw, "ticker", "");
+        for (int oi = 0; oi < (outcomeLabels).Count; oi++)
         {
-            string? label = ((string)outcomeLabels[oi]);
-            string? outcomeHandle = this.slugToOutcomeSymbol(eventTicker, subtitleOrTicker, label);
+            string label = ((string)outcomeLabels[oi]);
+            string outcomeHandle = this.slugToOutcomeSymbol(eventTicker, subtitleOrTicker, label);
             bool? winnerRaw = null;
-            int? settleFractionRaw = null;
-            if (resolved && ((result != null)) && (result != ""))
+            double? settleFractionRaw = null;
+            if (((resolved && ((result != null))) && ((result != ""))))
             {
-                winnerRaw = ((label.ToLower() == result));
-                settleFractionRaw = winnerRaw == true ? 1 : 0;
+                winnerRaw = (((label).ToLower() == resultText));
+                settleFractionRaw = ((((winnerRaw == true))) ? 1.0 : 0.0);
                 if ((winnerRaw == true))
                 {
                     resolvedOutcome = outcomeHandle;
@@ -821,116 +467,37 @@ public partial class kalshi : PredictionExchange
             // effectively-final copies for the object literal below (Java cannot capture a
             // reassigned local into the anonymous inner class it emits for a map literal)
             bool? winner = winnerRaw;
-            int? settleFraction = settleFractionRaw;
-            outcomes.Add(new Dictionary<string, object>() {
-                { "id", (outcomeIds != null && oi < outcomeIds.Count ? outcomeIds[oi] : null) },
-                { "outcomeId", (outcomeIds != null && oi < outcomeIds.Count ? outcomeIds[oi] : null) },
-                { "outcome", outcomeHandle },
-                { "market", marketSymbol },
-                { "label", label },
-                { "active", active },
-                { "winner", winner },
-                { "settleFraction", settleFraction },
-                { "precision", precision },
-                { "info", new Dictionary<string, object>() {
-                    { "ticker", ticker },
-                    { "eventTicker", eventTicker },
-                    { "seriesTicker", seriesTicker },
-                    { "subtitle", subtitle },
-                    { "outcomeLabel", label },
-                    { "volume", volume },
-                    { "liquidity", liquidity },
-                    { "openInterest", openInt },
-                } },
-            });
+            double? settleFraction = settleFractionRaw;
+            string outcomeSuffix = "";
+            if ((oi > 0L))
+            {
+                outcomeSuffix = "-NO";
+            }
+            string outcomeId = (tickerStr + outcomeSuffix);
+            outcomes.Add(new Dictionary<string, object>() { { "id", outcomeId }, { "outcomeId", outcomeId }, { "outcome", outcomeHandle }, { "market", marketSymbol }, { "label", label }, { "active", active }, { "winner", winner }, { "settleFraction", settleFraction }, { "precision", precision }, { "info", new Dictionary<string, object>() { { "ticker", ticker }, { "eventTicker", eventTicker }, { "seriesTicker", seriesTicker }, { "subtitle", subtitle }, { "outcomeLabel", label }, { "volume", volume }, { "liquidity", liquidity }, { "openInterest", openInt } } } });
         }
         // effectively-final copy for the market object literal below (reassigned in the loop)
-        string? marketResolvedOutcome = resolvedOutcome;
-        return ccxt.BaseExchange.ToDict(new Dictionary<string, object>() {
-            { "id", ticker },
-            { "market", marketSymbol },
-            { "base", "USD" },
-            { "quote", "USD" },
-            { "settle", null },
-            { "baseId", ticker },
-            { "quoteId", "USD" },
-            { "settleId", null },
-            { "type", "prediction" },
-            { "marketType", "binary" },
-            { "executionModel", "clob" },
-            { "spot", false },
-            { "margin", false },
-            { "swap", false },
-            { "future", false },
-            { "option", false },
-            { "prediction", true },
-            { "active", active },
-            { "resolved", resolved },
-            { "resolvedOutcome", marketResolvedOutcome },
-            { "contract", false },
-            { "linear", null },
-            { "inverse", null },
-            { "contractSize", null },
-            { "expiry", ((endDate != null) && endDate != "") ? this.parse8601(endDate) : null },
-            { "expiryDatetime", endDate },
-            { "strike", null },
-            { "optionType", null },
-            { "taker", 0.07 },
-            { "maker", 0 },
-            { "percentage", true },
-            { "tierBased", false },
-            { "feeSide", "get" },
-            { "precision", precision },
-            { "limits", new Dictionary<string, object>() {
-                { "leverage", new Dictionary<string, object>() {
-                    { "min", 1 },
-                    { "max", 1 },
-                } },
-                { "amount", new Dictionary<string, object>() {
-                    { "min", 1 },
-                    { "max", null },
-                } },
-                { "price", new Dictionary<string, object>() {
-                    { "min", 0.01 },
-                    { "max", 0.99 },
-                } },
-                { "cost", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-            } },
-            { "outcomes", outcomes },
-            { "info", this.extend(raw, new Dictionary<string, object>() {
-                { "ticker", ticker },
-                { "eventTicker", eventTicker },
-                { "seriesTicker", seriesTicker },
-                { "subtitle", subtitle },
-                { "volume", volume },
-                { "liquidity", liquidity },
-                { "openInterest", openInt },
-            }) },
-            { "created", null },
-        });
+        string marketResolvedOutcome = resolvedOutcome;
+        Int64? expiry = (((((endDate != null) && (endDate != "")))) ? this.parse8601(endDate) : null);
+        return new Dictionary<string, object>() { { "id", ticker }, { "market", marketSymbol }, { "base", "USD" }, { "quote", "USD" }, { "settle", null }, { "baseId", ticker }, { "quoteId", "USD" }, { "settleId", null }, { "type", "prediction" }, { "marketType", "binary" }, { "executionModel", "clob" }, { "spot", false }, { "margin", false }, { "swap", false }, { "future", false }, { "option", false }, { "prediction", true }, { "active", active }, { "resolved", resolved }, { "resolvedOutcome", marketResolvedOutcome }, { "contract", false }, { "linear", null }, { "inverse", null }, { "contractSize", null }, { "expiry", expiry }, { "expiryDatetime", endDate }, { "strike", null }, { "optionType", null }, { "taker", 0.07 }, { "maker", 0 }, { "percentage", true }, { "tierBased", false }, { "feeSide", "get" }, { "precision", precision }, { "limits", new Dictionary<string, object>() { { "leverage", new Dictionary<string, object>() { { "min", 1 }, { "max", 1 } } }, { "amount", new Dictionary<string, object>() { { "min", 1 }, { "max", null } } }, { "price", new Dictionary<string, object>() { { "min", 0.01 }, { "max", 0.99 } } }, { "cost", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "outcomes", outcomes }, { "info", this.extend(raw, new Dictionary<string, object>() { { "ticker", ticker }, { "eventTicker", eventTicker }, { "seriesTicker", seriesTicker }, { "subtitle", subtitle }, { "volume", volume }, { "liquidity", liquidity }, { "openInterest", openInt } }) }, { "created", null } };
     }
 
     /**
-     * @method
-     * @name kalshi#fetchTicker
-     * @description fetches the current market price and bid/ask for a single kalshi outcome
-     * @see https://docs.kalshi.com/api-reference/market/get-market
-     * @param {string} outcome the unified outcome like TRUMP_BRING_BACK_MANUFACTURING:YES or outcomeId like KXGDPSHAREMANU-29
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
-     */
-    public async override Task<ccxt.PredictionTicker> FetchTicker(string outcome, object parameters = null)
+    * @method
+    * @name kalshi#fetchTicker
+    * @description fetches the current market price and bid/ask for a single kalshi outcome
+    * @see https://docs.kalshi.com/api-reference/market/get-market
+    * @param {string} outcome the unified outcome like TRUMP_BRING_BACK_MANUFACTURING:YES or outcomeId like KXGDPSHAREMANU-29
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
+    */
+    public async override Task<ccxt.PredictionTicker> FetchTicker(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "ticker", ticker },
-        };
+        string ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "ticker", ticker } };
         Dictionary<string, object> response = await this.kalshiPublicGetMarketsTicker(this.extend(request, parameters));
         //
         //     {
@@ -987,19 +554,19 @@ public partial class kalshi : PredictionExchange
         //         }
         //     }
         //
-        IDictionary<string, object> raw = ((IDictionary<string, object>)this.safeValue(response, "market", response));
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(raw, ((object)outcomeObj)));
+        Dictionary<string, object> raw = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, "market", response));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(raw, outcomeObj));
     }
 
     /**
-     * @method
-     * @name kalshi#fetchStatus
-     * @description fetches the kalshi exchange status
-     * @see https://docs.kalshi.com/api-reference/exchange/get-exchange-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
-     */
-    public async override Task<ccxt.Status> FetchStatus(object parameters = null)
+    * @method
+    * @name kalshi#fetchStatus
+    * @description fetches the kalshi exchange status
+    * @see https://docs.kalshi.com/api-reference/exchange/get-exchange-status
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
+    */
+    public async override Task<ccxt.Status> FetchStatus(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.kalshiPublicGetExchangeStatus(parameters);
@@ -1007,64 +574,51 @@ public partial class kalshi : PredictionExchange
         //     { "exchange_active": true, "trading_active": true }
         //
         bool? tradingActive = this.safeBool(response, "trading_active", false);
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", ((tradingActive == true)) ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        string status = ((((tradingActive == true))) ? "ok" : "maintenance");
+        return new ccxt.Status(new Dictionary<string, object>() { { "status", status }, { "updated", null }, { "eta", null }, { "url", null }, { "info", response } });
     }
 
     /**
-     * @method
-     * @name kalshi#fetchOpenInterest
-     * @description fetches the open interest of a prediction market outcome
-     * @see https://docs.kalshi.com/api-reference/market/get-market
-     * @param {string} outcome unified outcome or outcome id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [open interest structure](https://docs.ccxt.com/#/?id=open-interest-structure)
-     */
-    public async override Task<ccxt.PredictionOpenInterest> FetchOpenInterest(string outcome, object parameters = null)
+    * @method
+    * @name kalshi#fetchOpenInterest
+    * @description fetches the open interest of a prediction market outcome
+    * @see https://docs.kalshi.com/api-reference/market/get-market
+    * @param {string} outcome unified outcome or outcome id
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [open interest structure](https://docs.ccxt.com/#/?id=open-interest-structure)
+    */
+    public async override Task<ccxt.PredictionOpenInterest> FetchOpenInterest(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "ticker", ticker },
-        };
+        string ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "ticker", ticker } };
         Dictionary<string, object> response = await this.kalshiPublicGetMarketsTicker(this.extend(request, parameters));
         IDictionary<string, object> raw = this.safeDict(response, "market", response);
-        return ccxt.BaseExchange.ToPredictionOpenInterest(this.parsePredictionOpenInterest(raw, ((object)outcomeObj)));
+        return new ccxt.PredictionOpenInterest(this.parsePredictionOpenInterest(raw, outcomeObj));
     }
 
-    public override object parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
+    public override Dictionary<string, object> parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
     {
         //
         //     { "ticker": "...", "open_interest_fp": "60802.01", "updated_time": "2026-04-09T10:32:47.890506Z", ... }   // the market object of GET /markets/{ticker}, open interest in contracts
         //
         Int64? timestamp = this.parse8601(this.safeString(interest, "updated_time"));
-        Dictionary<string, object> openInterest = this.safeOpenInterest(new Dictionary<string, object>() {
-            { "symbol", this.safeSymbol(null, market) },
-            { "openInterestAmount", this.safeNumber2(interest, "open_interest_fp", "open_interest") },
-            { "openInterestValue", null },
-            { "baseVolume", null },
-            { "quoteVolume", null },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "info", interest },
-        }, market);
-        openInterest["outcome"] = this.safeOutcomeSymbol(null, market);
-        openInterest["outcomeId"] = this.safeString(market, "outcomeId");
-        openInterest.Remove("symbol");
-        return openInterest;
+        Dictionary<string, object> openInterest = this.safeOpenInterest(new Dictionary<string, object>() { { "symbol", this.safeSymbol(null, market) }, { "openInterestAmount", this.safeNumber2(interest, "open_interest_fp", "open_interest") }, { "openInterestValue", null }, { "baseVolume", null }, { "quoteVolume", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "info", interest } }, market);
+        return this.extend(this.omit(openInterest, "symbol"), new Dictionary<string, object>() { { "outcome", this.safeOutcomeSymbol(null, market) }, { "outcomeId", this.safeString(market, "outcomeId") } });
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parsePredictionTicker
-     * @description parses a raw kalshi market object into a unified ticker object
-     * @param {object} raw the raw market object
-     * @param {object} [market] the outcome object the ticker belongs to
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
-     */
-    public override Dictionary<string, object> parsePredictionTicker(object raw, object market = null)
+    * @ignore
+    * @method
+    * @name kalshi#parsePredictionTicker
+    * @description parses a raw kalshi market object into a unified ticker object
+    * @param {object} raw the raw market object
+    * @param {object} [market] the outcome object the ticker belongs to
+    * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
+    */
+    public override Dictionary<string, object> parsePredictionTicker(IDictionary<string, object> raw, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1121,12 +675,11 @@ public partial class kalshi : PredictionExchange
         //         }
         //     }
         //
-        object marketAny = market;
-        IDictionary<string, object> outcomeObj = this.safeOutcome(this.safeString(marketAny, "outcome"), marketAny);
-        string? outcomeLabel = ((market != null) && (market != null)) ? this.safeString(market, "label", this.safeString(getValue(market, "info"), "outcomeLabel", "YES")) : "YES";
-        bool isNo = (outcomeLabel.ToUpper() == "NO");
+        IDictionary<string, object> outcomeObj = this.safeOutcome(this.safeString(market, "outcome"), market);
+        string outcomeLabel = (((((market != null) && (market != null)))) ? this.safeStringUpper(market, "label", this.safeStringUpper(this.safeDict(market, "info"), "outcomeLabel", "YES")) : "YES");
+        bool isNo = (outcomeLabel == "NO");
         Int64? timestamp = this.parse8601(this.safeString(raw, "updated_time"));
-        string? outcome = this.safeString(outcomeObj, "outcome");
+        string outcome = this.safeString(outcomeObj, "outcome");
         double? yesAsk = this.safeNumber(raw, "yes_ask_dollars");
         double? yesBid = this.safeNumber(raw, "yes_bid_dollars");
         double? noAsk = this.safeNumber(raw, "no_ask_dollars");
@@ -1139,184 +692,151 @@ public partial class kalshi : PredictionExchange
         {
             bid = noBid;
             ask = noAsk;
-            close = ((last != null)) ? this.parseNumber(Precise.stringSub("1", this.numberToString(last))) : null;
-        } else
+            close = ((((last != null))) ? this.parseNumber(Precise.stringSub("1", this.numberToString(last))) : null);
+        }
+        else
         {
             bid = yesBid;
             ask = yesAsk;
             close = last;
         }
         // the book is quoted in the yes token, the no side mirrors with sizes swapped
-        string? bidSizeString = null;
+        string bidSizeString = null;
         if (isNo)
         {
             bidSizeString = this.safeString(raw, "yes_ask_size_fp");
-        } else
+        }
+        else
         {
             bidSizeString = this.safeString(raw, "yes_bid_size_fp");
         }
-        string? askSizeString = null;
+        string askSizeString = null;
         if (isNo)
         {
             askSizeString = this.safeString(raw, "yes_bid_size_fp");
-        } else
+        }
+        else
         {
             askSizeString = this.safeString(raw, "yes_ask_size_fp");
         }
         // kalshi occasionally reports a negative size for settling/closed markets; a size
         // can't be negative, so drop it rather than emit an invalid volume
         double? bidVolume = null;
-        if (((bidSizeString != null)) && Precise.stringGe(bidSizeString, "0"))
+        if ((((bidSizeString != null)) && Precise.stringGe(bidSizeString, "0")))
         {
             bidVolume = this.parseNumber(bidSizeString);
         }
         double? askVolume = null;
-        if (((askSizeString != null)) && Precise.stringGe(askSizeString, "0"))
+        if ((((askSizeString != null)) && Precise.stringGe(askSizeString, "0")))
         {
             askVolume = this.parseNumber(askSizeString);
         }
         double? average = null;
-        if (((bid != null)) && ((ask != null)))
+        if ((((bid != null)) && ((ask != null))))
         {
             average = this.parseNumber(Precise.stringDiv(Precise.stringAdd(this.numberToString(bid), this.numberToString(ask)), "2"));
         }
-        return this.safePredictionTicker(new Dictionary<string, object>() {
-            { "outcome", outcome },
-            { "outcomeId", this.safeString2(outcomeObj, "outcomeId", "id") },
-            { "label", this.safeString(outcomeObj, "label") },
-            { "market", this.safeString2(outcomeObj, "market", "outcome") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "high", null },
-            { "low", null },
-            { "bid", bid },
-            { "bidVolume", bidVolume },
-            { "ask", ask },
-            { "askVolume", askVolume },
-            { "vwap", null },
-            { "open", null },
-            { "close", close },
-            { "last", close },
-            { "previousClose", null },
-            { "change", null },
-            { "percentage", null },
-            { "average", average },
-            { "baseVolume", this.safeNumberN(raw, new List<object>() {"volume_24h_fp", "volume_24h", "volume"}) },
-            { "quoteVolume", null },
-            { "info", raw },
-        }, market);
+        return this.safePredictionTicker(new Dictionary<string, object>() { { "outcome", outcome }, { "outcomeId", this.safeString2(outcomeObj, "outcomeId", "id") }, { "label", this.safeString(outcomeObj, "label") }, { "market", this.safeString2(outcomeObj, "market", "outcome") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", null }, { "low", null }, { "bid", bid }, { "bidVolume", bidVolume }, { "ask", ask }, { "askVolume", askVolume }, { "vwap", null }, { "open", null }, { "close", close }, { "last", close }, { "previousClose", null }, { "change", null }, { "percentage", null }, { "average", average }, { "baseVolume", this.safeNumberN(raw, new List<object>() { "volume_24h_fp", "volume_24h", "volume" }) }, { "quoteVolume", null }, { "info", raw } }, market);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchTickers
-     * @description fetches tickers for multiple outcomes at once, batching their market tickers through the markets endpoint (100 per request)
-     * @see https://docs.kalshi.com/api-reference/market/get-markets
-     * @param {string[]} outcomes unified outcomes — required: kalshi has tens of thousands of markets and no endpoint returning all tickers at once, so an unscoped call is not supported
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
-     */
-    public async override Task<ccxt.PredictionTickers> FetchTickers(IList<object> outcomes = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchTickers
+    * @description fetches tickers for multiple outcomes at once, batching their market tickers through the markets endpoint (100 per request)
+    * @see https://docs.kalshi.com/api-reference/market/get-markets
+    * @param {string[]} outcomes unified outcomes — required: kalshi has tens of thousands of markets and no endpoint returning all tickers at once, so an unscoped call is not supported
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
+    */
+    public async override Task<ccxt.PredictionTickers> FetchTickers(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcomes == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())")) ;
+            throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())"));
         }
         // batch-resolve the uncached outcomes (one markets request per 100 tickers)
         await this.loadOutcomes(outcomes);
-        List<object> targets = new List<object>() {};
-        for (int i = 0; i < (outcomes?.Count ?? 0); i++)
-        {
-            targets.Add(getValue(outcomes, i));
-        }
         // group requested outcomes by their market ticker, yes and no outcomes share one market
         Dictionary<string, object> outcomesByTicker = new Dictionary<string, object>() {};
-        List<object> tickers = new List<object>() {};
-        for (int i = 0; i < (targets?.Count ?? 0); i++)
+        List<object> tickers = new List<object>();
+        for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
         {
-            IDictionary<string, object> outcomeObj = this.outcome(targets[i]);
-            string? ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
+            IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
+            string ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
             if ((ticker == null))
             {
                 continue;
             }
-            if (!(((ticker != null) && outcomesByTicker.ContainsKey(ticker))))
+            if (!(((outcomesByTicker != null && ticker != null && outcomesByTicker.ContainsKey(ticker)))))
             {
-                outcomesByTicker[(string)ticker] = new List<object>() {};
+                outcomesByTicker[ticker] = new List<object>() {};
                 tickers.Add(ticker);
             }
             // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            object grouped = (outcomesByTicker.ContainsKey(ticker) ? outcomesByTicker[ticker] : null);
-            ((IList<object>)grouped).Add(outcomeObj);
-            outcomesByTicker[(string)ticker] = grouped;
+            List<object> grouped = this.safeList(outcomesByTicker, ticker, new List<object>() {});
+            grouped.Add(outcomeObj);
+            outcomesByTicker[ticker] = grouped;
         }
         Int64? chunkSize = this.safeInteger(this.options, "fetchTickersBatchSize", 100);
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        int tickersLength = (tickers?.Count ?? 0);
-        object startIndex = 0;
-        while (isLessThan(startIndex, tickersLength))
+        Int64 tickersLength = (tickers).Count;
+        Int64 lastTickerIndex = (tickersLength - 1L);
+        List<object> chunk = new List<object>();
+        // flush a request every chunkSize tickers and once more for the trailing partial chunk
+        for (int ti = 0; ti < ((int)tickersLength); ti++)
         {
-            object endIndex = this.sum(startIndex, chunkSize);
-            if (isGreaterThan(endIndex, tickersLength))
+            chunk.Add(tickers[ti]);
+            Int64 chunkLength = ((chunk)?.Count ?? 0);
+            if ((((chunkLength < chunkSize)) && ((ti < lastTickerIndex))))
             {
-                endIndex = tickersLength;
+                continue;
             }
-            List<object> chunk = new List<object>() {};
-            for (object i = startIndex; isLessThan(i, endIndex); postFixIncrement(ref i))
-            {
-                chunk.Add(getValue(tickers, i));
-            }
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "tickers", String.Join(",", chunk.ToArray()) },
-                { "limit", chunkSize },
-            };
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "tickers", String.Join(",", chunk) }, { "limit", chunkSize } };
+            chunk = new List<object>();
             Dictionary<string, object> response = await this.kalshiPublicGetMarkets(this.extend(request, parameters));
             List<object> rawMarkets = this.safeList(response, "markets", new List<object>() {});
-            for (int i = 0; i < rawMarkets.Count; i++)
+            for (int i = 0; i < (rawMarkets).Count; i++)
             {
-                object raw = rawMarkets[i];
-                string? marketTicker = this.safeString(raw, "ticker");
-                if (((marketTicker == null)) || !(((marketTicker != null) && outcomesByTicker.ContainsKey(marketTicker))))
+                IDictionary<string, object> raw = this.safeDict(rawMarkets, i, new Dictionary<string, object>() {});
+                string marketTicker = this.safeString(raw, "ticker");
+                if ((((marketTicker == null)) || !(((outcomesByTicker != null && marketTicker != null && outcomesByTicker.ContainsKey(marketTicker))))))
                 {
                     continue;
                 }
-                object grouped = (outcomesByTicker.ContainsKey(marketTicker) ? outcomesByTicker[marketTicker] : null);
-                for (int j = 0; j < getArrayLength(grouped); j++)
+                IList<object> grouped = ((IList<object>)(outcomesByTicker != null && marketTicker != null && outcomesByTicker.ContainsKey(marketTicker) ? outcomesByTicker[marketTicker] : null));
+                for (int j = 0; j < ((grouped)?.Count ?? 0); j++)
                 {
-                    Dictionary<string, object> ticker = this.parsePredictionTicker(raw, getValue(grouped, j));
-                    string? symbolKey = this.safeString(ticker, "outcome");
+                    Dictionary<string, object> ticker = this.parsePredictionTicker(raw, this.safeDict(grouped, j));
+                    string symbolKey = this.safeString(ticker, "outcome");
                     if ((symbolKey != null))
                     {
-                        result[(string)symbolKey] = ticker;
+                        result[symbolKey] = ticker;
                     }
                 }
             }
-            startIndex = this.sum(startIndex, chunkSize);
         }
-        return ccxt.BaseExchange.ToPredictionTickers(result);
+        return new ccxt.PredictionTickers(result);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchOrderBook
-     * @description fetches the order book for a single kalshi outcome
-     * @see https://docs.kalshi.com/api-reference/market/get-market-orderbook
-     * @param {string} outcome unified outcome or outcome id
-     * @param {int} [limit] the maximum number of bids/asks to return (not enforced by kalshis API, reserved for future client-side trimming)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
-     */
-    public async override Task<ccxt.PredictionOrderBook> FetchOrderBook(string outcome, Int64? limit = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchOrderBook
+    * @description fetches the order book for a single kalshi outcome
+    * @see https://docs.kalshi.com/api-reference/market/get-market-orderbook
+    * @param {string} outcome unified outcome or outcome id
+    * @param {int} [limit] the maximum number of bids/asks to return (not enforced by kalshis API, reserved for future client-side trimming)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
+    */
+    public async override Task<ccxt.PredictionOrderBook> FetchOrderBook(string outcome, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
-        bool isNo = (((outcomeObj != null && outcomeObj.ContainsKey("label") ? outcomeObj["label"] : null) as string) == "NO");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "ticker", ticker },
-        };
+        string ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
+        bool isNo = (this.safeString(outcomeObj, "label") == "NO");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "ticker", ticker } };
         Dictionary<string, object> response = await this.kalshiPublicGetMarketsTickerOrderbook(this.extend(request, parameters));
         //
         //     {
@@ -1330,127 +850,122 @@ public partial class kalshi : PredictionExchange
         //         }
         //     }
         //
-        object book = this.safeValue(response, "orderbook_fp", response);
+        IDictionary<string, object> book = this.safeDict(response, "orderbook_fp", response);
         // Kalshi uses YES-side perspective: `yes` = bids, `no` = asks (inverted)
         List<object> rawYes = this.safeList(book, "yes_dollars", new List<object>() {});
         List<object> rawNo = this.safeList(book, "no_dollars", new List<object>() {});
         // Convert [price_cents, size] → [price, size]
-        List<object> bids = new List<object>() {};
-        List<object> asks = new List<object>() {};
+        List<object> bids = new List<object>();
+        List<object> asks = new List<object>();
         if (isNo)
         {
             // NO perspective: NO bids come from rawNo, NO asks invert rawYes (NO ask = 1 - YES bid)
-            for (int bi = 0; bi < rawNo.Count; bi++)
+            for (int bi = 0; bi < (rawNo).Count; bi++)
             {
                 double? price = this.safeNumber(rawNo[bi], 0);
-                bids.Add(new List<object>() {price, this.safeNumber(rawNo[bi], 1)});
+                bids.Add(new List<object>() { price, this.safeNumber(rawNo[bi], 1) });
             }
-            for (int ai = 0; ai < rawYes.Count; ai++)
+            for (int ai = 0; ai < (rawYes).Count; ai++)
             {
                 double? yesPrice = this.safeNumber(rawYes[ai], 0);
-                double? price = ((yesPrice != null)) ? this.parseNumber(Precise.stringSub("1", this.numberToString(yesPrice))) : null;
-                asks.Add(new List<object>() {price, this.safeNumber(rawYes[ai], 1)});
-            }
-        } else
-        {
-            // YES perspective: YES bids from rawYes, YES asks invert rawNo (YES ask = 1 - NO bid)
-            for (int bi = 0; bi < rawYes.Count; bi++)
-            {
-                double? price = this.safeNumber(rawYes[bi], 0);
-                bids.Add(new List<object>() {price, this.safeNumber(rawYes[bi], 1)});
-            }
-            for (int ai = 0; ai < rawNo.Count; ai++)
-            {
-                double? noPrice = this.safeNumber(rawNo[ai], 0);
-                double? price = ((noPrice != null)) ? this.parseNumber(Precise.stringSub("1", this.numberToString(noPrice))) : null;
-                asks.Add(new List<object>() {price, this.safeNumber(rawNo[ai], 1)});
+                double? price = ((((yesPrice != null))) ? this.parseNumber(Precise.stringSub("1", this.numberToString(yesPrice))) : null);
+                asks.Add(new List<object>() { price, this.safeNumber(rawYes[ai], 1) });
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(this.sortedOrders(this.safeString(outcomeObj, "outcome", outcome), null, bids, asks), outcomeObj));
+        else
+        {
+            // YES perspective: YES bids from rawYes, YES asks invert rawNo (YES ask = 1 - NO bid)
+            for (int bi = 0; bi < (rawYes).Count; bi++)
+            {
+                double? price = this.safeNumber(rawYes[bi], 0);
+                bids.Add(new List<object>() { price, this.safeNumber(rawYes[bi], 1) });
+            }
+            for (int ai = 0; ai < (rawNo).Count; ai++)
+            {
+                double? noPrice = this.safeNumber(rawNo[ai], 0);
+                double? price = ((((noPrice != null))) ? this.parseNumber(Precise.stringSub("1", this.numberToString(noPrice))) : null);
+                asks.Add(new List<object>() { price, this.safeNumber(rawNo[ai], 1) });
+            }
+        }
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(this.sortedOrders(this.safeString(outcomeObj, "outcome", outcome), null, bids, asks), outcomeObj));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#sortedOrders
-     * @description sorts bids descending and asks ascending, then returns a CCXT-shaped order book object
-     * @param {string} outcome unified outcome
-     * @param {int} timestamp timestamp in ms
-     * @param {object[]} bids array of [price, size] bid levels
-     * @param {object[]} asks array of [price, size] ask levels
-     * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
-     */
-    public virtual object sortedOrders(string? outcome, object timestamp, object bids, object asks)
+    * @ignore
+    * @method
+    * @name kalshi#sortedOrders
+    * @description sorts bids descending and asks ascending, then returns a CCXT-shaped order book object
+    * @param {string} outcome unified outcome
+    * @param {int} timestamp timestamp in ms
+    * @param {object[]} bids array of [price, size] bid levels
+    * @param {object[]} asks array of [price, size] ask levels
+    * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
+    */
+    public virtual Dictionary<string, object> sortedOrders(string outcome, Int64? timestamp, IList<object> bids, IList<object> asks)
     {
         // Sort bids descending, asks ascending, match CCXT OrderBook shape
         List<object> bidsValue = this.sortBy(bids, 0, true);
         List<object> asksValue = this.sortBy(asks, 0);
-        return new Dictionary<string, object>() {
-            { "outcome", outcome },
-            { "bids", bidsValue },
-            { "asks", asksValue },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "nonce", null },
-        };
+        return new Dictionary<string, object>() { { "outcome", outcome }, { "bids", bidsValue }, { "asks", asksValue }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "nonce", null } };
     }
 
     /**
-     * @method
-     * @name kalshi#fetchOHLCV
-     * @description fetches OHLCV candlesticks for a single kalshi outcome from the candlesticks endpoint
-     * @see https://docs.kalshi.com/api-reference/market/get-market-candlesticks
-     * @param {string} outcome unified outcome
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum number of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
-     */
-    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string outcome, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchOHLCV
+    * @description fetches OHLCV candlesticks for a single kalshi outcome from the candlesticks endpoint
+    * @see https://docs.kalshi.com/api-reference/market/get-market-candlesticks
+    * @param {string} outcome unified outcome
+    * @param {string} timeframe the length of time each candle represents
+    * @param {int} [since] timestamp in ms of the earliest candle to fetch
+    * @param {int} [limit] the maximum number of candles to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
+    */
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string outcome, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        string timeframeVar = timeframe;
-        timeframeVar ??= "1m";
+        timeframe ??= "1m";
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
-        string? seriesTicker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "seriesTicker", ticker);
-        Int64? periodMin = this.safeInteger(this.timeframes, timeframeVar);
+        string ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
+        string seriesTicker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "seriesTicker", ticker);
+        Int64? periodMin = this.safeInteger(this.timeframes, timeframe);
         if ((periodMin == null))
         {
-            // reject an unsupported timeframeVar locally instead of silently returning 1-minute candles.
+            // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
             List<object> tfKeys = new List<object>(this.timeframes.Keys);
-            string supported = String.Join(", ", tfKeys.ToArray());
-            throw new BadRequest ((((((this.id + " fetchOHLCV() does not support the ") + (timeframeVar)) + " timeframe (supported: ") + supported) + ")")) ;
+            string supported = String.Join(", ", tfKeys);
+            throw new BadRequest((((((this.id + " fetchOHLCV() does not support the ") + timeframe) + " timeframe (supported: ") + supported) + ")"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "series_ticker", seriesTicker },
-            { "ticker", ticker },
-            { "period_interval", periodMin },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "series_ticker", seriesTicker }, { "ticker", ticker }, { "period_interval", periodMin } };
         Int64 now = this.seconds();
-        int tf = this.parseTimeframe(timeframeVar);
+        Int64 tf = this.parseTimeframe(timeframe);
         if ((since != null))
         {
-            Int64? sinceS = this.parseToInt(((double?)since / 1000));
+            Int64 sinceS = this.parseToInt((((double)(since ?? 0L)) / 1000.0));
             request["start_ts"] = sinceS;
             if ((limit != null))
             {
-                Int64 end = this.sum(sinceS, (limit * tf));
-                request["end_ts"] = (end < now) ? end : now;
-            } else
+                Int64 end = this.parseToInt(this.sum(sinceS, ((limit ?? 0L) * tf)));
+                request["end_ts"] = ((((end < now))) ? end : now);
+            }
+            else
             {
                 // the candlesticks endpoint requires end_ts - default to now
                 request["end_ts"] = now;
             }
-        } else
+        }
+        else
         {
             Int64? defaultLimit = this.safeInteger(this.options, "defaultFetchOHLCVLimit", 200);
-            Int64? candlesCount = ((limit != null)) ? limit : defaultLimit;
+            Int64? candlesCount = defaultLimit;
+            if ((limit != null))
+            {
+                candlesCount = limit;
+            }
             request["end_ts"] = now;
-            request["start_ts"] = subtract(now, ((candlesCount * tf)));
+            request["start_ts"] = (now - (((candlesCount ?? 0L) * tf)));
         }
         Dictionary<string, object> response = await this.kalshiPublicGetSeriesSeriesTickerMarketsTickerCandlesticks(this.extend(request, parameters));
         //
@@ -1488,14 +1003,14 @@ public partial class kalshi : PredictionExchange
         //     }
         //
         List<object> candles = this.safeList(response, "candlesticks", new List<object>() {});
-        List<object> usableCandles = new List<object>() {};
-        for (int i = 0; i < candles.Count; i++)
+        List<object> usableCandles = new List<object>();
+        for (int i = 0; i < (candles).Count; i++)
         {
-            object candle = candles[i];
+            IDictionary<string, object> candle = ((IDictionary<string, object>)candles[i]);
             IDictionary<string, object> priceObj = this.safeDict(candle, "price", new Dictionary<string, object>() {});
             double? openPrice = this.safeNumber(priceObj, "open_dollars");
             double? previousPrice = this.safeNumber(priceObj, "previous_dollars");
-            if (((openPrice != null)) || ((previousPrice != null)))
+            if ((((openPrice != null)) || ((previousPrice != null))))
             {
                 usableCandles.Add(candle);
             }
@@ -1503,19 +1018,19 @@ public partial class kalshi : PredictionExchange
         // kalshi candles carry only the period-END timestamp; thread the candle duration through so
         // parseOHLCV can stamp each candle at its OPEN (the CCXT convention)
         this.options["ohlcvCandleDurationSeconds"] = tf;
-        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(usableCandles, ((object)outcomeObj),timeframeVar, since, limit));
+        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(usableCandles, outcomeObj, timeframe, since, limit));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parseOHLCV
-     * @description parses a single kalshi candlestick object into a CCXT OHLCV tuple, converting cent prices to decimals
-     * @param {object} ohlcv the raw candlestick object
-     * @param {object} [market] the outcome object the candle belongs to
-     * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
-     */
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    * @ignore
+    * @method
+    * @name kalshi#parseOHLCV
+    * @description parses a single kalshi candlestick object into a CCXT OHLCV tuple, converting cent prices to decimals
+    * @param {object} ohlcv the raw candlestick object
+    * @param {object} [market] the outcome object the candle belongs to
+    * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
+    */
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1553,133 +1068,111 @@ public partial class kalshi : PredictionExchange
         // threaded in from fetchOHLCV to stamp the candle at its OPEN (CCXT convention)
         Int64? endTimestamp = this.safeTimestamp(ohlcv, "end_period_ts");
         Int64? durationSeconds = this.safeInteger(this.options, "ohlcvCandleDurationSeconds", 0);
-        object timestamp = endTimestamp;
+        Int64? timestamp = endTimestamp;
         if ((endTimestamp != null))
         {
-            timestamp = subtract(endTimestamp, (durationSeconds * 1000));
+            timestamp = ((endTimestamp ?? 0L) - ((durationSeconds ?? 0L) * 1000L));
         }
-        return new List<object>() {timestamp, this.safeNumber(price, "open_dollars", previous), this.safeNumber(price, "high_dollars", previous), this.safeNumber(price, "low_dollars", previous), this.safeNumber(price, "close_dollars", previous), this.safeNumber(ohlcv, "volume_fp", 0)};
+        return new List<object>() { timestamp, this.safeNumber(price, "open_dollars", previous), this.safeNumber(price, "high_dollars", previous), this.safeNumber(price, "low_dollars", previous), this.safeNumber(price, "close_dollars", previous), this.safeNumber(ohlcv, "volume_fp", 0) };
     }
 
     /**
-     * @method
-     * @name kalshi#fetchTrades
-     * @description fetches public trade history for a single kalshi market ticker
-     * @see https://docs.kalshi.com/api-reference/market/get-trades
-     * @param {string} outcome unified outcome
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
-    public async override Task<List<ccxt.PredictionTrade>> FetchTrades(string outcome, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchTrades
+    * @description fetches public trade history for a single kalshi market ticker
+    * @see https://docs.kalshi.com/api-reference/market/get-trades
+    * @param {string} outcome unified outcome
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum number of trades to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
+    public async override Task<List<ccxt.PredictionTrade>> FetchTrades(string outcome, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "ticker", ticker },
-        };
+        string ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "ticker", ticker } };
         if ((limit != null))
         {
-            request["limit"] = Math.Min(limit.Value, 1000);
+            request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
         Dictionary<string, object> response = await this.kalshiPublicGetMarketsTrades(this.extend(request, parameters));
         List<object> trades = this.safeList(response, "trades", new List<object>() {});
-        List<object> filteredTrades = new List<object>() {};
-        for (int i = 0; i < trades.Count; i++)
+        List<object> filteredTrades = new List<object>();
+        for (int i = 0; i < (trades).Count; i++)
         {
             IDictionary<string, object> trade = ((IDictionary<string, object>)trades[i]);
-            string? tradeTicker = this.safeString2(trade, "ticker", "market_ticker");
-            if ((tradeTicker == null) || (tradeTicker == ticker))
+            string tradeTicker = this.safeString2(trade, "ticker", "market_ticker");
+            if (((tradeTicker == null) || (tradeTicker == ticker)))
             {
                 filteredTrades.Add(trade);
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(filteredTrades, outcomeObj, since, limit));
+        return this.parsePredictionTrades(filteredTrades, outcomeObj, since, limit);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parsePredictionTrade
-     * @description parses a raw kalshi trade object into a unified trade object
-     * @param {object} trade the raw trade object
-     * @param {object} [market] the outcome object the trade belongs to
-     * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
-    public override Dictionary<string, object> parsePredictionTrade(object trade, object market = null)
+    * @ignore
+    * @method
+    * @name kalshi#parsePredictionTrade
+    * @description parses a raw kalshi trade object into a unified trade object
+    * @param {object} trade the raw trade object
+    * @param {object} [market] the outcome object the trade belongs to
+    * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
+    public override Dictionary<string, object> parsePredictionTrade(IDictionary<string, object> trade, IDictionary<string, object> market = null)
     {
-        string? id = this.safeString(trade, "trade_id");
+        string id = this.safeString(trade, "trade_id");
         Int64? ts = this.parse8601(this.safeString(trade, "created_time"));
-        double? priceDollars = this.safeNumber2(trade, "yes_price_dollars", "price_dollars");
         double? priceCents = this.safeNumber2(trade, "yes_price", "price");
-        double? price = null;
-        if ((priceDollars != null))
+        double? centsPrice = null;
+        if ((priceCents != null))
         {
-            price = priceDollars;
-        } else if ((priceCents != null))
-        {
-            price = (priceCents / 100);
+            centsPrice = ((priceCents ?? 0.0) / 100.0);
         }
+        double? price = this.safeNumber2(trade, "yes_price_dollars", "price_dollars", centsPrice);
         double? amountFp = this.safeNumber2(trade, "count_fp", "size_fp");
         double? amount = this.safeNumber(trade, "count", amountFp);
-        string? rawSide = this.safeStringLower(trade, "taker_side");
-        object marketAny = market;
-        IDictionary<string, object> outcomeObj = this.safeOutcome(this.safeString(marketAny, "outcome"), marketAny);
+        string rawSide = this.safeStringLower(trade, "taker_side");
+        IDictionary<string, object> outcomeObj = this.safeOutcome(this.safeString(market, "outcome"), market);
         IDictionary<string, object> marketInfo = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
-        string? requestedOutcomeLabel = this.safeStringLower(outcomeObj, "label", this.safeStringLower(marketInfo, "outcomeLabel"));
-        string? outcomeSymbol = this.safeString(outcomeObj, "outcome");
-        string? outcomeId = this.safeString2(outcomeObj, "outcomeId", "id");
-        string? side = null;
-        if (rawSide == "yes" || rawSide == "no")
+        string requestedOutcomeLabel = this.safeStringLower(outcomeObj, "label", this.safeStringLower(marketInfo, "outcomeLabel"));
+        string outcomeSymbol = this.safeString(outcomeObj, "outcome");
+        string outcomeId = this.safeString2(outcomeObj, "outcomeId", "id");
+        string side = null;
+        if (((rawSide == "yes") || (rawSide == "no")))
         {
-            if (requestedOutcomeLabel == "yes" || requestedOutcomeLabel == "no")
+            if (((requestedOutcomeLabel == "yes") || (requestedOutcomeLabel == "no")))
             {
-                side = ((rawSide == requestedOutcomeLabel)) ? "buy" : "sell";
-            } else
+                side = ((((rawSide == requestedOutcomeLabel))) ? "buy" : "sell");
+            }
+            else
             {
-                side = (rawSide == "yes") ? "buy" : "sell";
+                side = ((((rawSide == "yes"))) ? "buy" : "sell");
             }
         }
-        object cost = null;
-        if (((price != null)) && ((amount != null)))
+        double? cost = null;
+        if ((((price != null)) && ((amount != null))))
         {
-            cost = multiply(price, amount);
+            cost = ((price ?? 0.0) * (amount ?? 0.0));
         }
-        return this.safePredictionTrade(new Dictionary<string, object>() {
-            { "id", id },
-            { "info", trade },
-            { "timestamp", ts },
-            { "datetime", this.iso8601(ts) },
-            { "outcome", outcomeSymbol },
-            { "outcomeId", outcomeId },
-            { "label", this.safeString(outcomeObj, "label") },
-            { "market", this.safeString2(outcomeObj, "market", "outcome") },
-            { "order", null },
-            { "type", null },
-            { "side", side },
-            { "takerOrMaker", "taker" },
-            { "price", price },
-            { "amount", amount },
-            { "cost", cost },
-            { "fee", null },
-        }, market);
+        return this.safePredictionTrade(new Dictionary<string, object>() { { "id", id }, { "info", trade }, { "timestamp", ts }, { "datetime", this.iso8601(ts) }, { "outcome", outcomeSymbol }, { "outcomeId", outcomeId }, { "label", this.safeString(outcomeObj, "label") }, { "market", this.safeString2(outcomeObj, "market", "outcome") }, { "order", null }, { "type", null }, { "side", side }, { "takerOrMaker", "taker" }, { "price", price }, { "amount", amount }, { "cost", cost }, { "fee", null } }, market);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchMyTrades
-     * @description fetch the fills (executed trades) of the authenticated kalshi user
-     * @see https://trading-api.readme.io/reference/getfills
-     * @param {string} [outcome] filter to a single unified outcome
-     * @param {int} [since] the earliest fill timestamp (ms) to fetch
-     * @param {int} [limit] the maximum number of fills to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
-    public async override Task<List<ccxt.PredictionTrade>> FetchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchMyTrades
+    * @description fetch the fills (executed trades) of the authenticated kalshi user
+    * @see https://trading-api.readme.io/reference/getfills
+    * @param {string} [outcome] filter to a single unified outcome
+    * @param {int} [since] the earliest fill timestamp (ms) to fetch
+    * @param {int} [limit] the maximum number of fills to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
+    public async override Task<List<ccxt.PredictionTrade>> FetchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome != null))
@@ -1695,9 +1188,9 @@ public partial class kalshi : PredictionExchange
             outcomeObj = this.outcome(outcome);
             if ((outcomeObj == null))
             {
-                throw new ArgumentsRequired ((this.id + " requires a valid outcome")) ;
+                throw new ArgumentsRequired((this.id + " requires a valid outcome"));
             }
-            request["ticker"] = this.safeString(GetValue(outcomeObj, "info"), "ticker");
+            request["ticker"] = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
         }
         if ((limit != null))
         {
@@ -1705,89 +1198,76 @@ public partial class kalshi : PredictionExchange
         }
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioFills(this.extend(request, parameters));
         List<object> fills = this.safeList(response, "fills", new List<object>() {});
-        int fillsLength = fills.Count;
-        List<object> trades = new List<object>() {};
-        for (int i = 0; i < fillsLength; i++)
+        Int64 fillsLength = (fills).Count;
+        List<ccxt.PredictionTrade> trades = new List<ccxt.PredictionTrade>();
+        for (int i = 0; i < ((int)fillsLength); i++)
         {
-            trades.Add(this.parseMyTrade((fills != null && i < fills.Count ? fills[i] : null), outcomeObj));
+            trades.Add(new ccxt.PredictionTrade(this.parseMyTrade(((IDictionary<string, object>)fills[i]), outcomeObj)));
         }
-        string? wantedOutcome = null;
-        if ((outcome != null))
+        IDictionary<string, object> wantedOutcomeObj = ((((outcome != null))) ? this.outcome(outcome) : new Dictionary<string, object>() {});
+        string wantedOutcome = this.safeString(wantedOutcomeObj, "outcome");
+        List<ccxt.PredictionTrade> result = new List<ccxt.PredictionTrade>();
+        for (int i = 0; i < (trades).Count; i++)
         {
-            wantedOutcome = this.safeString(this.outcome(outcome), "outcome");
-        }
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (trades?.Count ?? 0); i++)
-        {
-            object trade = trades[i];
-            if (((wantedOutcome == null)) || ((this.safeString(trade, "outcome") == wantedOutcome)))
+            ccxt.PredictionTrade trade = trades[i];
+            if ((((wantedOutcome == null)) || (((trade.outcome is { Length: > 0 } _text2 ? _text2 : null) == wantedOutcome))))
             {
                 result.Add(trade);
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterBySinceLimit(result, since, limit, "timestamp"));
+        return this.filterBySinceLimit(result, since, limit, "timestamp");
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parseMyTrade
-     * @description parses one raw kalshi fill into the unified trade shape
-     * @param {object} fill the raw kalshi fill
-     * @param {object} [market] a resolved outcome/market hint
-     * @returns {object} a unified trade structure
-     */
-    public virtual object parseMyTrade(object fill, IDictionary<string, object> market = null)
+    * @ignore
+    * @method
+    * @name kalshi#parseMyTrade
+    * @description parses one raw kalshi fill into the unified trade shape
+    * @param {object} fill the raw kalshi fill
+    * @param {object} [market] a resolved outcome/market hint
+    * @returns {object} a unified trade structure
+    */
+    public virtual Dictionary<string, object> parseMyTrade(IDictionary<string, object> fill, IDictionary<string, object> market = null)
     {
-        string? id = this.safeString2(fill, "fill_id", "trade_id");
-        string? orderId = this.safeString(fill, "order_id");
-        object ticker = this.safeString2(fill, "ticker", "market_ticker");
+        string id = this.safeString2(fill, "fill_id", "trade_id");
+        string orderId = this.safeString(fill, "order_id");
+        string ticker = this.safeString2(fill, "ticker", "market_ticker");
         // the leg the fill executed on ('yes' | 'no'); NO is addressed as <ticker>-NO
-        string? sideLeg = this.safeStringLower(fill, "side");
-        object outcomeKey = ticker;
-        if ((sideLeg == "no") && ((ticker != null)))
+        string sideLeg = this.safeStringLower(fill, "side");
+        string outcomeKey = ticker;
+        if ((((sideLeg == "no")) && ((ticker != null))))
         {
-            outcomeKey = add(ticker, "-NO");
+            outcomeKey = (ticker + "-NO");
         }
         IDictionary<string, object> mkt = this.safeOutcome(outcomeKey, market);
         Int64? ts = this.parse8601(this.safeString(fill, "created_time"));
         // action is the order side (buy/sell) of the held leg
-        string? action = this.safeStringLower(fill, "action");
+        string action = this.safeStringLower(fill, "action");
         string side = "buy";
-        if (action == "sell")
+        if ((action == "sell"))
         {
             side = "sell";
         }
         // price is the price of the leg held; kalshi reports dollars in V2, cents otherwise
-        double? price = null;
-        if (sideLeg == "no")
+        string centsKey = "yes_price";
+        string dollarsKey = "yes_price_dollars";
+        if ((sideLeg == "no"))
         {
-            price = this.safeNumber(fill, "no_price_dollars");
-            if ((price == null))
-            {
-                double? noCents = this.safeNumber(fill, "no_price");
-                if ((noCents != null))
-                {
-                    price = (noCents / 100);
-                }
-            }
-        } else
-        {
-            price = this.safeNumber(fill, "yes_price_dollars");
-            if ((price == null))
-            {
-                double? yesCents = this.safeNumber(fill, "yes_price");
-                if ((yesCents != null))
-                {
-                    price = (yesCents / 100);
-                }
-            }
+            centsKey = "no_price";
+            dollarsKey = "no_price_dollars";
         }
-        double? amount = this.safeNumber2(fill, "count_fp", "count");
-        object cost = null;
-        if (((price != null)) && ((amount != null)))
+        double? legCents = this.safeNumber(fill, centsKey);
+        double? centsPrice = null;
+        if ((legCents != null))
         {
-            cost = multiply(price, amount);
+            centsPrice = ((legCents ?? 0.0) / 100.0);
+        }
+        double? price = this.safeNumber(fill, dollarsKey, centsPrice);
+        double? amount = this.safeNumber2(fill, "count_fp", "count");
+        double? cost = null;
+        if ((((price != null)) && ((amount != null))))
+        {
+            cost = ((price ?? 0.0) * (amount ?? 0.0));
         }
         bool? isTaker = this.safeBool(fill, "is_taker", true);
         string takerOrMaker = "maker";
@@ -1799,40 +1279,20 @@ public partial class kalshi : PredictionExchange
         Dictionary<string, object> fee = null;
         if ((feeCost != null))
         {
-            fee = new Dictionary<string, object>() {
-                { "cost", feeCost },
-                { "currency", "USD" },
-            };
+            fee = new Dictionary<string, object>() { { "cost", feeCost }, { "currency", "USD" } };
         }
-        return this.safePredictionTrade(new Dictionary<string, object>() {
-            { "id", id },
-            { "info", fill },
-            { "timestamp", ts },
-            { "datetime", this.iso8601(ts) },
-            { "outcome", this.safeString(mkt, "outcome", outcomeKey) },
-            { "outcomeId", this.safeString2(mkt, "outcomeId", "id") },
-            { "label", this.safeString(mkt, "label") },
-            { "market", this.safeString2(mkt, "market", "outcome") },
-            { "order", orderId },
-            { "type", null },
-            { "side", side },
-            { "takerOrMaker", takerOrMaker },
-            { "price", price },
-            { "amount", amount },
-            { "cost", cost },
-            { "fee", fee },
-        }, market);
+        return this.safePredictionTrade(new Dictionary<string, object>() { { "id", id }, { "info", fill }, { "timestamp", ts }, { "datetime", this.iso8601(ts) }, { "outcome", this.safeString(mkt, "outcome", outcomeKey) }, { "outcomeId", this.safeString2(mkt, "outcomeId", "id") }, { "label", this.safeString(mkt, "label") }, { "market", this.safeString2(mkt, "market", "outcome") }, { "order", orderId }, { "type", null }, { "side", side }, { "takerOrMaker", takerOrMaker }, { "price", price }, { "amount", amount }, { "cost", cost }, { "fee", fee } }, market);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchBalance
-     * @description fetches the authenticated user's USD portfolio balance from kalshi
-     * @see https://trading-api.readme.io/reference/getbalance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
-     */
-    public async override Task<ccxt.Balances> FetchBalance(object parameters = null)
+    * @method
+    * @name kalshi#fetchBalance
+    * @description fetches the authenticated user's USD portfolio balance from kalshi
+    * @see https://trading-api.readme.io/reference/getbalance
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
+    */
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioBalance(parameters);
@@ -1840,51 +1300,45 @@ public partial class kalshi : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parseBalance
-     * @description parses a kalshi balance response (cents) into a unified balances object with a USD entry
-     * @param {object} response the raw balance response
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
-     */
-    public override Dictionary<string, object> parseBalance(object response)
+    * @ignore
+    * @method
+    * @name kalshi#parseBalance
+    * @description parses a kalshi balance response (cents) into a unified balances object with a USD entry
+    * @param {object} response the raw balance response
+    * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
+    */
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         // Kalshi balance in cents → divide by 100
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-        };
+        Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         double? balanceCents = this.safeNumber(response, "balance");
         double? total = null;
         if ((balanceCents != null))
         {
-            total = (balanceCents / 100);
+            total = ((balanceCents ?? 0.0) / 100.0);
         }
-        result["USD"] = new Dictionary<string, object>() {
-            { "free", total },
-            { "used", 0 },
-            { "total", total },
-        };
-        return ((Dictionary<string, object>)((object)(this.safeBalance(result))));
+        result["USD"] = new Dictionary<string, object>() { { "free", total }, { "used", 0 }, { "total", total } };
+        return this.safeBalance(result);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchPositions
-     * @description fetches open market positions for the authenticated kalshi user
-     * @see https://trading-api.readme.io/reference/getportfoliopositions
-     * @param {string[]} [outcomes] filter by outcome ids or outcomes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
-     */
-    public async override Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchPositions
+    * @description fetches open market positions for the authenticated kalshi user
+    * @see https://trading-api.readme.io/reference/getportfoliopositions
+    * @param {string[]} [outcomes] filter by outcome ids or outcomes
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
+    */
+    public async override Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        int outcomesLength = 0;
+        Int64? outcomesLength = 0L;
         if ((outcomes != null))
         {
-            outcomesLength = outcomes?.Count ?? 0;
+            outcomesLength = ((outcomes)?.Count ?? 0);
         }
-        if (outcomesLength > 0)
+        if ((outcomesLength > 0L))
         {
             await this.loadOutcomes(outcomes);
         }
@@ -1894,52 +1348,52 @@ public partial class kalshi : PredictionExchange
         List<object> positions = this.safeList(response, "market_positions", new List<object>() {});
         // filter by the requested outcomes' market tickers — a kalshi position is per market
         // ticker and covers both the YES and the NO leg
-        List<object> parsed = this.parsePredictionPositions(positions);
-        if ((outcomesLength == 0))
+        if ((outcomesLength == 0L))
         {
-            return ccxt.BaseExchange.ToPredictionPositionList(parsed);
+            return this.parsePredictionPositions(positions);
         }
+        List<ccxt.PredictionPosition> parsed = this.parsePredictionPositions(positions);
         Dictionary<string, object> wantedTickers = new Dictionary<string, object>() {};
         if ((outcomes == null))
         {
-            throw new ExchangeError ((this.id + " fetchPositions() missing outcomes")) ;
+            throw new ExchangeError((this.id + " fetchPositions() missing outcomes"));
         }
-        for (int i = 0; i < (outcomes?.Count ?? 0); i++)
+        for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
         {
-            IDictionary<string, object> outcomeObj = this.outcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
+            IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
             IDictionary<string, object> outcomeInfo = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
-            string? marketTicker = this.safeString(outcomeInfo, "ticker");
+            string marketTicker = this.safeString(outcomeInfo, "ticker");
             if ((marketTicker != null))
             {
-                wantedTickers[(string)marketTicker] = true;
+                wantedTickers[marketTicker] = true;
             }
         }
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (parsed?.Count ?? 0); i++)
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>();
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
-            IDictionary<string, object> position = ((IDictionary<string, object>)parsed[i]);
-            IDictionary<string, object> positionInfo = this.safeDict(position, "info", new Dictionary<string, object>() {});
-            string? positionTicker = this.safeString(positionInfo, "ticker");
-            if (((positionTicker != null)) && (((positionTicker != null) && wantedTickers.ContainsKey(positionTicker))))
+            ccxt.PredictionPosition position = parsed[i];
+            IDictionary<string, object> positionInfo = (position.info ?? new Dictionary<string, object>() {});
+            string positionTicker = this.safeString(positionInfo, "ticker");
+            if ((((positionTicker != null)) && ((wantedTickers != null && positionTicker != null && wantedTickers.ContainsKey(positionTicker)))))
             {
                 result.Add(position);
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     /**
-     * @method
-     * @name kalshi#fetchSettlements
-     * @description fetches the user's settled (resolved) positions, with the collateral paid out and realized pnl
-     * @see https://trading-api.readme.io/reference/getportfoliosettlements
-     * @param {string} [outcome] filter to a single unified outcome
-     * @param {int} [since] timestamp in ms of the earliest settlement to fetch
-     * @param {int} [limit] the maximum number of settlements to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of prediction settlement structures
-     */
-    public async override Task<List<ccxt.PredictionSettlement>> FetchSettlements(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchSettlements
+    * @description fetches the user's settled (resolved) positions, with the collateral paid out and realized pnl
+    * @see https://trading-api.readme.io/reference/getportfoliosettlements
+    * @param {string} [outcome] filter to a single unified outcome
+    * @param {int} [since] timestamp in ms of the earliest settlement to fetch
+    * @param {int} [limit] the maximum number of settlements to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of prediction settlement structures
+    */
+    public async override Task<List<ccxt.PredictionSettlement>> FetchSettlements(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome != null))
@@ -1953,74 +1407,66 @@ public partial class kalshi : PredictionExchange
         }
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioSettlements(this.extend(request, parameters));
         List<object> rawSettlements = this.safeList(response, "settlements", new List<object>() {});
-        int rawSettlementsLength = rawSettlements.Count;
-        List<object> parsed = new List<object>() {};
-        for (int i = 0; i < rawSettlementsLength; i++)
+        Int64 rawSettlementsLength = (rawSettlements).Count;
+        List<ccxt.PredictionSettlement> parsed = new List<ccxt.PredictionSettlement>();
+        for (int i = 0; i < ((int)rawSettlementsLength); i++)
         {
-            parsed.Add(this.parseSettlement((rawSettlements != null && i < rawSettlements.Count ? rawSettlements[i] : null)));
+            parsed.Add(new ccxt.PredictionSettlement(this.parseSettlement(this.extend(new Dictionary<string, object>() {}, rawSettlements[i]))));
         }
-        string? wantedOutcome = null;
-        if ((outcome != null))
+        IDictionary<string, object> wantedOutcomeObj = ((((outcome != null))) ? this.outcome(outcome) : new Dictionary<string, object>() {});
+        string wantedOutcome = this.safeString(wantedOutcomeObj, "outcome");
+        List<ccxt.PredictionSettlement> result = new List<ccxt.PredictionSettlement>();
+        for (int i = 0; i < (parsed).Count; i++)
         {
-            wantedOutcome = this.safeString(this.outcome(outcome), "outcome");
-        }
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (parsed?.Count ?? 0); i++)
-        {
-            Dictionary<string, object> settlement = ((Dictionary<string, object>)parsed[i]);
-            if (((wantedOutcome == null)) || ((this.safeString(settlement, "outcome") == wantedOutcome)))
+            ccxt.PredictionSettlement settlement = parsed[i];
+            if ((((wantedOutcome == null)) || (((settlement.outcome is { Length: > 0 } _text3 ? _text3 : null) == wantedOutcome))))
             {
                 result.Add(settlement);
             }
         }
-        return ccxt.BaseExchange.ToPredictionSettlementList(this.filterBySinceLimit(result, since, limit, "timestamp"));
+        return this.filterBySinceLimit(result, since, limit, "timestamp");
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parseSettlement
-     * @description parses one raw kalshi settlement into the unified prediction settlement shape
-     * @param {object} settlement the raw kalshi settlement
-     * @param {object} [market] a resolved outcome/market hint
-     * @returns {object} a prediction settlement structure
-     */
-    public virtual Dictionary<string, object> parseSettlement(object settlement, IDictionary<string, object> market = null)
+    * @ignore
+    * @method
+    * @name kalshi#parseSettlement
+    * @description parses one raw kalshi settlement into the unified prediction settlement shape
+    * @param {object} settlement the raw kalshi settlement
+    * @param {object} [market] a resolved outcome/market hint
+    * @returns {object} a prediction settlement structure
+    */
+    public virtual Dictionary<string, object> parseSettlement(IDictionary<string, object> settlement, IDictionary<string, object> market = null)
     {
-        object ticker = this.safeString(settlement, "ticker");
+        string ticker = this.safeString(settlement, "ticker");
         // the leg the user actually held (kalshi reports separate yes/no counts + costs)
         double? yesCount = this.safeNumber2(settlement, "yes_count_fp", "yes_count", 0);
         double? noCount = this.safeNumber2(settlement, "no_count_fp", "no_count", 0);
-        bool heldYes = (isGreaterThanOrEqual(yesCount, noCount));
+        bool heldYes = !(((noCount > yesCount)));
         string heldLabel = "NO";
         if (heldYes)
         {
             heldLabel = "YES";
         }
         bool tickerMissing = ((ticker == null));
-        bool useHeldYesTicker = (heldYes || tickerMissing);
-        object heldTicker = null;
-        if (useHeldYesTicker)
+        bool useHeldYesTicker = ((heldYes || tickerMissing));
+        string heldTicker = ticker;
+        if (!(useHeldYesTicker))
         {
-            heldTicker = ticker;
-        } else
-        {
-            heldTicker = (add(ticker, "-NO"));
+            heldTicker = (this.safeString(settlement, "ticker", "") + "-NO");
         }
         IDictionary<string, object> mkt = this.safeOutcome(heldTicker, market);
         // which leg won; market_result is yes or no
-        string? marketResult = this.safeStringUpper(settlement, "market_result");
+        string marketResult = this.safeStringUpper(settlement, "market_result");
         bool won = ((marketResult == heldLabel));
         // kalshi reports money as dollar keys on V2, else cents
-        double? payout = this.safeNumber(settlement, "revenue_dollars");
-        if ((payout == null))
+        double? revenueCents = this.safeNumber(settlement, "revenue");
+        double? centsPayout = null;
+        if ((revenueCents != null))
         {
-            double? revenueCents = this.safeNumber(settlement, "revenue");
-            if ((revenueCents != null))
-            {
-                payout = (revenueCents / 100);
-            }
+            centsPayout = ((revenueCents ?? 0.0) / 100.0);
         }
+        double? payout = this.safeNumber(settlement, "revenue_dollars", centsPayout);
         string costKey = "no_total_cost";
         if (heldYes)
         {
@@ -2031,141 +1477,94 @@ public partial class kalshi : PredictionExchange
         {
             costDollarsKey = "yes_total_cost_dollars";
         }
-        double? cost = this.safeNumber(settlement, costDollarsKey);
-        if ((cost == null))
+        double? costCents = this.safeNumber(settlement, costKey);
+        double? centsCost = null;
+        if ((costCents != null))
         {
-            double? costCents = this.safeNumber(settlement, costKey);
-            if ((costCents != null))
-            {
-                cost = (costCents / 100);
-            }
+            centsCost = ((costCents ?? 0.0) / 100.0);
         }
-        object pnl = null;
-        if (((payout != null)) && ((cost != null)))
+        double? cost = this.safeNumber(settlement, costDollarsKey, centsCost);
+        double? pnl = null;
+        if ((((payout != null)) && ((cost != null))))
         {
-            pnl = subtract(payout, cost);
+            pnl = ((payout ?? 0.0) - (cost ?? 0.0));
         }
         Int64? ts = this.parse8601(this.safeString(settlement, "settled_time"));
-        return new Dictionary<string, object>() {
-            { "info", settlement },
-            { "id", ticker },
-            { "timestamp", ts },
-            { "datetime", this.iso8601(ts) },
-            { "outcome", this.safeString(mkt, "outcome", heldTicker) },
-            { "outcomeId", this.safeString2(mkt, "outcomeId", "id", heldTicker) },
-            { "market", this.safeString2(mkt, "market", "outcome") },
-            { "event", null },
-            { "result", marketResult },
-            { "won", won },
-            { "amount", heldYes ? yesCount : noCount },
-            { "price", won ? 1 : 0 },
-            { "cost", cost },
-            { "payout", payout },
-            { "pnl", pnl },
-        };
+        double? amount = (((heldYes)) ? yesCount : noCount);
+        Int64 price = (((won)) ? 1L : 0L);
+        return new Dictionary<string, object>() { { "info", settlement }, { "id", ticker }, { "timestamp", ts }, { "datetime", this.iso8601(ts) }, { "outcome", this.safeString(mkt, "outcome", heldTicker) }, { "outcomeId", this.safeString2(mkt, "outcomeId", "id", heldTicker) }, { "market", this.safeString2(mkt, "market", "outcome") }, { "event", null }, { "result", marketResult }, { "won", won }, { "amount", amount }, { "price", price }, { "cost", cost }, { "payout", payout }, { "pnl", pnl } };
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parsePredictionPosition
-     * @description parses a raw kalshi portfolio position into a unified position object
-     * @param {object} position the raw position object
-     * @param {object} [market] the outcome object the position belongs to
-     * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
-     */
-    public override Dictionary<string, object> parsePredictionPosition(object position, object market = null)
+    * @ignore
+    * @method
+    * @name kalshi#parsePredictionPosition
+    * @description parses a raw kalshi portfolio position into a unified position object
+    * @param {object} position the raw position object
+    * @param {object} [market] the outcome object the position belongs to
+    * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
+    */
+    public override Dictionary<string, object> parsePredictionPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
-        string? ticker = this.safeString(position, "ticker");
+        string ticker = this.safeString(position, "ticker");
         IDictionary<string, object> outcomeObj = this.safeOutcome(ticker, market);
-        double? yesContracts = this.safeNumber(position, "position"); // positive = long YES
-        string? positionSide = null;
+        double? yesContracts = this.safeNumber(position, "position");
+        string positionSide = null;
         double? contractsValue = null;
         if ((yesContracts != null))
         {
-            positionSide = ((yesContracts >= 0)) ? "long" : "short";
+            positionSide = ((((yesContracts >= 0.0))) ? "long" : "short");
             contractsValue = this.parseNumber(Precise.stringAbs(this.numberToString(yesContracts)));
         }
-        return this.safePredictionPosition(new Dictionary<string, object>() {
-            { "id", null },
-            { "outcome", this.safeString(outcomeObj, "outcome", ticker) },
-            { "outcomeId", this.safeString2(outcomeObj, "outcomeId", "id") },
-            { "label", this.safeString(outcomeObj, "label") },
-            { "market", this.safeString2(outcomeObj, "market", "outcome") },
-            { "timestamp", null },
-            { "datetime", null },
-            { "contracts", contractsValue },
-            { "contractSize", 1 },
-            { "side", positionSide },
-            { "notional", null },
-            { "leverage", 1 },
-            { "unrealizedPnl", null },
-            { "realizedPnl", null },
-            { "collateral", null },
-            { "entryPrice", null },
-            { "markPrice", null },
-            { "liquidationPrice", null },
-            { "hedged", false },
-            { "maintenanceMargin", null },
-            { "maintenanceMarginPercentage", null },
-            { "initialMargin", null },
-            { "initialMarginPercentage", null },
-            { "marginRatio", null },
-            { "marginMode", "cross" },
-            { "marginType", "cross" },
-            { "percentage", null },
-            { "info", position },
-        });
+        return this.safePredictionPosition(new Dictionary<string, object>() { { "id", null }, { "outcome", this.safeString(outcomeObj, "outcome", ticker) }, { "outcomeId", this.safeString2(outcomeObj, "outcomeId", "id") }, { "label", this.safeString(outcomeObj, "label") }, { "market", this.safeString2(outcomeObj, "market", "outcome") }, { "timestamp", null }, { "datetime", null }, { "contracts", contractsValue }, { "contractSize", 1 }, { "side", positionSide }, { "notional", null }, { "leverage", 1 }, { "unrealizedPnl", null }, { "realizedPnl", null }, { "collateral", null }, { "entryPrice", null }, { "markPrice", null }, { "liquidationPrice", null }, { "hedged", false }, { "maintenanceMargin", null }, { "maintenanceMarginPercentage", null }, { "initialMargin", null }, { "initialMarginPercentage", null }, { "marginRatio", null }, { "marginMode", "cross" }, { "marginType", "cross" }, { "percentage", null }, { "info", position } });
     }
 
     /**
-     * @method
-     * @name kalshi#fetchOpenOrders
-     * @description fetches resting (open) orders for the authenticated kalshi user, optionally filtered by ticker
-     * @see https://trading-api.readme.io/reference/getorders
-     * @param {string} [outcome] filter by unified outcome
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public async override Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchOpenOrders
+    * @description fetches resting (open) orders for the authenticated kalshi user, optionally filtered by ticker
+    * @see https://trading-api.readme.io/reference/getorders
+    * @param {string} [outcome] filter by unified outcome
+    * @param {int} [since] timestamp in ms of the earliest order to fetch
+    * @param {int} [limit] the maximum number of orders to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public async override Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome != null))
         {
             await this.loadOutcome(outcome);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "status", "resting" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "status", "resting" } };
         IDictionary<string, object> outcomeObj = null;
         if ((outcome != null))
         {
             outcomeObj = this.outcome(outcome);
             if ((outcomeObj == null))
             {
-                throw new ArgumentsRequired ((this.id + " requires a valid outcome")) ;
+                throw new ArgumentsRequired((this.id + " requires a valid outcome"));
             }
-            request["ticker"] = this.safeString(GetValue(outcomeObj, "info"), "ticker");
+            request["ticker"] = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
         }
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioOrders(this.extend(request, parameters));
-        IList<object> orders = (IList<object>)(this.safeList(response, "orders", new List<object>() {}));
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(orders, outcomeObj, since, limit));
+        List<object> orders = this.safeList(response, "orders", new List<object>() {});
+        return this.parsePredictionOrders(orders, outcomeObj, since, limit);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchOrders
-     * @description fetches all orders (resting, executed and canceled) for the authenticated kalshi user
-     * @see https://trading-api.readme.io/reference/getorders
-     * @param {string} [outcome] filter by unified outcome
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public async override Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchOrders
+    * @description fetches all orders (resting, executed and canceled) for the authenticated kalshi user
+    * @see https://trading-api.readme.io/reference/getorders
+    * @param {string} [outcome] filter by unified outcome
+    * @param {int} [since] timestamp in ms of the earliest order to fetch
+    * @param {int} [limit] the maximum number of orders to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public async override Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome != null))
@@ -2180,101 +1579,100 @@ public partial class kalshi : PredictionExchange
             outcomeObj = this.outcome(outcome);
             if ((outcomeObj == null))
             {
-                throw new ArgumentsRequired ((this.id + " requires a valid outcome")) ;
+                throw new ArgumentsRequired((this.id + " requires a valid outcome"));
             }
-            request["ticker"] = this.safeString(GetValue(outcomeObj, "info"), "ticker");
+            request["ticker"] = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
         }
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioOrders(this.extend(request, parameters));
-        IList<object> orders = (IList<object>)(this.safeList(response, "orders", new List<object>() {}));
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(orders, outcomeObj, since, limit));
+        List<object> orders = this.safeList(response, "orders", new List<object>() {});
+        return this.parsePredictionOrders(orders, outcomeObj, since, limit);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchClosedOrders
-     * @description fetches the closed (executed or canceled) orders for the authenticated kalshi user
-     * @see https://trading-api.readme.io/reference/getorders
-     * @param {string} [outcome] filter by unified outcome
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public async override Task<List<ccxt.PredictionOrder>> FetchClosedOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchClosedOrders
+    * @description fetches the closed (executed or canceled) orders for the authenticated kalshi user
+    * @see https://trading-api.readme.io/reference/getorders
+    * @param {string} [outcome] filter by unified outcome
+    * @param {int} [since] timestamp in ms of the earliest order to fetch
+    * @param {int} [limit] the maximum number of orders to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public async override Task<List<ccxt.PredictionOrder>> FetchClosedOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // kalshi's status filter takes a single value (resting|executed|canceled); "closed" spans
         // both executed and canceled, so fetch every order and keep the non-open ones client-side
-        parameters ??= new Dictionary<string, object>();
-        List<object> orders = ccxt.BaseExchange.FromPredictionOrderList(await this.FetchOrders(outcome,ccxt.BaseExchange.ToInt64Arg(null),ccxt.BaseExchange.ToInt64Arg(null), parameters));
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (orders?.Count ?? 0); i++)
+        List<ccxt.PredictionOrder> orders = await this.FetchOrders(outcome, null, null, parameters);
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>();
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
-            IDictionary<string, object> order = ((IDictionary<string, object>)orders[i]);
-            string? status = this.safeString(order, "status");
-            if ((status == "closed") || (status == "canceled"))
+            ccxt.PredictionOrder order = orders[i];
+            string status = (order.status is { Length: > 0 } _text4 ? _text4 : null);
+            if ((((status == "closed")) || ((status == "canceled"))))
             {
                 result.Add(order);
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterBySinceLimit(result, since, limit, "timestamp"));
+        return this.filterBySinceLimit(result, since, limit, "timestamp");
     }
 
     /**
-     * @method
-     * @name kalshi#fetchOrder
-     * @description fetches a single order by id from the kalshi portfolio endpoint
-     * @see https://trading-api.readme.io/reference/getorder
-     * @param {string} id order id
-     * @param {string} [outcome] unified outcome
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public async virtual Task<ccxt.PredictionOrder> FetchOrder(string id, string outcome = null, object parameters = null)
+    * @method
+    * @name kalshi#fetchOrder
+    * @description fetches a single order by id from the kalshi portfolio endpoint
+    * @see https://trading-api.readme.io/reference/getorder
+    * @param {string} id order id
+    * @param {string} [outcome] unified outcome
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public async virtual Task<ccxt.PredictionOrder> FetchOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // outcome is only a labelling hint here — the request needs just the id, and
         // parsePredictionOrder resolves identity cache-only, so don't force a full market scan
-        parameters ??= new Dictionary<string, object>();
         if ((outcome != null))
         {
             await this.loadOutcome(outcome);
         }
-        Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioOrdersOrderId(this.extend(new Dictionary<string, object>() {
-            { "order_id", id },
-        }, parameters));
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(this.safeValue(response, "order", response)));
+        Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioOrdersOrderId(this.extend(new Dictionary<string, object>() { { "order_id", id } }, parameters));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, this.safeDict(response, "order", response))));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parsePredictionOrder
-     * @description parses a raw kalshi order object into a unified order object
-     * @param {object} order the raw order object
-     * @param {object} [market] the outcome object the order belongs to
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public override Dictionary<string, object> parsePredictionOrder(object order, object market = null)
+    * @ignore
+    * @method
+    * @name kalshi#parsePredictionOrder
+    * @description parses a raw kalshi order object into a unified order object
+    * @param {object} order the raw order object
+    * @param {object} [market] the outcome object the order belongs to
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public override Dictionary<string, object> parsePredictionOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
-        string? id = this.safeString(order, "order_id");
-        object ticker = this.safeString(order, "ticker");
+        string id = this.safeString(order, "order_id");
+        string ticker = this.safeString(order, "ticker");
         // a kalshi order is leg-specific: the raw `side` field says which leg ('yes'|'no');
         // the bare ticker is the YES outcome's id, the NO leg is addressed as `<ticker>-NO`
-        string? sideLeg = this.safeStringLower(order, "side");
-        object outcomeKey = ticker;
-        if ((sideLeg == "no") && ((ticker != null)))
+        string sideLeg = this.safeStringLower(order, "side");
+        string outcomeKey = ticker;
+        if ((((sideLeg == "no")) && ((ticker != null))))
         {
-            outcomeKey = add(ticker, "-NO");
+            outcomeKey = (ticker + "-NO");
         }
         IDictionary<string, object> mkt = this.safeOutcome(outcomeKey, market);
-        string? status = this.parseOrderStatus(this.safeString(order, "status"));
+        string status = this.parseOrderStatus(this.safeString(order, "status"));
         // never invent a side: a minimal response (e.g. a DELETE/cancel body) omits `action`,
         // and defaulting to 'sell' misreports a canceled buy. leave it undefined when absent.
-        string? action = this.safeStringLower(order, "action");
-        string? side = null;
-        if (action == "buy")
+        string action = this.safeStringLower(order, "action");
+        string side = null;
+        if ((action == "buy"))
         {
             side = "buy";
-        } else if (action == "sell")
+        }
+        else if ((action == "sell"))
         {
             side = "sell";
         }
@@ -2297,91 +1695,60 @@ public partial class kalshi : PredictionExchange
             double? priceCents = this.safeNumber(order, centsKey);
             if ((priceCents != null))
             {
-                price = (priceCents / 100);
+                price = ((priceCents ?? 0.0) / 100.0);
             }
         }
         // V2 counts are fixed-point (*_count_fp); legacy used count / filled_count
         double? amount = this.safeNumber2(order, "initial_count_fp", "count");
         double? filled = this.safeNumber2(order, "fill_count_fp", "filled_count", 0);
-        object remaining = this.safeNumber(order, "remaining_count_fp");
-        if (((remaining == null)) && ((amount != null)) && ((filled != null)))
+        double? remaining = this.safeNumber(order, "remaining_count_fp");
+        if (((((remaining == null)) && ((amount != null))) && ((filled != null))))
         {
-            remaining = subtract(amount, filled);
+            remaining = ((amount ?? 0.0) - (filled ?? 0.0));
         }
         Int64? ts = this.parse8601(this.safeString(order, "created_time"));
-        return this.safePredictionOrder(new Dictionary<string, object>() {
-            { "id", id },
-            { "clientOrderId", this.safeString(order, "client_order_id") },
-            { "info", order },
-            { "timestamp", ts },
-            { "datetime", this.iso8601(ts) },
-            { "lastTradeTimestamp", null },
-            { "status", status },
-            { "outcome", this.safeString(mkt, "outcome") },
-            { "outcomeId", this.safeString2(mkt, "outcomeId", "id") },
-            { "label", this.safeString(mkt, "label") },
-            { "market", this.safeString2(mkt, "market", "outcome") },
-            { "type", this.safeStringLower(order, "type", "limit") },
-            { "timeInForce", "GTC" },
-            { "postOnly", null },
-            { "side", side },
-            { "price", price },
-            { "stopPrice", null },
-            { "triggerPrice", null },
-            { "average", null },
-            { "amount", amount },
-            { "cost", null },
-            { "filled", filled },
-            { "remaining", remaining },
-            { "fee", null },
-            { "trades", new List<object>() {} },
-        }, mkt);
+        return this.safePredictionOrder(new Dictionary<string, object>() { { "id", id }, { "clientOrderId", this.safeString(order, "client_order_id") }, { "info", order }, { "timestamp", ts }, { "datetime", this.iso8601(ts) }, { "lastTradeTimestamp", null }, { "status", status }, { "outcome", this.safeString(mkt, "outcome") }, { "outcomeId", this.safeString2(mkt, "outcomeId", "id") }, { "label", this.safeString(mkt, "label") }, { "market", this.safeString2(mkt, "market", "outcome") }, { "type", this.safeStringLower(order, "type", "limit") }, { "timeInForce", "GTC" }, { "postOnly", null }, { "side", side }, { "price", price }, { "stopPrice", null }, { "triggerPrice", null }, { "average", null }, { "amount", amount }, { "cost", null }, { "filled", filled }, { "remaining", remaining }, { "fee", null }, { "trades", new List<object>() {} } }, mkt);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parseOrderStatus
-     * @description maps a kalshi order status string to the CCXT unified status vocabulary
-     * @param {string} status the raw kalshi order status
-     * @returns {string} the unified order status
-     */
-    public virtual string? parseOrderStatus(string? status)
+    * @ignore
+    * @method
+    * @name kalshi#parseOrderStatus
+    * @description maps a kalshi order status string to the CCXT unified status vocabulary
+    * @param {string} status the raw kalshi order status
+    * @returns {string} the unified order status
+    */
+    public virtual string parseOrderStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "resting", "open" },
-            { "executed", "closed" },
-            { "canceled", "canceled" },
-            { "pending", "open" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "resting", "open" }, { "executed", "closed" }, { "canceled", "canceled" }, { "pending", "open" } };
         return this.safeString(statuses, status, status);
     }
 
     /**
-     * @method
-     * @name kalshi#createOrder
-     * @description places a limit or market order on kalshi for the given outcome token
-     * @see https://trading-api.readme.io/reference/createorder
-     * @param {string} outcome unified outcome
-     * @param {string} type 'limit' or 'market'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts
-     * @param {float} [price] limit price in dollars (0–1 range)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public async override Task<ccxt.PredictionOrder> CreateOrder(string outcome, string type, string side, double amount, double? price = null, object parameters = null)
+    * @method
+    * @name kalshi#createOrder
+    * @description places a limit or market order on kalshi for the given outcome token
+    * @see https://trading-api.readme.io/reference/createorder
+    * @param {string} outcome unified outcome
+    * @param {string} type 'limit' or 'market'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount number of contracts
+    * @param {float} [price] limit price in dollars (0–1 range)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public async override Task<ccxt.PredictionOrder> CreateOrder(string outcome, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
-        // kalshi has no market orders — every order is a limit order and the price is required
         parameters ??= new Dictionary<string, object>();
+        // kalshi has no market orders — every order is a limit order and the price is required
         if ((price == null))
         {
-            throw new ArgumentsRequired ((this.id + " createOrder() requires a price - kalshi has only limit orders (no market orders). For immediate execution pass an aggressive price with params { 'time_in_force': 'immediate_or_cancel' }")) ;
+            throw new ArgumentsRequired((this.id + " createOrder() requires a price - kalshi has only limit orders (no market orders). For immediate execution pass an aggressive price with params { 'time_in_force': 'immediate_or_cancel' }"));
         }
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
-        bool isNo = ((((outcomeObj != null && outcomeObj.ContainsKey("label") ? outcomeObj["label"] : null) as string) == "NO"));
+        string ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
+        bool isNo = ((this.safeString(outcomeObj, "label") == "NO"));
         bool isBuy = ((side == "buy"));
         // kalshi V2 (/portfolio/events/orders) quotes the YES leg only: side 'bid' = buy YES,
         // 'ask' = sell YES, price in dollars. a NO order maps to the complementary YES order
@@ -2391,20 +1758,16 @@ public partial class kalshi : PredictionExchange
         {
             bookSide = "bid";
         }
-        double? yesPrice = price;
         if (isNo)
         {
-            bookSide = isBuy ? "ask" : "bid";
-            if ((price != null))
-            {
-                yesPrice = this.parseNumber(Precise.stringSub("1", this.numberToString(price)));
-            }
+            bookSide = (((isBuy)) ? "ask" : "bid");
         }
+        double? yesPrice = ((((isNo && ((price != null))))) ? this.parseNumber(Precise.stringSub("1", this.numberToString(price))) : price);
         bool isMarket = ((type == "market"));
         // accept the unified `timeInForce` and map it onto kalshi's vocabulary; the native
         // `time_in_force` param (handled below) still overrides
-        string? unifiedTif = this.safeStringUpper(parameters, "timeInForce");
-        object paramsOmitted = this.omit(parameters, "timeInForce");
+        string unifiedTif = this.safeStringUpper(parameters, "timeInForce");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "timeInForce");
         string defaultTif = "good_till_canceled";
         if (isMarket)
         {
@@ -2412,30 +1775,22 @@ public partial class kalshi : PredictionExchange
         }
         // kalshi has BOTH immediate_or_cancel (partial ok) and fill_or_kill (all-or-nothing);
         // map the unified tokens to the matching primitive rather than collapsing FOK into IOC
-        if (unifiedTif == "IOC")
+        if ((unifiedTif == "IOC"))
         {
             defaultTif = "immediate_or_cancel";
-        } else if (unifiedTif == "FOK")
+        }
+        else if ((unifiedTif == "FOK"))
         {
             defaultTif = "fill_or_kill";
-        } else if (unifiedTif == "GTC")
+        }
+        else if ((unifiedTif == "GTC"))
         {
             defaultTif = "good_till_canceled";
         }
-        (string?, object) timeInForceparamsTimeInForceVariable = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "time_in_force", defaultTif);
-        string? timeInForce = timeInForceparamsTimeInForceVariable.Item1;
-        IDictionary<string, object> paramsTimeInForce = ((IDictionary<string, object>)timeInForceparamsTimeInForceVariable.Item2);
-        (string?, object) stpparamsSelfTradePreventionTypeVariable = this.handleOptionStringAndParams(paramsTimeInForce, "createOrder", "self_trade_prevention_type", "taker_at_cross");
-        string? stp = stpparamsSelfTradePreventionTypeVariable.Item1;
-        IDictionary<string, object> paramsSelfTradePreventionType = ((IDictionary<string, object>)stpparamsSelfTradePreventionTypeVariable.Item2);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "ticker", ticker },
-            { "side", bookSide },
-            { "count", this.numberToString(amount) },
-            { "time_in_force", timeInForce },
-            { "self_trade_prevention_type", stp },
-        };
-        if (!(yesPrice == null))
+        (string timeInForce, IDictionary<string, object> paramsTimeInForce) = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "time_in_force", defaultTif);
+        (string stp, IDictionary<string, object> paramsSelfTradePreventionType) = this.handleOptionStringAndParams(paramsTimeInForce, "createOrder", "self_trade_prevention_type", "taker_at_cross");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "ticker", ticker }, { "side", bookSide }, { "count", this.numberToString(amount) }, { "time_in_force", timeInForce }, { "self_trade_prevention_type", stp } };
+        if ((yesPrice != null))
         {
             request["price"] = this.numberToString(yesPrice);
         }
@@ -2454,107 +1809,107 @@ public partial class kalshi : PredictionExchange
         if ((filledCount != null))
         {
             order["filled"] = filledCount;
-        } else if (((remainingCount != null)) && (!isEqual(amount, null)))
+        }
+        else if ((remainingCount != null))
         {
-            order["filled"] = subtract(amount, remainingCount);
+            order["filled"] = (amount - (remainingCount ?? 0.0));
         }
         if ((remainingCount != null))
         {
             order["remaining"] = remainingCount;
         }
-        if (isEqual((order != null && order.ContainsKey("status") ? order["status"] : null), null))
+        if ((this.safeString(order, "status") == null))
         {
             string resolvedStatus = "open";
-            if (((remainingCount != null)) && ((remainingCount == 0)))
+            if ((((remainingCount != null)) && ((remainingCount == 0.0))))
             {
                 resolvedStatus = "closed";
             }
             order["status"] = resolvedStatus;
         }
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return new ccxt.PredictionOrder(order);
     }
 
     /**
-     * @method
-     * @name kalshi#editOrder
-     * @description edits a resting order by cancelling it and placing a new one with the updated terms
-     * @see https://trading-api.readme.io/reference/createorder
-     * @param {string} id the id of the order to edit
-     * @param {string} outcome unified outcome
-     * @param {string} type 'limit' (kalshi has only limit orders)
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} [amount] the new number of contracts
-     * @param {float} [price] the new price (0..1)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public async virtual Task<ccxt.PredictionOrder> EditOrder(string id, string outcome, string type, string side, double? amount = null, double? price = null, object parameters = null)
+    * @method
+    * @name kalshi#editOrder
+    * @description edits a resting order by cancelling it and placing a new one with the updated terms
+    * @see https://trading-api.readme.io/reference/createorder
+    * @param {string} id the id of the order to edit
+    * @param {string} outcome unified outcome
+    * @param {string} type 'limit' (kalshi has only limit orders)
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} [amount] the new number of contracts
+    * @param {float} [price] the new price (0..1)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public async virtual Task<ccxt.PredictionOrder> EditOrder(string id, string outcome, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // kalshi has no live amend endpoint (the V1 /amend path is 410 Gone with no V2 replacement),
         // so edit = cancel the resting order then place a fresh one with the new terms. validate the
         // new order's required inputs BEFORE cancelling so a bad edit doesn't leave the user with the
         // order cancelled and nothing to replace it (kalshi is limit-only, so price + amount are required)
-        parameters ??= new Dictionary<string, object>();
         if ((price == null))
         {
-            throw new ArgumentsRequired ((this.id + " editOrder() requires a price - kalshi has only limit orders")) ;
+            throw new ArgumentsRequired((this.id + " editOrder() requires a price - kalshi has only limit orders"));
         }
         if ((amount == null))
         {
-            throw new ArgumentsRequired ((this.id + " editOrder() requires an amount")) ;
+            throw new ArgumentsRequired((this.id + " editOrder() requires an amount"));
         }
         await this.loadOutcome(outcome);
-        ccxt.BaseExchange.FromPredictionOrder(await this.CancelOrder(id,outcome));
-        return await this.CreateOrder(outcome,type,side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), parameters);
+        await this.CancelOrder(id, outcome);
+        return await this.CreateOrder(outcome, type, side, (amount ?? 0.0), price, parameters);
     }
 
     /**
-     * @method
-     * @name kalshi#cancelOrder
-     * @description cancels a single open order by id on kalshi
-     * @see https://trading-api.readme.io/reference/cancelorder
-     * @param {string} id order id
-     * @param {string} [outcome] unified outcome
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public async override Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, object parameters = null)
+    * @method
+    * @name kalshi#cancelOrder
+    * @description cancels a single open order by id on kalshi
+    * @see https://trading-api.readme.io/reference/cancelorder
+    * @param {string} id order id
+    * @param {string} [outcome] unified outcome
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public async override Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> outcomeObj = null;
         if ((outcome != null))
         {
-            outcomeObj = await this.loadOutcome(outcome);
+            await this.loadOutcome(outcome);
+            outcomeObj = this.outcome(outcome);
         }
         // v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
         // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
-        Dictionary<string, object> response = await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId(this.extend(new Dictionary<string, object>() {
-            { "order_id", id },
-        }, parameters));
+        Dictionary<string, object> response = await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId(this.extend(new Dictionary<string, object>() { { "order_id", id } }, parameters));
         // the delete response is minimal (no ticker/action/id/status): pass the resolved outcome so
         // the parser can fill outcome/outcomeId/market/label, then backfill the id and canceled status
-        Dictionary<string, object> order = this.parsePredictionOrder(this.safeDict(response, "order", response), outcomeObj);
-        if (isEqual((order != null && order.ContainsKey("id") ? order["id"] : null), null))
+        Dictionary<string, object> order = this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, this.safeDict(response, "order", response)), outcomeObj);
+        if ((this.safeString(order, "id") == null))
         {
             order["id"] = id;
         }
-        if (isEqual((order != null && order.ContainsKey("status") ? order["status"] : null), null))
+        if ((this.safeString(order, "status") == null))
         {
             order["status"] = "canceled";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return new ccxt.PredictionOrder(order);
     }
 
     /**
-     * @method
-     * @name kalshi#cancelAllOrders
-     * @description cancels all open orders on kalshi, optionally scoped to one outcome ticker
-     * @see https://trading-api.readme.io/reference/cancelorders
-     * @param {string} [outcome] unified outcome to scope the cancellation to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionOrder>> CancelAllOrders(string outcome = null, object parameters = null)
+    * @method
+    * @name kalshi#cancelAllOrders
+    * @description cancels all open orders on kalshi, optionally scoped to one outcome ticker
+    * @see https://trading-api.readme.io/reference/cancelorders
+    * @param {string} [outcome] unified outcome to scope the cancellation to
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionOrder>> CancelAllOrders(string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome != null))
@@ -2564,9 +1919,7 @@ public partial class kalshi : PredictionExchange
         // kalshi has no "cancel all" / batch-cancel endpoint (the v1 DELETE /portfolio/orders
         // and /portfolio/orders/batched paths are 410 Gone) — fetch the resting orders and
         // cancel them one by one via the v2 DELETE /portfolio/events/orders/{order_id}
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "status", "resting" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "status", "resting" } };
         if ((outcome != null))
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcome);
@@ -2574,52 +1927,49 @@ public partial class kalshi : PredictionExchange
         }
         Dictionary<string, object> restingResponse = await this.kalshiPrivateGetPortfolioOrders(request);
         List<object> restingOrders = this.safeList(restingResponse, "orders", new List<object>() {});
-        int restingOrdersLength = restingOrders.Count;
-        List<object> canceledOrders = new List<object>() {};
-        for (int i = 0; i < restingOrdersLength; i++)
+        Int64 restingOrdersLength = (restingOrders).Count;
+        List<ccxt.PredictionOrder> canceledOrders = new List<ccxt.PredictionOrder>();
+        for (int i = 0; i < ((int)restingOrdersLength); i++)
         {
-            object restingOrder = (restingOrders != null && i < restingOrders.Count ? restingOrders[i] : null);
-            string? orderId = this.safeString(restingOrder, "order_id");
+            string orderId = this.safeString(restingOrders[i], "order_id");
             if ((orderId != null))
             {
-                await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId(this.extend(new Dictionary<string, object>() {
-                    { "order_id", orderId },
-                }, parameters));
+                await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId(this.extend(new Dictionary<string, object>() { { "order_id", orderId } }, parameters));
                 // the DELETE body is minimal — parse the already-fetched resting order instead, which
                 // carries the true side/outcome/price/count, then mark it canceled
-                Dictionary<string, object> parsed = this.parsePredictionOrder(restingOrder);
+                Dictionary<string, object> parsed = this.parsePredictionOrder(this.safeDict(restingOrders, i, new Dictionary<string, object>() {}));
                 parsed["status"] = "canceled";
-                canceledOrders.Add(parsed);
+                canceledOrders.Add(new ccxt.PredictionOrder(parsed));
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(canceledOrders);
+        return canceledOrders;
     }
 
     /**
-     * @method
-     * @name kalshi#fetchEvents
-     * @description fetches kalshi events scoped by a search query, tag, category or series ticker — always live from the API, never from the local cache (it POPULATES the cache for later event()/outcome lookups). the scope decides the endpoint: a free-text `query` hits kalshi's ranked search endpoint and the top `limit` matches are fetched canonically; `tags`/`category` resolve to series via the /series listing then fetch their events; `series_ticker` is used verbatim. `limit` bounds how many events are actually fetched (broad scopes stop early), and any other param is forwarded straight to the /events endpoint.
-     * @see https://docs.kalshi.com/api-reference/events/get-events
-     * @param {object} [params] extra parameters specific to the exchange API endpoint (unrecognised keys are forwarded to GET /events)
-     * @param {string} [params.query] free-text search resolved server-side via kalshi's series search endpoint
-     * @param {string[]} [params.queries] multiple free-text searches (alternative to query, unioned)
-     * @param {string} [params.series_ticker] one or more comma-separated kalshi series tickers (e.g. 'KXBTC') — used verbatim, no search
-     * @param {string[]} [params.tags] kalshi series tags (e.g. ['BTC']) — resolved to series via the /series listing
-     * @param {string} [params.category] a kalshi series category (e.g. 'Crypto') — resolved to series via the /series listing
-     * @param {string} [params.status] 'active' | 'inactive' | 'closed', defaults to options.defaultEventStatus
-     * @param {int} [params.limit] max number of events to return
-     * @returns {object[]} an array of event structures
-     */
-    public async override Task<List<ccxt.PredictionEvent>> FetchEvents(object parameters = null)
+    * @method
+    * @name kalshi#fetchEvents
+    * @description fetches kalshi events scoped by a search query, tag, category or series ticker — always live from the API, never from the local cache (it POPULATES the cache for later event()/outcome lookups). the scope decides the endpoint: a free-text `query` hits kalshi's ranked search endpoint and the top `limit` matches are fetched canonically; `tags`/`category` resolve to series via the /series listing then fetch their events; `series_ticker` is used verbatim. `limit` bounds how many events are actually fetched (broad scopes stop early), and any other param is forwarded straight to the /events endpoint.
+    * @see https://docs.kalshi.com/api-reference/events/get-events
+    * @param {object} [params] extra parameters specific to the exchange API endpoint (unrecognised keys are forwarded to GET /events)
+    * @param {string} [params.query] free-text search resolved server-side via kalshi's series search endpoint
+    * @param {string[]} [params.queries] multiple free-text searches (alternative to query, unioned)
+    * @param {string} [params.series_ticker] one or more comma-separated kalshi series tickers (e.g. 'KXBTC') — used verbatim, no search
+    * @param {string[]} [params.tags] kalshi series tags (e.g. ['BTC']) — resolved to series via the /series listing
+    * @param {string} [params.category] a kalshi series category (e.g. 'Crypto') — resolved to series via the /series listing
+    * @param {string} [params.status] 'active' | 'inactive' | 'closed', defaults to options.defaultEventStatus
+    * @param {int} [params.limit] max number of events to return
+    * @returns {object[]} an array of event structures
+    */
+    public async override Task<List<ccxt.PredictionEvent>> FetchEvents(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> queries = this.parseSearchQueries(parameters);
         if ((queries == null))
         {
-            throw new ExchangeError ((this.id + " fetchEvents() missing queries")) ;
+            throw new ExchangeError((this.id + " fetchEvents() missing queries"));
         }
-        int queriesLength = (queries?.Count ?? 0);
-        object paramsOmitted = this.omit(parameters, new List<object>() {"query", "queries"});
+        Int64 queriesLength = ((queries)?.Count ?? 0);
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "query", "queries" });
         Int64? userLimit = this.safeInteger(paramsOmitted, "limit");
         // bound how many events are actually FETCHED (not just returned) so a broad scope like
         // category='Crypto' (hundreds of series) doesn't page every one of them
@@ -2631,203 +1981,213 @@ public partial class kalshi : PredictionExchange
         // map the unified status onto the kalshi event status pushed server-side. 'settled'/'resolved'
         // map to kalshi's 'settled' (so resolved events ARE discoverable — previously they were
         // silently rewritten to 'open'); 'all' sends no filter
-        string? requestedStatus = this.safeString(paramsOmitted, "status", this.safeString(this.options, "defaultEventStatus", "open"));
-        string? status = null;
-        if ((requestedStatus == "active") || (requestedStatus == "open"))
+        string requestedStatus = this.safeString(paramsOmitted, "status", this.safeString(this.options, "defaultEventStatus", "open"));
+        string status = null;
+        if ((((requestedStatus == "active")) || ((requestedStatus == "open"))))
         {
             status = "open";
-        } else if ((requestedStatus == "closed") || (requestedStatus == "inactive"))
+        }
+        else if ((((requestedStatus == "closed")) || ((requestedStatus == "inactive"))))
         {
             status = "closed";
-        } else if ((requestedStatus == "settled") || (requestedStatus == "resolved"))
+        }
+        else if ((((requestedStatus == "settled")) || ((requestedStatus == "resolved"))))
         {
             status = "settled";
         }
         // anything beyond the unified keys is forwarded verbatim to the events endpoint (kalshi filters)
-        object rest = this.omit(paramsOmitted, new List<object>() {"status", "limit", "maxPages", "sort", "searchIn", "eventId", "slug", "tags", "category", "series_ticker"});
+        Dictionary<string, object> rest = this.omit(paramsOmitted, new List<object>() { "status", "limit", "maxPages", "sort", "searchIn", "eventId", "slug", "tags", "category", "series_ticker" });
         if ((this.markets == null))
         {
             this.markets = this.createSafeDictionary();
         }
-        string? eventId = this.safeString2(paramsOmitted, "eventId", "slug");
-        object rawEvents = new List<object>() {};
-        if (queriesLength > 0)
+        string eventId = this.safeString2(paramsOmitted, "eventId", "slug");
+        List<object> rawEvents = new List<object>();
+        if ((queriesLength > 0L))
         {
             // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchEventsByQuery(queries,ccxt.BaseExchange.ToInt64ArgRequired(fetchCap), rest));
-        } else if ((eventId != null))
+            List<object> matches = new List<object>(await this.FetchEventsByQuery(queries, fetchCap, rest));
+            for (int i = 0; i < ((matches)?.Count ?? 0); i++)
+            {
+                rawEvents.Add(matches[i]);
+            }
+        }
+        else if ((eventId != null))
         {
             // kalshi's event id (and slug) is the event_ticker — fetch it directly
-            Dictionary<string, object> fullEvent = ccxt.BaseExchange.FromDict(await this.FetchRawEventByTicker(eventId, rest));
-            rawEvents = new List<object>() {fullEvent};
-        } else
+            Dictionary<string, object> fullEvent = await this.FetchRawEventByTicker(eventId, rest);
+            rawEvents.Add(fullEvent);
+        }
+        else
         {
             // tags / category / series_ticker resolve to a set of series; fetch their events, capped
             List<object> seriesTickers = await this.resolveEventSeriesTickers(paramsOmitted);
-            int seriesTickersLength = (seriesTickers?.Count ?? 0);
-            if ((seriesTickersLength == 0))
+            Int64 seriesTickersLength = ((seriesTickers)?.Count ?? 0);
+            if ((seriesTickersLength == 0L))
             {
                 this.requireEventQuery(paramsOmitted);
             }
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchSeriesEvents(seriesTickers, status,ccxt.BaseExchange.ToInt64ArgRequired(fetchCap), rest));
+            List<object> seriesEvents = new List<object>(await this.FetchSeriesEvents(seriesTickers, status, fetchCap, rest));
+            for (int i = 0; i < ((seriesEvents)?.Count ?? 0); i++)
+            {
+                rawEvents.Add(seriesEvents[i]);
+            }
         }
-        int rawEventsLength = getArrayLength(rawEvents);
-        List<object> result = new List<object>() {};
-        for (int di = 0; di < rawEventsLength; di++)
+        Int64 rawEventsLength = (rawEvents).Count;
+        List<object> result = new List<object>();
+        for (int di = 0; di < ((int)rawEventsLength); di++)
         {
-            Dictionary<string, object> parsedEvent = this.parseEvent(getValue(rawEvents, di));
+            Dictionary<string, object> parsedEvent = this.parseEvent(this.extend(new Dictionary<string, object>() {}, rawEvents[di]));
             result.Add(parsedEvent);
             // register the parsed markets so populateOutcomes can index their outcomes
-            object parsedMarketsRaw = (parsedEvent != null && parsedEvent.ContainsKey("markets") ? parsedEvent["markets"] : null);
-            object parsedMarkets = ((parsedMarketsRaw != null)) ? parsedMarketsRaw : new List<object>() {};
-            int parsedMarketsLength = getArrayLength(parsedMarkets);
-            for (int mi = 0; mi < parsedMarketsLength; mi++)
+            IList<object> parsedMarkets = ((IList<object>)(parsedEvent != null && parsedEvent.ContainsKey("markets") ? parsedEvent["markets"] : null));
+            Int64 parsedMarketsLength = ((parsedMarkets)?.Count ?? 0);
+            for (int mi = 0; mi < ((int)parsedMarketsLength); mi++)
             {
-                object m = getValue(parsedMarkets, mi);
-                ((IDictionary<string,object>)this.markets)[(string)getValue(m, "market")] = m;
+                string marketKey = this.safeString(parsedMarkets[mi], "market");
+                if ((marketKey != null))
+                {
+                    this.markets[marketKey] = parsedMarkets[mi];
+                }
             }
         }
         this.populateOutcomes();
         // scoping already happened server-side, so strip the resolved scopes before the client-side
         // pass: applyEventFetchParams' tag filter needs an event-level `tags` field kalshi events lack,
         // and its query filter would drop a "bitcoin"-searched event whose title only says "BTC"
-        object postParams = this.omit(paramsOmitted, new List<object>() {"tags", "category", "series_ticker"});
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, postParams, new List<object>() {}));
+        Dictionary<string, object> postParams = this.omit(paramsOmitted, new List<object>() { "tags", "category", "series_ticker" });
+        return this.applyEventFetchParams(result, postParams, new List<object>() {});
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#fetchEventsByQuery
-     * @description resolves free-text queries to ranked event tickers via kalshi's search endpoint, then fetches the top `limit` events canonically (with nested markets)
-     * @param {string[]} queries free-text search strings
-     * @param {int} [limit] max number of events to fetch
-     * @param {object} [rest] extra params forwarded verbatim to the events endpoint
-     * @returns {object[]} raw kalshi event objects with nested markets
-     */
-    public async virtual Task<List<Dictionary<string, object>>> FetchEventsByQuery(IList<object> queries, Int64 limit, object rest = null)
+    * @ignore
+    * @method
+    * @name kalshi#fetchEventsByQuery
+    * @description resolves free-text queries to ranked event tickers via kalshi's search endpoint, then fetches the top `limit` events canonically (with nested markets)
+    * @param {string[]} queries free-text search strings
+    * @param {int} [limit] max number of events to fetch
+    * @param {object} [rest] extra params forwarded verbatim to the events endpoint
+    * @returns {object[]} raw kalshi event objects with nested markets
+    */
+    public async virtual Task<List<Dictionary<string, object>>> FetchEventsByQuery(IList<object> queries, Int64? limit, IDictionary<string, object> rest = null)
     {
         rest ??= new Dictionary<string, object>();
-        object pageSize = (!isEqual(limit, null)) ? limit : this.safeInteger(this.options, "searchSeriesLimit", 25);
+        Int64? pageSize = ((((limit != null))) ? limit : this.safeInteger(this.options, "searchSeriesLimit", 25));
         // free-text query -> kalshi's series search endpoint (elections web host, ranked server-side)
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> eventTickers = new List<object>() {};
-        int queriesLength = queries?.Count ?? 0;
-        for (int qi = 0; qi < queriesLength; qi++)
+        List<object> eventTickers = new List<object>();
+        Int64 queriesLength = ((queries)?.Count ?? 0);
+        for (int qi = 0; qi < ((int)queriesLength); qi++)
         {
-            Dictionary<string, object> searchResponse = await this.electionsPublicGetSearchSeries(new Dictionary<string, object>() {
-                { "query", (queries != null && qi < queries.Count ? queries[qi] : null) },
-                { "order_by", "querymatch" },
-                { "page_size", pageSize },
-            });
+            Dictionary<string, object> searchResponse = await this.electionsPublicGetSearchSeries(new Dictionary<string, object>() { { "query", queries[qi] }, { "order_by", "querymatch" }, { "page_size", pageSize } });
             List<object> page = this.safeList(searchResponse, "current_page", new List<object>() {});
-            int pageLength = page.Count;
-            for (int pi = 0; pi < pageLength; pi++)
+            Int64 pageLength = (page).Count;
+            for (int pi = 0; pi < ((int)pageLength); pi++)
             {
-                string? et = this.safeString((page != null && pi < page.Count ? page[pi] : null), "event_ticker");
+                string et = this.safeString(page[pi], "event_ticker");
                 if ((et != null))
                 {
-                    string? already = this.safeString(seen, et);
+                    string already = this.safeString(seen, et);
                     if ((already == null))
                     {
-                        seen[(string)et] = et;
+                        seen[et] = et;
                         eventTickers.Add(et);
                     }
                 }
             }
         }
-        List<object> rawEvents = new List<object>() {};
-        int eventTickersLength = (eventTickers?.Count ?? 0);
-        for (int ei = 0; ei < eventTickersLength; ei++)
+        List<Dictionary<string, object>> rawEvents = new List<Dictionary<string, object>>();
+        Int64 eventTickersLength = (eventTickers).Count;
+        bool hasLimit = ((limit != null));
+        Int64? limitOrZero = ((hasLimit) ? limit : 0L);
+        Int64? limitValue = this.parseToInt(limitOrZero);
+        for (int ei = 0; ei < ((int)eventTickersLength); ei++)
         {
-            int collectedLength = (rawEvents?.Count ?? 0);
-            if ((!isEqual(limit, null)) && ((collectedLength >= limit)))
+            Int64 collectedLength = (rawEvents).Count;
+            if ((hasLimit && ((collectedLength >= limitValue))))
             {
                 break;
             }
+            // the series search can rank a ticker whose /events/{ticker} endpoint 404s (a series-only
+            // ticker, or one absent on the demo host) — skip it rather than failing the whole query
             try
             {
-                Dictionary<string, object> fullEvent = ccxt.BaseExchange.FromDict(await this.FetchRawEventByTicker((eventTickers != null && ei < eventTickers.Count ? eventTickers[ei] : null), rest));
+                Dictionary<string, object> fullEvent = await this.FetchRawEventByTicker(((string)eventTickers[ei]), rest);
                 rawEvents.Add(fullEvent);
-            } catch(Exception e)
+            }
+            catch (Exception e)
             {
-                if (!(e is BadSymbol))
+                if (!((((e) is BadSymbol))))
                 {
                     throw e;
                 }
             }
         }
-        return ccxt.BaseExchange.ToDictList(rawEvents);
+        return rawEvents;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#fetchRawEventByTicker
-     * @description fetches a single raw kalshi event object (with nested markets) by its event ticker
-     * @param {string} ticker the kalshi event ticker
-     * @param {object} [params] extra params forwarded verbatim to the events endpoint
-     * @returns {object} the raw kalshi event object with nested markets
-     */
-    public async virtual Task<Dictionary<string, object>> FetchRawEventByTicker(object ticker, object parameters = null)
+    * @ignore
+    * @method
+    * @name kalshi#fetchRawEventByTicker
+    * @description fetches a single raw kalshi event object (with nested markets) by its event ticker
+    * @param {string} ticker the kalshi event ticker
+    * @param {object} [params] extra params forwarded verbatim to the events endpoint
+    * @returns {object} the raw kalshi event object with nested markets
+    */
+    public async virtual Task<Dictionary<string, object>> FetchRawEventByTicker(string ticker, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "event_ticker", ticker },
-            { "with_nested_markets", true },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "event_ticker", ticker }, { "with_nested_markets", true } };
         Dictionary<string, object> response = await this.kalshiPublicGetEventsEventTicker(this.extend(request, parameters));
-        IDictionary<string, object> fullEvent = this.safeDict(response, "event", response);
+        // a typed copy of the event row: the caller-facing dict is never the raw response
+        Dictionary<string, object> fullEvent = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, "event", response));
         List<object> nestedMarkets = this.safeList(fullEvent, "markets");
         if ((nestedMarkets == null))
         {
             fullEvent["markets"] = this.safeList(response, "markets", new List<object>() {});
         }
-        return ccxt.BaseExchange.ToDict(fullEvent);
+        return fullEvent;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#resolveEventSeriesTickers
-     * @description resolves a fetchEvents scope (tags, category or series_ticker) to a deduplicated list of kalshi series tickers, preserving discovery order
-     * @param {object} [params] the fetchEvents params carrying tags / category / series_ticker
-     * @returns {string[]} deduplicated series tickers
-     */
-    public async virtual Task<List<object>> resolveEventSeriesTickers(object parameters = null)
+    * @ignore
+    * @method
+    * @name kalshi#resolveEventSeriesTickers
+    * @description resolves a fetchEvents scope (tags, category or series_ticker) to a deduplicated list of kalshi series tickers, preserving discovery order
+    * @param {object} [params] the fetchEvents params carrying tags / category / series_ticker
+    * @returns {string[]} deduplicated series tickers
+    */
+    public async virtual Task<List<object>> resolveEventSeriesTickers(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> collected = new List<object>() {};
+        List<object> collected = new List<object>();
         // tags / category -> documented /series listing
         List<object> tags = this.safeList(parameters, "tags", new List<object>() {});
-        int tagsLength = tags.Count;
-        for (int ti = 0; ti < tagsLength; ti++)
+        Int64 tagsLength = (tags).Count;
+        for (int ti = 0; ti < ((int)tagsLength); ti++)
         {
-            Dictionary<string, object> seriesResponse = await this.kalshiPublicGetSeries(new Dictionary<string, object>() {
-                { "tags", (tags != null && ti < tags.Count ? tags[ti] : null) },
-            });
+            Dictionary<string, object> seriesResponse = await this.kalshiPublicGetSeries(new Dictionary<string, object>() { { "tags", tags[ti] } });
             List<object> seriesList = this.safeList(seriesResponse, "series", new List<object>() {});
-            int seriesListLength = seriesList.Count;
-            for (int si = 0; si < seriesListLength; si++)
+            Int64 seriesListLength = ((seriesList)?.Count ?? 0);
+            for (int si = 0; si < ((int)seriesListLength); si++)
             {
-                string? st = this.safeString((seriesList != null && si < seriesList.Count ? seriesList[si] : null), "ticker");
+                string st = this.safeString(seriesList[si], "ticker");
                 if ((st != null))
                 {
                     collected.Add(st);
                 }
             }
         }
-        string? category = this.safeString(parameters, "category");
+        string category = this.safeString(parameters, "category");
         if ((category != null))
         {
-            Dictionary<string, object> seriesResponse = await this.kalshiPublicGetSeries(new Dictionary<string, object>() {
-                { "category", category },
-            });
+            Dictionary<string, object> seriesResponse = await this.kalshiPublicGetSeries(new Dictionary<string, object>() { { "category", category } });
             List<object> seriesList = this.safeList(seriesResponse, "series", new List<object>() {});
-            int seriesListLength = seriesList.Count;
-            for (int si = 0; si < seriesListLength; si++)
+            Int64 seriesListLength = ((seriesList)?.Count ?? 0);
+            for (int si = 0; si < ((int)seriesListLength); si++)
             {
-                string? st = this.safeString((seriesList != null && si < seriesList.Count ? seriesList[si] : null), "ticker");
+                string st = this.safeString(seriesList[si], "ticker");
                 if ((st != null))
                 {
                     collected.Add(st);
@@ -2835,27 +2195,27 @@ public partial class kalshi : PredictionExchange
             }
         }
         // explicit series_ticker(s) — comma-separated accepted, used verbatim
-        string? seriesParam = this.safeString(parameters, "series_ticker");
+        string seriesParam = this.safeString(parameters, "series_ticker");
         if ((seriesParam != null))
         {
-            List<object> parts = seriesParam.Split(new [] {","}, StringSplitOptions.None).ToList<object>();
-            int partsLength = parts.Count;
-            for (int pi = 0; pi < partsLength; pi++)
+            List<object> parts = new List<object>((seriesParam).Split(new string[] { "," }, StringSplitOptions.None));
+            Int64 partsLength = (parts).Count;
+            for (int pi = 0; pi < ((int)partsLength); pi++)
             {
-                collected.Add((parts != null && pi < parts.Count ? parts[pi] : null));
+                collected.Add(parts[pi]);
             }
         }
         // deduplicate preserving order
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> ordered = new List<object>() {};
-        int collectedLength = (collected?.Count ?? 0);
-        for (int ci = 0; ci < collectedLength; ci++)
+        List<object> ordered = new List<object>();
+        Int64 collectedLength = (collected).Count;
+        for (int ci = 0; ci < ((int)collectedLength); ci++)
         {
-            object st = (collected != null && ci < collected.Count ? collected[ci] : null);
-            string? already = this.safeString(seen, st);
-            if (((st != null)) && (!isEqual(st, "")) && ((already == null)))
+            string st = this.safeString(collected, ci);
+            string already = this.safeString(seen, st);
+            if (((((st != null)) && ((st != ""))) && ((already == null))))
             {
-                seen[(string)st] = st;
+                seen[st] = st;
                 ordered.Add(st);
             }
         }
@@ -2863,70 +2223,69 @@ public partial class kalshi : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#fetchSeriesEvents
-     * @description fetches the canonical events (with nested markets) of the given kalshi series, cursor-paginated per series and stopping once `limit` events are gathered
-     * @param {string[]} seriesTickers the series to fetch events for
-     * @param {string} status the kalshi event status ('open' | 'closed')
-     * @param {int} [limit] stop fetching once this many events are gathered
-     * @param {object} [rest] extra params forwarded verbatim to the events endpoint
-     * @returns {object[]} raw kalshi event objects with nested markets
-     */
-    public async virtual Task<List<Dictionary<string, object>>> FetchSeriesEvents(IList<object> seriesTickers, object status, Int64 limit, object rest = null)
+    * @ignore
+    * @method
+    * @name kalshi#fetchSeriesEvents
+    * @description fetches the canonical events (with nested markets) of the given kalshi series, cursor-paginated per series and stopping once `limit` events are gathered
+    * @param {string[]} seriesTickers the series to fetch events for
+    * @param {string} status the kalshi event status ('open' | 'closed')
+    * @param {int} [limit] stop fetching once this many events are gathered
+    * @param {object} [rest] extra params forwarded verbatim to the events endpoint
+    * @returns {object[]} raw kalshi event objects with nested markets
+    */
+    public async virtual Task<List<Dictionary<string, object>>> FetchSeriesEvents(IList<object> seriesTickers, string status, Int64? limit, IDictionary<string, object> rest = null)
     {
         rest ??= new Dictionary<string, object>();
-        List<object> rawEvents = new List<object>() {};
-        int seriesTickersLength = seriesTickers?.Count ?? 0;
+        List<object> rawEvents = new List<object>();
+        Int64 seriesTickersLength = ((seriesTickers)?.Count ?? 0);
         Int64? pageLimit = this.safeInteger(this.options, "defaultFetchEventsLimit", 200);
         Int64? maxPages = this.safeInteger(this.options, "maxEventPagesPerSeries", 20);
-        for (int si = 0; si < seriesTickersLength; si++)
+        bool hasLimit = ((limit != null));
+        Int64? limitOrZero = ((hasLimit) ? limit : 0L);
+        Int64? limitValue = this.parseToInt(limitOrZero);
+        for (int si = 0; si < ((int)seriesTickersLength); si++)
         {
-            int collectedLength = (rawEvents?.Count ?? 0);
-            if ((!isEqual(limit, null)) && ((collectedLength >= limit)))
+            Int64 collectedLength = (rawEvents).Count;
+            if ((hasLimit && ((collectedLength >= limitValue))))
             {
                 break;
             }
-            string? cursor = null;
-            for (int page = 0; (page < maxPages); page++)
+            string cursor = null;
+            for (int page = 0; page < ((int)(maxPages ?? 0L)); page++)
             {
                 Int64? reqLimit = pageLimit;
-                if (!isEqual(limit, null))
+                if (hasLimit)
                 {
-                    Int64 remaining = (limit - (rawEvents?.Count ?? 0));
+                    Int64 collectedSoFar = (rawEvents).Count;
+                    Int64 remaining = this.parseToInt(((limitValue ?? 0L) - collectedSoFar));
                     if ((remaining < reqLimit))
                     {
                         reqLimit = remaining;
                     }
-                    if ((reqLimit == null || reqLimit <= 0))
+                    if ((reqLimit <= 0L))
                     {
                         break;
                     }
                 }
-                Dictionary<string, object> request = new Dictionary<string, object>() {
-                    { "series_ticker", (seriesTickers != null && si < seriesTickers.Count ? seriesTickers[si] : null) },
-                    { "status", status },
-                    { "with_nested_markets", true },
-                    { "limit", reqLimit },
-                };
+                Dictionary<string, object> request = new Dictionary<string, object>() { { "series_ticker", this.safeString(seriesTickers, si) }, { "status", status }, { "with_nested_markets", true }, { "limit", reqLimit } };
                 if ((cursor != null))
                 {
                     request["cursor"] = cursor;
                 }
                 Dictionary<string, object> response = await this.kalshiPublicGetEvents(this.extend(request, rest));
                 List<object> pageEvents = this.safeList(response, "events", new List<object>() {});
-                int pageEventsLength = pageEvents.Count;
-                for (int ei = 0; ei < pageEventsLength; ei++)
+                Int64 pageEventsLength = (pageEvents).Count;
+                for (int ei = 0; ei < ((int)pageEventsLength); ei++)
                 {
-                    rawEvents.Add((pageEvents != null && ei < pageEvents.Count ? pageEvents[ei] : null));
+                    rawEvents.Add(pageEvents[ei]);
                 }
                 cursor = this.safeString(response, "cursor");
-                int collectedAfterPage = (rawEvents?.Count ?? 0);
-                if ((!isEqual(limit, null)) && ((collectedAfterPage >= limit)))
+                Int64 collectedAfterPage = (rawEvents).Count;
+                if ((hasLimit && ((collectedAfterPage >= limitValue))))
                 {
                     break;
                 }
-                if (((cursor == null)) || (cursor == "") || ((pageEventsLength < reqLimit)))
+                if (((((cursor == null)) || ((cursor == ""))) || ((pageEventsLength < reqLimit))))
                 {
                     break;
                 }
@@ -2936,32 +2295,32 @@ public partial class kalshi : PredictionExchange
     }
 
     /**
-     * @method
-     * @name kalshi#fetchEvent
-     * @description fetches a single prediction-market event by its event ticker
-     * @see https://trading-api.readme.io/reference/getevent
-     * @param {string} id the event ticker
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
-     */
-    public async override Task<ccxt.PredictionEvent> FetchEvent(string id, object parameters = null)
+    * @method
+    * @name kalshi#fetchEvent
+    * @description fetches a single prediction-market event by its event ticker
+    * @see https://trading-api.readme.io/reference/getevent
+    * @param {string} id the event ticker
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
+    */
+    public async override Task<ccxt.PredictionEvent> FetchEvent(string id, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> fullEvent = ccxt.BaseExchange.FromDict(await this.FetchRawEventByTicker(id, parameters));
-        Dictionary<string, object> eventVar = this.parseEvent(fullEvent);
+        Dictionary<string, object> fullEvent = await this.FetchRawEventByTicker(id, parameters);
+        Dictionary<string, object> eventVar = this.parseEvent(this.extend(new Dictionary<string, object>() {}, fullEvent));
         this.indexEventOutcomes(eventVar);
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parseEvent
-     * @description parses a raw kalshi event object (with nested markets) into the unified CCXT event shape
-     * @param {object} rawEvent the raw event object
-     * @returns {object} an event structure
-     */
-    public virtual Dictionary<string, object> parseEvent(object rawEvent)
+    * @ignore
+    * @method
+    * @name kalshi#parseEvent
+    * @description parses a raw kalshi event object (with nested markets) into the unified CCXT event shape
+    * @param {object} rawEvent the raw event object
+    * @returns {object} an event structure
+    */
+    public virtual Dictionary<string, object> parseEvent(IDictionary<string, object> rawEvent)
     {
         // {
         //         "available_on_brokers": true,
@@ -3028,54 +2387,56 @@ public partial class kalshi : PredictionExchange
         //         "title": "Will Trump balance the budget?"
         // }
         List<object> rawMarkets = this.safeList(rawEvent, "markets", new List<object>() {});
-        List<object> marketsList = new List<object>() {};
+        List<object> marketsList = new List<object>();
         // aggregate volume/liquidity from the markets and derive the creation time so sort works;
         // kalshi event payloads carry no status/end_date_iso/resolved of their own, so active,
         // resolved and the resolution deadline are aggregated from the child markets too
-        object totalVolume = 0;
-        object totalLiquidity = 0;
-        Int64? earliestCreated = null;
-        bool anyActive = false;
-        bool allResolved = true;
-        Int64? latestClose = null;
-        for (int i = 0; i < rawMarkets.Count; i++)
+        double totalVolume = 0.0;
+        double totalLiquidity = 0.0;
+        // seeded from the first market, which the loop re-reads, so the min/max stays the same
+        IDictionary<string, object> firstMarket = this.safeDict(rawMarkets, 0, new Dictionary<string, object>() {});
+        Int64? earliestCreated = this.parse8601(this.safeString(firstMarket, "open_time"));
+        bool? anyActive = false;
+        bool? allResolved = true;
+        Int64? latestClose = this.parse8601(this.safeString(firstMarket, "close_time"));
+        for (int i = 0; i < (rawMarkets).Count; i++)
         {
-            object rawMarket = rawMarkets[i];
+            IDictionary<string, object> rawMarket = ((IDictionary<string, object>)rawMarkets[i]);
             Dictionary<string, object> parsed = this.parseMarket(rawMarket);
             marketsList.Add(parsed);
-            totalVolume = this.sum(totalVolume, this.safeNumber2(rawMarket, "volume_fp", "volume", 0));
-            totalLiquidity = this.sum(totalLiquidity, this.safeNumber2(rawMarket, "liquidity_dollars", "liquidity", 0));
+            totalVolume = (totalVolume + (this.safeNumber2(rawMarket, "volume_fp", "volume", 0) ?? 0.0));
+            totalLiquidity = (totalLiquidity + (this.safeNumber2(rawMarket, "liquidity_dollars", "liquidity", 0) ?? 0.0));
             Int64? marketCreated = this.parse8601(this.safeString(rawMarket, "open_time"));
-            if (((marketCreated != null)) && (((earliestCreated == null)) || ((marketCreated < earliestCreated))))
+            if ((((marketCreated != null)) && ((((earliestCreated == null)) || ((marketCreated < earliestCreated))))))
             {
                 earliestCreated = marketCreated;
             }
-            string? marketStatus = this.safeString(rawMarket, "status");
-            if (marketStatus == "active")
+            string marketStatus = this.safeString(rawMarket, "status");
+            if ((marketStatus == "active"))
             {
                 anyActive = true;
             }
-            string? marketResult = this.safeString(rawMarket, "result");
-            bool marketResolved = (marketStatus == "settled") || (((marketResult != null)) && (marketResult != ""));
-            if (!marketResolved)
+            string marketResult = this.safeString(rawMarket, "result");
+            bool marketResolved = (((marketStatus == "settled")) || ((((marketResult != null)) && ((marketResult != "")))));
+            if (!(marketResolved))
             {
                 allResolved = false;
             }
             Int64? marketClose = this.parse8601(this.safeString(rawMarket, "close_time"));
-            if (((marketClose != null)) && (((latestClose == null)) || ((marketClose != null && (latestClose == null || marketClose > latestClose)))))
+            if ((((marketClose != null)) && ((((latestClose == null)) || ((marketClose > latestClose))))))
             {
                 latestClose = marketClose;
             }
         }
         // the aggregates only mean something when the payload nested any markets at all
-        int marketsCount = (marketsList?.Count ?? 0);
+        Int64 marketsCount = (marketsList).Count;
         bool? active = null;
-        if (marketsCount > 0)
+        if ((marketsCount > 0L))
         {
             active = anyActive;
         }
         bool? resolved = this.safeBool(rawEvent, "resolved");
-        if (((resolved == null)) && (marketsCount > 0))
+        if ((((resolved == null)) && ((marketsCount > 0L))))
         {
             resolved = allResolved;
         }
@@ -3084,10 +2445,10 @@ public partial class kalshi : PredictionExchange
         {
             end = latestClose;
         }
-        string? ticker = this.safeString(rawEvent, "event_ticker");
-        string? title = this.safeString(rawEvent, "title");
-        bool hasTitle = ((title != null)) && (title != "");
-        string? eventSlug = null;
+        string ticker = this.safeString(rawEvent, "event_ticker");
+        string title = this.safeString(rawEvent, "title");
+        bool hasTitle = (((title != null)) && ((title != "")));
+        string eventSlug = null;
         if (hasTitle)
         {
             eventSlug = this.shortenSlug(title);
@@ -3097,95 +2458,63 @@ public partial class kalshi : PredictionExchange
         {
             created = earliestCreated;
         }
-        return this.extend(new Dictionary<string, object>() {
-            { "id", ticker },
-            { "slug", ticker },
-            { "event", eventSlug },
-            { "title", title },
-            { "markets", marketsList },
-            { "volume", totalVolume },
-            { "liquidity", totalLiquidity },
-            { "url", this.safeString(rawEvent, "url") },
-            { "image", this.safeString(rawEvent, "image_url") },
-            { "created", created },
-            { "createdDatetime", this.safeString(rawEvent, "created_date_iso") },
-            { "end", end },
-            { "endDatetime", this.iso8601(end) },
-            { "category", this.safeString(rawEvent, "category") },
-            { "lastUpdatedAt", this.parse8601(this.safeString(rawEvent, "last_updated_date_iso")) },
-            { "lastUpdatedAtDatetime", this.safeString(rawEvent, "last_updated_date_iso") },
-            { "resolutionSource", this.safeString(rawEvent, "resolution_source") },
-            { "active", active },
-            { "resolved", resolved },
-            { "info", rawEvent },
-        });
+        return this.extend(new Dictionary<string, object>() { { "id", ticker }, { "slug", ticker }, { "event", eventSlug }, { "title", title }, { "markets", marketsList }, { "volume", totalVolume }, { "liquidity", totalLiquidity }, { "url", this.safeString(rawEvent, "url") }, { "image", this.safeString(rawEvent, "image_url") }, { "created", created }, { "createdDatetime", this.safeString(rawEvent, "created_date_iso") }, { "end", end }, { "endDatetime", this.iso8601(end) }, { "category", this.safeString(rawEvent, "category") }, { "lastUpdatedAt", this.parse8601(this.safeString(rawEvent, "last_updated_date_iso")) }, { "lastUpdatedAtDatetime", this.safeString(rawEvent, "last_updated_date_iso") }, { "resolutionSource", this.safeString(rawEvent, "resolution_source") }, { "active", active }, { "resolved", resolved }, { "info", rawEvent } });
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#sign
-     * @description builds the request URL and attaches RSA-PSS SHA-256 authentication headers for private endpoints
-     * @param {string} path the endpoint path
-     * @param {string|string[]} [api] the api group and access level
-     * @param {string} [method] HTTP method
-     * @param {object} [params] request parameters
-     * @returns {object} a dictionary with url, method, body and headers
-     */
-    public override Dictionary<string, object> sign(string path, object api = null, string method = null, object parameters = null)
+    * @ignore
+    * @method
+    * @name kalshi#sign
+    * @description builds the request URL and attaches RSA-PSS SHA-256 authentication headers for private endpoints
+    * @param {string} path the endpoint path
+    * @param {string|string[]} [api] the api group and access level
+    * @param {string} [method] HTTP method
+    * @param {object} [params] request parameters
+    * @returns {object} a dictionary with url, method, body and headers
+    */
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
-        api ??= new List<object>();
+        api ??= new List<object>() { "kalshi" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        object apiGroup = getValue(api, 0);
-        string? access = this.safeString(api, 1, "public");
-        object baseUrls = (this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null);
-        object baseUrl = this.safeString(baseUrls, apiGroup, getValue(baseUrls, "kalshi"));
-        string? implodedPath = this.implodeParams(path, parameters);
-        object url = add(add(baseUrl, "/"), implodedPath);
-        object query = this.omit(parameters, this.extractParams(path));
+        string apiGroup = ((string)api[0]);
+        string access = ((string)api[1]);
+        IDictionary<string, object> baseUrls = this.urlsApi;
+        string baseUrlDefault = this.safeString(baseUrls, "kalshi", "");
+        string baseUrl = this.safeString(baseUrls, apiGroup, baseUrlDefault);
+        string implodedPath = this.implodeParams(path, parameters);
+        string url = ((baseUrl + "/") + implodedPath);
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string querystring = this.urlencode(query);
-        if ((method == "GET") && (querystring != ""))
+        if (((method == "GET") && ((querystring != ""))))
         {
-            url = add(url, ("?" + querystring));
+            url += ("?" + querystring);
         }
         Dictionary<string, object> existingHeaders = new Dictionary<string, object>() {};
-        Dictionary<string, object> headersValue = this.extend(new Dictionary<string, object>() {
-            { "Accept", "application/json" },
-            { "Content-Type", "application/json" },
-        }, existingHeaders);
-        string? bodyValue = null;
-        if (access == "private")
+        IDictionary<string, object> headersValue = this.extend(new Dictionary<string, object>() { { "Accept", "application/json" }, { "Content-Type", "application/json" } }, existingHeaders);
+        string bodyValue = null;
+        if ((access == "private"))
         {
             this.checkRequiredCredentials();
             string timestamp = this.milliseconds().ToString();
             // Signing payload: {timestamp}{METHOD}{path}, where path is the full request path
             // INCLUDING the /trade-api/v2 prefix and any path params substituted in, but NOT
             // the query string (e.g. /trade-api/v2/portfolio/orders/{order_id})
-            int tradeApiIndex = getIndexOf(baseUrl, "/trade-api");
-            object versionPrefix = slice(baseUrl, tradeApiIndex, null);
-            string? pathForSigning = ((string)add(add(versionPrefix, "/"), implodedPath));
-            string? payload = ((string)((timestamp + method) + pathForSigning));
+            Int64 tradeApiIndex = (baseUrl).IndexOf("/trade-api");
+            string versionPrefix = ((baseUrl == null) ? null : baseUrl.Substring(Math.Max(Math.Min((((int)tradeApiIndex) < 0 ? baseUrl.Length + ((int)tradeApiIndex) : ((int)tradeApiIndex)), baseUrl.Length), 0)));
+            string pathForSigning = ((versionPrefix + "/") + implodedPath);
+            string payload = ((timestamp + method) + pathForSigning);
             // RSA-PSS SHA-256 signature with the private key PEM
-            List<object> keyParts = this.privateKey.Split(new [] {"\\n"}, StringSplitOptions.None).ToList<object>();
-            string cleanPrivateKey = String.Join("\n", keyParts.ToArray());
-            string signature = rsa(payload, cleanPrivateKey, sha256, "pss");
-            headersValue = this.extend(headersValue, new Dictionary<string, object>() {
-                { "KALSHI-ACCESS-KEY", this.apiKey },
-                { "KALSHI-ACCESS-SIGNATURE", signature },
-                { "KALSHI-ACCESS-TIMESTAMP", timestamp },
-            });
-            if ((method != "GET") && (querystring != ""))
+            List<object> keyParts = new List<object>((this.privateKey).Split(new string[] { "\\n" }, StringSplitOptions.None));
+            string cleanPrivateKey = String.Join("\n", keyParts);
+            string signature = this.rsa(payload, cleanPrivateKey, sha256, "pss");
+            headersValue = this.extend(headersValue, new Dictionary<string, object>() { { "KALSHI-ACCESS-KEY", this.apiKey }, { "KALSHI-ACCESS-SIGNATURE", signature }, { "KALSHI-ACCESS-TIMESTAMP", timestamp } });
+            if (((method != "GET") && ((querystring != ""))))
             {
                 // kalshi expects a JSON body; the signature covers only timestamp+method+path
                 bodyValue = this.json(query);
             }
         }
-        return new Dictionary<string, object>() {
-            { "url", url },
-            { "method", method },
-            { "body", bodyValue },
-            { "headers", headersValue },
-        };
+        return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", bodyValue }, { "headers", headersValue } };
     }
 }

@@ -7,16 +7,14 @@ import "strings"
 
 type Blockchaincom struct {
 	Exchange
-	exchangeTyped *ExchangeTyped
 }
 
 func newBlockchaincom() *Blockchaincom {
 	p := &Blockchaincom{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Blockchaincom) Describe() any {
+func (this *Blockchaincom) Describe() map[string]any {
 	return this.DeepExtend(this.Exchange.Describe(), map[string]any{
 		"id":        "blockchaincom",
 		"secret":    nil,
@@ -189,8 +187,8 @@ func (this *Blockchaincom) Describe() any {
 				"tierBased":  true,
 				"percentage": true,
 				"tiers": map[string]any{
-					"taker": []any{[]any{this.ParseNumber("0"), this.ParseNumber("0.0045")}, []any{this.ParseNumber("10000"), this.ParseNumber("0.0035")}, []any{this.ParseNumber("50000"), this.ParseNumber("0.0018")}, []any{this.ParseNumber("100000"), this.ParseNumber("0.0018")}, []any{this.ParseNumber("500000"), this.ParseNumber("0.0018")}, []any{this.ParseNumber("1000000"), this.ParseNumber("0.0018")}, []any{this.ParseNumber("2500000"), this.ParseNumber("0.0018")}, []any{this.ParseNumber("5000000"), this.ParseNumber("0.0016")}, []any{this.ParseNumber("25000000"), this.ParseNumber("0.0014")}, []any{this.ParseNumber("100000000"), this.ParseNumber("0.0011")}, []any{this.ParseNumber("500000000"), this.ParseNumber("0.0008")}, []any{this.ParseNumber("1000000000"), this.ParseNumber("0.0006")}},
-					"maker": []any{[]any{this.ParseNumber("0"), this.ParseNumber("0.004")}, []any{this.ParseNumber("10000"), this.ParseNumber("0.0017")}, []any{this.ParseNumber("50000"), this.ParseNumber("0.0015")}, []any{this.ParseNumber("100000"), this.ParseNumber("0.0008")}, []any{this.ParseNumber("500000"), this.ParseNumber("0.0007")}, []any{this.ParseNumber("1000000"), this.ParseNumber("0.0006")}, []any{this.ParseNumber("2500000"), this.ParseNumber("0.0005")}, []any{this.ParseNumber("5000000"), this.ParseNumber("0.0004")}, []any{this.ParseNumber("25000000"), this.ParseNumber("0.0003")}, []any{this.ParseNumber("100000000"), this.ParseNumber("0.0002")}, []any{this.ParseNumber("500000000"), this.ParseNumber("0.0001")}, []any{this.ParseNumber("1000000000"), this.ParseNumber("0")}},
+					"taker": []any{[]any{0.0, 0.0045}, []any{10000.0, 0.0035}, []any{50000.0, 0.0018}, []any{100000.0, 0.0018}, []any{500000.0, 0.0018}, []any{1000000.0, 0.0018}, []any{2500000.0, 0.0018}, []any{5000000.0, 0.0016}, []any{25000000.0, 0.0014}, []any{100000000.0, 0.0011}, []any{500000000.0, 0.0008}, []any{1000000000.0, 0.0006}},
+					"maker": []any{[]any{0.0, 0.004}, []any{10000.0, 0.0017}, []any{50000.0, 0.0015}, []any{100000.0, 0.0008}, []any{500000.0, 0.0007}, []any{1000000.0, 0.0006}, []any{2500000.0, 0.0005}, []any{5000000.0, 0.0004}, []any{25000000.0, 0.0003}, []any{100000000.0, 0.0002}, []any{500000000.0, 0.0001}, []any{1000000000.0, 0.0}},
 				},
 			},
 		},
@@ -210,6 +208,7 @@ func (this *Blockchaincom) Describe() any {
 				"BCH":   "BCH",
 				"BSV":   "BSV",
 				"BTC":   "BTC",
+				// 'BEP20': 'BNB', // todo
 				"DCR":   "DCR",
 				"DESO":  "DESO",
 				"DASH":  "DASH",
@@ -322,14 +321,15 @@ func (this *Blockchaincom) Describe() any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
-func (this *Blockchaincom) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Blockchaincom) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
+	ch := make(chan AsyncResult[[]MarketInterface], 1)
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	//
 	//     "USDC-GBP": {
 	//         "base_currency": "USDC",
@@ -352,25 +352,20 @@ func (this *Blockchaincom) fetchMarketsBody(ch chan AsyncResult[any], optionalAr
 	//         "imbalance": 0
 	//     }
 	//
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
 	r := <-this.PublicGetSymbols(params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var markets map[string]any = r.Value
-	var marketIds []string = nil
-	if markets != nil {
-		marketIds = make([]string, 0, len(markets))
-		for objectKey := range markets {
-			marketIds = append(marketIds, objectKey)
-		}
+	keys1 := make([]string, 0, len(markets))
+	for k := range markets {
+		keys1 = append(keys1, k)
 	}
+	var marketIds []string = keys1
 	var result []any = []any{}
-	for i := 0; i < len(marketIds); i++ {
+	for i := int64(0); i < int64(len(marketIds)); i++ {
 		var marketId string = marketIds[i]
-		var market map[string]any = SafeMapTyped(markets, marketId)
+		market, _ := markets[marketId].(map[string]any)
 		var baseId *string = this.SafeString(market, "base_currency")
 		var quoteId *string = this.SafeString(market, "counter_currency")
 		var base *string = this.SafeCurrencyCode(baseId)
@@ -379,38 +374,37 @@ func (this *Blockchaincom) fetchMarketsBody(ch chan AsyncResult[any], optionalAr
 			continue
 		}
 		var numericId *float64 = this.SafeNumber(market, "id")
-		var active bool
+		var active *bool = nil
 		var marketState *string = this.SafeString(market, "status")
 		if marketState != nil && *marketState == "open" {
-			active = true
+			var ptr2 bool = true
+			active = &ptr2
 		} else {
-			active = false
+			var ptr3 bool = false
+			active = &ptr3
 		}
 		// price precision
 		var minPriceIncrementString *string = this.SafeString(market, "min_price_increment")
 		var minPriceIncrementScaleString *string = this.SafeString(market, "min_price_increment_scale")
-		var minPriceScalePrecisionString any = this.ParsePrecision(minPriceIncrementScaleString)
+		var minPriceScalePrecisionString *string = this.ParsePrecision(minPriceIncrementScaleString)
 		var pricePrecisionString *string = Precise.StringMul(minPriceIncrementString, minPriceScalePrecisionString)
 		// amount precision
 		var lotSizeString *string = this.SafeString(market, "lot_size")
 		var lotSizeScaleString *string = this.SafeString(market, "lot_size_scale")
-		var lotSizeScalePrecisionString any = this.ParsePrecision(lotSizeScaleString)
+		var lotSizeScalePrecisionString *string = this.ParsePrecision(lotSizeScaleString)
 		var amountPrecisionString *string = Precise.StringMul(lotSizeString, lotSizeScalePrecisionString)
 		// minimum order size
 		var minOrderSizeString *string = this.SafeString(market, "min_order_size")
 		var minOrderSizeScaleString *string = this.SafeString(market, "min_order_size_scale")
-		var minOrderSizeScalePrecisionString any = this.ParsePrecision(minOrderSizeScaleString)
+		var minOrderSizeScalePrecisionString *string = this.ParsePrecision(minOrderSizeScaleString)
 		var minOrderSizePreciseString *string = Precise.StringMul(minOrderSizeString, minOrderSizeScalePrecisionString)
-		var minOrderSize *float64
-		if derefNum, isNum := this.ParseNumber(minOrderSizePreciseString).(float64); isNum {
-			minOrderSize = &derefNum
-		}
+		var minOrderSize *float64 = this.ParseNumber(minOrderSizePreciseString)
 		// maximum order size
-		var maxOrderSize any = nil
+		var maxOrderSize *float64 = nil
 		var maxOrderSizeRaw *string = this.SafeString(market, "max_order_size")
 		if maxOrderSizeRaw == nil || *maxOrderSizeRaw != "0" {
 			var maxOrderSizeScaleString *string = this.SafeString(market, "max_order_size_scale")
-			var maxOrderSizeScalePrecisionString any = this.ParsePrecision(maxOrderSizeScaleString)
+			var maxOrderSizeScalePrecisionString *string = this.ParsePrecision(maxOrderSizeScaleString)
 			var maxOrderSizeValueString *string = Precise.StringMul(maxOrderSizeRaw, maxOrderSizeScalePrecisionString)
 			maxOrderSize = this.ParseNumber(maxOrderSizeValueString)
 		}
@@ -465,9 +459,7 @@ func (this *Blockchaincom) fetchMarketsBody(ch chan AsyncResult[any], optionalAr
 			"created": nil,
 		})
 	}
-
-	ch <- AsyncResult[any]{Value: result}
-	return nil
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
 }
 
 /**
@@ -480,30 +472,21 @@ func (this *Blockchaincom) fetchMarketsBody(ch chan AsyncResult[any], optionalAr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
-func (this *Blockchaincom) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Blockchaincom) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook] {
+	ch := make(chan AsyncResult[OrderBook], 1)
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchOrderBookBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-
 	r := <-this.FetchL2OrderBookAsync(symbol, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes43815 map[string]any = r.Value
-	if retRes43815 == nil {
-		ch <- AsyncResult[map[string]any]{Value: nil}
-	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes43815}
-	}
-	return nil
+	ch <- AsyncResult[OrderBook]{Value: r.Value}
 }
 
 /**
@@ -516,81 +499,70 @@ func (this *Blockchaincom) fetchOrderBookBody(ch chan AsyncResult[map[string]any
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
-func (this *Blockchaincom) FetchL3OrderBookAsync(symbol string, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Blockchaincom) FetchL3OrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBookL3] {
+	ch := make(chan AsyncResult[OrderBookL3], 1)
 	go this.fetchL3OrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchL3OrderBookBody(ch chan EndpointResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchL3OrderBookBody(ch chan AsyncResult[OrderBookL3], symbol string, optionalArgs ...any) {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
 	if limit != nil {
-		request["depth"] = limit
+		request["depth"] = *limit
 	}
-
 	r1 := <-this.PublicGetL3Symbol(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
-	chValue := this.ParseOrderBookL3(response, market["symbol"], nil, "bids", "asks", "px", "qty", "num")
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
-	return nil
+	ch <- AsyncResult[OrderBookL3]{Value: OrderBookL3FromMap(this.ParseOrderBookL3(response, market["symbol"], nil, "bids", "asks", "px", "qty", "num"))}
 }
-func (this *Blockchaincom) FetchL2OrderBookAsync(symbol string, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+
+func (this *Blockchaincom) FetchL2OrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook] {
+	ch := make(chan AsyncResult[OrderBook], 1)
 	go this.fetchL2OrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchL2OrderBookBody(ch chan EndpointResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchL2OrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
 	if limit != nil {
-		request["depth"] = limit
+		request["depth"] = *limit
 	}
-
 	r1 := <-this.PublicGetL2Symbol(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
-	chValue := this.ParseOrderBook(response, market["symbol"], nil, "bids", "asks", "px", "qty")
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
-	return nil
+	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(response, market["symbol"], nil, "bids", "asks", "px", "qty"))}
 }
-func (this *Blockchaincom) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+
+func (this *Blockchaincom) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	//     {
 	//     "symbol": "BTC-USD",
@@ -599,8 +571,6 @@ func (this *Blockchaincom) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 	//     "last_trade_price": 47587.75
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var marketId *string = this.SafeString(ticker, "symbol")
 	var symbol *string = this.SafeSymbol(marketId, market, "-")
 	var last *string = this.SafeString(ticker, "last_trade_price")
@@ -639,36 +609,31 @@ func (this *Blockchaincom) ParseTicker(ticker any, optionalArgs ...any) Ticker {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
-func (this *Blockchaincom) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Blockchaincom) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Ticker] {
+	ch := make(chan AsyncResult[Ticker], 1)
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchTickerBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
-
 	r1 := <-this.PublicGetTickersSymbol(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
-	ch <- AsyncResult[map[string]any]{Value: TickerToMap(this.ParseTicker(response, market))}
-	return nil
+	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(response, market)}
 }
 
 /**
@@ -680,35 +645,30 @@ func (this *Blockchaincom) fetchTickerBody(ch chan AsyncResult[map[string]any], 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
-func (this *Blockchaincom) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Blockchaincom) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
+	ch := make(chan AsyncResult[map[string]Ticker], 1)
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchTickersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-
-	listEp665 := <-this.PublicGetTickers(params)
-	if listEp665.Err != nil {
-		panic(listEp665.Err)
+	r1 := <-this.PublicGetTickers(params)
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var tickers []any = listEp665.Value
-
-	ch <- AsyncResult[any]{Value: this.ParseTickers(tickers, symbols)}
-	return nil
+	var tickers []any = r1.Value
+	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(tickers, symbols))}
 }
+
 func (this *Blockchaincom) ParseOrderState(state *string) *string {
 	var states map[string]any = map[string]any{
 		"OPEN":        "open",
@@ -720,7 +680,9 @@ func (this *Blockchaincom) ParseOrderState(state *string) *string {
 	}
 	return this.SafeString(states, state, state)
 }
-func (this *Blockchaincom) ParseOrder(order any, optionalArgs ...any) Order {
+
+func (this *Blockchaincom) ParseOrder(order map[string]any, optionalArgs ...any) Order {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	//     {
 	//         "clOrdId": "00001",
@@ -739,8 +701,6 @@ func (this *Blockchaincom) ParseOrder(order any, optionalArgs ...any) Order {
 	//         "timestamp": "1633940339619"
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var clientOrderId *string = this.SafeString(order, "clOrdId")
 	var typeVar *string = this.SafeStringLower(order, "ordType")
 	var statusId *string = this.SafeString(order, "ordStatus")
@@ -749,18 +709,19 @@ func (this *Blockchaincom) ParseOrder(order any, optionalArgs ...any) Order {
 	var marketId *string = this.SafeString(order, "symbol")
 	var symbol *string = this.SafeSymbol(marketId, market, "-")
 	var exchangeOrderId *string = this.SafeString(order, "exOrdId")
-	var price *string = func() *string {
-		if typeVar == nil || *typeVar != "market" {
-			return this.SafeString(order, "price")
-		}
-		return nil
-	}()
+	var tern1 *string
+	if typeVar == nil || *typeVar != "market" {
+		tern1 = this.SafeString(order, "price")
+	} else {
+		tern1 = nil
+	}
+	var price *string = tern1
 	var average *float64 = this.SafeNumber(order, "avgPx")
 	var timestamp *int64 = this.SafeInteger(order, "timestamp")
 	var datetime *string = this.Iso8601(timestamp)
 	var filled *string = this.SafeString(order, "cumQty")
 	var remaining *string = this.SafeString(order, "leavesQty")
-	var result map[string]any = OrderToMap(this.SafeOrder(map[string]any{
+	var result Order = this.SafeOrder(map[string]any{
 		"id":                 exchangeOrderId,
 		"clientOrderId":      clientOrderId,
 		"datetime":           datetime,
@@ -780,8 +741,8 @@ func (this *Blockchaincom) ParseOrder(order any, optionalArgs ...any) Order {
 		"trades":             []any{},
 		"fees":               []any{},
 		"info":               order,
-	}))
-	return OrderFromMap(result)
+	})
+	return result
 }
 
 /**
@@ -797,46 +758,47 @@ func (this *Blockchaincom) ParseOrder(order any, optionalArgs ...any) Order {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Blockchaincom) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Blockchaincom) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) createOrderBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Blockchaincom) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
-	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var orderType *string = this.SafeString(params, "ordType", typeVar)
 	var uppercaseOrderType string = strings.ToUpper(*orderType)
 	var clientOrderId *string = this.SafeString2(params, "clientOrderId", "clOrdId", this.Uuid16())
-	var paramsOmitted map[string]any = this.OmitDict(params, []any{"ordType", "clientOrderId", "clOrdId"})
-	this.CheckRequiredArgument("createOrder", side, "side")
+	var paramsOmitted map[string]any = this.OmitDict(params, []string{"ordType", "clientOrderId", "clOrdId"})
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var request map[string]any = map[string]any{
+		// 'stopPx' : limit price
+		// 'timeInForce' : "GTC" for Good Till Cancel, "IOC" for Immediate or Cancel, "FOK" for Fill or Kill, "GTD" Good Till Date
+		// 'expireDate' : expiry date in the format YYYYMMDD
+		// 'minQty' : The minimum quantity required for an IOC fill
 		"ordType":  uppercaseOrderType,
 		"symbol":   market["id"],
 		"side":     strings.ToUpper(side),
-		"orderQty": this.AmountToPrecision(symbol, amount),
+		"orderQty": this.AmountToPrecision(&symbol, amount),
 		"clOrdId":  clientOrderId,
 	}
-	var triggerPrice any = this.SafeValueN(paramsOmitted, []any{"triggerPrice", "stopPx", "stopPrice"})
-	var paramsOmitted2 map[string]any = this.OmitDict(paramsOmitted, []any{"triggerPrice", "stopPx", "stopPrice"})
+	var triggerPrice *string = this.SafeStringN(paramsOmitted, []any{"triggerPrice", "stopPx", "stopPrice"})
+	var paramsOmitted2 map[string]any = this.OmitDict(paramsOmitted, []string{"triggerPrice", "stopPx", "stopPrice"})
 	if (uppercaseOrderType == "STOP") || (uppercaseOrderType == "STOPLIMIT") {
-		if IsEqual(triggerPrice, nil) {
+		if triggerPrice == nil {
 			panic(ArgumentsRequired(this.Id + " createOrder() requires a stopPx or triggerPrice param for a " + uppercaseOrderType + " order"))
 		}
 	}
-	if !IsEqual(triggerPrice, nil) {
+	if triggerPrice != nil {
 		if uppercaseOrderType == "MARKET" {
 			request["ordType"] = "STOP"
 		} else if uppercaseOrderType == "LIMIT" {
@@ -853,20 +815,17 @@ func (this *Blockchaincom) createOrderBody(ch chan AsyncResult[map[string]any], 
 		stopPriceRequired = true
 	}
 	if priceRequired {
-		request["price"] = this.PriceToPrecision(symbol, price)
+		request["price"] = this.PriceToPrecision(&symbol, price)
 	}
 	if stopPriceRequired {
-		request["stopPx"] = this.PriceToPrecision(symbol, triggerPrice)
+		request["stopPx"] = this.PriceToPrecision(&symbol, triggerPrice)
 	}
-
 	r1 := <-this.PrivatePostOrders(this.Extend(request, paramsOmitted2))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(response, market))}
-	return nil
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
 }
 
 /**
@@ -879,33 +838,27 @@ func (this *Blockchaincom) createOrderBody(ch chan AsyncResult[map[string]any], 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Blockchaincom) CancelOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Blockchaincom) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) cancelOrderBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Blockchaincom) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	var request map[string]any = map[string]any{
 		"orderId": id,
 	}
-
 	r := <-this.PrivateDeleteOrdersOrderId(this.Extend(request, params))
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	response := r.Raw
-
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.SafeOrder(map[string]any{
+	var response map[string]any = r.Value
+	ch <- AsyncResult[Order]{Value: this.SafeOrder(map[string]any{
 		"id":   id,
 		"info": response,
-	}))}
-	return nil
+	})}
 }
 
 /**
@@ -917,46 +870,44 @@ func (this *Blockchaincom) cancelOrderBody(ch chan AsyncResult[map[string]any], 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Blockchaincom) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Blockchaincom) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) cancelAllOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	// cancels all open orders if no symbol specified
 	// cancels all open orders of specified symbol, if symbol is specified
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{}
 	if symbol != nil {
-		var marketId any = this.MarketId(symbol)
-		request["symbol"] = marketId
+		var marketId *string = this.MarketId(symbol)
+		if marketId != nil {
+			request["symbol"] = *marketId
+		} else {
+			request["symbol"] = nil
+		}
 	}
-
 	r1 := <-this.PrivateDeleteOrders(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
-
+	var response map[string]any = r1.Value
 	//
 	// {}
 	//
-	ch <- AsyncResult[any]{Value: []any{OrderToMap(this.SafeOrder(map[string]any{
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{OrderToMap(this.SafeOrder(map[string]any{
 		"info": response,
-	}))}}
-	return nil
+	}))})}
 }
 
 /**
@@ -967,29 +918,26 @@ func (this *Blockchaincom) cancelAllOrdersBody(ch chan AsyncResult[any], optiona
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
  */
-func (this *Blockchaincom) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Blockchaincom) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]TradingFeeInterface] {
+	ch := make(chan AsyncResult[map[string]TradingFeeInterface], 1)
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchTradingFeesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-
 	r1 := <-this.PrivateGetFees(params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = r1.Value
 	//
 	//     {
 	//         "makerRate": "0.002",
@@ -1000,8 +948,8 @@ func (this *Blockchaincom) fetchTradingFeesBody(ch chan AsyncResult[any], option
 	var makerFee *float64 = this.SafeNumber(response, "makerRate")
 	var takerFee *float64 = this.SafeNumber(response, "takerRate")
 	var result map[string]any = map[string]any{}
-	var symbols []string = this.Symbols
-	for i := 0; i < len(symbols); i++ {
+	var symbols []string = this.Symbols.Get()
+	for i := int64(0); i < int64(len(symbols)); i++ {
 		var symbol string = symbols[i]
 		result[symbol] = map[string]any{
 			"info":   response,
@@ -1010,9 +958,7 @@ func (this *Blockchaincom) fetchTradingFeesBody(ch chan AsyncResult[any], option
 			"taker":  takerFee,
 		}
 	}
-
-	ch <- AsyncResult[any]{Value: result}
-	return nil
+	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
 }
 
 /**
@@ -1026,35 +972,24 @@ func (this *Blockchaincom) fetchTradingFeesBody(ch chan AsyncResult[any], option
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Blockchaincom) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Blockchaincom) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	var state string = "CANCELED"
-
 	r := <-this.FetchOrdersByStateAsync(state, symbol, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes79615 []any = r.Value
-	if retRes79615 == nil {
-		ch <- AsyncResult[[]any]{Value: nil}
-	} else {
-		ch <- AsyncResult[[]any]{Value: retRes79615}
-	}
-	return nil
+	ch <- AsyncResult[[]Order]{Value: r.Value}
 }
 
 /**
@@ -1068,35 +1003,23 @@ func (this *Blockchaincom) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], o
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Blockchaincom) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+func (this *Blockchaincom) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Blockchaincom) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var state string = "FILLED"
-
 	r := <-this.FetchOrdersByStateAsync(state, symbol, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes81215 []any = r.Value
-	if retRes81215 == nil {
-		ch <- AsyncResult[any]{Value: nil}
-	} else {
-		ch <- AsyncResult[any]{Value: retRes81215}
-	}
-	return nil
+	ch <- AsyncResult[[]Order]{Value: r.Value}
 }
 
 /**
@@ -1110,60 +1033,46 @@ func (this *Blockchaincom) fetchClosedOrdersBody(ch chan AsyncResult[any], optio
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Blockchaincom) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+func (this *Blockchaincom) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Blockchaincom) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var state string = "OPEN"
-
 	r := <-this.FetchOrdersByStateAsync(state, symbol, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes82815 []any = r.Value
-	if retRes82815 == nil {
-		ch <- AsyncResult[any]{Value: nil}
-	} else {
-		ch <- AsyncResult[any]{Value: retRes82815}
-	}
-	return nil
+	ch <- AsyncResult[[]Order]{Value: r.Value}
 }
-func (this *Blockchaincom) FetchOrdersByStateAsync(state string, optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+
+func (this *Blockchaincom) FetchOrdersByStateAsync(state string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchOrdersByStateBody(ch, state, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchOrdersByStateBody(ch chan AsyncResult[[]any], state string, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchOrdersByStateBody(ch chan AsyncResult[[]Order], state string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{
+		// 'to': unix epoch ms
+		// 'from': unix epoch ms
 		"status": state,
 		"limit":  100,
 	}
@@ -1172,17 +1081,16 @@ func (this *Blockchaincom) fetchOrdersByStateBody(ch chan AsyncResult[[]any], st
 		market = this.Market(symbol)
 		request["symbol"] = market["id"]
 	}
-
-	listEp1097 := <-this.PrivateGetOrders(this.Extend(request, params))
-	if listEp1097.Err != nil {
-		panic(listEp1097.Err)
+	r1 := <-this.PrivateGetOrders(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var response []any = listEp1097.Value
-
-	ch <- AsyncResult[[]any]{Value: this.ParseOrders(response, market, since, limit)}
-	return nil
+	var response []any = r1.Value
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market, since, limit))}
 }
+
 func (this *Blockchaincom) ParseTrade(trade any, optionalArgs ...any) Trade {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	//     {
 	//         "exOrdId":281685751028507,
@@ -1196,8 +1104,6 @@ func (this *Blockchaincom) ParseTrade(trade any, optionalArgs ...any) Trade {
 	//         "timestamp":1634559249687
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var orderId *string = this.SafeString(trade, "exOrdId")
 	var tradeId *string = this.SafeString(trade, "tradeId")
 	var side *string = this.SafeStringLower(trade, "side")
@@ -1207,11 +1113,11 @@ func (this *Blockchaincom) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var timestamp *int64 = this.SafeInteger(trade, "timestamp")
 	var datetime *string = this.Iso8601(timestamp)
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-")
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol *string = this.SafeString(marketResolved, "symbol", "")
 	var fee map[string]any = nil
 	var feeCostString *string = this.SafeString(trade, "fee")
 	if feeCostString != nil {
-		var feeCurrency *string = SafeStringPtr(marketResolved["quote"])
+		var feeCurrency *string = this.SafeString(marketResolved, "quote", "")
 		fee = map[string]any{
 			"cost":     feeCostString,
 			"currency": feeCurrency,
@@ -1245,47 +1151,38 @@ func (this *Blockchaincom) ParseTrade(trade any, optionalArgs ...any) Trade {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Blockchaincom) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+func (this *Blockchaincom) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
+	ch := make(chan AsyncResult[[]Trade], 1)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Blockchaincom) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var market map[string]any = nil
 	if symbol != nil {
 		request["symbol"] = this.MarketId(symbol)
 		market = this.Market(symbol)
 	}
-
-	listEp1195 := <-this.PrivateGetFills(this.Extend(request, params))
-	if listEp1195.Err != nil {
-		panic(listEp1195.Err)
+	r1 := <-this.PrivateGetFills(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var trades []any = listEp1195.Value
-
-	ch <- AsyncResult[any]{Value: this.ParseTrades(trades, market, since, limit, params)} // need to define
-	return nil
+	var trades []any = r1.Value
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit, params))}
 }
 
 /**
@@ -1297,33 +1194,30 @@ func (this *Blockchaincom) fetchMyTradesBody(ch chan AsyncResult[any], optionalA
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
  */
-func (this *Blockchaincom) FetchDepositAddressAsync(code string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Blockchaincom) FetchDepositAddressAsync(code string, optionalArgs ...any) <-chan AsyncResult[DepositAddress] {
+	ch := make(chan AsyncResult[DepositAddress], 1)
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchDepositAddressBody(ch chan AsyncResult[any], code string, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
-
 	r1 := <-this.PrivatePostDepositsCurrency(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = r1.Value
 	var rawAddress *string = this.SafeString(response, "address")
 	var tag *string = nil
 	var address *string = nil
@@ -1333,16 +1227,15 @@ func (this *Blockchaincom) fetchDepositAddressBody(ch chan AsyncResult[any], cod
 		tag = this.SafeString(addressParts, 0)
 		address = this.SafeString(addressParts, 1)
 	}
-
-	ch <- AsyncResult[any]{Value: map[string]any{
+	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(map[string]any{
 		"info":     response,
 		"currency": currency["code"],
 		"network":  nil,
 		"address":  address,
 		"tag":      tag,
-	}}
-	return nil
+	})}
 }
+
 func (this *Blockchaincom) ParseTransactionState(state *string) *string {
 	var states map[string]any = map[string]any{
 		"COMPLETED": "ok",
@@ -1353,7 +1246,9 @@ func (this *Blockchaincom) ParseTransactionState(state *string) *string {
 	}
 	return this.SafeString(states, state, state)
 }
-func (this *Blockchaincom) ParseTransaction(transaction any, optionalArgs ...any) map[string]any {
+
+func (this *Blockchaincom) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
+	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// deposit
 	//
@@ -1379,8 +1274,6 @@ func (this *Blockchaincom) ParseTransaction(transaction any, optionalArgs ...any
 	//         "timestamp":1634218452549
 	//     }
 	//
-	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = currency
 	var typeVar *string = nil
 	var id *string = nil
 	var amount *float64 = this.SafeNumber(transaction, "amount")
@@ -1388,19 +1281,24 @@ func (this *Blockchaincom) ParseTransaction(transaction any, optionalArgs ...any
 	var currencyId *string = this.SafeString(transaction, "currency")
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
 	var state *string = this.SafeString(transaction, "state")
-	if InOp(transaction, "depositId") {
-		typeVar = SafeStringPtr("deposit")
-		id = this.SafeString(transaction, "depositId")
-	} else if InOp(transaction, "withdrawalId") {
-		typeVar = SafeStringPtr("withdrawal")
-		id = this.SafeString(transaction, "withdrawalId")
+	var depositId *string = this.SafeString(transaction, "depositId")
+	var withdrawalId *string = this.SafeString(transaction, "withdrawalId")
+	if depositId != nil {
+		var ptr1 string = "deposit"
+		typeVar = &ptr1
+		id = depositId
+	} else if withdrawalId != nil {
+		var ptr2 string = "withdrawal"
+		typeVar = &ptr2
+		id = withdrawalId
 	}
-	var feeCost *float64 = func() *float64 {
-		if typeVar != nil && *typeVar == "withdrawal" {
-			return this.SafeNumber(transaction, "fee")
-		}
-		return nil
-	}()
+	var tern3 *float64
+	if typeVar != nil && *typeVar == "withdrawal" {
+		tern3 = this.SafeNumber(transaction, "fee")
+	} else {
+		tern3 = nil
+	}
+	var feeCost *float64 = tern3
 	var fee map[string]any = nil
 	if feeCost != nil {
 		fee = map[string]any{
@@ -1410,7 +1308,7 @@ func (this *Blockchaincom) ParseTransaction(transaction any, optionalArgs ...any
 	}
 	var address *string = this.SafeString(transaction, "address")
 	var txid *string = this.SafeString(transaction, "txhash")
-	return map[string]any{
+	return TransactionFromMap(map[string]any{
 		"info":        transaction,
 		"id":          id,
 		"txid":        txid,
@@ -1431,7 +1329,7 @@ func (this *Blockchaincom) ParseTransaction(transaction any, optionalArgs ...any
 		"comment":     nil,
 		"internal":    nil,
 		"fee":         fee,
-	}
+	})
 }
 
 /**
@@ -1446,37 +1344,33 @@ func (this *Blockchaincom) ParseTransaction(transaction any, optionalArgs ...any
  * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Blockchaincom) WithdrawAsync(code string, amount any, address any, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Blockchaincom) WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+	ch := make(chan AsyncResult[Transaction], 1)
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) withdrawBody(ch chan EndpointResult[map[string]any], code string, amount any, address any, optionalArgs ...any) any {
+func (this *Blockchaincom) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"amount":      amount,
 		"currency":    currency["id"],
 		"beneficiary": address,
 		"sendMax":     false,
 	}
-
 	r1 := <-this.PrivatePostWithdrawals(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "amount": "30.0",
@@ -1488,9 +1382,7 @@ func (this *Blockchaincom) withdrawBody(ch chan EndpointResult[map[string]any], 
 	//         "timestamp": "1634218452595"
 	//     },
 	//
-	chValue := this.ParseTransaction(response, currency)
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
-	return nil
+	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
 }
 
 /**
@@ -1504,46 +1396,38 @@ func (this *Blockchaincom) withdrawBody(ch chan EndpointResult[map[string]any], 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Blockchaincom) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Blockchaincom) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
+	ch := make(chan AsyncResult[[]Transaction], 1)
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchWithdrawalsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{}
 	if since != nil {
-		request["from"] = since
+		request["from"] = *since
 	}
 	var currency map[string]any = nil
 	if code != nil {
 		currency = this.Currency(code)
 	}
-
-	listEp1432 := <-this.PrivateGetWithdrawals(this.Extend(request, params))
-	if listEp1432.Err != nil {
-		panic(listEp1432.Err)
+	r1 := <-this.PrivateGetWithdrawals(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var response []any = listEp1432.Value
-
-	ch <- AsyncResult[any]{Value: this.ParseTransactions(response, currency, since, limit)}
-	return nil
+	var response []any = r1.Value
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(response, currency, since, limit))}
 }
 
 /**
@@ -1556,21 +1440,17 @@ func (this *Blockchaincom) fetchWithdrawalsBody(ch chan AsyncResult[any], option
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Blockchaincom) FetchWithdrawalAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Blockchaincom) FetchWithdrawalAsync(id string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+	ch := make(chan AsyncResult[Transaction], 1)
 	go this.fetchWithdrawalBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchWithdrawalBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1578,15 +1458,12 @@ func (this *Blockchaincom) fetchWithdrawalBody(ch chan AsyncResult[map[string]an
 	var request map[string]any = map[string]any{
 		"withdrawalId": id,
 	}
-
 	r1 := <-this.PrivateGetWithdrawalsWithdrawalId(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
-	ch <- AsyncResult[map[string]any]{Value: this.ParseTransaction(response)}
-	return nil
+	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response)}
 }
 
 /**
@@ -1600,46 +1477,38 @@ func (this *Blockchaincom) fetchWithdrawalBody(ch chan AsyncResult[map[string]an
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Blockchaincom) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Blockchaincom) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
+	ch := make(chan AsyncResult[[]Transaction], 1)
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchDepositsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{}
 	if since != nil {
-		request["from"] = since
+		request["from"] = *since
 	}
 	var currency map[string]any = nil
 	if code != nil {
 		currency = this.Currency(code)
 	}
-
-	listEp1514 := <-this.PrivateGetDeposits(this.Extend(request, params))
-	if listEp1514.Err != nil {
-		panic(listEp1514.Err)
+	r1 := <-this.PrivateGetDeposits(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var response []any = listEp1514.Value
-
-	ch <- AsyncResult[any]{Value: this.ParseTransactions(response, currency, since, limit)}
-	return nil
+	var response []any = r1.Value
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(response, currency, since, limit))}
 }
 
 /**
@@ -1652,21 +1521,17 @@ func (this *Blockchaincom) fetchDepositsBody(ch chan AsyncResult[any], optionalA
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Blockchaincom) FetchDepositAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Blockchaincom) FetchDepositAsync(id string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+	ch := make(chan AsyncResult[Transaction], 1)
 	go this.fetchDepositBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchDepositBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchDepositBody(ch chan AsyncResult[Transaction], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1675,15 +1540,12 @@ func (this *Blockchaincom) fetchDepositBody(ch chan AsyncResult[map[string]any],
 	var request map[string]any = map[string]any{
 		"depositId": depositId,
 	}
-
 	r1 := <-this.PrivateGetDepositsDepositId(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var deposit map[string]any = r1.Value
-
-	ch <- AsyncResult[map[string]any]{Value: this.ParseTransaction(deposit)}
-	return nil
+	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(deposit)}
 }
 
 /**
@@ -1694,19 +1556,17 @@ func (this *Blockchaincom) fetchDepositBody(ch chan AsyncResult[map[string]any],
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
-func (this *Blockchaincom) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Blockchaincom) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balances] {
+	ch := make(chan AsyncResult[Balances], 1)
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Blockchaincom) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1716,12 +1576,11 @@ func (this *Blockchaincom) fetchBalanceBody(ch chan AsyncResult[any], optionalAr
 	var request map[string]any = map[string]any{
 		"account": accountName,
 	}
-
 	r1 := <-this.PrivateGetAccounts(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = r1.Value
 	//
 	//     {
 	//         "primary": [
@@ -1737,27 +1596,26 @@ func (this *Blockchaincom) fetchBalanceBody(ch chan AsyncResult[any], optionalAr
 	//         ]
 	//     }
 	//
-	var balances []any = SafeListTyped(response, accountName)
+	var balances []any
+	if accountName != nil {
+		balances, _ = response[*accountName].([]any)
+	}
 	if balances == nil {
 		panic(ExchangeError(this.Id + " fetchBalance() could not find the \"" + *accountName + "\" account"))
 	}
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	for i := 0; i < len(balances); i++ {
-		var entry map[string]any = SafeMapTyped(balances, i)
+	for i := int64(0); i < int64(len(balances)); i++ {
+		entry, _ := balances[i].(map[string]any)
 		var currencyId *string = this.SafeString(entry, "currency")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
 		account["free"] = this.SafeString(entry, "available")
 		account["total"] = this.SafeString(entry, "balance")
-		if code != nil {
-			result[*code] = account
-		}
+		result[*code] = account
 	}
-
-	ch <- AsyncResult[any]{Value: this.SafeBalance(result)}
-	return nil
+	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(result))}
 }
 
 /**
@@ -1770,23 +1628,19 @@ func (this *Blockchaincom) fetchBalanceBody(ch chan AsyncResult[any], optionalAr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Blockchaincom) FetchOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Blockchaincom) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) fetchOrderBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Blockchaincom) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	// note: only works with exchange-order-id
 	// does not work with clientOrderId
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1794,13 +1648,11 @@ func (this *Blockchaincom) fetchOrderBody(ch chan AsyncResult[map[string]any], i
 	var request map[string]any = map[string]any{
 		"orderId": id,
 	}
-
 	r1 := <-this.PrivateGetOrdersOrderId(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "exOrdId": 11111111,
@@ -1819,49 +1671,48 @@ func (this *Blockchaincom) fetchOrderBody(ch chan AsyncResult[map[string]any], i
 	//         "timestamp": 1592830770594
 	//     }
 	//
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(response))}
-	return nil
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(response)}
 }
-func (this *Blockchaincom) Sign(path string, optionalArgs ...any) any {
-	api := GetArg(optionalArgs, 0, []any{"public"})
-	_ = api
+
+func (this *Blockchaincom) Sign(path string, optionalArgs ...any) map[string]any {
+	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
 	var method string = GetArgString(optionalArgs, 1, "GET")
-	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
-	_ = params
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	var requestPath string = "/" + this.ImplodeParams(path, params)
-	var apiName *string = SafeStringPtr(GetValue(api, 0))
+	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
 	if apiUrl == nil {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + requestPath
-	var query any = this.Omit(params, this.ExtractParams(path))
-	var isPrivate bool = (apiName != nil && *apiName == "private")
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
+	var isPrivate bool = (apiName == "private")
+	var isPrivatePost bool = (isPrivate) && (method != "GET")
 	var privateHeaders map[string]any = map[string]any{
 		"X-API-Token": this.Secret,
+	}
+	if isPrivatePost {
+		privateHeaders["Content-Type"] = "application/json"
 	}
 	var requestHeaders map[string]any = nil
 	if isPrivate {
 		requestHeaders = privateHeaders
 	}
-	var isPrivatePost bool = isPrivate && (method != "GET")
 	var requestBody *string = nil
 	if isPrivatePost {
-		requestBody = SafeStringPtr(this.Json(query))
+		var ptr1 string = this.Json(query)
+		requestBody = &ptr1
 	}
-	if apiName != nil && *apiName == "public" {
-		if len(ObjectKeys(query)) > 0 {
+	if apiName == "public" {
+		if int64(len(query)) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	} else if isPrivate {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		if method == "GET" {
-			if len(ObjectKeys(query)) > 0 {
+			if int64(len(query)) > 0 {
 				url += "?" + this.Urlencode(query)
 			}
-		} else {
-			privateHeaders["Content-Type"] = "application/json"
 		}
 	}
 	return map[string]any{
@@ -1871,7 +1722,8 @@ func (this *Blockchaincom) Sign(path string, optionalArgs ...any) any {
 		"headers": requestHeaders,
 	}
 }
-func (this *Blockchaincom) HandleErrors(code any, reason any, url any, method any, headers any, body string, response any, requestHeaders any, requestBody any) any {
+
+func (this *Blockchaincom) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	// {"timestamp":"2021-10-21T15:13:58.837+00:00","status":404,"error":"Not Found","message":"","path":"/orders/505050"
 	if response == nil {
 		return nil
@@ -1884,11 +1736,10 @@ func (this *Blockchaincom) HandleErrors(code any, reason any, url any, method an
 	}
 	var errorCode *string = this.SafeString(response, "status")
 	var errorMessage *string = this.SafeString(response, "error")
-	if !IsEqual(code, nil) {
-		var feedback string = this.Id + " " + this.Json(response)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
-	}
+	// code is an int: it is never undefined, the guard was dead
+	var feedback string = this.Id + " " + this.Json(response)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 	return nil
 }
 
@@ -1901,8 +1752,7 @@ func NewBlockchaincom(userConfig map[string]any) *Blockchaincom {
 func (this *Blockchaincom) Init(userConfig map[string]any) {
 	this.Exchange = Exchange{}
 	this.Exchange.DerivedExchange = this
-	this.Exchange.InitParent(userConfig, this.Describe().(map[string]any), this)
-	this.exchangeTyped = NewExchangeTyped(&this.Exchange)
+	this.Exchange.InitParent(userConfig, this.Describe(), this)
 }
 
 // typed methods
@@ -1920,7 +1770,7 @@ func (this *Blockchaincom) FetchMarkets(params ...any) ([]MarketInterface, error
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []MarketInterface = NewMarketInterfaceArray(r.Value)
+	var res []MarketInterface = r.Value
 	return res, nil
 }
 
@@ -1945,7 +1795,7 @@ func (this *Blockchaincom) FetchOrderBook(symbol string, options ...FetchOrderBo
 	if r.Err != nil {
 		return OrderBook{}, r.Err
 	}
-	var res OrderBook = NewOrderBook(r.Value)
+	var res OrderBook = r.Value
 	return res, nil
 }
 
@@ -1970,7 +1820,7 @@ func (this *Blockchaincom) FetchL3OrderBook(symbol string, options ...FetchL3Ord
 	if r.Err != nil {
 		return OrderBookL3{}, r.Err
 	}
-	var res OrderBookL3 = NewOrderBookL3(r.Raw)
+	var res OrderBookL3 = r.Value
 	return res, nil
 }
 func (this *Blockchaincom) FetchL2OrderBook(symbol string, options ...FetchL2OrderBookOptions) (OrderBook, error) {
@@ -1984,7 +1834,7 @@ func (this *Blockchaincom) FetchL2OrderBook(symbol string, options ...FetchL2Ord
 	if r.Err != nil {
 		return OrderBook{}, r.Err
 	}
-	var res OrderBook = NewOrderBook(r.Raw)
+	var res OrderBook = r.Value
 	return res, nil
 }
 
@@ -2008,7 +1858,7 @@ func (this *Blockchaincom) FetchTicker(symbol string, options ...FetchTickerOpti
 	if r.Err != nil {
 		return Ticker{}, r.Err
 	}
-	var res Ticker = NewTicker(r.Value)
+	var res Ticker = r.Value
 	return res, nil
 }
 
@@ -2032,7 +1882,7 @@ func (this *Blockchaincom) FetchTickers(options ...FetchTickersOptions) (Tickers
 	if r.Err != nil {
 		return Tickers{}, r.Err
 	}
-	var res Tickers = NewTickers(r.Value)
+	var res Tickers = Tickers{Tickers: r.Value}
 	return res, nil
 }
 
@@ -2060,7 +1910,7 @@ func (this *Blockchaincom) CreateOrder(symbol string, typeVar string, side strin
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -2085,7 +1935,7 @@ func (this *Blockchaincom) CancelOrder(id string, options ...CancelOrderOptions)
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -2109,7 +1959,7 @@ func (this *Blockchaincom) CancelAllOrders(options ...CancelAllOrdersOptions) ([
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -2126,7 +1976,7 @@ func (this *Blockchaincom) FetchTradingFees(params ...any) (TradingFees, error) 
 	if r.Err != nil {
 		return TradingFees{}, r.Err
 	}
-	var res TradingFees = NewTradingFees(r.Value)
+	var res TradingFees = TradingFees{TradingFees: r.Value}
 	return res, nil
 }
 
@@ -2152,7 +2002,7 @@ func (this *Blockchaincom) FetchCanceledOrders(options ...FetchCanceledOrdersOpt
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -2174,11 +2024,15 @@ func (this *Blockchaincom) FetchClosedOrders(options ...FetchClosedOrdersOptions
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -2200,11 +2054,15 @@ func (this *Blockchaincom) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 func (this *Blockchaincom) FetchOrdersByState(state string, options ...FetchOrdersByStateOptions) ([]Order, error) {
@@ -2218,7 +2076,7 @@ func (this *Blockchaincom) FetchOrdersByState(state string, options ...FetchOrde
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -2240,11 +2098,15 @@ func (this *Blockchaincom) FetchMyTrades(options ...FetchMyTradesOptions) ([]Tra
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Trade = NewTradeArray(r.Value)
+	var res []Trade = r.Value
 	return res, nil
 }
 
@@ -2268,7 +2130,7 @@ func (this *Blockchaincom) FetchDepositAddress(code string, options ...FetchDepo
 	if r.Err != nil {
 		return DepositAddress{}, r.Err
 	}
-	var res DepositAddress = NewDepositAddress(r.Value)
+	var res DepositAddress = r.Value
 	return res, nil
 }
 
@@ -2295,7 +2157,7 @@ func (this *Blockchaincom) Withdraw(code string, amount float64, address string,
 	if r.Err != nil {
 		return Transaction{}, r.Err
 	}
-	var res Transaction = NewTransaction(r.Raw)
+	var res Transaction = r.Value
 	return res, nil
 }
 
@@ -2321,7 +2183,7 @@ func (this *Blockchaincom) FetchWithdrawals(options ...FetchWithdrawalsOptions) 
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Transaction = NewTransactionArray(r.Value)
+	var res []Transaction = r.Value
 	return res, nil
 }
 
@@ -2346,7 +2208,7 @@ func (this *Blockchaincom) FetchWithdrawal(id string, options ...FetchWithdrawal
 	if r.Err != nil {
 		return Transaction{}, r.Err
 	}
-	var res Transaction = NewTransaction(r.Value)
+	var res Transaction = r.Value
 	return res, nil
 }
 
@@ -2372,7 +2234,7 @@ func (this *Blockchaincom) FetchDeposits(options ...FetchDepositsOptions) ([]Tra
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Transaction = NewTransactionArray(r.Value)
+	var res []Transaction = r.Value
 	return res, nil
 }
 
@@ -2397,7 +2259,7 @@ func (this *Blockchaincom) FetchDeposit(id string, options ...FetchDepositOption
 	if r.Err != nil {
 		return Transaction{}, r.Err
 	}
-	var res Transaction = NewTransaction(r.Value)
+	var res Transaction = r.Value
 	return res, nil
 }
 
@@ -2414,7 +2276,7 @@ func (this *Blockchaincom) FetchBalance(params ...any) (Balances, error) {
 	if r.Err != nil {
 		return Balances{}, r.Err
 	}
-	var res Balances = NewBalances(r.Value)
+	var res Balances = r.Value
 	return res, nil
 }
 
@@ -2439,576 +2301,6 @@ func (this *Blockchaincom) FetchOrder(id string, options ...FetchOrderOptions) (
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
-}
-
-// missing typed methods from base
-// nolint
-func (this *Blockchaincom) LoadMarkets(params ...any) (map[string]MarketInterface, error) {
-	return this.exchangeTyped.LoadMarkets(params...)
-}
-func (this *Blockchaincom) CancelOrders(ids []string, options ...CancelOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrders(ids, options...)
-}
-func (this *Blockchaincom) CancelOrdersWithClientOrderIds(clientOrderIds []string, options ...CancelOrdersWithClientOrderIdsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersWithClientOrderIds(clientOrderIds, options...)
-}
-func (this *Blockchaincom) CancelAllOrdersAfter(timeout int64, options ...CancelAllOrdersAfterOptions) (map[string]any, error) {
-	return this.exchangeTyped.CancelAllOrdersAfter(timeout, options...)
-}
-func (this *Blockchaincom) CancelOrderWithClientOrderId(clientOrderId string, options ...CancelOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.CancelOrderWithClientOrderId(clientOrderId, options...)
-}
-func (this *Blockchaincom) CancelOrdersForSymbols(orders []CancellationRequest, options ...CancelOrdersForSymbolsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersForSymbols(orders, options...)
-}
-func (this *Blockchaincom) CreateConvertTrade(id string, fromCode string, toCode string, options ...CreateConvertTradeOptions) (Conversion, error) {
-	return this.exchangeTyped.CreateConvertTrade(id, fromCode, toCode, options...)
-}
-func (this *Blockchaincom) CreateDepositAddress(code string, options ...CreateDepositAddressOptions) (DepositAddress, error) {
-	return this.exchangeTyped.CreateDepositAddress(code, options...)
-}
-func (this *Blockchaincom) CreateLimitBuyOrder(symbol string, amount float64, price float64, options ...CreateLimitBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitBuyOrder(symbol, amount, price, options...)
-}
-func (this *Blockchaincom) CreateLimitOrder(symbol string, side string, amount float64, price float64, options ...CreateLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitOrder(symbol, side, amount, price, options...)
-}
-func (this *Blockchaincom) CreateLimitSellOrder(symbol string, amount float64, price float64, options ...CreateLimitSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitSellOrder(symbol, amount, price, options...)
-}
-func (this *Blockchaincom) CreateMarketBuyOrder(symbol string, amount float64, options ...CreateMarketBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrder(symbol, amount, options...)
-}
-func (this *Blockchaincom) CreateMarketBuyOrderWithCost(symbol string, cost float64, options ...CreateMarketBuyOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrderWithCost(symbol, cost, options...)
-}
-func (this *Blockchaincom) CreateMarketOrder(symbol string, side string, amount float64, options ...CreateMarketOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrder(symbol, side, amount, options...)
-}
-func (this *Blockchaincom) CreateMarketOrderWithCost(symbol string, side string, cost float64, options ...CreateMarketOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWithCost(symbol, side, cost, options...)
-}
-func (this *Blockchaincom) CreateMarketSellOrder(symbol string, amount float64, options ...CreateMarketSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrder(symbol, amount, options...)
-}
-func (this *Blockchaincom) CreateMarketSellOrderWithCost(symbol string, cost float64, options ...CreateMarketSellOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrderWithCost(symbol, cost, options...)
-}
-func (this *Blockchaincom) CreateOrders(orders []OrderRequest, options ...CreateOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.CreateOrders(orders, options...)
-}
-func (this *Blockchaincom) CreateOrderWithTakeProfitAndStopLoss(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWithTakeProfitAndStopLossOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWithTakeProfitAndStopLoss(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreatePostOnlyOrder(symbol string, typeVar string, side string, amount float64, options ...CreatePostOnlyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreatePostOnlyOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateReduceOnlyOrder(symbol string, typeVar string, side string, amount float64, options ...CreateReduceOnlyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateReduceOnlyOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateStopLimitOrder(symbol string, side string, amount float64, price float64, triggerPrice float64, options ...CreateStopLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLimitOrder(symbol, side, amount, price, triggerPrice, options...)
-}
-func (this *Blockchaincom) CreateStopLossOrder(symbol string, typeVar string, side string, amount float64, options ...CreateStopLossOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLossOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateStopMarketOrder(symbol string, side string, amount float64, triggerPrice float64, options ...CreateStopMarketOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopMarketOrder(symbol, side, amount, triggerPrice, options...)
-}
-func (this *Blockchaincom) CreateStopOrder(symbol string, typeVar string, side string, amount float64, options ...CreateStopOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateTakeProfitOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTakeProfitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTakeProfitOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateTrailingAmountOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingAmountOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingAmountOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateTrailingPercentOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingPercentOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingPercentOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateTriggerOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTriggerOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTriggerOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) EditLimitBuyOrder(id string, symbol string, amount float64, options ...EditLimitBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitBuyOrder(id, symbol, amount, options...)
-}
-func (this *Blockchaincom) EditLimitOrder(id string, symbol string, side string, amount float64, options ...EditLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitOrder(id, symbol, side, amount, options...)
-}
-func (this *Blockchaincom) EditLimitSellOrder(id string, symbol string, amount float64, options ...EditLimitSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitSellOrder(id, symbol, amount, options...)
-}
-func (this *Blockchaincom) EditOrder(id string, symbol string, typeVar string, side string, options ...EditOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditOrder(id, symbol, typeVar, side, options...)
-}
-func (this *Blockchaincom) EditOrderWithClientOrderId(clientOrderId string, symbol string, typeVar string, side string, options ...EditOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.EditOrderWithClientOrderId(clientOrderId, symbol, typeVar, side, options...)
-}
-func (this *Blockchaincom) EditOrders(orders []OrderRequest, options ...EditOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.EditOrders(orders, options...)
-}
-func (this *Blockchaincom) FetchAccounts(params ...any) ([]Account, error) {
-	return this.exchangeTyped.FetchAccounts(params...)
-}
-func (this *Blockchaincom) FetchAllGreeks(options ...FetchAllGreeksOptions) (AllGreeks, error) {
-	return this.exchangeTyped.FetchAllGreeks(options...)
-}
-func (this *Blockchaincom) FetchBidsAsks(options ...FetchBidsAsksOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchBidsAsks(options...)
-}
-func (this *Blockchaincom) FetchBorrowInterest(options ...FetchBorrowInterestOptions) ([]BorrowInterest, error) {
-	return this.exchangeTyped.FetchBorrowInterest(options...)
-}
-func (this *Blockchaincom) FetchBorrowRate(code string, amount float64, options ...FetchBorrowRateOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchBorrowRate(code, amount, options...)
-}
-func (this *Blockchaincom) FetchCanceledAndClosedOrders(options ...FetchCanceledAndClosedOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchCanceledAndClosedOrders(options...)
-}
-func (this *Blockchaincom) FetchConvertCurrencies(params ...any) (Currencies, error) {
-	return this.exchangeTyped.FetchConvertCurrencies(params...)
-}
-func (this *Blockchaincom) FetchConvertQuote(fromCode string, toCode string, options ...FetchConvertQuoteOptions) (Conversion, error) {
-	return this.exchangeTyped.FetchConvertQuote(fromCode, toCode, options...)
-}
-func (this *Blockchaincom) FetchConvertTrade(id string, options ...FetchConvertTradeOptions) (Conversion, error) {
-	return this.exchangeTyped.FetchConvertTrade(id, options...)
-}
-func (this *Blockchaincom) FetchConvertTradeHistory(options ...FetchConvertTradeHistoryOptions) ([]Conversion, error) {
-	return this.exchangeTyped.FetchConvertTradeHistory(options...)
-}
-func (this *Blockchaincom) FetchCrossBorrowRate(code string, options ...FetchCrossBorrowRateOptions) (CrossBorrowRate, error) {
-	return this.exchangeTyped.FetchCrossBorrowRate(code, options...)
-}
-func (this *Blockchaincom) FetchCrossBorrowRates(params ...any) (CrossBorrowRates, error) {
-	return this.exchangeTyped.FetchCrossBorrowRates(params...)
-}
-func (this *Blockchaincom) FetchCurrencies(params ...any) (Currencies, error) {
-	return this.exchangeTyped.FetchCurrencies(params...)
-}
-func (this *Blockchaincom) FetchDepositAddresses(options ...FetchDepositAddressesOptions) ([]DepositAddress, error) {
-	return this.exchangeTyped.FetchDepositAddresses(options...)
-}
-func (this *Blockchaincom) FetchDepositAddressesByNetwork(code string, options ...FetchDepositAddressesByNetworkOptions) (DepositAddresses, error) {
-	return this.exchangeTyped.FetchDepositAddressesByNetwork(code, options...)
-}
-func (this *Blockchaincom) FetchDepositsWithdrawals(options ...FetchDepositsWithdrawalsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDepositsWithdrawals(options...)
-}
-func (this *Blockchaincom) FetchDepositWithdrawFee(code string, options ...FetchDepositWithdrawFeeOptions) (DepositWithdrawFee, error) {
-	return this.exchangeTyped.FetchDepositWithdrawFee(code, options...)
-}
-func (this *Blockchaincom) FetchDepositWithdrawFees(options ...FetchDepositWithdrawFeesOptions) (DepositWithdrawFees, error) {
-	return this.exchangeTyped.FetchDepositWithdrawFees(options...)
-}
-func (this *Blockchaincom) FetchFreeBalance(params ...any) (Balance, error) {
-	return this.exchangeTyped.FetchFreeBalance(params...)
-}
-func (this *Blockchaincom) FetchFundingHistory(options ...FetchFundingHistoryOptions) ([]FundingHistory, error) {
-	return this.exchangeTyped.FetchFundingHistory(options...)
-}
-func (this *Blockchaincom) FetchFundingInterval(symbol string, options ...FetchFundingIntervalOptions) (FundingRate, error) {
-	return this.exchangeTyped.FetchFundingInterval(symbol, options...)
-}
-func (this *Blockchaincom) FetchFundingIntervals(options ...FetchFundingIntervalsOptions) (FundingRates, error) {
-	return this.exchangeTyped.FetchFundingIntervals(options...)
-}
-func (this *Blockchaincom) FetchFundingRate(symbol string, options ...FetchFundingRateOptions) (FundingRate, error) {
-	return this.exchangeTyped.FetchFundingRate(symbol, options...)
-}
-func (this *Blockchaincom) FetchFundingRateHistory(options ...FetchFundingRateHistoryOptions) ([]FundingRateHistory, error) {
-	return this.exchangeTyped.FetchFundingRateHistory(options...)
-}
-func (this *Blockchaincom) FetchFundingRates(options ...FetchFundingRatesOptions) (FundingRates, error) {
-	return this.exchangeTyped.FetchFundingRates(options...)
-}
-func (this *Blockchaincom) FetchGreeks(symbol string, options ...FetchGreeksOptions) (Greeks, error) {
-	return this.exchangeTyped.FetchGreeks(symbol, options...)
-}
-func (this *Blockchaincom) FetchIndexOHLCV(symbol string, options ...FetchIndexOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchIndexOHLCV(symbol, options...)
-}
-func (this *Blockchaincom) FetchIsolatedBorrowRate(symbol string, options ...FetchIsolatedBorrowRateOptions) (IsolatedBorrowRate, error) {
-	return this.exchangeTyped.FetchIsolatedBorrowRate(symbol, options...)
-}
-func (this *Blockchaincom) FetchIsolatedBorrowRates(params ...any) (IsolatedBorrowRates, error) {
-	return this.exchangeTyped.FetchIsolatedBorrowRates(params...)
-}
-func (this *Blockchaincom) FetchLastPrices(options ...FetchLastPricesOptions) (LastPrices, error) {
-	return this.exchangeTyped.FetchLastPrices(options...)
-}
-func (this *Blockchaincom) FetchLedger(options ...FetchLedgerOptions) ([]LedgerEntry, error) {
-	return this.exchangeTyped.FetchLedger(options...)
-}
-func (this *Blockchaincom) FetchLedgerEntry(id string, options ...FetchLedgerEntryOptions) (LedgerEntry, error) {
-	return this.exchangeTyped.FetchLedgerEntry(id, options...)
-}
-func (this *Blockchaincom) FetchLeverage(symbol string, options ...FetchLeverageOptions) (Leverage, error) {
-	return this.exchangeTyped.FetchLeverage(symbol, options...)
-}
-func (this *Blockchaincom) FetchLeverages(options ...FetchLeveragesOptions) (Leverages, error) {
-	return this.exchangeTyped.FetchLeverages(options...)
-}
-func (this *Blockchaincom) FetchLeverageTiers(options ...FetchLeverageTiersOptions) (LeverageTiers, error) {
-	return this.exchangeTyped.FetchLeverageTiers(options...)
-}
-func (this *Blockchaincom) FetchLiquidations(symbol string, options ...FetchLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.FetchLiquidations(symbol, options...)
-}
-func (this *Blockchaincom) FetchLongShortRatio(symbol string, options ...FetchLongShortRatioOptions) (LongShortRatio, error) {
-	return this.exchangeTyped.FetchLongShortRatio(symbol, options...)
-}
-func (this *Blockchaincom) FetchLongShortRatioHistory(options ...FetchLongShortRatioHistoryOptions) ([]LongShortRatio, error) {
-	return this.exchangeTyped.FetchLongShortRatioHistory(options...)
-}
-func (this *Blockchaincom) FetchMarginAdjustmentHistory(options ...FetchMarginAdjustmentHistoryOptions) ([]MarginModification, error) {
-	return this.exchangeTyped.FetchMarginAdjustmentHistory(options...)
-}
-func (this *Blockchaincom) FetchMarginMode(symbol string, options ...FetchMarginModeOptions) (MarginMode, error) {
-	return this.exchangeTyped.FetchMarginMode(symbol, options...)
-}
-func (this *Blockchaincom) FetchMarginModes(options ...FetchMarginModesOptions) (MarginModes, error) {
-	return this.exchangeTyped.FetchMarginModes(options...)
-}
-func (this *Blockchaincom) FetchMarketLeverageTiers(symbol string, options ...FetchMarketLeverageTiersOptions) ([]LeverageTier, error) {
-	return this.exchangeTyped.FetchMarketLeverageTiers(symbol, options...)
-}
-func (this *Blockchaincom) FetchMarkOHLCV(symbol string, options ...FetchMarkOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchMarkOHLCV(symbol, options...)
-}
-func (this *Blockchaincom) FetchMarkPrice(symbol string, options ...FetchMarkPriceOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchMarkPrice(symbol, options...)
-}
-func (this *Blockchaincom) FetchMarkPrices(options ...FetchMarkPricesOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchMarkPrices(options...)
-}
-func (this *Blockchaincom) FetchMyLiquidations(options ...FetchMyLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.FetchMyLiquidations(options...)
-}
-func (this *Blockchaincom) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchOHLCV(symbol, options...)
-}
-func (this *Blockchaincom) FetchOpenInterest(symbol string, options ...FetchOpenInterestOptions) (OpenInterest, error) {
-	return this.exchangeTyped.FetchOpenInterest(symbol, options...)
-}
-func (this *Blockchaincom) FetchOpenInterestHistory(symbol string, options ...FetchOpenInterestHistoryOptions) ([]OpenInterest, error) {
-	return this.exchangeTyped.FetchOpenInterestHistory(symbol, options...)
-}
-func (this *Blockchaincom) FetchOpenInterests(options ...FetchOpenInterestsOptions) (OpenInterests, error) {
-	return this.exchangeTyped.FetchOpenInterests(options...)
-}
-func (this *Blockchaincom) FetchOption(symbol string, options ...FetchOptionOptions) (Option, error) {
-	return this.exchangeTyped.FetchOption(symbol, options...)
-}
-func (this *Blockchaincom) FetchOptionChain(code string, options ...FetchOptionChainOptions) (OptionChain, error) {
-	return this.exchangeTyped.FetchOptionChain(code, options...)
-}
-func (this *Blockchaincom) FetchOrderWithClientOrderId(clientOrderId string, options ...FetchOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.FetchOrderWithClientOrderId(clientOrderId, options...)
-}
-func (this *Blockchaincom) FetchOrderBooks(options ...FetchOrderBooksOptions) (OrderBooks, error) {
-	return this.exchangeTyped.FetchOrderBooks(options...)
-}
-func (this *Blockchaincom) FetchOrders(options ...FetchOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrders(options...)
-}
-func (this *Blockchaincom) FetchOrderStatus(id string, options ...FetchOrderStatusOptions) (string, error) {
-	return this.exchangeTyped.FetchOrderStatus(id, options...)
-}
-func (this *Blockchaincom) FetchOrderTrades(id string, options ...FetchOrderTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchOrderTrades(id, options...)
-}
-func (this *Blockchaincom) FetchPaymentMethods(params ...any) ([]map[string]any, error) {
-	return this.exchangeTyped.FetchPaymentMethods(params...)
-}
-func (this *Blockchaincom) FetchPosition(symbol string, options ...FetchPositionOptions) (Position, error) {
-	return this.exchangeTyped.FetchPosition(symbol, options...)
-}
-func (this *Blockchaincom) FetchPositionHistory(symbol string, options ...FetchPositionHistoryOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionHistory(symbol, options...)
-}
-func (this *Blockchaincom) FetchPositionMode(options ...FetchPositionModeOptions) (PositionModeInfo, error) {
-	return this.exchangeTyped.FetchPositionMode(options...)
-}
-func (this *Blockchaincom) FetchPositions(options ...FetchPositionsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositions(options...)
-}
-func (this *Blockchaincom) FetchPositionsForSymbol(symbol string, options ...FetchPositionsForSymbolOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsForSymbol(symbol, options...)
-}
-func (this *Blockchaincom) FetchPositionsHistory(options ...FetchPositionsHistoryOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsHistory(options...)
-}
-func (this *Blockchaincom) FetchPositionsRisk(options ...FetchPositionsRiskOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsRisk(options...)
-}
-func (this *Blockchaincom) FetchPremiumIndexOHLCV(symbol string, options ...FetchPremiumIndexOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchPremiumIndexOHLCV(symbol, options...)
-}
-func (this *Blockchaincom) FetchStatus(params ...any) (Status, error) {
-	return this.exchangeTyped.FetchStatus(params...)
-}
-func (this *Blockchaincom) FetchTime(params ...any) (int64, error) {
-	return this.exchangeTyped.FetchTime(params...)
-}
-func (this *Blockchaincom) FetchTrades(symbol string, options ...FetchTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchTrades(symbol, options...)
-}
-func (this *Blockchaincom) FetchTradingFee(symbol string, options ...FetchTradingFeeOptions) (TradingFeeInterface, error) {
-	return this.exchangeTyped.FetchTradingFee(symbol, options...)
-}
-func (this *Blockchaincom) FetchTradingLimits(options ...FetchTradingLimitsOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTradingLimits(options...)
-}
-func (this *Blockchaincom) FetchTransactionFee(code string, options ...FetchTransactionFeeOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTransactionFee(code, options...)
-}
-func (this *Blockchaincom) FetchTransactionFees(options ...FetchTransactionFeesOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTransactionFees(options...)
-}
-func (this *Blockchaincom) FetchTransactions(options ...FetchTransactionsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchTransactions(options...)
-}
-func (this *Blockchaincom) FetchTransfer(id string, options ...FetchTransferOptions) (TransferEntry, error) {
-	return this.exchangeTyped.FetchTransfer(id, options...)
-}
-func (this *Blockchaincom) FetchTransfers(options ...FetchTransfersOptions) ([]TransferEntry, error) {
-	return this.exchangeTyped.FetchTransfers(options...)
-}
-func (this *Blockchaincom) SetMargin(symbol string, amount float64, options ...SetMarginOptions) (MarginModification, error) {
-	return this.exchangeTyped.SetMargin(symbol, amount, options...)
-}
-func (this *Blockchaincom) SetMarginMode(marginMode string, options ...SetMarginModeOptions) (map[string]any, error) {
-	return this.exchangeTyped.SetMarginMode(marginMode, options...)
-}
-func (this *Blockchaincom) SetPositionMode(hedged bool, options ...SetPositionModeOptions) (map[string]any, error) {
-	return this.exchangeTyped.SetPositionMode(hedged, options...)
-}
-func (this *Blockchaincom) Transfer(code string, amount float64, fromAccount string, toAccount string, options ...TransferOptions) (TransferEntry, error) {
-	return this.exchangeTyped.Transfer(code, amount, fromAccount, toAccount, options...)
-}
-func (this *Blockchaincom) CancelAllOrdersWs(options ...CancelAllOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelAllOrdersWs(options...)
-}
-func (this *Blockchaincom) CancelOrdersWs(ids []string, options ...CancelOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersWs(ids, options...)
-}
-func (this *Blockchaincom) CancelOrderWs(id string, options ...CancelOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CancelOrderWs(id, options...)
-}
-func (this *Blockchaincom) CreateLimitBuyOrderWs(symbol string, amount float64, price float64, options ...CreateLimitBuyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitBuyOrderWs(symbol, amount, price, options...)
-}
-func (this *Blockchaincom) CreateLimitOrderWs(symbol string, side string, amount float64, price float64, options ...CreateLimitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitOrderWs(symbol, side, amount, price, options...)
-}
-func (this *Blockchaincom) CreateLimitSellOrderWs(symbol string, amount float64, price float64, options ...CreateLimitSellOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitSellOrderWs(symbol, amount, price, options...)
-}
-func (this *Blockchaincom) CreateMarketBuyOrderWs(symbol string, amount float64, options ...CreateMarketBuyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrderWs(symbol, amount, options...)
-}
-func (this *Blockchaincom) CreateMarketOrderWithCostWs(symbol string, side string, cost float64, options ...CreateMarketOrderWithCostWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWithCostWs(symbol, side, cost, options...)
-}
-func (this *Blockchaincom) CreateMarketOrderWs(symbol string, side string, amount float64, options ...CreateMarketOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWs(symbol, side, amount, options...)
-}
-func (this *Blockchaincom) CreateMarketSellOrderWs(symbol string, amount float64, options ...CreateMarketSellOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrderWs(symbol, amount, options...)
-}
-func (this *Blockchaincom) CreateOrdersWs(orders []OrderRequest, options ...CreateOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CreateOrdersWs(orders, options...)
-}
-func (this *Blockchaincom) CreateOrderWithTakeProfitAndStopLossWs(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWithTakeProfitAndStopLossWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWithTakeProfitAndStopLossWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreatePostOnlyOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreatePostOnlyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreatePostOnlyOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateReduceOnlyOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateReduceOnlyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateReduceOnlyOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateStopLimitOrderWs(symbol string, side string, amount float64, price float64, triggerPrice float64, options ...CreateStopLimitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLimitOrderWs(symbol, side, amount, price, triggerPrice, options...)
-}
-func (this *Blockchaincom) CreateStopLossOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateStopLossOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLossOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateStopMarketOrderWs(symbol string, side string, amount float64, triggerPrice float64, options ...CreateStopMarketOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopMarketOrderWs(symbol, side, amount, triggerPrice, options...)
-}
-func (this *Blockchaincom) CreateStopOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateStopOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateTakeProfitOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTakeProfitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTakeProfitOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateTrailingAmountOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingAmountOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingAmountOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateTrailingPercentOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingPercentOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingPercentOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) CreateTriggerOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTriggerOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTriggerOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Blockchaincom) EditOrderWs(id string, symbol string, typeVar string, side string, options ...EditOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.EditOrderWs(id, symbol, typeVar, side, options...)
-}
-func (this *Blockchaincom) FetchBalanceWs(params ...any) (Balances, error) {
-	return this.exchangeTyped.FetchBalanceWs(params...)
-}
-func (this *Blockchaincom) FetchClosedOrdersWs(options ...FetchClosedOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchClosedOrdersWs(options...)
-}
-func (this *Blockchaincom) FetchDepositsWs(options ...FetchDepositsWsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDepositsWs(options...)
-}
-func (this *Blockchaincom) FetchMyTradesWs(options ...FetchMyTradesWsOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchMyTradesWs(options...)
-}
-func (this *Blockchaincom) FetchOHLCVWs(symbol string, options ...FetchOHLCVWsOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchOHLCVWs(symbol, options...)
-}
-func (this *Blockchaincom) FetchOpenOrdersWs(options ...FetchOpenOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOpenOrdersWs(options...)
-}
-func (this *Blockchaincom) FetchOrderBookWs(symbol string, options ...FetchOrderBookWsOptions) (OrderBook, error) {
-	return this.exchangeTyped.FetchOrderBookWs(symbol, options...)
-}
-func (this *Blockchaincom) FetchOrdersByStatusWs(status string, options ...FetchOrdersByStatusWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrdersByStatusWs(status, options...)
-}
-func (this *Blockchaincom) FetchOrdersWs(options ...FetchOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrdersWs(options...)
-}
-func (this *Blockchaincom) FetchOrderWs(id string, options ...FetchOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.FetchOrderWs(id, options...)
-}
-func (this *Blockchaincom) FetchPositionsForSymbolWs(symbol string, options ...FetchPositionsForSymbolWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsForSymbolWs(symbol, options...)
-}
-func (this *Blockchaincom) FetchPositionsWs(options ...FetchPositionsWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsWs(options...)
-}
-func (this *Blockchaincom) FetchPositionWs(symbol string, options ...FetchPositionWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionWs(symbol, options...)
-}
-func (this *Blockchaincom) FetchTickersWs(options ...FetchTickersWsOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchTickersWs(options...)
-}
-func (this *Blockchaincom) FetchTickerWs(symbol string, options ...FetchTickerWsOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchTickerWs(symbol, options...)
-}
-func (this *Blockchaincom) FetchTradesWs(symbol string, options ...FetchTradesWsOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchTradesWs(symbol, options...)
-}
-func (this *Blockchaincom) FetchTradingFeesWs(params ...any) (TradingFees, error) {
-	return this.exchangeTyped.FetchTradingFeesWs(params...)
-}
-func (this *Blockchaincom) FetchWithdrawalsWs(options ...FetchWithdrawalsWsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchWithdrawalsWs(options...)
-}
-func (this *Blockchaincom) UnWatchBidsAsks(options ...UnWatchBidsAsksOptions) (any, error) {
-	return this.exchangeTyped.UnWatchBidsAsks(options...)
-}
-func (this *Blockchaincom) UnWatchMyTrades(options ...UnWatchMyTradesOptions) (any, error) {
-	return this.exchangeTyped.UnWatchMyTrades(options...)
-}
-func (this *Blockchaincom) UnWatchOHLCV(symbol string, options ...UnWatchOHLCVOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOHLCV(symbol, options...)
-}
-func (this *Blockchaincom) UnWatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...UnWatchOHLCVForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOHLCVForSymbols(symbolsAndTimeframes, options...)
-}
-func (this *Blockchaincom) UnWatchOrderBook(symbol string, options ...UnWatchOrderBookOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrderBook(symbol, options...)
-}
-func (this *Blockchaincom) UnWatchOrderBookForSymbols(symbols []string, options ...UnWatchOrderBookForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrderBookForSymbols(symbols, options...)
-}
-func (this *Blockchaincom) UnWatchOrders(options ...UnWatchOrdersOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrders(options...)
-}
-func (this *Blockchaincom) UnWatchTicker(symbol string, options ...UnWatchTickerOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTicker(symbol, options...)
-}
-func (this *Blockchaincom) UnWatchTickers(options ...UnWatchTickersOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTickers(options...)
-}
-func (this *Blockchaincom) UnWatchTrades(symbol string, options ...UnWatchTradesOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTrades(symbol, options...)
-}
-func (this *Blockchaincom) UnWatchTradesForSymbols(symbols []string, options ...UnWatchTradesForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTradesForSymbols(symbols, options...)
-}
-func (this *Blockchaincom) WatchBalance(params ...any) (Balances, error) {
-	return this.exchangeTyped.WatchBalance(params...)
-}
-func (this *Blockchaincom) WatchBidsAsks(options ...WatchBidsAsksOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchBidsAsks(options...)
-}
-func (this *Blockchaincom) WatchLiquidations(symbol string, options ...WatchLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchLiquidations(symbol, options...)
-}
-func (this *Blockchaincom) WatchMarkPrice(symbol string, options ...WatchMarkPriceOptions) (Ticker, error) {
-	return this.exchangeTyped.WatchMarkPrice(symbol, options...)
-}
-func (this *Blockchaincom) WatchMarkPrices(options ...WatchMarkPricesOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchMarkPrices(options...)
-}
-func (this *Blockchaincom) WatchMyLiquidations(symbol string, options ...WatchMyLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchMyLiquidations(symbol, options...)
-}
-func (this *Blockchaincom) WatchMyLiquidationsForSymbols(symbols []string, options ...WatchMyLiquidationsForSymbolsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchMyLiquidationsForSymbols(symbols, options...)
-}
-func (this *Blockchaincom) WatchMyTrades(options ...WatchMyTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchMyTrades(options...)
-}
-func (this *Blockchaincom) WatchOHLCV(symbol string, options ...WatchOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.WatchOHLCV(symbol, options...)
-}
-func (this *Blockchaincom) WatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...WatchOHLCVForSymbolsOptions) (map[string]map[string][]OHLCV, error) {
-	return this.exchangeTyped.WatchOHLCVForSymbols(symbolsAndTimeframes, options...)
-}
-func (this *Blockchaincom) WatchOrderBook(symbol string, options ...WatchOrderBookOptions) (OrderBook, error) {
-	return this.exchangeTyped.WatchOrderBook(symbol, options...)
-}
-func (this *Blockchaincom) WatchOrderBookForSymbols(symbols []string, options ...WatchOrderBookForSymbolsOptions) (OrderBook, error) {
-	return this.exchangeTyped.WatchOrderBookForSymbols(symbols, options...)
-}
-func (this *Blockchaincom) WatchOrders(options ...WatchOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.WatchOrders(options...)
-}
-func (this *Blockchaincom) WatchOrdersForSymbols(symbols []string, options ...WatchOrdersForSymbolsOptions) ([]Order, error) {
-	return this.exchangeTyped.WatchOrdersForSymbols(symbols, options...)
-}
-func (this *Blockchaincom) WatchPosition(options ...WatchPositionOptions) (Position, error) {
-	return this.exchangeTyped.WatchPosition(options...)
-}
-func (this *Blockchaincom) WatchPositions(options ...WatchPositionsOptions) ([]Position, error) {
-	return this.exchangeTyped.WatchPositions(options...)
-}
-func (this *Blockchaincom) WatchTicker(symbol string, options ...WatchTickerOptions) (Ticker, error) {
-	return this.exchangeTyped.WatchTicker(symbol, options...)
-}
-func (this *Blockchaincom) WatchTickers(options ...WatchTickersOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchTickers(options...)
-}
-func (this *Blockchaincom) WatchTrades(symbol string, options ...WatchTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchTrades(symbol, options...)
-}
-func (this *Blockchaincom) WatchTradesForSymbols(symbols []string, options ...WatchTradesForSymbolsOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchTradesForSymbols(symbols, options...)
-}
-func (this *Blockchaincom) WithdrawWs(code string, amount float64, address string, options ...WithdrawWsOptions) (Transaction, error) {
-	return this.exchangeTyped.WithdrawWs(code, amount, address, options...)
 }

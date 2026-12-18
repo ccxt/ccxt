@@ -7,26 +7,26 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.whitebit import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Account, Balances, BorrowInterest, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Account, Balances, Bool, BorrowInterest, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import DDoSProtection
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import DDoSProtection
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class whitebit(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(whitebit, self).describe(), {
             'id': 'whitebit',
             'name': 'WhiteBit',
@@ -159,169 +159,443 @@ class whitebit(Exchange, ImplicitAPI):
             'api': {
                 'web': {
                     'get': {
-                        'v1/healthcheck': {'cost': 1},
+                        'v1/healthcheck': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v1': {
                     'public': {
                         'get': {
-                            'markets': {'cost': 1},
-                            'tickers': {'cost': 1},
-                            'ticker': {'cost': 1},
-                            'symbols': {'cost': 1},
-                            'depth/result': {'cost': 1},
-                            'history': {'cost': 1},
-                            'kline': {'cost': 1},
+                            'markets': {
+                                'cost': 1,
+                            },
+                            'tickers': {
+                                'cost': 1,
+                            },
+                            'ticker': {
+                                'cost': 1,
+                            },
+                            'symbols': {
+                                'cost': 1,
+                            },
+                            'depth/result': {
+                                'cost': 1,
+                            },
+                            'history': {
+                                'cost': 1,
+                            },
+                            'kline': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'post': {
-                            'account/balance': {'cost': 1},
-                            'order/new': {'cost': 1},
-                            'order/cancel': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'account/order_history': {'cost': 1},
-                            'account/executed_history': {'cost': 1},
-                            'account/executed_history/all': {'cost': 1},
-                            'account/order': {'cost': 1},
+                            'account/balance': {
+                                'cost': 1,
+                            },
+                            'order/new': {
+                                'cost': 1,
+                            },
+                            'order/cancel': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'account/order_history': {
+                                'cost': 1,
+                            },
+                            'account/executed_history': {
+                                'cost': 1,
+                            },
+                            'account/executed_history/all': {
+                                'cost': 1,
+                            },
+                            'account/order': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'v2': {
                     'public': {
                         'get': {
-                            'markets': {'cost': 1},
-                            'ticker': {'cost': 1},
-                            'assets': {'cost': 1},
-                            'fee': {'cost': 1},
-                            'depth/{market}': {'cost': 1},
-                            'trades/{market}': {'cost': 1},
+                            'markets': {
+                                'cost': 1,
+                            },
+                            'ticker': {
+                                'cost': 1,
+                            },
+                            'assets': {
+                                'cost': 1,
+                            },
+                            'fee': {
+                                'cost': 1,
+                            },
+                            'depth/{market}': {
+                                'cost': 1,
+                            },
+                            'trades/{market}': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'v4': {
                     'public': {
                         'get': {
-                            'assets': {'cost': 1},
-                            'collateral/markets': {'cost': 1},
-                            'fee': {'cost': 1},
-                            'funding-history/{market}': {'cost': 1},
-                            'orderbook/depth/{market}': {'cost': 1},
-                            'orderbook/{market}': {'cost': 1},
-                            'ticker': {'cost': 1},
-                            'trades/{market}': {'cost': 1},
-                            'time': {'cost': 1},
-                            'ping': {'cost': 1},
-                            'markets': {'cost': 1},
-                            'futures': {'cost': 1},
-                            'platform/status': {'cost': 1},
-                            'mining-pool': {'cost': 1},
+                            'assets': {
+                                'cost': 1,
+                            },
+                            'collateral/markets': {
+                                'cost': 1,
+                            },
+                            'fee': {
+                                'cost': 1,
+                            },
+                            'funding-history/{market}': {
+                                'cost': 1,
+                            },
+                            'orderbook/depth/{market}': {
+                                'cost': 1,
+                            },
+                            'orderbook/{market}': {
+                                'cost': 1,
+                            },
+                            'ticker': {
+                                'cost': 1,
+                            },
+                            'trades/{market}': {
+                                'cost': 1,
+                            },
+                            'time': {
+                                'cost': 1,
+                            },
+                            'ping': {
+                                'cost': 1,
+                            },
+                            'markets': {
+                                'cost': 1,
+                            },
+                            'futures': {
+                                'cost': 1,
+                            },
+                            'platform/status': {
+                                'cost': 1,
+                            },
+                            'mining-pool': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'post': {
-                            'collateral-account/balance': {'cost': 1},
-                            'collateral-account/balance-summary': {'cost': 1},
-                            'collateral-account/positions/history': {'cost': 1},
-                            'collateral-account/leverage': {'cost': 1},
-                            'collateral-account/positions/open': {'cost': 1},
-                            'collateral-account/positions/closed-pnl': {'cost': 1},
-                            'collateral-account/summary': {'cost': 1},
-                            'collateral-account/funding-history': {'cost': 1},
-                            'main-account/address': {'cost': 1},
-                            'main-account/balance': {'cost': 1},
-                            'main-account/create-new-address': {'cost': 1},
-                            'main-account/codes': {'cost': 1},
-                            'main-account/codes/apply': {'cost': 1},
-                            'main-account/codes/my': {'cost': 1},
-                            'main-account/codes/history': {'cost': 1},
-                            'main-account/fiat-deposit-url': {'cost': 1},
-                            'main-account/history': {'cost': 1},
-                            'main-account/withdraw': {'cost': 1},
-                            'main-account/withdraw-pay': {'cost': 1},
-                            'main-account/express-withdraw/token': {'cost': 1},
-                            'main-account/transfer': {'cost': 1},
-                            'main-account/smart/plans': {'cost': 1},
-                            'main-account/smart/investment': {'cost': 1},
-                            'main-account/smart/investment/close': {'cost': 1},
-                            'main-account/smart/investments': {'cost': 1},
-                            'main-account/fee': {'cost': 1},
-                            'main-account/smart/interest-payment-history': {'cost': 1},
-                            'main-account/smart-flex/plans': {'cost': 1},
-                            'main-account/smart-flex/investments': {'cost': 1},
-                            'main-account/smart-flex/investments/history': {'cost': 1},
-                            'main-account/smart-flex/investments/payment-history': {'cost': 1},
-                            'main-account/smart-flex/investments/invest': {'cost': 1},
-                            'main-account/smart-flex/investments/withdraw': {'cost': 1},
-                            'main-account/smart-flex/investments/close': {'cost': 1},
-                            'main-account/smart-flex/investments/auto-invest': {'cost': 1},
-                            'trade-account/balance': {'cost': 1},
+                            'collateral-account/balance': {
+                                'cost': 1,
+                            },
+                            'collateral-account/balance-summary': {
+                                'cost': 1,
+                            },
+                            'collateral-account/positions/history': {
+                                'cost': 1,
+                            },
+                            'collateral-account/leverage': {
+                                'cost': 1,
+                            },
+                            'collateral-account/positions/open': {
+                                'cost': 1,
+                            },
+                            'collateral-account/positions/closed-pnl': {
+                                'cost': 1,
+                            },
+                            'collateral-account/summary': {
+                                'cost': 1,
+                            },
+                            'collateral-account/funding-history': {
+                                'cost': 1,
+                            },
+                            'main-account/address': {
+                                'cost': 1,
+                            },
+                            'main-account/balance': {
+                                'cost': 1,
+                            },
+                            'main-account/create-new-address': {
+                                'cost': 1,
+                            },
+                            'main-account/codes': {
+                                'cost': 1,
+                            },
+                            'main-account/codes/apply': {
+                                'cost': 1,
+                            },
+                            'main-account/codes/my': {
+                                'cost': 1,
+                            },
+                            'main-account/codes/history': {
+                                'cost': 1,
+                            },
+                            'main-account/fiat-deposit-url': {
+                                'cost': 1,
+                            },
+                            'main-account/history': {
+                                'cost': 1,
+                            },
+                            'main-account/withdraw': {
+                                'cost': 1,
+                            },
+                            'main-account/withdraw-pay': {
+                                'cost': 1,
+                            },
+                            'main-account/express-withdraw/token': {
+                                'cost': 1,
+                            },
+                            'main-account/transfer': {
+                                'cost': 1,
+                            },
+                            'main-account/smart/plans': {
+                                'cost': 1,
+                            },
+                            'main-account/smart/investment': {
+                                'cost': 1,
+                            },
+                            'main-account/smart/investment/close': {
+                                'cost': 1,
+                            },
+                            'main-account/smart/investments': {
+                                'cost': 1,
+                            },
+                            'main-account/fee': {
+                                'cost': 1,
+                            },
+                            'main-account/smart/interest-payment-history': {
+                                'cost': 1,
+                            },
+                            'main-account/smart-flex/plans': {
+                                'cost': 1,
+                            },
+                            'main-account/smart-flex/investments': {
+                                'cost': 1,
+                            },
+                            'main-account/smart-flex/investments/history': {
+                                'cost': 1,
+                            },
+                            'main-account/smart-flex/investments/payment-history': {
+                                'cost': 1,
+                            },
+                            'main-account/smart-flex/investments/invest': {
+                                'cost': 1,
+                            },
+                            'main-account/smart-flex/investments/withdraw': {
+                                'cost': 1,
+                            },
+                            'main-account/smart-flex/investments/close': {
+                                'cost': 1,
+                            },
+                            'main-account/smart-flex/investments/auto-invest': {
+                                'cost': 1,
+                            },
+                            'trade-account/balance': {
+                                'cost': 1,
+                            },
                             # answers with a list when a market is set and a dict of lists otherwise — no shape assertion
-                            'trade-account/executed-history': {'cost': 1},
-                            'trade-account/order/history': {'cost': 1},
-                            'trade-account/order/history/query': {'cost': 1},
-                            'trade-account/order': {'cost': 1},
-                            'order/collateral/limit': {'cost': 1},
-                            'order/collateral/market': {'cost': 1},
-                            'order/collateral/stop-limit': {'cost': 1},
-                            'order/collateral/trigger-market': {'cost': 1},
-                            'order/collateral/bulk': {'cost': 1},
-                            'order/new': {'cost': 1},
-                            'order/market': {'cost': 1},
-                            'order/stock_market': {'cost': 1},
-                            'order/stop_limit': {'cost': 1},
-                            'order/stop_market': {'cost': 1},
-                            'order/cancel': {'cost': 1},
-                            'order/cancel/all': {'cost': 1},
-                            'order/cancel/bulk': {'cost': 1},
-                            'order/kill-switch': {'cost': 1},
-                            'order/kill-switch/status': {'cost': 1},
-                            'order/bulk': {'cost': 1},
-                            'order/modify': {'cost': 1},
-                            'order/conditional-cancel': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'oco-orders': {'cost': 1},
-                            'order/collateral/oco': {'cost': 1},
-                            'order/oco-cancel': {'cost': 1},
-                            'order/oto-cancel': {'cost': 1},
-                            'profile/websocket_token': {'cost': 1},
-                            'convert/estimate': {'cost': 1},
-                            'convert/confirm': {'cost': 1},
-                            'convert/history': {'cost': 1},
-                            'sub-account/create': {'cost': 1},
-                            'sub-account/delete': {'cost': 1},
-                            'sub-account/edit': {'cost': 1},
-                            'sub-account/list': {'cost': 1},
-                            'sub-account/transfer': {'cost': 1},
-                            'sub-account/block': {'cost': 1},
-                            'sub-account/unblock': {'cost': 1},
-                            'sub-account/balances': {'cost': 1},
-                            'sub-account/transfer/history': {'cost': 1},
-                            'sub-account/api-key/create': {'cost': 1},
-                            'sub-account/api-key/edit': {'cost': 1},
-                            'sub-account/api-key/delete': {'cost': 1},
-                            'sub-account/api-key/list': {'cost': 1},
-                            'sub-account/api-key/reset': {'cost': 1},
-                            'sub-account/api-key/ip-address/list': {'cost': 1},
-                            'sub-account/api-key/ip-address/create': {'cost': 1},
-                            'sub-account/api-key/ip-address/delete': {'cost': 1},
-                            'mining/rewards': {'cost': 1},
-                            'mining/hashrate': {'cost': 1},
-                            'mining/payout-destination': {'cost': 1},
-                            'mining/payout-destination/edit': {'cost': 1},
-                            'mining/miners/info': {'cost': 1},
-                            'mining/workers/names': {'cost': 1},
-                            'mining/workers/hashrate': {'cost': 1},
-                            'mining/watcher-links/create': {'cost': 1},
-                            'mining/watcher-links/list': {'cost': 1},
-                            'mining/accounts/create': {'cost': 1},
-                            'mining/accounts': {'cost': 1},
-                            'market/fee': {'cost': 1},
-                            'market/fee/single': {'cost': 1},
-                            'conditional-orders': {'cost': 1},
-                            'travel-rule/vasps': {'cost': 1},
-                            'travel-rule/deposit/verification': {'cost': 1},
-                            'jwt': {'cost': 1},
+                            'trade-account/executed-history': {
+                                'cost': 1,
+                            },
+                            'trade-account/order/history': {
+                                'cost': 1,
+                            },
+                            'trade-account/order/history/query': {
+                                'cost': 1,
+                            },
+                            'trade-account/order': {
+                                'cost': 1,
+                            },
+                            'order/collateral/limit': {
+                                'cost': 1,
+                            },
+                            'order/collateral/market': {
+                                'cost': 1,
+                            },
+                            'order/collateral/stop-limit': {
+                                'cost': 1,
+                            },
+                            'order/collateral/trigger-market': {
+                                'cost': 1,
+                            },
+                            'order/collateral/bulk': {
+                                'cost': 1,
+                            },
+                            'order/new': {
+                                'cost': 1,
+                            },
+                            'order/market': {
+                                'cost': 1,
+                            },
+                            'order/stock_market': {
+                                'cost': 1,
+                            },
+                            'order/stop_limit': {
+                                'cost': 1,
+                            },
+                            'order/stop_market': {
+                                'cost': 1,
+                            },
+                            'order/cancel': {
+                                'cost': 1,
+                            },
+                            'order/cancel/all': {
+                                'cost': 1,
+                            },
+                            'order/cancel/bulk': {
+                                'cost': 1,
+                            },
+                            'order/kill-switch': {
+                                'cost': 1,
+                            },
+                            'order/kill-switch/status': {
+                                'cost': 1,
+                            },
+                            'order/bulk': {
+                                'cost': 1,
+                            },
+                            'order/modify': {
+                                'cost': 1,
+                            },
+                            'order/conditional-cancel': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'oco-orders': {
+                                'cost': 1,
+                            },
+                            'order/collateral/oco': {
+                                'cost': 1,
+                            },
+                            'order/oco-cancel': {
+                                'cost': 1,
+                            },
+                            'order/oto-cancel': {
+                                'cost': 1,
+                            },
+                            'profile/websocket_token': {
+                                'cost': 1,
+                            },
+                            'convert/estimate': {
+                                'cost': 1,
+                            },
+                            'convert/confirm': {
+                                'cost': 1,
+                            },
+                            'convert/history': {
+                                'cost': 1,
+                            },
+                            'sub-account/create': {
+                                'cost': 1,
+                            },
+                            'sub-account/delete': {
+                                'cost': 1,
+                            },
+                            'sub-account/edit': {
+                                'cost': 1,
+                            },
+                            'sub-account/list': {
+                                'cost': 1,
+                            },
+                            'sub-account/transfer': {
+                                'cost': 1,
+                            },
+                            'sub-account/block': {
+                                'cost': 1,
+                            },
+                            'sub-account/unblock': {
+                                'cost': 1,
+                            },
+                            'sub-account/balances': {
+                                'cost': 1,
+                            },
+                            'sub-account/transfer/history': {
+                                'cost': 1,
+                            },
+                            'sub-account/api-key/create': {
+                                'cost': 1,
+                            },
+                            'sub-account/api-key/edit': {
+                                'cost': 1,
+                            },
+                            'sub-account/api-key/delete': {
+                                'cost': 1,
+                            },
+                            'sub-account/api-key/list': {
+                                'cost': 1,
+                            },
+                            'sub-account/api-key/reset': {
+                                'cost': 1,
+                            },
+                            'sub-account/api-key/ip-address/list': {
+                                'cost': 1,
+                            },
+                            'sub-account/api-key/ip-address/create': {
+                                'cost': 1,
+                            },
+                            'sub-account/api-key/ip-address/delete': {
+                                'cost': 1,
+                            },
+                            'mining/rewards': {
+                                'cost': 1,
+                            },
+                            'mining/hashrate': {
+                                'cost': 1,
+                            },
+                            'mining/payout-destination': {
+                                'cost': 1,
+                            },
+                            'mining/payout-destination/edit': {
+                                'cost': 1,
+                            },
+                            'mining/miners/info': {
+                                'cost': 1,
+                            },
+                            'mining/workers/names': {
+                                'cost': 1,
+                            },
+                            'mining/workers/hashrate': {
+                                'cost': 1,
+                            },
+                            'mining/watcher-links/create': {
+                                'cost': 1,
+                            },
+                            'mining/watcher-links/list': {
+                                'cost': 1,
+                            },
+                            'mining/accounts/create': {
+                                'cost': 1,
+                            },
+                            'mining/accounts': {
+                                'cost': 1,
+                            },
+                            'market/fee': {
+                                'cost': 1,
+                            },
+                            'market/fee/single': {
+                                'cost': 1,
+                            },
+                            'conditional-orders': {
+                                'cost': 1,
+                            },
+                            'travel-rule/vasps': {
+                                'cost': 1,
+                            },
+                            'travel-rule/deposit/verification': {
+                                'cost': 1,
+                            },
+                            'jwt': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -335,10 +609,10 @@ class whitebit(Exchange, ImplicitAPI):
                 },
             },
             'options': {
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'fiatCurrencies': ['EUR', 'USD', 'RUB', 'UAH'],
-                'nonceWindow': False,  # controls nonce validation behavior in API requests. Set to true for time-based validation. Useful for high-frequency trading systems with concurrent requests. For more details, see https://docs.whitebit.com/private/http-auth/
+                'nonceWindow': False,
                 'fetchBalance': {
                     'account': 'spot',
                 },
@@ -361,8 +635,8 @@ class whitebit(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerDirection': False,
                         'triggerPriceType': None,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -450,32 +724,33 @@ class whitebit(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    'Unauthorized request.': AuthenticationError,  # {"code":10,"message":"Unauthorized request."}
-                    'The market format is invalid.': BadSymbol,  # {"code":0,"message":"Validation failed","errors":{"market":["The market format is invalid."]}}
-                    'Market is not available': BadSymbol,  # {"success":false,"message":{"market":["Market is not available"]},"result":[]}
-                    'Invalid payload.': BadRequest,  # {"code":9,"message":"Invalid payload."}
-                    'Amount must be greater than 0': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"amount":["Amount must be greater than 0"]}}
-                    'Not enough balance.': InsufficientFunds,  # {"code":10,"message":"Inner validation failed","errors":{"amount":["Not enough balance."]}}
-                    'The order id field is required.': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"orderId":["The order id field is required."]}}
-                    'Not enough balance': InsufficientFunds,  # {"code":0,"message":"Validation failed","errors":{"amount":["Not enough balance"]}}
-                    'This action is unauthorized.': PermissionDenied,  # {"code":0,"message":"This action is unauthorized."}
-                    'This API Key is not authorized to perform self action.': PermissionDenied,  # {"code":4,"message":"This API Key is not authorized to perform this action."}
-                    'Unexecuted order was not found.': OrderNotFound,  # {"code":2,"message":"Inner validation failed","errors":{"order_id":["Unexecuted order was not found."]}}
-                    'The selected from is invalid.': BadRequest,  # {"code":0,"message":"Validation failed","errors":{"from":["The selected from is invalid."]}}
-                    '503': ExchangeNotAvailable,  # {"response":null,"status":503,"errors":{"message":[""]},"notification":null,"warning":null,"_token":null},
-                    '422': OrderNotFound,  # {"response":null,"status":422,"errors":{"orderId":["Finished order id 1295772653 not found on your account"]},"notification":null,"warning":"Finished order id 1295772653 not found on your account","_token":null}
+                    'Unauthorized request.': AuthenticationError,
+                    'The market format is invalid.': BadSymbol,
+                    'Market is not available': BadSymbol,
+                    'Invalid payload.': BadRequest,
+                    'Amount must be greater than 0': InvalidOrder,
+                    'Not enough balance.': InsufficientFunds,
+                    'The order id field is required.': InvalidOrder,
+                    'Not enough balance': InsufficientFunds,
+                    'This action is unauthorized.': PermissionDenied,
+                    'This API Key is not authorized to perform this action.': PermissionDenied,
+                    'Unexecuted order was not found.': OrderNotFound,
+                    'The selected from is invalid.': BadRequest,
+                    '503': ExchangeNotAvailable,
+                    '422': OrderNotFound,
                 },
                 'broad': {
                     'limit must be less than or equal to': BadRequest,
-                    'The Price should be less than or equal to': InvalidOrder,  # {"code":250,"errors":{"price":["The Price should be less than or equal to 1.277"]},"message":"Validation failed"}
-                    'The Price should be greater than or equal to': InvalidOrder,  # {"code":250,"errors":{"price":["The Price should be greater than or equal to 0.0029"]},"message":"Validation failed"}
-                    'This action is unauthorized': PermissionDenied,  # {"code":2,"message":"This action is unauthorized. Enable your key in API settings"}
-                    'Given amount is less than min amount': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"amount":["Given amount is less than min amount 200000"],"total":["Total is less than 5.05"]}}
-                    'Min amount step': InvalidOrder,  # {"code":32,"errors":{"amount":["Min amount step = 0.01"]},"message":"Validation failed"}
-                    'Total is less than': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"amount":["Given amount is less than min amount 200000"],"total":["Total is less than 5.05"]}}
-                    'fee must be no less than': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"amount":["Total amount + fee must be no less than 5.05505"]}}
-                    'Enable your key in API settings': PermissionDenied,  # {"code":2,"message":"This action is unauthorized. Enable your key in API settings"}
-                    'You don\'t have such amount for transfer': InsufficientFunds,  # {"code":3,"message":"Inner validation failed","errors":{"amount":["You don't have such amount for transfer (available 0.44523433, in amount: 2)"]}}
+                    'The Price should be less than or equal to': InvalidOrder,
+                    'The Price should be greater than or equal to': InvalidOrder,
+                    'Price must be a multiple of': InvalidOrder,
+                    'This action is unauthorized': PermissionDenied,
+                    'Given amount is less than min amount': InvalidOrder,
+                    'Min amount step': InvalidOrder,
+                    'Total is less than': InvalidOrder,
+                    'fee must be no less than': InvalidOrder,
+                    'Enable your key in API settings': PermissionDenied,
+                    'You don\'t have such amount for transfer': InsufficientFunds,
                 },
             },
         })
@@ -505,10 +780,14 @@ class whitebit(Exchange, ImplicitAPI):
         #          "takerFee": "0.1",         // Default taker fee ratio
         #          "minAmount": "0.001",      // Minimal amount of stock to trade
         #          "minTotal": "0.001",       // Minimal amount of money to trade
+        #          "maxTotal": "1000000000",  // Maximum total(amount * price) of money to trade
         #          "tradesEnabled": true,     // Is trading enabled
         #          "isCollateral": true,      // Is margin trading enabled
         #          "type": "spot",            // Market type. Possible values: "spot", "futures"
-        #          "maxTotal": "1000000000"   // Maximum total(amount * price) of money to trade
+        #          "isTradFiFutures": false,  // Indicates whether the market is a traditional-finance (TradFi) futures market
+        #          "delistedAt": 1786752000,  // Announced delisting date as a Unix timestamp in seconds
+        #          "tickSize": "0.01",        // Minimal price step a limit order price must be a multiple of
+        #          "stepSize": "0.001"        // Minimal quantity step an order amount must be a multiple of
         #        },
         #        {
         #          ...
@@ -528,22 +807,21 @@ class whitebit(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         active = self.safe_bool(market, 'tradesEnabled')
-        isCollateral = self.safe_bool(market, 'isCollateral')
+        isCollateral = self.safe_bool(market, 'isCollateral', False)
         typeId = self.safe_string(market, 'type')
         type = None
         settle = None
         settleId = None
         symbol = base + '/' + quote
         swap = (typeId == 'futures') or (typeId == 'tradfiFutures')
-        margin = (isCollateral is True) and not swap
+        margin = isCollateral and not swap
         contract = False
-        amountPrecision = self.parse_number(self.parse_precision(self.safe_string(market, 'stockPrec')))
         linear = None
         inverse = None
         if swap:
             settleId = quoteId
             settle = self.safe_currency_code(settleId)
-            symbol = symbol + ':' + settle
+            symbol = base + '/' + quote + ':' + quote
             type = 'swap'
             contract = True
             linear = True
@@ -555,6 +833,9 @@ class whitebit(Exchange, ImplicitAPI):
         makerFeeRate = self.safe_string(market, 'makerFee')
         maker = Precise.string_div(makerFeeRate, '100')
         isSpot = not swap
+        contractSize = self.parse_number('1')
+        if isSpot:
+            contractSize = None
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -576,14 +857,14 @@ class whitebit(Exchange, ImplicitAPI):
             'inverse': inverse,
             'taker': self.parse_number(taker),
             'maker': self.parse_number(maker),
-            'contractSize': None if isSpot else self.parse_number('1'),  # perpetual amounts are denominated in base currency units
+            'contractSize': contractSize,
             'expiry': None,
             'expiryDatetime': None,
             'strike': None,
             'optionType': None,
             'precision': {
-                'amount': amountPrecision,
-                'price': self.parse_number(self.parse_precision(self.safe_string(market, 'moneyPrec'))),
+                'amount': self.safe_number(market, 'stepSize'),
+                'price': self.safe_number(market, 'tickSize'),
             },
             'limits': {
                 'leverage': {
@@ -697,9 +978,9 @@ class whitebit(Exchange, ImplicitAPI):
         networkLimits = self.safe_dict(rawCurrency, 'limits', {})
         depositLimits = self.safe_dict(networkLimits, 'deposit', {})
         withdrawLimits = self.safe_dict(networkLimits, 'withdraw', {})
-        allNetworks = self.array_concat(depositsNetworks, withdrawsNetworks)
+        allNetworks = (depositsNetworks + withdrawsNetworks)
         for j in range(0, len(allNetworks)):
-            networkId = allNetworks[j]
+            networkId = self.safe_string(allNetworks, j, '')
             networkCode = self.network_id_to_code(networkId, code)
             networkDepositLimits = self.safe_dict(depositLimits, networkId, {})
             networkWithdrawLimits = self.safe_dict(withdrawLimits, networkId, {})
@@ -708,8 +989,8 @@ class whitebit(Exchange, ImplicitAPI):
                     'id': networkId,
                     'network': networkCode,
                     'active': None,
-                    'deposit': self.in_array(networkId, depositsNetworks),
-                    'withdraw': self.in_array(networkId, withdrawsNetworks),
+                    'deposit': (networkId in depositsNetworks),
+                    'withdraw': (networkId in withdrawsNetworks),
                     'fee': None,
                     'precision': None,
                     'limits': {
@@ -723,17 +1004,18 @@ class whitebit(Exchange, ImplicitAPI):
                         },
                     },
                 }
+        currencyType = 'fiat' if hasProvider else 'crypto'
         return self.safe_currency_structure({
             'id': id,
             'code': code,
-            'info': rawCurrency,  # the original payload
-            'name': None,  # see the comment above
+            'info': rawCurrency,
+            'name': None,
             'active': None,
             'deposit': self.safe_bool(rawCurrency, 'can_deposit'),
             'withdraw': self.safe_bool(rawCurrency, 'can_withdraw'),
             'fee': None,
             'networks': networks,
-            'type': 'fiat' if hasProvider else 'crypto',
+            'type': currencyType,
             'precision': self.parse_number(self.parse_precision(self.safe_string(rawCurrency, 'currency_precision'))),
             'limits': {
                 'amount': {
@@ -751,14 +1033,14 @@ class whitebit(Exchange, ImplicitAPI):
             },
         })
 
-    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}):
+    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}) -> dict:
         """
- @deprecated
+        @deprecated
         please use fetchDepositWithdrawFees instead
 
         https://docs.whitebit.com/public/http-v4/#fee
 
-        :param str[]|None codes: not used by fetchTransactionFees()
+        :param str[]|None codes: not used by fetchTransactionFees ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `fee structures <https://docs.ccxt.com/?id=fee-structure>`
         """
@@ -815,7 +1097,7 @@ class whitebit(Exchange, ImplicitAPI):
 
         https://docs.whitebit.com/public/http-v4/#fee
 
-        :param str[]|None codes: not used by fetchDepositWithdrawFees()
+        :param str[]|None codes: not used by fetchDepositWithdrawFees ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `fee structures <https://docs.ccxt.com/?id=fee-structure>`
         """
@@ -866,7 +1148,7 @@ class whitebit(Exchange, ImplicitAPI):
         #
         return self.parse_deposit_withdraw_fees(response, codes)
 
-    def parse_deposit_withdraw_fees(self, response: object, codes: Strings = None, currencyIdKey: Str = None) -> object:
+    def parse_deposit_withdraw_fees(self, response: dict, codes: Strings = None, currencyIdKey: Str = None) -> DepositWithdrawFees:
         #
         #    {
         #        "1INCH": {
@@ -911,43 +1193,50 @@ class whitebit(Exchange, ImplicitAPI):
         #
         depositWithdrawFees = {}
         codesValue = self.market_codes(codes)
-        currencyIds = list(response.keys())
+        feesById = self.extend({}, response)
+        currencyIds = list(feesById.keys())
         for i in range(0, len(currencyIds)):
             entry = currencyIds[i]
             splitEntry = entry.split(' ')
             currencyId = splitEntry[0]
-            feeInfo = response[entry]
+            feeInfo = self.safe_dict(feesById, entry)
             code = self.safe_currency_code(currencyId)
-            if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
+            if (code is not None) and ((codesValue is None) or ((code in codesValue))):
                 depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
                 if depositWithdrawFee is None:
                     depositWithdrawFees[code] = self.deposit_withdraw_fee({})
-                depositWithdrawFees[code]['info'][entry] = feeInfo
+                feeEntry = self.safe_dict(depositWithdrawFees, code, {})
+                feeEntryInfo = self.safe_dict(feeEntry, 'info', {})
+                feeEntryInfo[entry] = feeInfo
+                feeEntry['info'] = feeEntryInfo
                 networkId = self.safe_string(splitEntry, 1)
                 withdraw = self.safe_dict(feeInfo, 'withdraw')
                 deposit = self.safe_dict(feeInfo, 'deposit')
                 withdrawFee = self.safe_number(withdraw, 'fixed')
                 depositFee = self.safe_number(deposit, 'fixed')
+                withdrawPercentage = False if (withdrawFee is not None) else None
                 withdrawResult = {
                     'fee': withdrawFee,
-                    'percentage': False if (withdrawFee is not None) else None,
+                    'percentage': withdrawPercentage,
                 }
+                depositPercentage = False if (depositFee is not None) else None
                 depositResult = {
                     'fee': depositFee,
-                    'percentage': False if (depositFee is not None) else None,
+                    'percentage': depositPercentage,
                 }
                 if networkId is not None:
-                    networkLength = len(networkId)
-                    networkId = networkId[1:networkLength - 1]
-                    networkCode = self.network_id_to_code(networkId, code)
+                    networkCode = self.network_id_to_code(networkId[1:-1], code)
                     if networkCode is not None:
-                        depositWithdrawFees[code]['networks'][networkCode] = {
+                        feeEntryNetworks = self.safe_dict(feeEntry, 'networks', {})
+                        feeEntryNetworks[networkCode] = {
                             'withdraw': withdrawResult,
                             'deposit': depositResult,
                         }
+                        feeEntry['networks'] = feeEntryNetworks
                 else:
-                    depositWithdrawFees[code]['withdraw'] = withdrawResult
-                    depositWithdrawFees[code]['deposit'] = depositResult
+                    feeEntry['withdraw'] = withdrawResult
+                    feeEntry['deposit'] = depositResult
+                depositWithdrawFees[code] = feeEntry
         depositWithdrawCodes = list(depositWithdrawFees.keys())
         for i in range(0, len(depositWithdrawCodes)):
             code = depositWithdrawCodes[i]
@@ -1062,25 +1351,19 @@ class whitebit(Exchange, ImplicitAPI):
         #
         result = {}
         # Process all markets from the loaded markets cache
-        markets = self.markets
-        if markets is None:
+        if self.markets is None:
             raise ExchangeError(self.id + ' markets not loaded')
-        marketIds = list(markets.keys())
+        marketIds = list(self.markets.keys())
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
-            market = markets[marketId]
+            market = self.safe_dict(self.markets, marketId)
             marketSymbol = self.safe_string(market, 'symbol')
             if (market is None) or (market is None) or (marketSymbol is None) or (marketSymbol == ''):
                 continue  # Skip invalid markets silently
             symbol = marketSymbol
             # Filter by symbols if specified
             if symbols is not None:
-                symbolFound = False
-                for j in range(0, len(symbols)):
-                    if symbols[j] == symbol:
-                        symbolFound = True
-                        break
-                if not symbolFound:
+                if (symbol not in symbols):
                     continue  # Skip symbols not in requested list
             # Extract trading limits
             limits = self.safe_dict(market, 'limits')
@@ -1091,7 +1374,7 @@ class whitebit(Exchange, ImplicitAPI):
             hasAmountLimits = (amountLimits is not None) and (amountLimits is not None) and self.safe_number(amountLimits, 'min') is not None and self.safe_number(amountLimits, 'max') is not None
             hasPriceLimits = (priceLimits is not None) and (priceLimits is not None) and self.safe_number(priceLimits, 'min') is not None and self.safe_number(priceLimits, 'max') is not None
             hasCostLimits = (costLimits is not None) and (costLimits is not None) and self.safe_number(costLimits, 'min') is not None and self.safe_number(costLimits, 'max') is not None
-            if (hasAmountLimits is True) and (hasPriceLimits is True) and (hasCostLimits is True):
+            if (hasAmountLimits) and (hasPriceLimits) and (hasCostLimits):
                 result[symbol] = {
                     'info': market,
                     'limits': {
@@ -1125,10 +1408,10 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         # Fetch both currencies and fees data for comprehensive funding limits
-        currenciesData, feesData = await asyncio.gather(*[
-            self.fetch_currencies(),
-            self.v4PublicGetFee(params),
-        ])
+        promises = [self.fetch_currencies(), self.v4PublicGetFee(params)]
+        responses = await asyncio.gather(*promises)
+        currenciesData = self.safe_dict(responses, 0, {})
+        feesData = self.safe_dict(responses, 1, {})
         #
         # Currencies response structure (from fetchCurrencies):
         #     {
@@ -1189,11 +1472,11 @@ class whitebit(Exchange, ImplicitAPI):
         currencyKeys = list(currenciesData.keys())
         for i in range(0, len(currencyKeys)):
             code = currencyKeys[i]
-            currency = currenciesData[code]
+            currency = self.safe_dict(currenciesData, code)
             if currency is None:
                 # Skip invalid currency silently
                 continue
-            if codes is not None and not self.in_array(code, codes):
+            if codes is not None and (code not in codes):
                 # Skip currency not in requested list silently
                 continue
             # Find corresponding fee data for this currency
@@ -1207,45 +1490,52 @@ class whitebit(Exchange, ImplicitAPI):
                     break
             # Build comprehensive funding limits
             currencyLimits = self.safe_dict(currency, 'limits', {})
-            limits = {
-                'deposit': {
-                    'min': currencyLimits['deposit']['min'],
-                    'max': currencyLimits['deposit']['max'],
-                },
-                'withdraw': {
-                    'min': currencyLimits['withdraw']['min'],
-                    'max': currencyLimits['withdraw']['max'],
-                },
+            depositLimits = self.safe_dict(currencyLimits, 'deposit', {})
+            withdrawLimits = self.safe_dict(currencyLimits, 'withdraw', {})
+            depositLimitsResult = {
+                'min': depositLimits['min'],
+                'max': depositLimits['max'],
+            }
+            withdrawLimitsResult = {
+                'min': withdrawLimits['min'],
+                'max': withdrawLimits['max'],
             }
             # Add fee information if available
             if feeData is not None:
-                depositFee = feeData['deposit']
-                withdrawFee = feeData['withdraw']
+                depositFee = self.safe_dict(feeData, 'deposit')
+                withdrawFee = self.safe_dict(feeData, 'withdraw')
                 if (depositFee is not None) and (depositFee is not None):
                     depositFeeData = {
                         'fixed': self.safe_number(depositFee, 'fixed'),
                     }
-                    if (depositFee['flex'] is not None) and (depositFee['flex'] is not None):
+                    depositFlex = self.safe_dict(depositFee, 'flex')
+                    if depositFlex is not None:
                         depositFeeData['flex'] = {
-                            'min': self.safe_number(depositFee['flex'], 'min_fee'),
-                            'max': self.safe_number(depositFee['flex'], 'max_fee'),
-                            'percent': self.safe_number(depositFee['flex'], 'percent'),
+                            'min': self.safe_number(depositFlex, 'min_fee'),
+                            'max': self.safe_number(depositFlex, 'max_fee'),
+                            'percent': self.safe_number(depositFlex, 'percent'),
                         }
-                    limits['deposit']['fee'] = depositFeeData
+                    depositLimitsResult['fee'] = depositFeeData
                 if (withdrawFee is not None) and (withdrawFee is not None):
                     withdrawFeeData = {
                         'fixed': self.safe_number(withdrawFee, 'fixed'),
                     }
-                    if (withdrawFee['flex'] is not None) and (withdrawFee['flex'] is not None):
+                    withdrawFlex = self.safe_dict(withdrawFee, 'flex')
+                    if withdrawFlex is not None:
                         withdrawFeeData['flex'] = {
-                            'min': self.safe_number(withdrawFee['flex'], 'min_fee'),
-                            'max': self.safe_number(withdrawFee['flex'], 'max_fee'),
-                            'percent': self.safe_number(withdrawFee['flex'], 'percent'),
+                            'min': self.safe_number(withdrawFlex, 'min_fee'),
+                            'max': self.safe_number(withdrawFlex, 'max_fee'),
+                            'percent': self.safe_number(withdrawFlex, 'percent'),
                         }
-                    limits['withdraw']['fee'] = withdrawFeeData
+                    withdrawLimitsResult['fee'] = withdrawFeeData
             # Add network-specific limits if available
-            if currency['networks'] is not None:
-                limits['networks'] = currency['networks']
+            limits = {
+                'deposit': depositLimitsResult,
+                'withdraw': withdrawLimitsResult,
+            }
+            currencyNetworks = self.safe_dict(currency, 'networks')
+            if currencyNetworks is not None:
+                limits['networks'] = currencyNetworks
             result[code] = {
                 'info': currency,
                 'limits': limits,
@@ -1391,13 +1681,13 @@ class whitebit(Exchange, ImplicitAPI):
             'ask': self.safe_string_2(ticker, 'ask', 'lowestAsk'),
             'askVolume': None,
             'vwap': None,
-            'open': self.safe_string(ticker, 'open'),  # can not be defined in v4PublicGetFutures
+            'open': self.safe_string(ticker, 'open'),
             'close': close,
             'last': last,
             'previousClose': None,
-            'change': None,  # can not be defined in v4PublicGetFutures
-            'percentage': self.safe_string(ticker, 'change'),  # can not be defined in v4PublicGetFutures
-            'average': None,  # can not be defined in v4PublicGetFutures
+            'change': None,
+            'percentage': self.safe_string(ticker, 'change'),
+            'average': None,
             'baseVolume': self.safe_string_n(ticker, ['base_volume', 'volume', 'baseVolume24h', 'stock_volume']),
             'quoteVolume': self.safe_string_n(ticker, ['quote_volume', 'deal', 'quoteVolume24h', 'money_volume']),
             'indexPrice': self.safe_string(ticker, 'index_price'),
@@ -1414,8 +1704,8 @@ class whitebit(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.checkActive]: whether to check active orders(default: True)
-        :param boolean [params.checkExecuted]: whether to check executed orders(default: True)
+        :param boolean [params.checkActive]: whether to check active orders (default: True)
+        :param boolean [params.checkExecuted]: whether to check executed orders (default: True)
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1432,36 +1722,37 @@ class whitebit(Exchange, ImplicitAPI):
             market = self.market(symbol)
             request['market'] = market['id']
         # Try active orders first (if enabled)
-        if checkActive is True:
+        if checkActive:
             try:
                 response = await self.v4PrivatePostOrders(self.extend(request, paramsOmitted))
                 # Search for order in active orders response (array format)
                 orders = self.to_array(response)
                 for i in range(0, len(orders)):
                     order = orders[i]
-                    orderId = self.safe_string(order, 'orderId')
+                    orderId = self.safe_string(order, 'orderId', '')
                     if orderId == id:
                         marketId = self.safe_string(order, 'market')
                         marketNew = self.safe_market(marketId, None, '_')
-                        return self.parse_order(order, marketNew)
+                        return self.parse_order(self.safe_dict(orders, i, {}), marketNew)
             except Exception as error:
                 if not (isinstance(error, OrderNotFound)):
                     raise error
         # Try executed orders (if enabled)
-        if checkExecuted is True:
+        if checkExecuted:
             try:
                 response = await self.v4PrivatePostTradeAccountOrderHistory(self.extend(request, paramsOmitted))
                 # Search for order in executed orders response (object format)
-                marketIds = list(response.keys())
+                executedById = self.extend({}, response)
+                marketIds = list(executedById.keys())
                 for i in range(0, len(marketIds)):
                     marketId = marketIds[i]
                     marketNew = self.safe_market(marketId, None, '_')
                     marketOrders = self.safe_list(response, marketId, [])
                     for j in range(0, len(marketOrders)):
                         order = marketOrders[j]
-                        orderId = self.safe_string(order, 'id')
+                        orderId = self.safe_string(order, 'id', '')
                         if orderId == id:
-                            return self.parse_order(order, marketNew)
+                            return self.parse_order(self.safe_dict(marketOrders, j, {}), marketNew)
             except Exception as error:
                 if not (isinstance(error, OrderNotFound)):
                     raise error
@@ -1488,7 +1779,7 @@ class whitebit(Exchange, ImplicitAPI):
             for i in range(0, len(symbolsNormalized)):
                 symbol = symbolsNormalized[i]
                 market = self.market(symbol)
-                if market['contract'] is not True:
+                if not market['contract']:
                     onlyContractSymbols = False
                     break
         else:
@@ -1502,7 +1793,21 @@ class whitebit(Exchange, ImplicitAPI):
                 method = 'v4PublicGetFutures'
             else:
                 method = 'v4PublicGetTicker'
-        response: dict
+        response = await self.fetch_tickers_by_method(method, paramsMethod)
+        resultList = self.safe_list(response, 'result')
+        if resultList is not None:
+            return self.parse_tickers(resultList, symbolsNormalized)
+        marketIds = list(response.keys())
+        result = {}
+        for i in range(0, len(marketIds)):
+            marketId = marketIds[i]
+            market = self.safe_market(marketId)
+            ticker = self.parse_ticker(self.safe_dict(response, marketId, {}), market)
+            symbol = ticker['symbol']
+            result[(symbol)] = ticker
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
+
+    async def fetch_tickers_by_method(self, method: str, request: dict) -> dict:
         if method == 'v4PublicGetTicker':
             #
             #      "BCH_RUB": {
@@ -1515,7 +1820,7 @@ class whitebit(Exchange, ImplicitAPI):
             #          "change":"2.12"
             #      },
             #
-            response = await self.v4PublicGetTicker(paramsMethod)
+            return await self.v4PublicGetTicker(request)
         elif method == 'v4PublicGetFutures':
             #
             #     {
@@ -1556,25 +1861,13 @@ class whitebit(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            response = await self.v4PublicGetFutures(paramsMethod)
+            return await self.v4PublicGetFutures(request)
         else:
-            response = await self.v2PublicGetTicker(paramsMethod)
-        resultList = self.safe_list(response, 'result')
-        if resultList is not None:
-            return self.parse_tickers(resultList, symbolsNormalized)
-        marketIds = list(response.keys())
-        result = {}
-        for i in range(0, len(marketIds)):
-            marketId = marketIds[i]
-            market = self.safe_market(marketId)
-            ticker = self.parse_ticker(response[marketId], market)
-            symbol = ticker['symbol']
-            result[symbol] = ticker
-        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
+            return await self.v2PublicGetTicker(request)
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.whitebit.com/public/http-v4/#orderbook
 
@@ -1667,6 +1960,9 @@ class whitebit(Exchange, ImplicitAPI):
             market = self.market(symbol)
             request['market'] = market['id']
         response = await self.v4PrivatePostTradeAccountExecutedHistory(self.extend(request, params))
+        return self.parse_executed_trades(response, market, since, limit)
+
+    def parse_executed_trades(self, response: dict | list, market: Market, since: Int, limit: Int) -> list[Trade]:
         #
         # when no symbol is provided
         #
@@ -1708,13 +2004,14 @@ class whitebit(Exchange, ImplicitAPI):
             return self.parse_trades(response, market, since, limit)
         else:
             results = []
-            keys = list(response.keys())
+            tradesById = self.extend({}, response)
+            keys = list(tradesById.keys())
             for i in range(0, len(keys)):
                 marketId = keys[i]
                 marketNew = self.safe_market(marketId, None, '_')
-                rawTrades = self.safe_list(response, marketId, [])
+                rawTrades = self.safe_list(tradesById, marketId, [])
                 parsed = self.parse_trades(rawTrades, marketNew, since, limit)
-                results = self.array_concat(results, parsed)
+                results = (results + parsed)
             results = self.sort_by_2(results, 'timestamp', 'id')
             return self.filter_by_since_limit(results, since, limit, 'timestamp')
 
@@ -1770,7 +2067,7 @@ class whitebit(Exchange, ImplicitAPI):
         amount = self.safe_string_2(trade, 'amount', 'quote_volume')
         id = self.safe_string_2(trade, 'id', 'tradeID')
         side = self.safe_string_2(trade, 'type', 'side')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         role = self.safe_integer(trade, 'role')
         takerOrMaker = None
         if role is not None:
@@ -1809,6 +2106,7 @@ class whitebit(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: timestamp in ms of the latest candle to fetch
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1818,15 +2116,35 @@ class whitebit(Exchange, ImplicitAPI):
             'market': market['id'],
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
         }
-        maxLimit = 1440
-        sinceLimit = maxLimit if (limit is None) else min(limit, maxLimit)
-        limitResolved = sinceLimit if (since is not None) else limit
+        cappedLimit = 1440
+        if (limit is not None) and (limit < 1440):
+            cappedLimit = limit
+        limitResolved = limit
         if since is not None:
-            start = self.parse_to_int(since / 1000)
-            request['start'] = start
-        if limitResolved is not None:
-            request['limit'] = min(limitResolved, 1440)
-        response = await self.v1PublicGetKline(self.extend(request, params))
+            limitResolved = cappedLimit
+        until = self.safe_integer(params, 'until')
+        paramsOmitted = self.omit(params, 'until')
+        if (since is not None) or (until is not None):
+            # the exchange ignores a start alone: it returns the last candles that closed by the end.
+            # It refuses an end past its own clock, which may be behind this one, so an end within a
+            # timeframe of now is left out, and the latest candles it then returns cover the range
+            duration = self.parse_timeframe(timeframe)
+            endTime = None
+            if until is not None:
+                endTime = self.parse_to_int((self.parse_to_int(until / 1000) + duration))
+            if since is not None:
+                start = self.parse_to_int(since / 1000)
+                request['start'] = start
+                rangeEnd = self.parse_to_int((start + (duration * cappedLimit)))
+                if (endTime is None) or (rangeEnd < endTime):
+                    endTime = rangeEnd
+            if endTime is not None:
+                nextClose = self.parse_to_int((endTime + duration))
+                if nextClose < self.seconds():
+                    request['end'] = endTime
+        if (since is not None) or (until is not None) or (limit is not None):
+            request['limit'] = cappedLimit
+        response = await self.v1PublicGetKline(self.extend(request, paramsOmitted))
         #
         #     {
         #         "success":true,
@@ -1841,7 +2159,7 @@ class whitebit(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         return self.parse_ohlcvs(result, market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         1591488000,
@@ -1854,12 +2172,12 @@ class whitebit(Exchange, ImplicitAPI):
         #     ]
         #
         return [
-            self.safe_timestamp(ohlcv, 0),  # timestamp
-            self.safe_number(ohlcv, 1),  # open
-            self.safe_number(ohlcv, 3),  # high
-            self.safe_number(ohlcv, 4),  # low
-            self.safe_number(ohlcv, 2),  # close
-            self.safe_number(ohlcv, 5),  # volume
+            self.safe_timestamp(ohlcv, 0),
+            self.safe_number(ohlcv, 1),
+            self.safe_number(ohlcv, 3),
+            self.safe_number(ohlcv, 4),
+            self.safe_number(ohlcv, 2),
+            self.safe_number(ohlcv, 5),
         ]
 
     async def fetch_status(self, params: dict = {}) -> Status:
@@ -1878,8 +2196,9 @@ class whitebit(Exchange, ImplicitAPI):
         #      ]
         #
         status = self.safe_string(response, 0)
+        statusValue = 'ok' if (status == 'pong') else status
         return {
-            'status': 'ok' if (status == 'pong') else status,
+            'status': statusValue,
             'updated': None,
             'eta': None,
             'url': None,
@@ -1949,7 +2268,7 @@ class whitebit(Exchange, ImplicitAPI):
         :param bool [params.postOnly]: If True, the order will only be posted to the order book and not executed immediately
         :param str [params.timeInForce]: "GTC", "IOC" or "PO"; IOC and PO are limit-order only, not supported for stop orders
         :param str [params.clientOrderId]: a unique id for the order
-        :param str [params.marginMode]: 'cross' or 'isolated', for margin trading, uses self.options.defaultMarginMode if not passed, defaults to None/None/None
+        :param str [params.marginMode]: 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to None
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1974,7 +2293,7 @@ class whitebit(Exchange, ImplicitAPI):
         else:
             request['clientOrderId'] = clientOrderId
         paramsOmitted = self.omit(paramsCost, ['clientOrderId']) if (clientOrderId is not None) else paramsCost
-        marketType = self.safe_string(market, 'type')
+        marketType = market['type']
         isLimitOrder = type == 'limit'
         isMarketOrder = type == 'market'
         triggerPrice = self.safe_number_n(paramsOmitted, ['triggerPrice', 'stopPrice', 'activation_price'])
@@ -1997,37 +2316,29 @@ class whitebit(Exchange, ImplicitAPI):
             raise NotSupported(self.id + ' createOrder() is only available for cross margin')
         orderParams = self.omit(query, ['postOnly', 'triggerPrice', 'stopPrice', 'timeInForce'])
         useCollateralEndpoint = marginMode is not None or marketType == 'swap'
-        response: dict
         if isStopOrder:
             request['activation_price'] = self.price_to_precision(symbol, triggerPrice)
-            if isLimitOrder:
-                # stop limit order
-                request['price'] = self.price_to_precision(symbol, price)
-                response = await self.v4PrivatePostOrderStopLimit(self.extend(request, orderParams))
-            else:
-                # stop market order
-                if useCollateralEndpoint:
-                    response = await self.v4PrivatePostOrderCollateralTriggerMarket(self.extend(request, orderParams))
-                else:
-                    response = await self.v4PrivatePostOrderStopMarket(self.extend(request, orderParams))
-        else:
-            if isLimitOrder:
-                # limit order
-                request['price'] = self.price_to_precision(symbol, price)
-                if useCollateralEndpoint:
-                    response = await self.v4PrivatePostOrderCollateralLimit(self.extend(request, orderParams))
-                else:
-                    response = await self.v4PrivatePostOrderNew(self.extend(request, orderParams))
-            else:
-                # market order
-                if useCollateralEndpoint:
-                    response = await self.v4PrivatePostOrderCollateralMarket(self.extend(request, orderParams))
-                else:
-                    if cost is not None:
-                        response = await self.v4PrivatePostOrderMarket(self.extend(request, orderParams))
-                    else:
-                        response = await self.v4PrivatePostOrderStockMarket(self.extend(request, orderParams))
+        if isLimitOrder:
+            request['price'] = self.price_to_precision(symbol, price)
+        response = await self.submit_order(self.extend(request, orderParams), isStopOrder, isLimitOrder, useCollateralEndpoint, cost is not None)
         return self.parse_order(response)
+
+    async def submit_order(self, request: dict, isStopOrder: bool, isLimitOrder: bool, useCollateralEndpoint: bool, hasCost: bool) -> dict:
+        if isStopOrder:
+            if isLimitOrder:
+                return await self.v4PrivatePostOrderStopLimit(request)
+            if useCollateralEndpoint:
+                return await self.v4PrivatePostOrderCollateralTriggerMarket(request)
+            return await self.v4PrivatePostOrderStopMarket(request)
+        if isLimitOrder:
+            if useCollateralEndpoint:
+                return await self.v4PrivatePostOrderCollateralLimit(request)
+            return await self.v4PrivatePostOrderNew(request)
+        if useCollateralEndpoint:
+            return await self.v4PrivatePostOrderCollateralMarket(request)
+        if hasCost:
+            return await self.v4PrivatePostOrderMarket(request)
+        return await self.v4PrivatePostOrderStockMarket(request)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2105,7 +2416,7 @@ class whitebit(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'market': market['id'],
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
         }
         response = await self.v4PrivatePostOrderCancel(self.extend(request, params))
         #
@@ -2135,7 +2446,7 @@ class whitebit(Exchange, ImplicitAPI):
 
         https://docs.whitebit.com/private/http-trade-v4/#cancel-all-orders
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: market type, ['swap', 'spot']
         :param boolean [params.isMargin]: cancel all margin orders
@@ -2171,7 +2482,7 @@ class whitebit(Exchange, ImplicitAPI):
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-        fetches information on multiple orders made by the user(combines open and closed orders)
+        fetches information on multiple orders made by the user (combines open and closed orders)
 
         https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
         https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
@@ -2185,19 +2496,21 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         # Fetch both open and closed orders in parallel
-        openOrders, closedOrders = await asyncio.gather(*[
+        promises = [
             self.fetch_open_orders(symbol, since, limit, params),
             self.fetch_closed_orders(symbol, since, limit, params),
-        ])
-        allOrders = self.array_concat(openOrders, closedOrders)
+        ]
+        openOrders, closedOrders = await asyncio.gather(*promises)
+        allOrders = (openOrders + closedOrders)
         # Sort by timestamp (most recent first)
         sortedOrders = self.sort_by(allOrders, 'timestamp', True)
         # Apply limit if specified (since and symbol filtering already handled by individual methods)
-        if limit is not None and len(sortedOrders) > limit:
+        sortedOrdersLength = len(sortedOrders)
+        if limit is not None and sortedOrdersLength > limit:
             return sortedOrders[0:limit]
         return sortedOrders
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         dead man's switch, cancel all orders after the given timeout
 
@@ -2237,25 +2550,22 @@ class whitebit(Exchange, ImplicitAPI):
         #
         return response
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balanceKeys = list(response.keys())
         result = {}
         for i in range(0, len(balanceKeys)):
             id = balanceKeys[i]
             code = self.safe_currency_code(id)
-            balance = response[id]
-            if balance is not None and self.is_dictionary(balance):
-                account = self.account()
+            balance = self.safe_dict(response, id)
+            account = self.account()
+            if balance is not None:
                 account['free'] = self.safe_string_2(balance, 'available', 'main_balance')
                 account['used'] = self.safe_string(balance, 'freeze')
                 account['total'] = self.safe_string(balance, 'main_balance')
-                if code is not None:
-                    result[code] = account
             else:
-                account = self.account()
-                account['total'] = balance
-                if code is not None:
-                    result[code] = account
+                account['total'] = self.safe_string(response, id)
+            if code is not None:
+                result[code] = account
         return self.safe_balance(result)
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
@@ -2271,18 +2581,14 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
-        response: dict
         if marketType == 'swap':
-            response = await self.v4PrivatePostCollateralAccountBalance(paramsMarketType)
-        else:
-            options = self.safe_dict(self.options, 'fetchBalance', {})
-            defaultAccount = self.safe_string(options, 'account')
-            account = self.safe_string_2(paramsMarketType, 'account', 'type', defaultAccount)
-            paramsOmitted = self.omit(paramsMarketType, ['account', 'type'])
-            if account == 'main' or account == 'funding':
-                response = await self.v4PrivatePostMainAccountBalance(paramsOmitted)
-            else:
-                response = await self.v4PrivatePostTradeAccountBalance(paramsOmitted)
+            collateral = await self.v4PrivatePostCollateralAccountBalance(paramsMarketType)
+            return self.parse_balance(collateral)
+        defaultAccount = self.safe_string(self.options['fetchBalance'], 'account')
+        account = self.safe_string_2(paramsMarketType, 'account', 'type', defaultAccount)
+        paramsOmitted = self.omit(paramsMarketType, ['account', 'type'])
+        mainAccount = (account == 'main') or (account == 'funding')
+        response = await self.v4PrivatePostMainAccountBalance(paramsOmitted) if mainAccount else await self.v4PrivatePostTradeAccountBalance(paramsOmitted)
         #
         # main account
         #
@@ -2349,7 +2655,9 @@ class whitebit(Exchange, ImplicitAPI):
         #         },
         #     ]
         #
-        return self.parse_orders(response, market, since, limit, {'status': 'open'})
+        return self.parse_orders(response, market, since, limit, {
+            'status': 'open',
+        })
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -2370,7 +2678,7 @@ class whitebit(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['market'] = market['id']
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        symbolResolved = market['symbol'] if (market is not None) else symbol
         if limit is not None:
             request['limit'] = min(limit, 100)  # default 50 max 100
         response = await self.v4PrivatePostTradeAccountOrderHistory(self.extend(request, params))
@@ -2398,13 +2706,13 @@ class whitebit(Exchange, ImplicitAPI):
             marketNew = self.safe_market(marketId, None, '_')
             orders = self.safe_list(response, marketId, [])
             for j in range(0, len(orders)):
-                order = self.parse_order(orders[j], marketNew)
-                results.append(self.extend(order, {'status': 'closed'}))
-        results = self.sort_by(results, 'timestamp')
-        results = self.filter_by_symbol_since_limit(results, symbolResolved, since, limit)
-        return results
+                results.append(self.extend(self.parse_order(self.safe_dict(orders, j, {}), marketNew), {
+                    'status': 'closed',
+                }))
+        sorted = self.sort_by(results, 'timestamp')
+        return self.filter_by_symbol_since_limit(sorted, symbolResolved, since, limit)
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             'limit': 'limit',
             'market': 'market',
@@ -2414,7 +2722,7 @@ class whitebit(Exchange, ImplicitAPI):
             'margin limit': 'limit',
             'margin market': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -2458,7 +2766,7 @@ class whitebit(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(order, 'market')
         marketResolved = self.safe_market(marketId, market, '_')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         side = self.safe_string(order, 'side')
         filled = self.safe_string(order, 'dealStock')
         remaining = self.safe_string(order, 'left')
@@ -2486,9 +2794,9 @@ class whitebit(Exchange, ImplicitAPI):
         timestamp = self.safe_timestamp_2(order, 'ctime', 'timestamp')
         lastTradeTimestamp = self.safe_timestamp(order, 'ftime')
         postOnly = self.safe_bool(order, 'postOnly')
-        ioc = self.safe_bool(order, 'ioc')
+        ioc = self.safe_bool(order, 'ioc', False)
         timeInForce = None
-        if ioc is True:
+        if ioc:
             timeInForce = 'IOC'
         elif postOnly is True:
             timeInForce = 'PO'
@@ -2516,14 +2824,14 @@ class whitebit(Exchange, ImplicitAPI):
             'trades': None,
         }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'CANCELED': 'canceled',
             'OPEN': 'open',
             'PARTIALLY_FILLED': 'open',
             'FILLED': 'closed',
         }
-        return self.safe_string_lower(statuses, status, status)
+        return self.safe_string_lower(statuses, (status), status)
 
     async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2541,7 +2849,7 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
         }
         market = None
         if symbol is not None:
@@ -2582,7 +2890,7 @@ class whitebit(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch withdrawals for
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.transactionMethod]: transaction method(1=deposit, 2=withdrawal) - automatically set to '2' for withdrawals
+        :param str [params.transactionMethod]: transaction method (1=deposit, 2=withdrawal) - automatically set to '2' for withdrawals
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -2631,7 +2939,7 @@ class whitebit(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch transactions for
         :param int [limit]: the maximum number of transactions structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.transactionMethod]: transaction method(1=deposit, 2=withdrawal) - automatically set to '1' for deposits
+        :param str [params.transactionMethod]: transaction method (1=deposit, 2=withdrawal) - automatically set to '1' for deposits
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -2681,7 +2989,7 @@ class whitebit(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://docs.whitebit.com/private/http-main-v4/#get-fiat-deposit-address
         https://docs.whitebit.com/private/http-main-v4/#get-cryptocurrency-deposit-address
@@ -2696,8 +3004,8 @@ class whitebit(Exchange, ImplicitAPI):
         request = {
             'ticker': currency['id'],
         }
-        response: dict
-        if self.is_fiat(code):
+        fiat = self.is_fiat(code)
+        if fiat:
             provider = self.safe_string(params, 'provider')
             if provider is None:
                 raise ArgumentsRequired(self.id + ' fetchDepositAddress() requires a provider when the ticker is fiat')
@@ -2706,12 +3014,11 @@ class whitebit(Exchange, ImplicitAPI):
             if amount is None:
                 raise ArgumentsRequired(self.id + ' fetchDepositAddress() requires an amount when the ticker is fiat')
             request['amount'] = amount
-            uniqueId = self.safe_value(params, 'uniqueId')
+            uniqueId = self.safe_string(params, 'uniqueId')
             if uniqueId is None:
                 raise ArgumentsRequired(self.id + ' fetchDepositAddress() requires an uniqueId when the ticker is fiat')
-            response = await self.v4PrivatePostMainAccountFiatDepositUrl(self.extend(request, params))
-        else:
-            response = await self.v4PrivatePostMainAccountAddress(self.extend(request, params))
+        query = self.extend(request, params)
+        response = await self.v4PrivatePostMainAccountFiatDepositUrl(query) if fiat else await self.v4PrivatePostMainAccountAddress(query)
         #
         # fiat
         #
@@ -2851,7 +3158,7 @@ class whitebit(Exchange, ImplicitAPI):
             })
         return accounts
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -2872,9 +3179,6 @@ class whitebit(Exchange, ImplicitAPI):
             'leverage': leverage,
         }
         return await self.v4PrivatePostCollateralAccountLeverage(self.extend(request, params))
-        #     {
-        #         "leverage": 5
-        #     }
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -2892,9 +3196,8 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType')
-        fromAccountId = self.safe_string(accountsByType, fromAccount, fromAccount)
-        toAccountId = self.safe_string(accountsByType, toAccount, toAccount)
+        fromAccountId = self.safe_string(self.options['accountsByType'], fromAccount, fromAccount)
+        toAccountId = self.safe_string(self.options['accountsByType'], toAccount, toAccount)
         amountString = self.currency_to_precision(code, amount)
         request = {
             'ticker': currency['id'],
@@ -2906,7 +3209,9 @@ class whitebit(Exchange, ImplicitAPI):
         #
         #    []
         #
-        return self.parse_transfer(response, currency)
+        return self.extend(self.parse_transfer({}, currency), {
+            'info': response,
+        })
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
@@ -2946,14 +3251,13 @@ class whitebit(Exchange, ImplicitAPI):
             'amount': self.currency_to_precision(code, amount),
             'address': address,
         }
-        uniqueId = self.safe_value(paramsWithdrawTag, 'uniqueId')
-        if uniqueId is None:
-            uniqueId = self.uuid22()
+        uniqueIdParam = self.safe_string(paramsWithdrawTag, 'uniqueId')
+        uniqueId = self.uuid22() if (uniqueIdParam is None) else uniqueIdParam
         request['uniqueId'] = uniqueId
         if tag is not None:
             request['memo'] = tag
         if self.is_fiat(code):
-            provider = self.safe_value(paramsWithdrawTag, 'provider')
+            provider = self.safe_string(paramsWithdrawTag, 'provider')
             if provider is None:
                 raise ArgumentsRequired(self.id + ' withdraw() requires a provider when the ticker is fiat')
             request['provider'] = provider
@@ -2964,7 +3268,9 @@ class whitebit(Exchange, ImplicitAPI):
         #
         #     []
         #
-        return self.extend(self.parse_transaction(response, currency), {'id': uniqueId})
+        return self.extend(self.parse_transaction(response, currency), {
+            'id': uniqueId,
+        })
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -3004,17 +3310,24 @@ class whitebit(Exchange, ImplicitAPI):
         currencyId = self.safe_string(transaction, 'ticker')
         status = self.safe_string(transaction, 'status')
         method = self.safe_string(transaction, 'method')
+        addressFrom = None
+        addressTo = None
+        if method == '1':
+            addressFrom = address
+        elif method == '2':
+            addressTo = address
+        transactionType = 'deposit' if (method == '1') else 'withdrawal'
         return {
             'id': self.safe_string(transaction, 'uniqueId'),
             'txid': self.safe_string(transaction, 'transactionId'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'network': self.network_id_to_code(self.safe_string(transaction, 'network'), self.safe_currency_code(currencyId, currencyResolved)),
-            'addressFrom': address if (method == '1') else None,
+            'addressFrom': addressFrom,
             'address': address,
-            'addressTo': address if (method == '2') else None,
+            'addressTo': addressTo,
             'amount': self.safe_number(transaction, 'amount'),
-            'type': 'deposit' if (method == '1') else 'withdrawal',
+            'type': transactionType,
             'currency': self.safe_currency_code(currencyId, currencyResolved),
             'status': self.parse_transaction_status(status),
             'updated': None,
@@ -3030,7 +3343,7 @@ class whitebit(Exchange, ImplicitAPI):
             'info': transaction,
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             '1': 'pending',
             '2': 'pending',
@@ -3049,7 +3362,7 @@ class whitebit(Exchange, ImplicitAPI):
             '16': 'pending',
             '17': 'pending',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     async def fetch_deposit(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
@@ -3058,7 +3371,7 @@ class whitebit(Exchange, ImplicitAPI):
         https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
 
         :param str id: deposit id
-        :param str code: not used by fetchDeposit()
+        :param str code: not used by fetchDeposit ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
@@ -3258,7 +3571,7 @@ class whitebit(Exchange, ImplicitAPI):
             'symbol': symbol,
             'currency': 'USDT',
             'interest': self.safe_number(info, 'unrealizedFunding'),
-            'interestRate': 0.00098,  # https://whitebit.com/fees
+            'interestRate': 0.00098,
             'amountBorrowed': self.safe_number(info, 'amount'),
             'marginMode': 'cross',
             'timestamp': timestamp,
@@ -3343,7 +3656,7 @@ class whitebit(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'result', [])
         return self.parse_funding_rates(data, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         # {
         #     "ticker_id":"ADA_PERP",
@@ -3405,7 +3718,7 @@ class whitebit(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://docs.whitebit.com/private/http-trade-v4/#funding-history
 
@@ -3450,7 +3763,7 @@ class whitebit(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'records', [])
         return self.parse_funding_histories(data, market, since, limit)
 
-    def parse_funding_history(self, contract: dict, market: Market = None):
+    def parse_funding_history(self, contract: dict, market: Market = None) -> dict:
         #
         #     {
         #         "market": "BTC_PERP",
@@ -3493,13 +3806,13 @@ class whitebit(Exchange, ImplicitAPI):
         :param int [limit]: max number of deposit/withdrawals to return, default = 50, Min: 1, Max: 100
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
-        :param number [params.transactionMethod]: Method. Example: 1 to display deposits / 2 to display withdraws. Do not send self parameter in order to receive both deposits and withdraws.
+        EXCHANGE SPECIFIC PARAMETERS
+        :param number [params.transactionMethod]: Method. Example: 1 to display deposits / 2 to display withdraws. Do not send this parameter in order to receive both deposits and withdraws.
         :param str [params.address]: Can be used for filtering transactions by specific address or memo.
-        :param str[] [params.addresses]: Can be used for filtering transactions by specific addresses or memos(max: 20).
+        :param str[] [params.addresses]: Can be used for filtering transactions by specific addresses or memos (max: 20).
         :param str [params.uniqueId]: Can be used for filtering transactions by specific unique id
         :param int [params.offset]: If you want the request to return entries starting from a particular line, you can use OFFSET clause to tell it where it should start. Default: 0, Min: 0, Max: 10000
-        :param str[] [params.status]: Can be used for filtering transactions by status codes. Caution: You must use self parameter with appropriate transactionMethod and use valid status codes for self method. You can find them below. Example: "status": [3,7]
+        :param str[] [params.status]: Can be used for filtering transactions by status codes. Caution: You must use this parameter with appropriate transactionMethod and use valid status codes for this method. You can find them below. Example: "status": [3,7]
         :returns dict: a list of `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -3945,7 +4258,7 @@ class whitebit(Exchange, ImplicitAPI):
 
     def is_fiat(self, currency: str) -> bool:
         fiatCurrencies = self.safe_list(self.options, 'fiatCurrencies', [])
-        return self.in_array(currency, fiatCurrencies)
+        return (currency in fiatCurrencies)
 
     async def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
@@ -3955,7 +4268,7 @@ class whitebit(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch the funding rate history for
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
-        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch(default 100, max 100)
+        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch (default 100, max 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
@@ -3965,7 +4278,7 @@ class whitebit(Exchange, ImplicitAPI):
         maxLimit = 100
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate, maxLimit)
+            return await self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, maxLimit)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -3974,7 +4287,7 @@ class whitebit(Exchange, ImplicitAPI):
         }
         if since is not None:
             request['startDate'] = int(round(since / 1000))
-        requestUntil, paramsUntil = self.handle_until_option('until_timestamp', request, paramsPaginate, 0.001)
+        requestUntil, paramsUntil = self.handle_until_option('endDate', request, paramsPaginate, 0.001)
         if limit is not None:
             requestUntil['limit'] = limit
         response = await self.v4PublicGetFundingHistoryMarket(self.extend(requestUntil, paramsUntil))
@@ -3991,7 +4304,7 @@ class whitebit(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rate_histories(response, market, since, limit)
 
-    def parse_funding_rate_history(self, info: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, info: dict, market: Market = None) -> FundingRateHistory:
         marketId = self.safe_string(info, 'market')
         marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_timestamp(info, 'fundingTime')
@@ -4003,19 +4316,19 @@ class whitebit(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         query = self.omit(params, self.extract_params(path))
-        version = self.safe_value(api, 0)
-        accessibility = self.safe_string(api, 1)
+        version = api[0]
+        accessibility = api[1]
         publicHeaders = {}
         publicHeaders['User-Agent'] = 'ccxt/' + self.id + '-' + self.version
         pathWithParams = '/' + self.implode_params(path, params)
-        apiUrl = self.safe_string(self.urls['api'][version], accessibility)
+        apiUrl = self.safe_string(self.safe_dict(self.urls['api'], version), accessibility)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + pathWithParams
         if accessibility == 'public':
             if len(query) > 0:
@@ -4029,7 +4342,11 @@ class whitebit(Exchange, ImplicitAPI):
             secret = self.encode(self.secret)
             request = '/' + 'api' + '/' + version + pathWithParams
             nonceWindow, requestParams = self.handle_option_bool_and_params(params, 'sign', 'nonceWindow', False)
-            privateBody = self.json(self.extend({'request': request, 'nonce': nonce, 'nonceWindow': nonceWindow}, requestParams))
+            privateBody = self.json(self.extend({
+                'request': request,
+                'nonce': nonce,
+                'nonceWindow': nonceWindow,
+            }, requestParams))
             payload = self.string_to_base64(privateBody)
             signature = self.hmac(self.encode(payload), secret, hashlib.sha512)
             privateHeaders = {
@@ -4042,12 +4359,15 @@ class whitebit(Exchange, ImplicitAPI):
         requestBody = None
         if isPrivate:
             requestBody = privateBody
-        requestHeaders = publicHeaders
-        if isPrivate:
-            requestHeaders = privateHeaders
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        requestHeaders = privateHeaders if (isPrivate) else publicHeaders
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (code == 418) or (code == 429):
             raise DDoSProtection(self.id + ' ' + str(code) + ' ' + reason + ' ' + body)
         if code == 404:
@@ -4073,27 +4393,28 @@ class whitebit(Exchange, ImplicitAPI):
                     errorKeys = list(errorObject.keys())
                     errorsLength = len(errorKeys)
                     if errorsLength > 0:
-                        errorKey = errorKeys[0]
+                        errorKey = self.safe_string(errorKeys, 0, '')
                         errorMessageArray = self.safe_list(errorObject, errorKey, [])
-                        errorMessageLength = len(errorMessageArray)
-                        errorInfo = errorMessageArray[0] if (errorMessageLength > 0) else body
+                        errorInfo = self.safe_string(errorMessageArray, 0, body)
                 self.throw_exactly_matched_exception(self.exceptions['exact'], errorInfo, feedback)
                 self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
                 raise ExchangeError(feedback)
             # {"success":false,"message":{"limit":["limit must be less than or equal to 100"]},"result":null}
             success = self.safe_bool(response, 'success', True)
-            if success is not True:
+            if not success:
                 errMsg = self.safe_dict(response, 'message', {})
                 errKeys = list(errMsg.keys())
                 errKeysLength = len(errKeys)
-                errorInfo = body
+                errorInfo = None
                 if errKeysLength > 0:
-                    errorKey = errKeys[0]
+                    errorKey = self.safe_string(errKeys, 0, '')
                     errorMessageArray = self.safe_list(errMsg, errorKey, [])
-                    errorMessageLength = len(errorMessageArray)
-                    errorInfo = errorMessageArray[0] if (errorMessageLength > 0) else body
+                    errorInfo = self.safe_string(errorMessageArray, 0, body)
                 feedback = self.id + ' ' + body
-                self.throw_exactly_matched_exception(self.exceptions['exact'], errorInfo, feedback)
+                if errorInfo is not None:
+                    self.throw_exactly_matched_exception(self.exceptions['exact'], errorInfo, feedback)
+                else:
+                    self.throw_exactly_matched_exception(self.exceptions['exact'], body, feedback)
                 self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
                 raise ExchangeError(feedback)
         return None

@@ -19,19 +19,19 @@ function test_watch_trades($exchange, $skipped_properties, $symbol) {
         $max_idle_time = 5000;
         $idle = false;
         while (($now < $ends) && !$idle) {
-            $response = [];
+            $response = array();
             $success = true;
             $start_time = $exchange->milliseconds();
             try {
-                $response = \React\Async\await($exchange->watch_trades($symbol));
-            } catch(\Throwable $e) {
+                $response = Async\await($exchange->watch_trades($symbol));
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }
                 $success = false;
             }
             $now = $exchange->milliseconds();
-            if ($success === true) {
+            if ($success) {
                 assert_non_emtpy_array($exchange, $skipped_properties, $method, $response);
                 for ($i = 0; $i < count($response); $i++) {
                     test_trade($exchange, $skipped_properties, $method, $response[$i], $symbol, $now, true);

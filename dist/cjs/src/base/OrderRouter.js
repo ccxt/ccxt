@@ -3,24 +3,7 @@
 Object.defineProperty(exports, '__esModule', { value: true });
 
 var errors = require('./errors.js');
-
-function _interopNamespace(e) {
-    if (e && e.__esModule) return e;
-    var n = Object.create(null);
-    if (e) {
-        Object.keys(e).forEach(function (k) {
-            if (k !== 'default') {
-                var d = Object.getOwnPropertyDescriptor(e, k);
-                Object.defineProperty(n, k, d.get ? d : {
-                    enumerable: true,
-                    get: function () { return e[k]; }
-                });
-            }
-        });
-    }
-    n["default"] = e;
-    return Object.freeze(n);
-}
+var dynamicImport = require('./functions/dynamicImport.js');
 
 // ----------------------------------------------------------------------------
 //  ---------------------------------------------------------------------------
@@ -109,6 +92,7 @@ class OrderRouter {
      * @param {bool} [config.trackBalances] read those venues' wallets and route on what you can actually fund, default false. Off, fetchRoute never touches a venue and stays a single HTTP request
      * @param {int} [config.timeoutMs] request timeout in milliseconds, defaults to 30000
      * @param {float} [config.maxNotionalUsd] optional per-trade USD notional guardrail. Omitted or 0 means NO cap and no notional check at all; any positive value is honoured exactly, never clamped
+     * @param {string} [config.userAgent] optional User-Agent header sent with every router request, so the service can attribute traffic, e.g. 'ccxt-mcp/1.2.3 (ccxt 4.5.6)'. Omitted or '' keeps the runtime's default User-Agent. Browsers forbid setting it, so there it is silently dropped
      * @returns {OrderRouter} a router client
      */
     constructor(config = {}) {
@@ -117,6 +101,7 @@ class OrderRouter {
         //  ignored: the keyless server drops the header, a server still expecting one is
         //  satisfied by it, and the same client works against both across the deploy.
         this.apiKey = this.stringAt(config, 'apiKey', '');
+        this.userAgent = this.stringAt(config, 'userAgent', '');
         let baseUrl = this.stringAt(config, 'baseUrl', OrderRouter.DEFAULT_BASE_URL);
         while (baseUrl.length > 0 && baseUrl[baseUrl.length - 1] === '/') {
             baseUrl = baseUrl.slice(0, baseUrl.length - 1);
@@ -701,7 +686,7 @@ class OrderRouter {
      * @returns {undefined}
      */
     assertBalancesApplied(route, params) {
-        if (this.boolAt(params, 'requireBalancesApplied', true) !== true) {
+        if (!this.boolAt(params, 'requireBalancesApplied', true)) {
             //  the caller opted out, with their eyes open
             return;
         }
@@ -877,6 +862,12 @@ class OrderRouter {
             if (requestId.length <= 200) {
                 headers['x-request-id'] = requestId;
             }
+        }
+        //  only when configured: an empty value keeps the runtime's own default User-Agent
+        //  rather than sending a blank one. Browsers treat User-Agent as a forbidden header
+        //  name, so there fetch silently drops it and the browser's own value goes out.
+        if (this.userAgent !== '') {
+            headers['User-Agent'] = this.userAgent;
         }
         const options = { 'method': method, 'headers': headers };
         if (method === 'POST') {
@@ -1088,6 +1079,9 @@ class OrderRouter {
         if (requestId !== '' && requestId.length <= 200) {
             headers['x-request-id'] = requestId;
         }
+        if (this.userAgent !== '') {
+            headers['User-Agent'] = this.userAgent;
+        }
         const socket = new WebSocketImpl(url, { 'headers': headers });
         const upperFrom = fromAsset.toUpperCase();
         const upperTo = toAsset.toUpperCase();
@@ -1220,7 +1214,7 @@ class OrderRouter {
         //  nor Node's own global one can set request headers. Imported dynamically so a browser
         //  bundle that never calls watchRoute does not pull it in.
         try {
-            const loaded = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require('ws')); });
+            const loaded = await dynamicImport.dynamicImport('ws');
             this.webSocketImpl = (loaded['default'] !== undefined) ? loaded['default'] : loaded;
             return this.webSocketImpl;
         }

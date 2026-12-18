@@ -1,8 +1,9 @@
 import whitebitRest from '../whitebit.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, List, Market, Strings, Tickers, Bool } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, List, Market, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class whitebit extends whitebitRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name whitebit#watchOHLCV
@@ -29,8 +30,8 @@ export default class whitebit extends whitebitRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     /**
      * @method
      * @name whitebit#watchTicker
@@ -93,7 +94,7 @@ export default class whitebit extends whitebitRest {
     watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     handleOrder(client: Client, message: Dict, subscription?: Dict | undefined): void;
     parseWsOrder(order: Dict, market?: Market): Order;
-    parseWsOrderType(status: any): string;
+    parseWsOrderType(status: Str): Str;
     /**
      * @method
      * @name whitebit#watchBalance
@@ -107,17 +108,17 @@ export default class whitebit extends whitebitRest {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     watchBalance(params?: Dict): Promise<Balances>;
-    setBalanceCache(client: Client, type: Str, subscriptionHash: any): void;
-    loadBalanceSnapshot(client: any, messageHash: any, type: any, subscriptionHash: any): Promise<void>;
+    setBalanceCache(client: Client, type: string, subscriptionHash: string): void;
+    loadBalanceSnapshot(client: Client, messageHash: string, type: Str, subscriptionHash: string): Promise<void>;
     handleBalance(client: Client, message: Dict): void;
-    watchPublic(messageHash: string, method: string, reqParams?: any[], params?: Dict): Promise<any>;
-    watchMultipleSubscription(messageHash: string, method: string, symbol: Str, isNested?: boolean, params?: Dict): Promise<any>;
-    watchPrivate(messageHash: string, method: string, reqParams?: any[], params?: Dict): Promise<any>;
+    watchPublic(messageHash: string, method: string, reqParams: List, params?: Dict): Promise<unknown>;
+    watchMultipleSubscription(messageHash: string, method: string, symbol: Str, isNested?: boolean, params?: Dict): Promise<unknown>;
+    watchPrivate(messageHash: string, method: string, reqParams: List, params?: Dict): Promise<Balances>;
     authenticate(params?: Dict): Promise<number>;
     handleAuthenticate(client: Client, message: Dict): Dict;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
-    handleSubscriptionStatus(client: Client, message: Dict, id: Int): void;
+    handleSubscriptionStatus(client: Client, message: Dict): void;
     handlePong(client: Client, message: Dict): Dict;
     ping(client: Client): Dict;
 }

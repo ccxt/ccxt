@@ -180,9 +180,9 @@ class opinion extends opinion$1["default"] {
         // so the cache gets the base indexing (id + handle + slug) instead of a raw assignment
         const seenEvents = {};
         const eventsList = [];
-        let page = 1;
-        let fetchedRawCount = 0;
-        while (true) {
+        // every raw (unflattened) row fetched so far, so its length is the raw fetched count
+        const fetchedRawRows = [];
+        for (let page = 1; page <= maxPages; page++) {
             const request = {
                 'marketType': 2, // all - both standalone binaries and categorical parents
                 'limit': pageLimit,
@@ -192,17 +192,17 @@ class opinion extends opinion$1["default"] {
             const result = this.safeDict(response, 'result', {});
             const rawMarkets = this.safeList(result, 'list', []);
             const rawMarketsLength = rawMarkets.length;
-            fetchedRawCount = this.sum(fetchedRawCount, rawMarketsLength);
             // categorical parents expand into several flatMarkets entries each, so the raw,
             // unflattened row count in 'total' must be compared against fetchedRawCount, not
             // flatMarkets.length - otherwise expansion makes the comparison meaningless
             const total = this.safeInteger(result, 'total');
             for (let i = 0; i < rawMarketsLength; i++) {
                 const raw = rawMarkets[i];
+                fetchedRawRows.push(raw);
                 const marketType = this.safeInteger(raw, 'marketType');
                 if (marketType === 1) {
-                    const event = this.parseEvent(raw);
-                    const childMarkets = event['markets'];
+                    const event = this.parseEvent(this.extend({}, rawMarkets[i]));
+                    const childMarkets = this.safeList(event, 'markets', []);
                     const childMarketsLength = childMarkets.length;
                     for (let ci = 0; ci < childMarketsLength; ci++) {
                         flatMarkets.push(childMarkets[ci]);
@@ -218,10 +218,10 @@ class opinion extends opinion$1["default"] {
                 }
             }
             const collectedLength = flatMarkets.length;
+            const fetchedRawCount = fetchedRawRows.length;
             if ((rawMarketsLength < pageLimit) || (page >= maxPages) || ((total !== undefined) && (fetchedRawCount >= total)) || ((userLimit !== undefined) && (collectedLength >= userLimit))) {
                 break;
             }
-            page = this.sum(page, 1);
         }
         this.setEvents(eventsList);
         const flatMarketsLength = flatMarkets.length;
@@ -307,8 +307,8 @@ class opinion extends opinion$1["default"] {
         const outcomes = [];
         let resolvedOutcome = undefined;
         for (let i = 0; i < outcomeLabels.length; i++) {
-            const label = outcomeLabels[i];
-            const tokenId = outcomeTokenIds[i];
+            const label = this.safeString(outcomeLabels, i);
+            const tokenId = this.safeString(outcomeTokenIds, i);
             const outcomeHandle = this.slugToOutcomeSymbol(effectiveEventSlug, slug, label);
             let winner = undefined;
             let settleFraction = undefined;
@@ -405,39 +405,32 @@ class opinion extends opinion$1["default"] {
         const slug = this.safeString(params, 'slug');
         if ((eventId !== undefined) || (slug !== undefined)) {
             const singleRest = this.omit(params, ['eventId', 'slug', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit']);
-            let singleResponse = undefined;
+            let singleResult;
             if (slug !== undefined) {
-                singleResponse = await this.opinionPublicGetMarketSlugSlug(this.extend({ 'slug': slug }, singleRest));
+                const response = await this.opinionPublicGetMarketSlugSlug(this.extend({ 'slug': slug }, singleRest));
+                singleResult = this.safeDict(response, 'result', {});
             }
             else {
-                singleResponse = await this.opinionPublicGetMarketCategoricalMarketId(this.extend({ 'marketId': eventId }, singleRest));
+                const response = await this.opinionPublicGetMarketCategoricalMarketId(this.extend({ 'marketId': eventId }, singleRest));
+                singleResult = this.safeDict(response, 'result', {});
             }
-            const singleResult = this.safeDict(singleResponse, 'result', {});
             const singleData = this.safeDict(singleResult, 'data', {});
             const single = this.parseEvent(singleData);
             this.indexEventOutcomes(single);
             return this.applyEventFetchParams([single], params, queries);
         }
         const rest = this.omit(params, ['query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit']);
-        const pageLimit = this.safeInteger(this.options, 'defaultFetchEventsLimit', 20);
-        const userLimit = this.safeInteger(params, 'limit');
+        const pageLimit = this.parseToInt(this.safeInteger(this.options, 'defaultFetchEventsLimit', 20));
         // bound how many events are actually FETCHED: the user limit when given, otherwise
         // options.maxFetchEventsResults - the scope filters keep the listing narrow, but a broad
         // label can still hold more than one page
-        let fetchCap = this.safeInteger(this.options, 'maxFetchEventsResults', 100);
-        if (userLimit !== undefined) {
-            fetchCap = userLimit;
-        }
+        const fetchCap = this.safeInteger(params, 'limit', this.safeInteger(this.options, 'maxFetchEventsResults', 100));
         const maxPages = this.safeInteger(this.options, 'maxEventsPages', 50);
         const rawEvents = [];
-        let page = 1;
-        let fetchedRawCount = 0;
-        while (true) {
-            let reqLimit = pageLimit;
-            const remaining = fetchCap - fetchedRawCount;
-            if (remaining < reqLimit) {
-                reqLimit = remaining;
-            }
+        for (let page = 1; page <= maxPages; page++) {
+            const fetchedSoFar = rawEvents.length;
+            const remaining = this.parseToInt(fetchCap - fetchedSoFar);
+            const reqLimit = (remaining < pageLimit) ? remaining : pageLimit;
             if (reqLimit <= 0) {
                 break;
             }
@@ -450,15 +443,15 @@ class opinion extends opinion$1["default"] {
             const result = this.safeDict(response, 'result', {});
             const pageEvents = this.safeList(result, 'list', []);
             const pageEventsLength = pageEvents.length;
-            fetchedRawCount = this.sum(fetchedRawCount, pageEventsLength);
             for (let i = 0; i < pageEventsLength; i++) {
                 rawEvents.push(pageEvents[i]);
             }
+            // rawEvents holds every row fetched so far, so its length is the raw fetched count
+            const fetchedRawCount = rawEvents.length;
             const total = this.safeInteger(result, 'total');
             if ((pageEventsLength < reqLimit) || (page >= maxPages) || ((total !== undefined) && (fetchedRawCount >= total)) || (fetchedRawCount >= fetchCap)) {
                 break;
             }
-            page = this.sum(page, 1);
         }
         const rawEventsLength = rawEvents.length;
         const parsedEvents = [];
@@ -466,14 +459,17 @@ class opinion extends opinion$1["default"] {
             this.markets = this.createSafeDictionary();
         }
         for (let i = 0; i < rawEventsLength; i++) {
-            const event = this.parseEvent(rawEvents[i]);
+            const event = this.parseEvent(this.extend({}, rawEvents[i]));
             parsedEvents.push(event);
             // register the parsed markets so populateOutcomes can index their outcomes
             const eventMarkets = this.safeList(event, 'markets', []);
             const eventMarketsLength = eventMarkets.length;
             for (let mi = 0; mi < eventMarketsLength; mi++) {
                 const m = eventMarkets[mi];
-                this.markets[m['market']] = m;
+                const marketKey = this.safeString(m, 'market');
+                if (marketKey !== undefined) {
+                    this.markets[marketKey] = m;
+                }
             }
         }
         this.populateOutcomes();
@@ -490,14 +486,15 @@ class opinion extends opinion$1["default"] {
      */
     async fetchEvent(id, params = {}) {
         const isSlug = (id.indexOf('-') >= 0);
-        let response = undefined;
+        let result;
         if (isSlug) {
-            response = await this.opinionPublicGetMarketSlugSlug(this.extend({ 'slug': id }, params));
+            const response = await this.opinionPublicGetMarketSlugSlug(this.extend({ 'slug': id }, params));
+            result = this.safeDict(response, 'result', {});
         }
         else {
-            response = await this.opinionPublicGetMarketCategoricalMarketId(this.extend({ 'marketId': id }, params));
+            const response = await this.opinionPublicGetMarketCategoricalMarketId(this.extend({ 'marketId': id }, params));
+            result = this.safeDict(response, 'result', {});
         }
-        const result = this.safeDict(response, 'result', {});
         const data = this.safeDict(result, 'data', {});
         const event = this.parseEvent(data);
         this.indexEventOutcomes(event);
@@ -656,7 +653,7 @@ class opinion extends opinion$1["default"] {
      */
     async fetchTicker(outcome, params = {}) {
         const outcomeObj = await this.loadOutcome(outcome);
-        const tokenId = outcomeObj['outcomeId'];
+        const tokenId = this.safeString(outcomeObj, 'outcomeId');
         const promises = [
             this.opinionPublicGetTokenLatestPrice(this.extend({ 'token_id': tokenId }, params)),
             this.opinionPublicGetTokenOrderbook(this.extend({ 'token_id': tokenId }, params)),
@@ -689,7 +686,6 @@ class opinion extends opinion$1["default"] {
         //         }
         //     }
         //
-        const marketAny = market;
         const priceResponse = this.safeDict(ticker, 'price', {});
         const priceResult = this.safeDict(priceResponse, 'result', {});
         const bookResponse = this.safeDict(ticker, 'book', {});
@@ -704,10 +700,10 @@ class opinion extends opinion$1["default"] {
             timestamp = undefined; // the venue reports timestamp 0 for outcomes that have not traded yet
         }
         return this.safePredictionTicker({
-            'outcome': this.safeString(marketAny, 'outcome'),
-            'outcomeId': this.safeString2(marketAny, 'outcomeId', 'id'),
-            'label': this.safeString(marketAny, 'label'),
-            'market': this.safeString2(marketAny, 'market', 'outcome'),
+            'outcome': this.safeString(market, 'outcome'),
+            'outcomeId': this.safeString2(market, 'outcomeId', 'id'),
+            'label': this.safeString(market, 'label'),
+            'market': this.safeString2(market, 'market', 'outcome'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'high': undefined,
@@ -745,7 +741,7 @@ class opinion extends opinion$1["default"] {
         const promises = [];
         for (let i = 0; i < outcomesLength; i++) {
             const outcomeObj = this.outcome(outcomes[i]);
-            const tokenId = outcomeObj['outcomeId'];
+            const tokenId = this.safeString(outcomeObj, 'outcomeId');
             promises.push(this.opinionPublicGetTokenLatestPrice(this.extend({ 'token_id': tokenId }, params)));
             promises.push(this.opinionPublicGetTokenOrderbook(this.extend({ 'token_id': tokenId }, params)));
         }
@@ -754,8 +750,8 @@ class opinion extends opinion$1["default"] {
         for (let i = 0; i < outcomesLength; i++) {
             const outcomeObj = this.outcome(outcomes[i]);
             const priceIndex = i * 2;
-            const priceResponse = responses[priceIndex];
-            const bookResponse = responses[this.sum(priceIndex, 1)];
+            const priceResponse = this.safeDict(responses, priceIndex);
+            const bookResponse = this.safeDict(responses, this.sum(priceIndex, 1));
             const response = { 'price': priceResponse, 'book': bookResponse };
             const ticker = this.parsePredictionTicker(response, outcomeObj);
             const symbolKey = this.safeString(ticker, 'outcome');
@@ -777,7 +773,7 @@ class opinion extends opinion$1["default"] {
      */
     async fetchOrderBook(outcome, limit = undefined, params = {}) {
         const outcomeObj = await this.loadOutcome(outcome);
-        const tokenId = outcomeObj['outcomeId'];
+        const tokenId = this.safeString(outcomeObj, 'outcomeId');
         const request = {
             'token_id': tokenId,
         };
@@ -815,13 +811,13 @@ class opinion extends opinion$1["default"] {
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
     async fetchOHLCV(outcome, timeframe = '1d', since = undefined, limit = undefined, params = {}) {
-        if (!(timeframe in this.timeframes)) {
+        const interval = this.safeString(this.timeframes, timeframe);
+        if (interval === undefined) {
             const supportedKeys = Object.keys(this.timeframes);
             throw new errors.BadRequest(this.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + supportedKeys.join(', '));
         }
         const outcomeObj = await this.loadOutcome(outcome);
-        const tokenId = outcomeObj['outcomeId'];
-        const interval = this.safeString(this.timeframes, timeframe);
+        const tokenId = this.safeString(outcomeObj, 'outcomeId');
         const response = await this.opinionPublicGetTokenPriceHistory(this.extend({
             'token_id': tokenId,
             'interval': interval,
@@ -949,12 +945,15 @@ class opinion extends opinion$1["default"] {
         };
         const encoded = this.ethEncodeStructuredData(domain, messageTypes, order);
         const sig = this.signMessage(encoded, this.privateKey);
-        return '0x' + this.remove0xPrefix(sig['r']) + this.remove0xPrefix(sig['s']) + this.intToBase16(sig['v']);
+        return '0x' + this.remove0xPrefix(this.safeString(sig, 'r')) + this.remove0xPrefix(this.safeString(sig, 's')) + this.intToBase16(this.safeInteger(sig, 'v'));
     }
     opinionOrderRawAmounts(isMarket, side, amount, price, decimals) {
         let decimalsStr = '1';
-        for (let i = 0; i < decimals; i++) {
-            decimalsStr = decimalsStr + '0';
+        if (decimals !== undefined) {
+            const decimalsCount = this.parseToInt(decimals);
+            for (let i = 0; i < decimalsCount; i++) {
+                decimalsStr = decimalsStr + '0';
+            }
         }
         const amountStr = this.numberToString(amount);
         if (isMarket && (side === 'BUY')) {
@@ -1007,7 +1006,7 @@ class opinion extends opinion$1["default"] {
         await this.loadApiKey();
         this.checkRequiredCredentials();
         const outcomeObj = await this.loadOutcome(outcome);
-        const tokenId = outcomeObj['outcomeId'];
+        const tokenId = this.safeString(outcomeObj, 'outcomeId');
         const isMarket = (type === 'market');
         const sideStr = side.toUpperCase();
         if (price === undefined) {
@@ -1027,9 +1026,7 @@ class opinion extends opinion$1["default"] {
         const topicId = this.safeInteger(info, 'marketId');
         const quoteTokenAddress = this.safeString(info, 'quoteToken');
         const quoteToken = await this.loadQuoteToken(quoteTokenAddress);
-        const exchangeAddress = this.safeString(quoteToken, 'ctfExchangeAddress', '');
-        const decimals = this.safeInteger(quoteToken, 'decimal', 18);
-        const amounts = this.opinionOrderRawAmounts(isMarket, sideStr, amount, price, decimals);
+        const amounts = this.opinionOrderRawAmounts(isMarket, sideStr, amount, price, this.safeInteger(quoteToken, 'decimal', 18));
         const makerAmount = this.safeString(amounts, 'makerAmount');
         const takerAmount = this.safeString(amounts, 'takerAmount');
         const sideInt = (sideStr === 'BUY') ? 0 : 1;
@@ -1057,12 +1054,18 @@ class opinion extends opinion$1["default"] {
             'side': sideInt,
             'signatureType': signatureType,
         };
-        const signature = this.signOpinionOrder(order, exchangeAddress);
+        const signature = this.signOpinionOrder(order, this.safeString(quoteToken, 'ctfExchangeAddress', ''));
         const signatureNo0x = this.remove0xPrefix(signature);
+        const signer = this.walletAddress;
+        const sideString = sideInt.toString();
+        const signatureTypeString = signatureType.toString();
+        const signaturePrefix = signatureNo0x.slice(0, 64);
+        const priceValue = isMarket ? marketOrderPrice : this.numberToString(price);
+        const tradingMethod = isMarket ? 1 : 2;
         const orderBody = this.extend({
             'salt': salt,
             'maker': maker,
-            'signer': this.walletAddress,
+            'signer': signer,
             'taker': '0x0000000000000000000000000000000000000000',
             'tokenId': tokenId,
             'makerAmount': makerAmount,
@@ -1070,15 +1073,15 @@ class opinion extends opinion$1["default"] {
             'expiration': '0',
             'nonce': '0',
             'feeRateBps': '0',
-            'side': sideInt.toString(),
-            'signatureType': signatureType.toString(),
+            'side': sideString,
+            'signatureType': signatureTypeString,
             'signature': signature,
-            'sign': signatureNo0x.slice(0, 64),
+            'sign': signaturePrefix,
             'contractAddress': '',
             'currencyAddress': quoteTokenAddress,
             'topicId': topicId,
-            'price': isMarket ? marketOrderPrice : this.numberToString(price),
-            'tradingMethod': isMarket ? 1 : 2,
+            'price': priceValue,
+            'tradingMethod': tradingMethod,
             'timestamp': this.seconds(),
             'safeRate': '0',
             'orderExpTime': '0',
@@ -1108,7 +1111,7 @@ class opinion extends opinion$1["default"] {
         // a false result does NOT mean the order is still open — it may already be filled,
         // already cancelled, or unknown; don't invent a status the venue didn't report.
         // error responses with an errno never reach this line, handleErrors throws on them
-        const status = (canceled === true) ? 'canceled' : undefined;
+        const status = (canceled) ? 'canceled' : undefined;
         return this.safePredictionOrder({ 'id': id, 'status': status, 'info': response });
     }
     /**
@@ -1160,7 +1163,6 @@ class opinion extends opinion$1["default"] {
         //     }
         //
         const id = this.safeString(order, 'orderId');
-        const marketAny = market;
         const statusEnum = this.safeString(order, 'statusEnum');
         const status = this.parseOrderStatus(statusEnum);
         const sideEnum = this.safeStringLower(order, 'sideEnum');
@@ -1174,10 +1176,10 @@ class opinion extends opinion$1["default"] {
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': undefined,
             'status': status,
-            'outcome': this.safeString(marketAny, 'outcome'),
-            'outcomeId': this.safeString2(marketAny, 'outcomeId', 'id'),
-            'label': this.safeString(marketAny, 'label'),
-            'market': this.safeString2(marketAny, 'market', 'outcome'),
+            'outcome': this.safeString(market, 'outcome'),
+            'outcomeId': this.safeString2(market, 'outcomeId', 'id'),
+            'label': this.safeString(market, 'label'),
+            'market': this.safeString2(market, 'market', 'outcome'),
             'type': tradingMethodEnum,
             'side': sideEnum,
             'price': this.safeNumber(order, 'price'),
@@ -1203,10 +1205,11 @@ class opinion extends opinion$1["default"] {
      */
     async fetchOrders(outcome = undefined, since = undefined, limit = undefined, params = {}) {
         await this.loadApiKey();
-        let outcomeObj = undefined;
         const request = {};
+        let outcomeObj = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome(outcome);
+            await this.loadOutcome(outcome);
+            outcomeObj = this.outcome(outcome);
             const info = this.safeDict(outcomeObj, 'info', {});
             request['marketId'] = this.safeInteger(info, 'marketId');
         }
@@ -1229,7 +1232,8 @@ class opinion extends opinion$1["default"] {
         await this.loadApiKey();
         let outcomeObj = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome(outcome);
+            await this.loadOutcome(outcome);
+            outcomeObj = this.outcome(outcome);
         }
         const response = await this.opinionPrivateGetOrderOrderId(this.extend({ 'orderId': id }, params));
         const result = this.safeDict(response, 'result', {});
@@ -1284,10 +1288,11 @@ class opinion extends opinion$1["default"] {
             throw new errors.ArgumentsRequired(this.id + ' fetchMyTrades() requires a walletAddress');
         }
         await this.loadApiKey();
-        let outcomeObj = undefined;
         const request = { 'walletAddress': this.walletAddress };
+        let outcomeObj = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome(outcome);
+            await this.loadOutcome(outcome);
+            outcomeObj = this.outcome(outcome);
             const info = this.safeDict(outcomeObj, 'info', {});
             request['marketId'] = this.safeInteger(info, 'marketId');
         }
@@ -1295,18 +1300,28 @@ class opinion extends opinion$1["default"] {
         const result = this.safeDict(response, 'result', {});
         const trades = this.safeList(result, 'list', []);
         const tradesLength = trades.length;
+        const filled = [];
         for (let i = 0; i < tradesLength; i++) {
-            const trade = trades[i];
-            const tokenId = this.safeString(trade, 'tokenId');
-            const marketId = this.safeInteger(trade, 'marketId');
+            const tokenId = this.safeString(trades[i], 'tokenId');
+            const marketId = this.safeInteger(trades[i], 'marketId');
             if ((tokenId === undefined) && (marketId !== undefined)) {
                 const tradeMarket = await this.loadTradeMarket(marketId);
                 const info = this.safeDict(tradeMarket, 'info', {});
-                const isYes = (this.safeStringLower(trade, 'outcomeSideEnum') === 'yes');
-                trade['tokenId'] = isYes ? this.safeString(info, 'yesTokenId') : this.safeString(info, 'noTokenId');
+                const isYes = (this.safeStringLower(trades[i], 'outcomeSideEnum') === 'yes');
+                const extra = {};
+                if (isYes) {
+                    extra['tokenId'] = this.safeString(info, 'yesTokenId');
+                }
+                else {
+                    extra['tokenId'] = this.safeString(info, 'noTokenId');
+                }
+                filled.push(this.extend(trades[i], extra));
+            }
+            else {
+                filled.push(trades[i]);
             }
         }
-        return this.parsePredictionTrades(trades, outcomeObj, since, limit);
+        return this.parsePredictionTrades(filled, outcomeObj, since, limit);
     }
     /**
      * @ignore
@@ -1317,9 +1332,6 @@ class opinion extends opinion$1["default"] {
      * @returns {object} the parsed market
      */
     async loadTradeMarket(marketId) {
-        if (marketId === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' loadTradeMarket() requires a marketId');
-        }
         const cacheKey = 'tradeMarketsById';
         const cached = this.safeDict(this.options, cacheKey, {});
         const idStr = marketId.toString();
@@ -1389,14 +1401,17 @@ class opinion extends opinion$1["default"] {
         const response = await this.opinionPrivateGetUserBalance(this.extend(request, params));
         const result = this.safeDict(response, 'result', {});
         const rawBalances = this.safeList(result, 'balances', []);
+        const enrichedBalances = [];
         const rawBalancesLength = rawBalances.length;
         for (let i = 0; i < rawBalancesLength; i++) {
-            const rawBalance = rawBalances[i];
+            const rawBalance = this.extend({}, rawBalances[i]);
             const quoteTokenAddress = this.safeString(rawBalance, 'quoteToken');
             const quoteToken = await this.loadQuoteToken(quoteTokenAddress);
             rawBalance['symbol'] = this.safeString(quoteToken, 'symbol', 'USDT');
+            enrichedBalances.push(rawBalance);
         }
-        return this.parseBalance(response);
+        const enrichedResult = this.extend(result, { 'balances': enrichedBalances });
+        return this.parseBalance(this.extend(response, { 'result': enrichedResult }));
     }
     /**
      * @ignore
@@ -1445,18 +1460,18 @@ class opinion extends opinion$1["default"] {
         const response = await this.opinionPrivateGetPositionsUserWalletAddress(this.extend(request, params));
         const result = this.safeDict(response, 'result', {});
         const positions = this.safeList(result, 'list', []);
-        const parsed = this.parsePredictionPositions(positions);
         if (outcomesLength === 0) {
-            return parsed;
+            return this.parsePredictionPositions(positions);
         }
+        const parsed = this.parsePredictionPositions(positions);
         const wantedTokenIds = {};
-        // copy to a plain list so the strict null checks see one shape
-        const outcomesList = (outcomes === undefined) ? [] : outcomes;
-        for (let i = 0; i < outcomesList.length; i++) {
-            const outcomeObj = this.outcome(outcomesList[i]);
-            const tokenId = this.safeString(outcomeObj, 'outcomeId');
-            if (tokenId !== undefined) {
-                wantedTokenIds[tokenId] = true;
+        if (outcomes !== undefined) {
+            for (let i = 0; i < outcomes.length; i++) {
+                const outcomeObj = this.outcome(outcomes[i]);
+                const tokenId = this.safeString(outcomeObj, 'outcomeId');
+                if (tokenId !== undefined) {
+                    wantedTokenIds[tokenId] = true;
+                }
             }
         }
         const filtered = [];
@@ -1501,14 +1516,14 @@ class opinion extends opinion$1["default"] {
     signHash(hash, privateKey) {
         const signature = crypto.ecdsa(hash.slice(-64), privateKey.slice(-64), secp256k1_js.secp256k1, undefined);
         // assign before padStart so the PHP str_pad regex matches
-        const rRaw = signature['r'];
-        const sRaw = signature['s'];
+        const rRaw = this.safeString(signature, 'r', '');
+        const sRaw = this.safeString(signature, 's', '');
         const r = rRaw.padStart(64, '0');
         const s = sRaw.padStart(64, '0');
         return {
             'r': '0x' + r,
             's': '0x' + s,
-            'v': this.sum(27, signature['v']),
+            'v': this.sum(27, this.safeInteger(signature, 'v')),
         };
     }
     signMessage(message, privateKey) {
@@ -1535,7 +1550,7 @@ class opinion extends opinion$1["default"] {
         };
         const encoded = this.ethEncodeStructuredData(domain, messageTypes, messageData);
         const sig = this.signMessage(encoded, this.privateKey);
-        return '0x' + this.remove0xPrefix(sig['r']) + this.remove0xPrefix(sig['s']) + this.intToBase16(sig['v']);
+        return '0x' + this.remove0xPrefix(this.safeString(sig, 'r')) + this.remove0xPrefix(this.safeString(sig, 's')) + this.intToBase16(this.safeInteger(sig, 'v'));
     }
     /**
      * @method
@@ -1604,16 +1619,20 @@ class opinion extends opinion$1["default"] {
         if ((this.walletAddress === undefined) || (this.privateKey === undefined)) {
             throw new errors.AuthenticationError(this.id + ' private endpoints require an apiKey, or a walletAddress and privateKey to self-issue one');
         }
-        let creds = undefined;
+        const creds = await this.loadApiKeyCredentials();
+        return this.safeString(creds, 'apiKey');
+    }
+    async loadApiKeyCredentials() {
         try {
-            creds = await this.fetchApiKey();
+            const fetched = await this.fetchApiKey();
+            return fetched;
         }
         catch (e) {
             // no key exists for this wallet yet (11010) - self-issue one; any other
             // failure (unregistered wallet, disabled issuance) surfaces from the create call
-            creds = await this.createApiKey();
+            const issued = await this.createApiKey();
+            return issued;
         }
-        return this.safeString(creds, 'apiKey');
     }
     setApiCredentials(response) {
         //
@@ -1626,7 +1645,8 @@ class opinion extends opinion$1["default"] {
         this.options['apiKey'] = creds['apiKey'];
         // checkRequiredCredentials() (called by createOrder()) checks this.apiKey, not
         // options['apiKey'] - keep both in sync, same as deleteApiKey() clearing both
-        this.apiKey = creds['apiKey'];
+        // an empty string, not undefined: the strict base types the credential as string
+        this.apiKey = this.safeString(creds, 'apiKey', '');
         return creds;
     }
     /**
@@ -1657,17 +1677,17 @@ class opinion extends opinion$1["default"] {
      * @param {string} messageHash the internal hash the awaited payload resolves on
      * @param {string} channel the venue channel name (e.g. 'market.depth.diff')
      * @param {int} marketId the numeric binary market id
-     * @returns {any} the first resolved payload
+     * @returns {object} the ticker or trade/order cache resolved by the channel
      */
     async subscribeOpinionChannel(messageHash, channel, marketId) {
         await this.loadApiKey();
         const url = this.opinionWsUrl();
-        const subscriptionKey = channel + ':' + this.numberToString(marketId);
         const subscribeMsg = {
             'action': 'SUBSCRIBE',
             'channel': channel,
             'marketId': marketId,
         };
+        const subscriptionKey = channel + ':' + this.safeString(subscribeMsg, 'marketId', '');
         return await this.watch(url, messageHash, subscribeMsg, subscriptionKey);
     }
     handleMessage(client, message) {
@@ -1734,25 +1754,31 @@ class opinion extends opinion$1["default"] {
         const info = this.safeDict(outcomeObj, 'info', {});
         const marketId = this.safeInteger(info, 'marketId');
         const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        const symStr = (sym !== undefined) ? sym : '';
         const channel = 'market.depth.diff';
-        const messageHash = 'orderbook::' + sym;
+        const messageHash = 'orderbook::' + symStr;
         await this.loadApiKey();
         const url = this.opinionWsUrl();
         const client = this.client(url);
-        const subscriptionKey = channel + ':' + this.numberToString(marketId);
-        const isNewSubscription = this.safeValue(client.subscriptions, subscriptionKey) === undefined;
-        if (isNewSubscription) {
-            await this.seedOrderBook(outcome, sym, limit);
-        }
         const subscribeMsg = {
             'action': 'SUBSCRIBE',
             'channel': channel,
             'marketId': marketId,
         };
+        const subscriptionKey = channel + ':' + this.safeString(subscribeMsg, 'marketId', '');
+        const isNewSubscription = this.safeBool(client.subscriptions, subscriptionKey) === undefined;
+        if (isNewSubscription) {
+            await this.seedOrderBook(outcome, sym, limit);
+        }
         const future = this.watch(url, messageHash, subscribeMsg, subscriptionKey);
         if (isNewSubscription) {
             // return the freshly-seeded book immediately instead of blocking until the next delta
-            client.resolve(this.safeValue(this.orderbooks, sym), messageHash);
+            if (sym !== undefined) {
+                client.resolve(this.orderbooks[sym], messageHash);
+            }
+            else {
+                client.resolve(undefined, messageHash);
+            }
         }
         const orderbook = await future;
         return orderbook.limit();
@@ -1782,7 +1808,7 @@ class opinion extends opinion$1["default"] {
         if (sym === undefined) {
             return;
         }
-        if (this.safeValue(this.orderbooks, sym) === undefined) {
+        if (!(sym in this.orderbooks)) {
             // the delta belongs to the market's other token, whose book is not being watched
             return;
         }
@@ -1810,7 +1836,8 @@ class opinion extends opinion$1["default"] {
         const info = this.safeDict(outcomeObj, 'info', {});
         const marketId = this.safeInteger(info, 'marketId');
         const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
-        const messageHash = 'ticker::' + sym;
+        const symStr = (sym !== undefined) ? sym : '';
+        const messageHash = 'ticker::' + symStr;
         return await this.subscribeOpinionChannel(messageHash, 'market.last.price', marketId);
     }
     handleTicker(client, message) {
@@ -1841,7 +1868,9 @@ class opinion extends opinion$1["default"] {
             'last': last,
             'info': message,
         }, outcomeObj);
-        this.tickers[sym] = ticker;
+        const cachedTickers = this.safeDict(this.options, 'wsTickers', {});
+        cachedTickers[sym] = ticker;
+        this.options['wsTickers'] = cachedTickers;
         client.resolve(ticker, 'ticker::' + sym);
     }
     /**
@@ -1860,7 +1889,8 @@ class opinion extends opinion$1["default"] {
         const info = this.safeDict(outcomeObj, 'info', {});
         const marketId = this.safeInteger(info, 'marketId');
         const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
-        const messageHash = 'trades::' + sym;
+        const symStr = (sym !== undefined) ? sym : '';
+        const messageHash = 'trades::' + symStr;
         const trades = await this.subscribeOpinionChannel(messageHash, 'market.last.trade', marketId);
         return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
     }
@@ -1904,7 +1934,7 @@ class opinion extends opinion$1["default"] {
         if (this.trades === undefined) {
             this.trades = this.createSafeDictionary();
         }
-        if (this.safeValue(this.trades, sym) === undefined) {
+        if (!(sym in this.trades)) {
             const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
             this.trades[sym] = new Cache.ArrayCache(tradesLimit);
         }
@@ -1932,7 +1962,7 @@ class opinion extends opinion$1["default"] {
         const marketId = this.safeInteger(info, 'marketId');
         const messageHash = 'orders';
         const orders = await this.subscribeOpinionChannel(messageHash, 'trade.order.update', marketId);
-        const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        const sym = this.safeString(outcomeObj, 'outcome');
         return this.filterByValueSinceLimit(orders, 'outcome', sym, since, limit, 'timestamp', true);
     }
     /**
@@ -2050,7 +2080,7 @@ class opinion extends opinion$1["default"] {
         const marketId = this.safeInteger(info, 'marketId');
         const messageHash = 'myTrades';
         const trades = await this.subscribeOpinionChannel(messageHash, 'trade.record.new', marketId);
-        const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        const sym = this.safeString(outcomeObj, 'outcome');
         return this.filterByValueSinceLimit(trades, 'outcome', sym, since, limit, 'timestamp', true);
     }
     handleMyTrade(client, message) {
@@ -2117,7 +2147,8 @@ class opinion extends opinion$1["default"] {
         if ((errno !== undefined) && (errno !== 0)) {
             const errmsg = this.safeString(response, 'errmsg', '');
             const feedback = this.id + ' ' + body;
-            this.throwExactlyMatchedException(this.exceptions['exact'], this.numberToString(errno), feedback);
+            const errnoStr = this.numberToString(errno);
+            this.throwExactlyMatchedException(this.exceptions['exact'], errnoStr, feedback);
             this.throwBroadlyMatchedException(this.exceptions['broad'], errmsg, feedback);
             throw new errors.ExchangeError(feedback);
         }
@@ -2136,7 +2167,7 @@ class opinion extends opinion$1["default"] {
      */
     sign(path, api = ['opinion'], method = 'GET', params = {}) {
         const apiGroup = api[0];
-        const access = this.safeString(api, 1, 'public');
+        const access = api[1];
         const baseUrls = this.urls['api'];
         const baseUrl = this.safeString(baseUrls, apiGroup, baseUrls['opinion']);
         let url = baseUrl + '/' + this.implodeParams(path, params);
@@ -2153,10 +2184,9 @@ class opinion extends opinion$1["default"] {
                     throw new errors.ArgumentsRequired(this.id + ' ' + path + ' requires a walletAddress and privateKey');
                 }
                 const actionByMethod = { 'POST': 'create', 'GET': 'get', 'DELETE': 'delete' };
-                const action = this.safeString(actionByMethod, method, 'get');
                 const timestamp = this.numberToString(this.seconds());
                 headersExtended['OPINION_ADDRESS'] = this.walletAddress;
-                headersExtended['OPINION_SIGNATURE'] = this.signApiKeyAuth(this.walletAddress, action, timestamp);
+                headersExtended['OPINION_SIGNATURE'] = this.signApiKeyAuth(this.walletAddress, this.safeString(actionByMethod, method, 'get'), timestamp);
                 headersExtended['OPINION_TIMESTAMP'] = timestamp;
             }
             else {

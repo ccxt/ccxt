@@ -777,120 +777,120 @@ class tokocrypto extends tokocrypto$1["default"] {
         }
         const data = this.safeDict(response, 'data', {});
         const list = this.safeList(data, 'list', []);
-        const result = [];
-        for (let i = 0; i < list.length; i++) {
-            const market = list[i];
-            const baseId = this.safeString(market, 'baseAsset');
-            const quoteId = this.safeString(market, 'quoteAsset');
-            const id = this.safeString(market, 'symbol');
-            const lowercaseId = this.safeStringLower(market, 'symbol');
-            const settleId = this.safeString(market, 'marginAsset');
-            const base = this.safeCurrencyCode(baseId);
-            const quote = this.safeCurrencyCode(quoteId);
-            if ((base === undefined) || (quote === undefined)) {
-                continue;
-            }
-            const settle = this.safeCurrencyCode(settleId);
-            const symbol = base + '/' + quote;
-            const filters = this.safeList(market, 'filters', []);
-            const filtersByType = this.indexBy(filters, 'filterType');
-            const status = this.safeString(market, 'spotTradingEnable');
-            let active = (status === '1');
-            const permissions = this.safeList(market, 'permissions', []);
-            for (let j = 0; j < permissions.length; j++) {
-                if (this.safeString(permissions, j) === 'TRD_GRP_003') {
-                    active = false;
-                    break;
-                }
-            }
-            const marginTradingEnable = this.safeString(market, 'marginTradingEnable');
-            const entry = {
-                'id': id,
-                'lowercaseId': lowercaseId,
-                'symbol': symbol,
-                'base': base,
-                'quote': quote,
-                'settle': settle,
-                'baseId': baseId,
-                'quoteId': quoteId,
-                'settleId': settleId,
-                'type': 'spot',
-                'spot': true,
-                'margin': (marginTradingEnable === '1'),
-                'swap': false,
-                'future': false,
-                'option': false,
-                'active': active,
-                'contract': false,
-                'linear': undefined,
-                'inverse': undefined,
-                'contractSize': undefined,
-                'expiry': undefined,
-                'expiryDatetime': undefined,
-                'strike': undefined,
-                'optionType': undefined,
-                'precision': {
-                    'amount': this.parseNumber(this.parsePrecision(this.safeString(market, 'quantityPrecision'))),
-                    'price': this.parseNumber(this.parsePrecision(this.safeString(market, 'pricePrecision'))),
-                    'base': this.parseNumber(this.parsePrecision(this.safeString(market, 'basePrecision'))),
-                    'quote': this.parseNumber(this.parsePrecision(this.safeString(market, 'quotePrecision'))),
-                },
-                'limits': {
-                    'leverage': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'amount': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'price': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'cost': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                },
-                'created': undefined,
-                'info': market,
-            };
-            if ('PRICE_FILTER' in filtersByType) {
-                const filter = this.safeDict(filtersByType, 'PRICE_FILTER', {});
-                entry['precision']['price'] = this.safeNumber(filter, 'tickSize');
-                // PRICE_FILTER reports zero values for maxPrice
-                // since they updated filter types in November 2018
-                // https://github.com/ccxt/ccxt/issues/4286
-                // therefore limits['price']['max'] doesn't have any meaningful value except undefined
-                entry['limits']['price'] = {
-                    'min': this.safeNumber(filter, 'minPrice'),
-                    'max': this.safeNumber(filter, 'maxPrice'),
-                };
-                entry['precision']['price'] = filter['tickSize'];
-            }
-            if ('LOT_SIZE' in filtersByType) {
-                const filter = this.safeDict(filtersByType, 'LOT_SIZE', {});
-                entry['precision']['amount'] = this.safeNumber(filter, 'stepSize');
-                entry['limits']['amount'] = {
-                    'min': this.safeNumber(filter, 'minQty'),
-                    'max': this.safeNumber(filter, 'maxQty'),
-                };
-            }
-            if ('MARKET_LOT_SIZE' in filtersByType) {
-                const filter = this.safeDict(filtersByType, 'MARKET_LOT_SIZE', {});
-                entry['limits']['market'] = {
-                    'min': this.safeNumber(filter, 'minQty'),
-                    'max': this.safeNumber(filter, 'maxQty'),
-                };
-            }
-            if ('MIN_NOTIONAL' in filtersByType) {
-                const filter = this.safeDict(filtersByType, 'MIN_NOTIONAL', {});
-                entry['limits']['cost']['min'] = this.safeNumber2(filter, 'minNotional', 'notional');
-            }
-            result.push(entry);
+        return this.parseMarkets(list);
+    }
+    parseMarket(market) {
+        const baseId = this.safeString(market, 'baseAsset');
+        const quoteId = this.safeString(market, 'quoteAsset');
+        const id = this.safeString(market, 'symbol');
+        const lowercaseId = this.safeStringLower(market, 'symbol');
+        const settleId = this.safeString(market, 'marginAsset');
+        const base = this.safeCurrencyCode(baseId);
+        const quote = this.safeCurrencyCode(quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
         }
-        return result;
+        const settle = this.safeCurrencyCode(settleId);
+        const symbol = base + '/' + quote;
+        const filters = this.safeList(market, 'filters', []);
+        const filtersByType = this.indexBy(filters, 'filterType');
+        const status = this.safeString(market, 'spotTradingEnable');
+        let active = (status === '1');
+        const permissions = this.safeList(market, 'permissions', []);
+        for (let j = 0; j < permissions.length; j++) {
+            if (this.safeString(permissions, j) === 'TRD_GRP_003') {
+                active = false;
+                break;
+            }
+        }
+        const marginTradingEnable = this.safeString(market, 'marginTradingEnable');
+        let costMin = undefined;
+        const precision = {
+            'amount': this.parseNumber(this.parsePrecision(this.safeString(market, 'quantityPrecision'))),
+            'price': this.parseNumber(this.parsePrecision(this.safeString(market, 'pricePrecision'))),
+            'base': this.parseNumber(this.parsePrecision(this.safeString(market, 'basePrecision'))),
+            'quote': this.parseNumber(this.parsePrecision(this.safeString(market, 'quotePrecision'))),
+        };
+        const limits = {
+            'leverage': {
+                'min': undefined,
+                'max': undefined,
+            },
+            'amount': {
+                'min': undefined,
+                'max': undefined,
+            },
+            'price': {
+                'min': undefined,
+                'max': undefined,
+            },
+            'cost': {
+                'min': costMin,
+                'max': undefined,
+            },
+        };
+        if ('PRICE_FILTER' in filtersByType) {
+            const filter = this.safeDict(filtersByType, 'PRICE_FILTER', {});
+            // PRICE_FILTER reports zero values for maxPrice
+            // since they updated filter types in November 2018
+            // https://github.com/ccxt/ccxt/issues/4286
+            // therefore limits['price']['max'] doesn't have any meaningful value except undefined
+            limits['price'] = {
+                'min': this.safeNumber(filter, 'minPrice'),
+                'max': this.safeNumber(filter, 'maxPrice'),
+            };
+            precision['price'] = filter['tickSize'];
+        }
+        if ('LOT_SIZE' in filtersByType) {
+            const filter = this.safeDict(filtersByType, 'LOT_SIZE', {});
+            precision['amount'] = this.safeNumber(filter, 'stepSize');
+            limits['amount'] = {
+                'min': this.safeNumber(filter, 'minQty'),
+                'max': this.safeNumber(filter, 'maxQty'),
+            };
+        }
+        if ('MARKET_LOT_SIZE' in filtersByType) {
+            const filter = this.safeDict(filtersByType, 'MARKET_LOT_SIZE', {});
+            limits['market'] = {
+                'min': this.safeNumber(filter, 'minQty'),
+                'max': this.safeNumber(filter, 'maxQty'),
+            };
+        }
+        const entry = {
+            'id': id,
+            'lowercaseId': lowercaseId,
+            'symbol': symbol,
+            'base': base,
+            'quote': quote,
+            'settle': settle,
+            'baseId': baseId,
+            'quoteId': quoteId,
+            'settleId': settleId,
+            'type': 'spot',
+            'spot': true,
+            'margin': (marginTradingEnable === '1'),
+            'swap': false,
+            'future': false,
+            'option': false,
+            'active': active,
+            'contract': false,
+            'linear': undefined,
+            'inverse': undefined,
+            'contractSize': undefined,
+            'expiry': undefined,
+            'expiryDatetime': undefined,
+            'strike': undefined,
+            'optionType': undefined,
+            'precision': precision,
+            'limits': limits,
+            'created': undefined,
+            'info': market,
+        };
+        if ('MIN_NOTIONAL' in filtersByType) {
+            const filter = this.safeDict(filtersByType, 'MIN_NOTIONAL', {});
+            costMin = this.safeNumber2(filter, 'minNotional', 'notional');
+        }
+        return entry;
     }
     /**
      * @method
@@ -913,13 +913,8 @@ class tokocrypto extends tokocrypto$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100, max 5000, see https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#order-book
         }
-        let response;
-        if (this.isNativeMarket(market)) {
-            response = await this.publicGetOpenV1MarketDepth(this.extend(request, params));
-        }
-        else {
-            response = await this.binanceGetDepth(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = (this.isNativeMarket(market)) ? await this.publicGetOpenV1MarketDepth(query) : await this.binanceGetDepth(query);
         //
         // future
         //
@@ -1062,28 +1057,28 @@ class tokocrypto extends tokocrypto$1["default"] {
         const buyerMaker = this.safeBool2(trade, 'm', 'isBuyerMaker');
         let takerOrMaker = undefined;
         if (buyerMaker !== undefined) {
-            side = (buyerMaker === true) ? 'sell' : 'buy'; // this is reversed intentionally
+            side = (buyerMaker) ? 'sell' : 'buy'; // this is reversed intentionally
             takerOrMaker = 'taker';
         }
-        else if ('side' in trade) {
+        else if (this.safeString(trade, 'side') !== undefined) {
             side = this.safeStringLower(trade, 'side');
         }
         else {
-            if ('isBuyer' in trade) {
+            if (this.safeString(trade, 'isBuyer') !== undefined) {
                 side = (this.safeBool(trade, 'isBuyer', false)) ? 'buy' : 'sell'; // this is a true side
             }
         }
         let fee = undefined;
-        if ('commission' in trade) {
+        if (this.safeString(trade, 'commission') !== undefined) {
             fee = {
                 'cost': this.safeString(trade, 'commission'),
                 'currency': this.safeCurrencyCode(this.safeString(trade, 'commissionAsset')),
             };
         }
-        if ('isMaker' in trade) {
+        if (this.safeString(trade, 'isMaker') !== undefined) {
             takerOrMaker = (this.safeBool(trade, 'isMaker', false)) ? 'maker' : 'taker';
         }
-        if ('maker' in trade) {
+        if (this.safeString(trade, 'maker') !== undefined) {
             takerOrMaker = (this.safeBool(trade, 'maker', false)) ? 'maker' : 'taker';
         }
         return this.safeTrade({
@@ -1163,19 +1158,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit; // default = 500, maximum = 1000
         }
-        const defaultMethod = 'binanceGetTrades';
-        const method = this.safeString(this.options, 'fetchTradesMethod', defaultMethod);
-        let response = undefined;
-        if ((method === 'binanceGetAggTrades') && (since !== undefined)) {
-            request['startTime'] = since;
-            // https://github.com/ccxt/ccxt/issues/6400
-            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
-            request['endTime'] = this.sum(since, 3600000);
-            response = await this.binanceGetAggTrades(this.extend(request, params));
-        }
-        else {
-            response = await this.binanceGetTrades(this.extend(request, params));
-        }
+        const response = await this.fetchBinanceTrades(request, since, params);
         //
         // Caveats:
         // - default limit (500) applies only if no other parameters set, trades up
@@ -1216,6 +1199,20 @@ class tokocrypto extends tokocrypto$1["default"] {
         //
         const responseList = this.toArray(response);
         return this.parseTrades(responseList, market, since, limit);
+    }
+    async fetchBinanceTrades(request, since, params = {}) {
+        const method = this.safeString(this.options, 'fetchTradesMethod', 'binanceGetTrades');
+        if ((method === 'binanceGetAggTrades') && (since !== undefined)) {
+            // https://github.com/ccxt/ccxt/issues/6400
+            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
+            const timeRange = {
+                'startTime': since,
+                'endTime': this.sum(since, 3600000),
+            };
+            const rangedRequest = this.extend(request, timeRange);
+            return await this.binanceGetAggTrades(this.extend(rangedRequest, params));
+        }
+        return await this.binanceGetTrades(this.extend(request, params));
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -1268,7 +1265,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         const marketId = this.safeString(ticker, 'symbol');
         const symbol = this.safeSymbol(marketId, market);
         const last = this.safeString(ticker, 'lastPrice');
-        const isCoinm = ('baseVolume' in ticker);
+        const isCoinm = (this.safeString(ticker, 'baseVolume') !== undefined);
         let baseVolume = undefined;
         let quoteVolume = undefined;
         if (isCoinm) {
@@ -1319,13 +1316,14 @@ class tokocrypto extends tokocrypto$1["default"] {
         // result omits the native markets instead of raising for them, unlike
         // the single symbol fetchTicker
         const response = await this.binanceGetTicker24hr(params);
-        if (!Array.isArray(response)) {
-            // a user-supplied symbol param makes the endpoint answer a single
-            // ticker object, the unified fetchTickers contract returns a
-            // symbol-keyed dict either way
-            return this.parseTickers([response], symbols);
-        }
-        return this.parseTickers(response, symbols);
+        return this.parseTickers(this.parseTickerRows(response), symbols);
+    }
+    parseTickerRows(response) {
+        // a user-supplied symbol param makes the endpoint answer a single
+        // ticker object, the unified fetchTickers contract returns a
+        // symbol-keyed dict either way
+        const rows = (Array.isArray(response)) ? response : [response];
+        return rows;
     }
     /**
      * @ignore
@@ -1379,11 +1377,14 @@ class tokocrypto extends tokocrypto$1["default"] {
             'symbol': this.getMarketIdByType(market),
         };
         const response = await this.binanceGetTicker24hr(this.extend(request, params));
+        return this.parseTickerResponse(response, market);
+    }
+    parseTickerResponse(response, market) {
         if (Array.isArray(response)) {
             const firstTicker = this.safeDict(response, 0, {});
             return this.parseTicker(firstTicker, market);
         }
-        return this.parseTicker(response, market);
+        return this.parseTicker(this.extend({}, response), market);
     }
     /**
      * @method
@@ -1471,7 +1472,10 @@ class tokocrypto extends tokocrypto$1["default"] {
         const price = this.safeString(params, 'price');
         const until = this.safeInteger(params, 'until');
         const paramsOmitted = this.omit(params, ['price', 'until']);
-        const limitValue = (limit === undefined) ? defaultLimit : Math.min(limit, maxLimit);
+        let limitValue = defaultLimit;
+        if (limit !== undefined) {
+            limitValue = Math.min(limit, maxLimit);
+        }
         const request = {
             'interval': this.safeString(this.timeframes, timeframe, timeframe),
             'limit': limitValue,
@@ -1488,13 +1492,6 @@ class tokocrypto extends tokocrypto$1["default"] {
         }
         if (until !== undefined) {
             request['endTime'] = until;
-        }
-        let response = undefined;
-        if (this.isNativeMarket(market)) {
-            response = await this.publicGetOpenV1MarketKlines(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.binanceGetKlines(this.extend(request, paramsOmitted));
         }
         //
         // binanceGetKlines
@@ -1529,21 +1526,20 @@ class tokocrypto extends tokocrypto$1["default"] {
         //         "timestamp": 1659492212507
         //     }
         //
-        let data = [];
-        if (Array.isArray(response)) {
-            data = response;
+        if (this.isNativeMarket(market)) {
+            const response = await this.publicGetOpenV1MarketKlines(this.extend(request, paramsOmitted));
+            return this.parseOHLCVs(this.parseMarketKlines(response), market, timeframe, since, limitValue);
         }
-        else {
-            const dataList = this.safeList(response, 'data');
-            if (dataList !== undefined) {
-                data = dataList;
-            }
-            else {
-                const dataDict = this.safeDict(response, 'data', {});
-                data = this.safeList(dataDict, 'list', []);
-            }
-        }
+        const data = await this.binanceGetKlines(this.extend(request, paramsOmitted));
         return this.parseOHLCVs(data, market, timeframe, since, limitValue);
+    }
+    parseMarketKlines(response) {
+        const dataList = this.safeList(response, 'data');
+        if (dataList !== undefined) {
+            return dataList;
+        }
+        const dataDict = this.safeDict(response, 'data', {});
+        return this.safeList(dataDict, 'list', []);
     }
     /**
      * @method
@@ -1773,7 +1769,7 @@ class tokocrypto extends tokocrypto$1["default"] {
             'type': type,
             'timeInForce': timeInForce,
             'postOnly': postOnly,
-            'reduceOnly': this.safeValue(order, 'reduceOnly'),
+            'reduceOnly': this.safeBool(order, 'reduceOnly'),
             'side': side,
             'price': price,
             'triggerPrice': this.parseNumber(this.omitZero(this.safeString(order, 'stopPrice'))),
@@ -1836,16 +1832,22 @@ class tokocrypto extends tokocrypto$1["default"] {
         const isPostOnlyTimeInForce = (requestedTimeInForce === 'GTX');
         const [postOnly, paramsPostOnly] = this.handlePostOnly(isMarketOrder, isPostOnlyTimeInForce, params);
         // only supported for spot/margin api
-        const typeResolved = (postOnly === true) ? 'LIMIT_MAKER' : type;
+        let typeResolved = type;
+        if (postOnly) {
+            typeResolved = 'LIMIT_MAKER';
+        }
         // post only is expressed by the order type here, not by a time force
-        const timeInForceResolved = (postOnly === true) ? undefined : requestedTimeInForce;
+        let timeInForceResolved = requestedTimeInForce;
+        if (postOnly) {
+            timeInForceResolved = undefined;
+        }
         const initialUppercaseType = typeResolved.toUpperCase();
         let uppercaseType = initialUppercaseType;
-        const triggerPrice = this.safeValue2(params, 'triggerPrice', 'stopPrice');
-        const triggerKeys = (triggerPrice !== undefined) ? ['triggerPrice', 'stopPrice'] : [];
-        let paramsRequest = this.omit(paramsPostOnly, this.arrayConcat(['clientId', 'clientOrderId', 'timeInForce'], triggerKeys));
+        const triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
+        let paramsRequest = this.omit(paramsPostOnly, ['clientId', 'clientOrderId', 'timeInForce']);
         if (triggerPrice !== undefined) {
-            if (postOnly === true) {
+            paramsRequest = this.omit(paramsRequest, ['triggerPrice', 'stopPrice']);
+            if (postOnly) {
                 throw new errors.InvalidOrder(this.id + ' createOrder() does not support post only trigger orders, the venue has no post only trigger order type');
             }
             if (uppercaseType === 'MARKET') {
@@ -1855,7 +1857,7 @@ class tokocrypto extends tokocrypto$1["default"] {
                 uppercaseType = 'STOP_LOSS_LIMIT';
             }
         }
-        const validOrderTypes = this.safeValue(market['info'], 'orderTypes');
+        const validOrderTypes = this.safeList(market['info'], 'orderTypes', []);
         if (!this.inArray(uppercaseType, validOrderTypes)) {
             if (initialUppercaseType !== uppercaseType) {
                 throw new errors.InvalidOrder(this.id + ' triggerPrice parameter is not allowed for ' + symbol + ' ' + typeResolved + ' orders');
@@ -1873,8 +1875,10 @@ class tokocrypto extends tokocrypto$1["default"] {
             'TAKE_PROFIT_LIMIT': 6,
             'LIMIT_MAKER': 7,
         };
+        const baseId = this.safeString(market, 'baseId', '');
+        const quoteId = this.safeString(market, 'quoteId', '');
         const request = {
-            'symbol': market['baseId'] + '_' + market['quoteId'],
+            'symbol': baseId + '_' + quoteId,
             'type': this.safeString(reverseOrderTypeMapping, uppercaseType),
         };
         if (side === 'buy') {
@@ -1913,7 +1917,8 @@ class tokocrypto extends tokocrypto$1["default"] {
         //
         if (uppercaseType === 'MARKET') {
             if (side === 'buy') {
-                const precision = market['precision']['price'];
+                const marketPrecision = this.safeDict(market, 'precision', {});
+                const precision = marketPrecision['price'];
                 let quoteAmount = undefined;
                 let createMarketBuyOrderRequiresPrice = true;
                 [createMarketBuyOrderRequiresPrice, paramsRequest] = this.handleOptionBoolAndParams(paramsRequest, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
@@ -1949,7 +1954,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         else if ((uppercaseType === 'STOP_LOSS') || (uppercaseType === 'TAKE_PROFIT')) {
             triggerPriceIsRequired = true;
             quantityIsRequired = true;
-            if ((market['linear'] === true) || (market['inverse'] === true)) {
+            if ((market['linear']) || (market['inverse'])) {
                 priceIsRequired = true;
             }
         }
@@ -1982,7 +1987,10 @@ class tokocrypto extends tokocrypto$1["default"] {
         }
         if (timeInForceIsRequired) {
             const defaultTimeInForce = this.safeString(this.options, 'defaultTimeInForce', 'GTC');
-            const timeInForce = (timeInForceResolved === undefined) ? defaultTimeInForce : timeInForceResolved;
+            let timeInForce = defaultTimeInForce;
+            if (timeInForceResolved !== undefined) {
+                timeInForce = timeInForceResolved;
+            }
             // the endpoint takes the time force as a numeric code, post only is
             // placed as a LIMIT_MAKER order rather than as the GTX code
             const timeInForceCodes = {
@@ -2316,7 +2324,7 @@ class tokocrypto extends tokocrypto$1["default"] {
             'asset': currency['id'],
             // 'network': 'ETH', // 'BSC', 'XMR', you can get network and isDefault in networkList in the response of sapiGetCapitalConfigDetail
         };
-        const networks = this.safeDict(this.options, 'networks', {});
+        const networks = this.options['networks'];
         let network = this.safeStringUpper(params, 'network'); // this line allows the user to specify either ERC20 or ETH
         network = this.safeString(networks, network, network); // handle ERC20>ETH alias
         const paramsOmitted = (network !== undefined) ? this.omit(params, 'network') : params;
@@ -2553,8 +2561,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         if ((txid !== undefined) && (txid.indexOf('Internal transfer ') >= 0)) {
             txid = txid.slice(18);
         }
-        const currencyId = this.safeString2(transaction, 'coin', 'fiatCurrency');
-        const code = this.safeCurrencyCode(currencyId, currency);
+        const code = this.safeCurrencyCode(this.safeString2(transaction, 'coin', 'fiatCurrency'), currency);
         let timestamp = undefined;
         const insertTime = this.safeInteger(transaction, 'insertTime');
         const createTime = this.safeInteger2(transaction, 'createTime', 'timestamp');
@@ -2586,8 +2593,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         }
         let id = this.safeString(transaction, 'id');
         if (id === undefined) {
-            const data = this.safeDict(transaction, 'data', {});
-            id = this.safeString(data, 'withdrawId');
+            id = this.safeString(this.safeDict(transaction, 'data', {}), 'withdrawId');
             type = 'withdrawal';
         }
         return {
@@ -2663,15 +2669,15 @@ class tokocrypto extends tokocrypto$1["default"] {
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
-        if (!(apiName in this.urls['api']['rest'])) {
+        const restUrls = this.extend({}, this.urls['api']['rest']);
+        if (!(apiName in restUrls)) {
             throw new errors.NotSupported(this.id + ' does not have a testnet/sandbox URL for ' + apiName + ' endpoints');
         }
         const baseApiUrl = this.safeString(this.urls['api']['rest'], apiName);
         if (baseApiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
-        let url = baseApiUrl;
-        url += '/' + path;
+        let url = baseApiUrl + '/' + path;
         if (apiName === 'wapi') {
             url += '.html';
         }
@@ -2692,7 +2698,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         }
         else if ((apiName === 'private') || (apiName === 'sapi' && path !== 'system/status') || (apiName === 'sapiV3') || (apiName === 'wapi' && path !== 'systemStatus') || (apiName === 'dapiPrivate') || (apiName === 'dapiPrivateV2') || (apiName === 'fapiPrivate') || (apiName === 'fapiPrivateV2')) {
             this.checkRequiredCredentials();
-            let query = undefined;
+            let query = '';
             const defaultRecvWindow = this.safeInteger(this.options, 'recvWindow');
             const extendedParams = this.extend({
                 'timestamp': this.nonce(),
@@ -2719,14 +2725,12 @@ class tokocrypto extends tokocrypto$1["default"] {
                 'X-MBX-APIKEY': this.apiKey,
             };
             const queryInUrl = (method === 'GET') || (method === 'DELETE') || (apiName === 'wapi');
-            let bodySigned = query;
-            if (queryInUrl) {
-                bodySigned = undefined;
-            }
+            let bodySigned = undefined;
             if (queryInUrl) {
                 url += '?' + query;
             }
             else {
+                bodySigned = query;
                 headersSigned['Content-Type'] = 'application/x-www-form-urlencoded';
             }
             return { 'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned };
@@ -2762,20 +2766,19 @@ class tokocrypto extends tokocrypto$1["default"] {
         // check success value for wapi endpoints
         // response in format {'msg': 'The coin does not exist.', 'success': true/false}
         const success = this.safeBool(response, 'success', true);
-        let parsedMessage = undefined;
-        if (success !== true) {
+        let responseParsed = response;
+        if (!success) {
             const messageInner = this.safeString(response, 'msg');
             if (messageInner !== undefined) {
                 try {
-                    parsedMessage = JSON.parse(messageInner);
+                    responseParsed = JSON.parse(messageInner);
                 }
                 catch (e) {
                     // do nothing
-                    parsedMessage = undefined;
+                    responseParsed = response;
                 }
             }
         }
-        const responseParsed = (parsedMessage !== undefined) ? parsedMessage : response;
         const message = this.safeString(responseParsed, 'msg');
         if (message !== undefined) {
             this.throwExactlyMatchedException(this.exceptions['exact'], message, this.id + ' ' + message);
@@ -2807,28 +2810,30 @@ class tokocrypto extends tokocrypto$1["default"] {
             this.throwExactlyMatchedException(this.exceptions['exact'], error, feedback);
             throw new errors.ExchangeError(feedback);
         }
-        if (success !== true) {
+        if (!success) {
             throw new errors.ExchangeError(this.id + ' ' + body);
         }
         return undefined;
     }
     calculateRateLimiterCost(api, method, path, params, config = {}) {
-        if (('noCoin' in config) && !('coin' in params)) {
-            return config['noCoin'];
+        const paramsDict = this.extend({}, params);
+        const byLimit = this.safeList(config, 'byLimit', []);
+        if (('noCoin' in paramsDict) && !('coin' in paramsDict)) {
+            return this.safeInteger(config, 'noCoin');
         }
-        else if (('noSymbol' in config) && !('symbol' in params)) {
-            return config['noSymbol'];
+        else if (('noSymbol' in paramsDict) && !('symbol' in paramsDict)) {
+            return this.safeInteger(config, 'noSymbol');
         }
-        else if (('noPoolId' in config) && !('poolId' in params)) {
-            return config['noPoolId'];
+        else if (('noPoolId' in paramsDict) && !('poolId' in paramsDict)) {
+            return this.safeInteger(config, 'noPoolId');
         }
-        else if (('byLimit' in config) && ('limit' in params)) {
-            const limit = params['limit'];
-            const byLimit = this.safeList(config, 'byLimit', []);
+        else if ('limit' in paramsDict) {
+            const limit = this.safeInteger(paramsDict, 'limit');
             for (let i = 0; i < byLimit.length; i++) {
                 const entry = byLimit[i];
-                if (limit <= entry[0]) {
-                    return entry[1];
+                const entryLimit = this.safeInteger(entry, 0);
+                if ((limit !== undefined) && (entryLimit !== undefined) && (limit <= entryLimit)) {
+                    return this.safeInteger(entry, 1);
                 }
             }
         }

@@ -4,14 +4,14 @@ import deriveRest from '../derive.js';
 import { Precise } from '../base/Precise.js';
 import { ExchangeError, AuthenticationError, UnsubscribeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCache } from '../base/ws/Cache.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Balances, Position, Dict, Bool, List } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Balances, Position, Dict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 // ----------------------------------------------------------------------------
 
 export default class derive extends deriveRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -51,16 +51,17 @@ export default class derive extends deriveRest {
         });
     }
 
-    requestId (url: string): number {
+    requestId (url: string): int {
         const options = this.safeDict (this.options, 'requestId', {});
         const previousValue = this.safeInteger (options, url, 0);
         const newValue = this.sum (previousValue, 1);
-        this.options['requestId'][url] = newValue;
+        options[url] = newValue;
+        this.options['requestId'] = options;
         return newValue;
     }
 
-    async watchPublic (messageHash: string, message: Dict, subscription: Dict) {
-        const url = this.urls['api']['ws'];
+    async watchPublic (messageHash: string, message: Dict, subscription: Dict): Promise<WsOrderBook | Ticker | ArrayCache> {
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,
@@ -88,7 +89,8 @@ export default class derive extends deriveRest {
         }
         const limitResolved: Int = (limit === undefined) ? 10 : limit;
         const market = this.market (symbol);
-        const topic = 'orderbook.' + market['id'] + '.10.' + this.numberToString (limitResolved);
+        const marketId = this.safeString (market, 'id', '');
+        const topic = 'orderbook.' + marketId + '.10.' + this.numberToString (limitResolved);
         const request: Dict = {
             'method': 'subscribe',
             'params': {
@@ -103,11 +105,11 @@ export default class derive extends deriveRest {
             'limit': limitResolved,
             'params': params,
         };
-        const orderbook: WsOrderBook = await this.watchPublic (topic, request, subscription);
+        const orderbook = await this.watchPublic (topic, request, subscription) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // {
         //     method: 'subscription',
@@ -127,7 +129,7 @@ export default class derive extends deriveRest {
         const data = this.safeDict (params, 'data', {});
         const marketId = this.safeString (data, 'instrument_name');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const topic = this.safeString (params, 'channel');
         if (!(symbol in this.orderbooks)) {
             const defaultLimit = this.safeInteger (this.options, 'watchOrderBookLimit', 1000);
@@ -156,7 +158,8 @@ export default class derive extends deriveRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const topic = 'ticker_slim.' + market['id'] + '.100'; // v3 removed the fat ticker channel, ticker_slim is the only ticker feed
+        const marketId = this.safeString (market, 'id', '');
+        const topic = 'ticker_slim.' + marketId + '.100'; // v3 removed the fat ticker channel, ticker_slim is the only ticker feed
         const request: Dict = {
             'method': 'subscribe',
             'params': {
@@ -170,7 +173,7 @@ export default class derive extends deriveRest {
             'symbol': symbol,
             'params': params,
         };
-        return await this.watchPublic (topic, request, subscription);
+        return await this.watchPublic (topic, request, subscription) as Ticker;
     }
 
     /**
@@ -182,12 +185,13 @@ export default class derive extends deriveRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const topic = 'ticker_slim.' + market['id'] + '.100';
+        const marketId = this.safeString (market, 'id', '');
+        const topic = 'ticker_slim.' + marketId + '.100';
         const messageHash = 'unwatch' + topic;
         const request: Dict = {
             'method': 'unsubscribe',
@@ -221,10 +225,12 @@ export default class derive extends deriveRest {
         const messageHashes = [];
         for (let i = 0; i < symbolsResolved.length; i++) {
             const market = this.market (symbolsResolved[i]);
-            topics.push ('ticker_slim.' + market['id'] + '.100');
-            messageHashes.push ('bidask:' + market['symbol']);
+            const marketId = this.safeString (market, 'id', '');
+            const marketSymbol = market['symbol'];
+            topics.push ('ticker_slim.' + marketId + '.100');
+            messageHashes.push ('bidask:' + marketSymbol);
         }
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId (url);
         const request: Dict = {
             'method': 'subscribe',
@@ -240,7 +246,8 @@ export default class derive extends deriveRest {
         const ticker = await this.watchMultiple (url, messageHashes, this.extend (request, params), messageHashes, subscription);
         if (this.newUpdates) {
             const result: Dict = {};
-            result[ticker['symbol']] = ticker;
+            const tickerSymbol = this.safeString (ticker, 'symbol', '');
+            result[tickerSymbol] = ticker;
             return result;
         }
         return this.filterByArray (this.bidsasks, 'symbol', symbolsResolved);
@@ -319,16 +326,15 @@ export default class derive extends deriveRest {
      * @param {int} [params.limit] orderbook limit, default is undefined
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let limit = this.safeInteger (params, 'limit');
-        if (limit === undefined) {
-            limit = 10;
-        }
+        const limitRaw = this.safeInteger (params, 'limit');
+        const limit: Int = (limitRaw === undefined) ? 10 : limitRaw;
         const market = this.market (symbol);
-        const topic = 'orderbook.' + market['id'] + '.10.' + this.numberToString (limit);
+        const marketId = this.safeString (market, 'id', '');
+        const topic = 'orderbook.' + marketId + '.10.' + limit.toString ();
         const messageHash = 'unwatch' + topic;
         const request: Dict = {
             'method': 'unsubscribe',
@@ -352,12 +358,13 @@ export default class derive extends deriveRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const topic = 'trades.' + market['id'];
+        const marketId = this.safeString (market, 'id', '');
+        const topic = 'trades.' + marketId;
         const messageHah = 'unwatch' + topic;
         const request: Dict = {
             'method': 'unsubscribe',
@@ -373,8 +380,8 @@ export default class derive extends deriveRest {
         return await this.unWatchPublic (messageHah, request, subscription);
     }
 
-    async unWatchPublic (messageHash: string, message: Dict, subscription: Dict) {
-        const url = this.urls['api']['ws'];
+    async unWatchPublic (messageHash: string, message: Dict, subscription: Dict): Promise<unknown> {
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,
@@ -386,7 +393,7 @@ export default class derive extends deriveRest {
         return await this.watch (url, messageHash, request, messageHash, subscriptionExtended);
     }
 
-    handleOrderBookUnSubscription (client: Client, topic: string) {
+    handleOrderBookUnSubscription (client: Client, topic: string): void {
         const parsedTopic = topic.split ('.');
         const marketId = this.safeString (parsedTopic, 1);
         const market = this.safeMarket (marketId);
@@ -394,25 +401,27 @@ export default class derive extends deriveRest {
         if (symbol in this.orderbooks) {
             delete this.orderbooks[symbol];
         }
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash);
     }
 
-    handleTradesUnSubscription (client: Client, topic: string) {
+    handleTradesUnSubscription (client: Client, topic: string): void {
         const parsedTopic = topic.split ('.');
         const marketId = this.safeString (parsedTopic, 1);
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         if (symbol in this.trades) {
             delete this.trades[symbol];
         }
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash);
     }
 
-    handleTickerUnSubscription (client: Client, topic: string) {
+    handleTickerUnSubscription (client: Client, topic: string): void {
         const parsedTopic = topic.split ('.');
         const marketId = this.safeString (parsedTopic, 1);
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         if (symbol in this.tickers) {
             delete this.tickers[symbol];
         }
@@ -425,17 +434,20 @@ export default class derive extends deriveRest {
             const error = new UnsubscribeError (this.id + ' ' + bidAskHash);
             client.reject (error, bidAskHash);
         }
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash);
     }
 
-    handleOrdersUnSubscription (client: Client, topic: string) {
+    handleOrdersUnSubscription (client: Client, topic: string): void {
         this.orders = undefined;
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic, true);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash, true);
     }
 
-    handleMyTradesUnSubscription (client: Client, topic: string) {
+    handleMyTradesUnSubscription (client: Client, topic: string): void {
         this.myTrades = undefined;
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic, true);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash, true);
     }
 
     handleUnSubscribe (client: Client, message: Dict): Dict {
@@ -488,7 +500,8 @@ export default class derive extends deriveRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const topic = 'trades.' + market['id'];
+        const marketId = this.safeString (market, 'id', '');
+        const topic = 'trades.' + marketId;
         const request: Dict = {
             'method': 'subscribe',
             'params': {
@@ -502,7 +515,7 @@ export default class derive extends deriveRest {
             'symbol': symbol,
             'params': params,
         };
-        const trades = await this.watchPublic (topic, request, subscription);
+        const trades = await this.watchPublic (topic, request, subscription) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (market['symbol'], limit);
@@ -510,44 +523,42 @@ export default class derive extends deriveRest {
         return this.filterBySymbolSinceLimit (trades, symbol, since, limitResolved, true);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         //
         const params = this.safeDict (message, 'params');
-        const data = this.safeDict (params, 'data', {});
+        const data = this.safeList (params, 'data', []);
         const topic = this.safeString (params, 'channel', '');
         const parsedTopic = topic.split ('.');
         const marketId = this.safeString (parsedTopic, 1);
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
-        let tradesArray = this.safeValue (this.trades, symbol);
-        if (tradesArray === undefined) {
+        const symbol = this.safeString (market, 'symbol', '');
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            tradesArray = new ArrayCache (limit);
+            this.trades[symbol] = new ArrayCache (limit);
         }
-        for (let i = 0; i < (data as List).length; i++) {
-            const trade = this.parseTrade (data[i]);
+        const tradesArray = this.trades[symbol];
+        for (let i = 0; i < data.length; i++) {
+            const trade = this.parseTrade (this.safeDict (data, i, {}));
             tradesArray.append (trade);
         }
-        this.trades[symbol] = tradesArray;
         client.resolve (tradesArray, topic);
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeDict (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const requestId = this.requestId (url);
             const now = this.numberToString (this.nonce ());
             const signature = this.signMessage (now, this.privateKey);
-            let deriveWalletAddress = this.safeString (this.options, 'deriveWalletAddress');
-            if ((deriveWalletAddress === undefined) || (deriveWalletAddress === '')) {
-                deriveWalletAddress = this.walletAddress; // v3: the owner wallet is the user's own EOA
-            }
+            const configuredWalletAddress = this.safeString (this.options, 'deriveWalletAddress');
+            // v3: the owner wallet is the user's own EOA
+            const deriveWalletAddress = ((configuredWalletAddress === undefined) || (configuredWalletAddress === '')) ? this.walletAddress : configuredWalletAddress;
             const request: Dict = {
                 'id': requestId,
                 'method': 'public/login',
@@ -568,9 +579,9 @@ export default class derive extends deriveRest {
         return await future;
     }
 
-    async watchPrivate (messageHash: string, message: Dict, subscription: Dict) {
+    async watchPrivate (messageHash: string, message: Dict, subscription: Dict): Promise<ArrayCacheBySymbolById | Balances | Position[]> {
         await this.authenticate ();
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,
@@ -599,10 +610,12 @@ export default class derive extends deriveRest {
             await this.loadMarkets ();
         }
         const [ subaccountId, paramsDeriveSubaccountId ] = this.handleDeriveSubaccountId ('watchOrders', params);
-        const topic = this.numberToString (subaccountId) + '.orders';
+        const subaccountIdString = this.numberToString (subaccountId) as string;
+        const topic = subaccountIdString + '.orders';
         let messageHash = topic;
-        const symbolResolved: Str = (symbol !== undefined) ? this.symbol (symbol) : symbol;
-        if (symbolResolved !== undefined) {
+        let symbolResolved: Str = undefined;
+        if (symbol !== undefined) {
+            symbolResolved = this.symbol (symbol);
             messageHash += ':' + symbolResolved;
         }
         const request: Dict = {
@@ -618,7 +631,7 @@ export default class derive extends deriveRest {
             'params': paramsDeriveSubaccountId,
         };
         const message = this.extend (request, paramsDeriveSubaccountId);
-        const orders = await this.watchPrivate (messageHash, message, subscription);
+        const orders = await this.watchPrivate (messageHash, message, subscription) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -626,7 +639,7 @@ export default class derive extends deriveRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         // {
         //     method: 'subscription',
@@ -674,8 +687,8 @@ export default class derive extends deriveRest {
         for (let i = 0; i < rawOrders.length; i++) {
             const data = rawOrders[i];
             const parsed = this.parseOrder (data);
-            const symbol = this.safeString (parsed, 'symbol');
-            const orderId = this.safeString (parsed, 'id');
+            const symbol = parsed['symbol'];
+            const orderId = parsed['id'];
             if (symbol !== undefined) {
                 if (this.orders === undefined) {
                     const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
@@ -693,7 +706,7 @@ export default class derive extends deriveRest {
                     if (fees !== undefined) {
                         (parsed as Dict)['fees'] = fees;
                     }
-                    (parsed as Dict)['trades'] = this.safeList (order, 'trades');
+                    parsed['trades'] = this.safeList (order, 'trades') as Trade[];
                     parsed['timestamp'] = this.safeInteger (order, 'timestamp');
                     parsed['datetime'] = this.safeString (order, 'datetime');
                 }
@@ -717,12 +730,13 @@ export default class derive extends deriveRest {
      * @param {string} [params.subaccount_id] *required* the subaccount id
      * @returns {any} status of the unwatch request
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const [ subaccountId, paramsDeriveSubaccountId ] = this.handleDeriveSubaccountId ('unWatchOrders', params);
-        const topic = this.numberToString (subaccountId) + '.orders';
+        const subaccountIdString = this.numberToString (subaccountId) as string;
+        const topic = subaccountIdString + '.orders';
         const messageHash = 'unwatch' + topic;
         const request: Dict = {
             'method': 'unsubscribe',
@@ -756,10 +770,12 @@ export default class derive extends deriveRest {
             await this.loadMarkets ();
         }
         const [ subaccountId, paramsDeriveSubaccountId ] = this.handleDeriveSubaccountId ('watchMyTrades', params);
-        const topic = this.numberToString (subaccountId) + '.trades';
+        const subaccountIdString = this.numberToString (subaccountId) as string;
+        const topic = subaccountIdString + '.trades';
         let messageHash = topic;
-        const symbolResolved: Str = (symbol !== undefined) ? this.symbol (symbol) : symbol;
-        if (symbolResolved !== undefined) {
+        let symbolResolved: Str = undefined;
+        if (symbol !== undefined) {
+            symbolResolved = this.symbol (symbol);
             messageHash += ':' + symbolResolved;
         }
         const request: Dict = {
@@ -775,7 +791,7 @@ export default class derive extends deriveRest {
             'params': paramsDeriveSubaccountId,
         };
         const message = this.extend (request, paramsDeriveSubaccountId);
-        const trades = await this.watchPrivate (messageHash, message, subscription);
+        const trades = await this.watchPrivate (messageHash, message, subscription) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -783,7 +799,7 @@ export default class derive extends deriveRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //
         let myTrades = this.myTrades;
@@ -796,7 +812,7 @@ export default class derive extends deriveRest {
         const topic = this.safeString (params, 'channel');
         const rawTrades = this.safeList (params, 'data', []);
         for (let i = 0; i < rawTrades.length; i++) {
-            const trade = this.parseTrade (rawTrades[i]);
+            const trade = this.parseTrade (this.safeDict (rawTrades, i, {}));
             myTrades.append (trade);
             client.resolve (myTrades, topic);
             if (topic !== undefined) {
@@ -816,12 +832,13 @@ export default class derive extends deriveRest {
      * @param {string} [params.subaccount_id] *required* the subaccount id
      * @returns {any} status of the unwatch request
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const [ subaccountId, paramsDeriveSubaccountId ] = this.handleDeriveSubaccountId ('unWatchMyTrades', params);
-        const topic = this.numberToString (subaccountId) + '.trades';
+        const subaccountIdString = this.numberToString (subaccountId) as string;
+        const topic = subaccountIdString + '.trades';
         const messageHash = 'unwatch' + topic;
         const request: Dict = {
             'method': 'unsubscribe',
@@ -860,6 +877,9 @@ export default class derive extends deriveRest {
         }
         // the balance state and the snapshot are tracked per subaccount, mirroring the subaccount-scoped channel and fetchBalance (params.subaccount_id)
         const subaccountIdKey = this.numberToString (subaccountId) as string;
+        if (subaccountIdKey === undefined) {
+            throw new ExchangeError (this.id + ' watchBalance() could not resolve the subaccount id');
+        }
         if (fetchSnapshot && !(subaccountIdKey in this.balance)) {
             const snapshotRequest: Dict = {
                 'subaccount_id': subaccountId,
@@ -870,7 +890,8 @@ export default class derive extends deriveRest {
             const seeded = this.extend (snapshot, emptyBalance); // the extra extend keeps the csharp assignment dictionary-typed (CS0266 otherwise)
             this.balance[subaccountIdKey] = seeded;
         }
-        const topic = this.numberToString (subaccountId) + '.balances';
+        const subaccountIdString = this.numberToString (subaccountId) as string;
+        const topic = subaccountIdString + '.balances';
         const request: Dict = {
             'method': 'subscribe',
             'params': {
@@ -884,7 +905,7 @@ export default class derive extends deriveRest {
             'params': paramsDeriveSubaccountId,
         };
         const message = this.extend (request, paramsDeriveSubaccountId);
-        return await this.watchPrivate (topic, message, subscription);
+        return await this.watchPrivate (topic, message, subscription) as Balances;
     }
 
     /**
@@ -907,32 +928,30 @@ export default class derive extends deriveRest {
         const symbolsResolved = this.marketSymbols (symbols, undefined, true);
         const [ fetchSnapshot, paramsSnapshot ] = this.handleOptionBoolAndParams (params, 'watchPositions', 'fetchPositionsSnapshot', true);
         const [ subaccountId, paramsDeriveSubaccountId ] = this.handleDeriveSubaccountId ('watchPositions', paramsSnapshot);
-        if (this.positions === undefined) {
-            const emptyCaches: Dict = {};
-            this.positions = emptyCaches;
+        if (this.isEmpty (this.positionsByType)) {
             const emptySnapshots: Dict = {};
             this.options['loadedPositionsSnapshots'] = emptySnapshots;
         }
         // the cache and the snapshot are tracked per subaccount, so subaccounts holding the same instrument and side do not overwrite each other
         const subaccountIdKey = this.numberToString (subaccountId) as string;
-        if (!(subaccountIdKey in this.positions)) {
-            this.positions[subaccountIdKey] = new ArrayCacheBySymbolBySide ();
+        if (!(subaccountIdKey in this.positionsByType)) {
+            this.positionsByType[subaccountIdKey] = new ArrayCacheBySymbolBySide ();
         }
-        const loadedSnapshots = this.safeDict (this.options, 'loadedPositionsSnapshots', {});
+        const loadedSnapshots: Dict = this.safeDict (this.options, 'loadedPositionsSnapshots', {});
         if (fetchSnapshot && !(subaccountIdKey in loadedSnapshots)) {
             const snapshotRequest: Dict = {
                 'subaccount_id': subaccountId,
             };
             const snapshotParams = this.extend (snapshotRequest, paramsDeriveSubaccountId);
-            const positionsSnapshot = await this.fetchPositions (undefined, snapshotParams);
-            const cache = this.positions[subaccountIdKey];
+            const positionsSnapshot: Position[] = await this.fetchPositions (undefined, snapshotParams);
+            const cache = this.positionsByType[subaccountIdKey];
             for (let i = 0; i < positionsSnapshot.length; i++) {
                 cache.append (positionsSnapshot[i]);
             }
             loadedSnapshots[subaccountIdKey] = true;
             this.options['loadedPositionsSnapshots'] = loadedSnapshots;
         }
-        const topic = this.numberToString (subaccountId) + '.balances';
+        const topic = subaccountIdKey + '.balances';
         const messageHash = 'positions:' + topic;
         const request: Dict = {
             'method': 'subscribe',
@@ -949,20 +968,21 @@ export default class derive extends deriveRest {
         const message = this.extend (request, paramsDeriveSubaccountId);
         const newPositions = await this.watchPrivate (messageHash, message, subscription);
         if (this.newUpdates) {
-            return newPositions;
+            return newPositions as Position[];
         }
-        return this.filterBySymbolsSinceLimit (this.positions[subaccountIdKey], symbolsResolved, since, limit, true);
+        const positions = this.positionsByType[subaccountIdKey];
+        return this.filterBySymbolsSinceLimit (positions, symbolsResolved, since, limit, true);
     }
 
     handlePositionDelta (subaccountIdKey: string, entry: Dict): Position {
         const marketId = this.safeString (entry, 'name');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const newSize = this.safeString (entry, 'new_balance', '0');
         const isShort = Precise.stringLt (newSize, '0');
         const side = isShort ? 'short' : 'long';
         const contracts = Precise.stringAbs (newSize);
-        const cache = this.positions[subaccountIdKey];
+        const cache = this.positionsByType[subaccountIdKey];
         const symbolPositions = this.safeDict (cache.hashmap, symbol, {});
         // a fill through zero flattens the opposite side first
         const oppositeSide = isShort ? 'long' : 'short';
@@ -995,7 +1015,7 @@ export default class derive extends deriveRest {
         return position as Position;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "method": "subscription",
@@ -1013,18 +1033,14 @@ export default class derive extends deriveRest {
         //     }
         //
         const params = this.safeDict (message, 'params');
-        const topic = this.safeString (params, 'channel');
-        const topicParts = (topic as string).split ('.');
+        const topic = this.safeString (params, 'channel', '');
+        const topicParts = topic.split ('.');
         const subaccountIdKey = this.safeString (topicParts, 0) as string;
         const data = this.safeList (params, 'data', []);
         if (this.balance === undefined) {
             this.balance = {};
         }
-        let subBalance = this.safeDict (this.balance, subaccountIdKey);
-        if (subBalance === undefined) {
-            const emptySubBalance: Dict = {};
-            subBalance = emptySubBalance;
-        }
+        const subBalance = this.safeDict (this.balance, subaccountIdKey, {});
         let updated = false;
         const positionUpdates = [];
         for (let i = 0; i < data.length; i++) {
@@ -1032,7 +1048,7 @@ export default class derive extends deriveRest {
             const name = this.safeString (entry, 'name', '');
             if (name.indexOf ('-') >= 0) {
                 // position deltas carry instrument names and do not belong into the balance structure
-                if ((this.positions !== undefined) && (subaccountIdKey in this.positions)) {
+                if (subaccountIdKey in this.positionsByType) {
                     const position = this.handlePositionDelta (subaccountIdKey, entry);
                     positionUpdates.push (position);
                 }
@@ -1055,8 +1071,8 @@ export default class derive extends deriveRest {
             updated = true;
         }
         if (updated) {
-            this.balance[subaccountIdKey] = this.safeBalance (subBalance as any);
-            client.resolve (this.balance[subaccountIdKey], topic);
+            this.balance[subaccountIdKey] = this.safeBalance (subBalance);
+            client.resolve (this.safeDict (this.balance, subaccountIdKey), topic);
         }
         const positionUpdatesLength = positionUpdates.length;
         if (positionUpdatesLength > 0) {
@@ -1064,7 +1080,7 @@ export default class derive extends deriveRest {
         }
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         // {
         //     id: '690c6276-0fc6-4121-aafa-f28bf5adedcb',
@@ -1097,7 +1113,7 @@ export default class derive extends deriveRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
@@ -1110,32 +1126,33 @@ export default class derive extends deriveRest {
             'mytrades': this.handleMyTrade,
             'balances': this.handleBalance,
         };
-        let event: Str = undefined;
+        let event = '';
         const params = this.safeDict (message, 'params');
         if (params !== undefined) {
             const channel = this.safeString (params, 'channel');
             if (channel !== undefined) {
                 const parsedChannel = channel.split ('.');
                 if ((channel.indexOf ('orders') >= 0) || (channel.indexOf ('trades') > 0) || (channel.indexOf ('balances') > 0)) {
-                    event = this.safeString (parsedChannel, 1);
+                    event = this.safeString (parsedChannel, 1, '');
                     // {subaccount_id}.trades
                     if (event === 'trades') {
                         event = 'mytrades';
                     }
                 } else {
-                    event = this.safeString (parsedChannel, 0);
+                    event = this.safeString (parsedChannel, 0, '');
                 }
             }
         }
-        const method = (event === undefined) ? undefined : this.safeValue (methods, event);
-        if (method !== undefined) {
+        if (event in methods) {
+            const method = methods[event];
             method.call (this, client, message);
             return;
         }
         if ('id' in message) {
             const id = this.safeString (message, 'id');
             // the subscriptions are scanned with safeString comparisons: an indexBy over the integer ids would need an integer lookup key in python while the object keys are always strings in javascript
-            const subscriptionKeys = Object.keys (client.subscriptions);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionKeys = Object.keys (subscriptionsByHash);
             let matched = false;
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 const subscription = this.safeDict (client.subscriptions, subscriptionKeys[i], {});
@@ -1163,7 +1180,7 @@ export default class derive extends deriveRest {
         }
     }
 
-    handleAuth (client: Client, message: Dict) {
+    handleAuth (client: Client, message: Dict): void {
         //
         // {
         //     id: 1,
@@ -1174,9 +1191,10 @@ export default class derive extends deriveRest {
         const ids = this.safeList (message, 'result', []);
         const idsLength = ids.length;
         if (idsLength > 0) {
-            // client.resolve (message, messageHash);
-            const future = this.safeValue (client.futures, 'authenticated');
-            future.resolve (true);
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
+                future.resolve (true);
+            }
         } else {
             const error = new AuthenticationError (this.json (message));
             client.reject (error, messageHash);

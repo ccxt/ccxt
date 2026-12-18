@@ -7,16 +7,14 @@ import "strings"
 
 type Onetrading struct {
 	Exchange
-	exchangeTyped *ExchangeTyped
 }
 
 func newOnetrading() *Onetrading {
 	p := &Onetrading{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Onetrading) Describe() any {
+func (this *Onetrading) Describe() map[string]any {
 	return this.DeepExtend(this.Exchange.Describe(), map[string]any{
 		"id":        "onetrading",
 		"name":      "One Trading",
@@ -24,6 +22,7 @@ func (this *Onetrading) Describe() any {
 		"rateLimit": 300,
 		"version":   "v1",
 		"pro":       true,
+		// new metainfo interface
 		"has": map[string]any{
 			"CORS":                           nil,
 			"spot":                           true,
@@ -271,8 +270,8 @@ func (this *Onetrading) Describe() any {
 				"taker":      this.ParseNumber("0.0015"),
 				"maker":      this.ParseNumber("0.001"),
 				"tiers": []any{map[string]any{
-					"taker": []any{[]any{this.ParseNumber("0"), this.ParseNumber("0.0015")}, []any{this.ParseNumber("100"), this.ParseNumber("0.0013")}, []any{this.ParseNumber("250"), this.ParseNumber("0.0013")}, []any{this.ParseNumber("1000"), this.ParseNumber("0.001")}, []any{this.ParseNumber("5000"), this.ParseNumber("0.0009")}, []any{this.ParseNumber("10000"), this.ParseNumber("0.00075")}, []any{this.ParseNumber("20000"), this.ParseNumber("0.00065")}},
-					"maker": []any{[]any{this.ParseNumber("0"), this.ParseNumber("0.001")}, []any{this.ParseNumber("100"), this.ParseNumber("0.001")}, []any{this.ParseNumber("250"), this.ParseNumber("0.0009")}, []any{this.ParseNumber("1000"), this.ParseNumber("0.00075")}, []any{this.ParseNumber("5000"), this.ParseNumber("0.0006")}, []any{this.ParseNumber("10000"), this.ParseNumber("0.0005")}, []any{this.ParseNumber("20000"), this.ParseNumber("0.0005")}},
+					"taker": []any{[]any{0.0, 0.0015}, []any{100.0, 0.0013}, []any{250.0, 0.0013}, []any{1000.0, 0.001}, []any{5000.0, 0.0009}, []any{10000.0, 0.00075}, []any{20000.0, 0.00065}},
+					"maker": []any{[]any{0.0, 0.001}, []any{100.0, 0.001}, []any{250.0, 0.0009}, []any{1000.0, 0.00075}, []any{5000.0, 0.0006}, []any{10000.0, 0.0005}, []any{20000.0, 0.0005}},
 				}},
 			},
 		},
@@ -368,6 +367,7 @@ func (this *Onetrading) Describe() any {
 		"commonCurrencies": map[string]any{
 			"MIOTA": "IOTA",
 		},
+		// exchange-specific options
 		"options": map[string]any{
 			"mica": true,
 			"fetchTradingFees": map[string]any{
@@ -427,7 +427,7 @@ func (this *Onetrading) Describe() any {
 					"marginMode":       false,
 					"limit":            100,
 					"daysBack":         100000,
-					"daysBackCanceled": float64(1) / 12,
+					"daysBackCanceled": float64(1) / float64(12),
 					"untilDays":        30,
 					"trigger":          false,
 					"trailing":         false,
@@ -462,18 +462,15 @@ func (this *Onetrading) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Onetrading) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
 	r := <-this.PublicGetTime(params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var response map[string]any = r.Value
-
 	//
 	//     {
 	//         "iso": "2020-07-10T05:17:26.716Z",
@@ -481,7 +478,6 @@ func (this *Onetrading) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs 
 	//     }
 	//
 	ch <- AsyncResult[*int64]{Value: this.SafeInteger(response, "epoch_millis")}
-	return nil
 }
 
 /**
@@ -492,23 +488,20 @@ func (this *Onetrading) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an associative dictionary of currencies
  */
-func (this *Onetrading) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Onetrading) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchCurrenciesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
-	listEp501 := <-this.PublicGetCurrencies(params)
-	if listEp501.Err != nil {
-		panic(listEp501.Err)
+	r := <-this.PublicGetCurrencies(params)
+	if r.Err != nil {
+		panic(r.Err)
 	}
-	var response []any = listEp501.Value
-
+	var response []any = r.Value
 	//
 	//     [
 	//         {
@@ -520,9 +513,9 @@ func (this *Onetrading) fetchCurrenciesBody(ch chan AsyncResult[any], optionalAr
 	//         },
 	//     ]
 	//
-	ch <- AsyncResult[any]{Value: this.ParseCurrencies(response)}
-	return nil
+	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(response)}
 }
+
 func (this *Onetrading) ParseCurrency(rawCurrency any) map[string]any {
 	var id *string = this.SafeString(rawCurrency, "code")
 	var code *string = this.SafeCurrencyCode(id)
@@ -558,23 +551,20 @@ func (this *Onetrading) ParseCurrency(rawCurrency any) map[string]any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
-func (this *Onetrading) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Onetrading) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
+	ch := make(chan AsyncResult[[]MarketInterface], 1)
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
-	listEp563 := <-this.PublicGetInstruments(params)
-	if listEp563.Err != nil {
-		panic(listEp563.Err)
+	r := <-this.PublicGetInstruments(params)
+	if r.Err != nil {
+		panic(r.Err)
 	}
-	var response []any = listEp563.Value
-
+	var response []any = r.Value
 	//
 	//     [
 	//         {
@@ -587,10 +577,10 @@ func (this *Onetrading) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs 
 	//         }
 	//     ]
 	//
-	ch <- AsyncResult[any]{Value: this.ParseMarkets(response)}
-	return nil
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(response))}
 }
-func (this *Onetrading) ParseMarket(market any) any {
+
+func (this *Onetrading) ParseMarket(market any) map[string]any {
 	//
 	//   {
 	//      "base":{
@@ -650,8 +640,10 @@ func (this *Onetrading) ParseMarket(market any) any {
 	//      "contract_duration": "5Y"
 	//  }
 	//
-	var baseAsset map[string]any = SafeMapTyped(market, "base")
-	var quoteAsset map[string]any = SafeMapTyped(market, "quote")
+	object1, _ := market.(map[string]any)
+	baseAsset, _ := object1["base"].(map[string]any)
+	object2, _ := market.(map[string]any)
+	quoteAsset, _ := object2["quote"].(map[string]any)
 	var baseId *string = this.SafeString(baseAsset, "code")
 	var quoteId *string = this.SafeString(quoteAsset, "code")
 	var id *string = this.SafeString(market, "id")
@@ -664,20 +656,16 @@ func (this *Onetrading) ParseMarket(market any) any {
 	var typeVar *string = this.SafeString(market, "type")
 	var isPerp bool = (typeVar != nil && *typeVar == "PERP")
 	var isFuture bool = (typeVar != nil && *typeVar == "DATED_FUTURE") || (typeVar != nil && *typeVar == "EQUITY_FUTURE")
-	var isContract bool = isPerp || isFuture
-	var expiry any = nil
+	var isContract bool = (isPerp) || (isFuture)
+	var expiry *int64 = nil
 	var expiryDate *string = this.SafeString(market, "contract_expiry_date")
 	if expiryDate != nil {
-		if derefPtr := this.Parse8601(*expiryDate + "T00:00:00Z"); derefPtr != nil {
-			expiry = *derefPtr
-		} else {
-			expiry = nil
-		}
+		expiry = this.Parse8601(*expiryDate + "T00:00:00Z")
 	}
 	var symbol string = *base + "/" + *quote
 	if isContract {
 		symbol = symbol + ":" + *quote
-		if isFuture && (expiry != nil) {
+		if (isFuture) && (expiry != nil) {
 			symbol = symbol + "-" + this.Yymmdd(expiry)
 		}
 	}
@@ -687,51 +675,63 @@ func (this *Onetrading) ParseMarket(market any) any {
 	} else if isFuture {
 		marketType = "future"
 	}
+	var tern3 *string
+	if isContract {
+		tern3 = quote
+	} else {
+		tern3 = nil
+	}
+	var settle *string = tern3
+	var tern4 *string
+	if isContract {
+		tern4 = quoteId
+	} else {
+		tern4 = nil
+	}
+	var settleId *string = tern4
+	var tern6 *bool
+	if isContract {
+		var ptr5 bool = true
+		tern6 = &ptr5
+	} else {
+		tern6 = nil
+	}
+	var linear *bool = tern6
+	var tern8 *bool
+	if isContract {
+		var ptr7 bool = false
+		tern8 = &ptr7
+	} else {
+		tern8 = nil
+	}
+	var inverse *bool = tern8
+	var tern9 *float64
+	if isContract {
+		tern9 = this.ParseNumber("1")
+	} else {
+		tern9 = nil
+	}
+	var contractSize *float64 = tern9
 	return this.SafeMarketStructure(map[string]any{
-		"id":     id,
-		"symbol": symbol,
-		"base":   base,
-		"quote":  quote,
-		"settle": func() any {
-			if isContract {
-				return quote
-			}
-			return nil
-		}(),
-		"baseId":  baseId,
-		"quoteId": quoteId,
-		"settleId": func() any {
-			if isContract {
-				return quoteId
-			}
-			return nil
-		}(),
-		"type":     marketType,
-		"spot":     !isContract,
-		"margin":   false,
-		"swap":     isPerp,
-		"future":   isFuture,
-		"option":   false,
-		"active":   (state != nil && *state == "ACTIVE") || (state != nil && *state == "POST_ONLY"),
-		"contract": isContract,
-		"linear": func() any {
-			if isContract {
-				return true
-			}
-			return nil
-		}(),
-		"inverse": func() any {
-			if isContract {
-				return false
-			}
-			return nil
-		}(),
-		"contractSize": func() any {
-			if isContract {
-				return this.ParseNumber("1")
-			}
-			return nil
-		}(),
+		"id":             id,
+		"symbol":         symbol,
+		"base":           base,
+		"quote":          quote,
+		"settle":         settle,
+		"baseId":         baseId,
+		"quoteId":        quoteId,
+		"settleId":       settleId,
+		"type":           marketType,
+		"spot":           !(isContract),
+		"margin":         false,
+		"swap":           isPerp,
+		"future":         isFuture,
+		"option":         false,
+		"active":         (state != nil && *state == "ACTIVE") || (state != nil && *state == "POST_ONLY"),
+		"contract":       isContract,
+		"linear":         linear,
+		"inverse":        inverse,
+		"contractSize":   contractSize,
 		"expiry":         expiry,
 		"expiryDatetime": this.Iso8601(expiry),
 		"strike":         nil,
@@ -773,75 +773,61 @@ func (this *Onetrading) ParseMarket(market any) any {
  * @param {string} [params.method] fetchPrivateTradingFees or fetchPublicTradingFees
  * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
  */
-func (this *Onetrading) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Onetrading) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]TradingFeeInterface] {
+	ch := make(chan AsyncResult[map[string]TradingFeeInterface], 1)
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchTradingFeesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	var method *string = this.SafeString(params, "method")
 	var paramsOmitted map[string]any = this.OmitDict(params, "method")
 	if method == nil {
-		var options map[string]any = SafeMapTyped(this.Options, "fetchTradingFees")
+		v1, _ := SafeMapGet(this.Options, "fetchTradingFees").(map[string]any)
+		var options map[string]any = v1
 		method = this.SafeString(options, "method", "fetchPrivateTradingFees")
 	}
 	if method != nil && *method == "fetchPrivateTradingFees" {
-
 		r := <-this.FetchPrivateTradingFeesAsync(paramsOmitted)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes66319 map[string]any = r.Value
-		if retRes66319 == nil {
-			ch <- AsyncResult[any]{Value: nil}
-		} else {
-			ch <- AsyncResult[any]{Value: retRes66319}
-		}
-		return nil
+		ch <- AsyncResult[map[string]TradingFeeInterface]{Value: r.Value}
+		return
 	} else if method != nil && *method == "fetchPublicTradingFees" {
-
 		r1 := <-this.FetchPublicTradingFeesAsync(paramsOmitted)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes66519 map[string]any = r1.Value
-		if retRes66519 == nil {
-			ch <- AsyncResult[any]{Value: nil}
-		} else {
-			ch <- AsyncResult[any]{Value: retRes66519}
-		}
-		return nil
+		ch <- AsyncResult[map[string]TradingFeeInterface]{Value: r1.Value}
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchTradingFees() does not support " + *method + ", fetchPrivateTradingFees and fetchPublicTradingFees are supported"))
 	}
 }
-func (this *Onetrading) FetchPublicTradingFeesAsync(optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+
+func (this *Onetrading) FetchPublicTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]TradingFeeInterface] {
+	ch := make(chan AsyncResult[map[string]TradingFeeInterface], 1)
 	go this.fetchPublicTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchPublicTradingFeesBody(ch chan EndpointResult[map[string]any], optionalArgs ...any) any {
+func (this *Onetrading) fetchPublicTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-
-	listEp812 := <-this.PublicGetFees(params)
-	if listEp812.Err != nil {
-		panic(listEp812.Err)
+	r1 := <-this.PublicGetFees(params)
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var response []any = listEp812.Value
+	var response []any = r1.Value
 	//
 	// [
 	//     {
@@ -884,25 +870,47 @@ func (this *Onetrading) fetchPublicTradingFeesBody(ch chan EndpointResult[map[st
 	//     },
 	// ];
 	//
-	var spotFees map[string]any = this.SafeDictMap(response, 0, map[string]any{})
-	var futuresFees map[string]any = SafeMapTyped(response, 1)
-	var spotFeeTiers []any = SafeListTypedDefault(spotFees, "fee_tiers", []any{})
-	var futuresFeeTiers []any = SafeListTypedDefault(futuresFees, "fee_tiers", []any{})
+	var spotFees map[string]any
+	if 0 < len(response) {
+		spotFees, _ = response[0].(map[string]any)
+	}
+	if spotFees == nil {
+		spotFees = map[string]any{}
+	}
+	var futuresFees map[string]any
+	if 1 < len(response) {
+		futuresFees, _ = response[1].(map[string]any)
+	}
+	spotFeeTiers, _ := spotFees["fee_tiers"].([]any)
+	if spotFeeTiers == nil {
+		spotFeeTiers = []any{}
+	}
+	futuresFeeTiers, _ := futuresFees["fee_tiers"].([]any)
+	if futuresFeeTiers == nil {
+		futuresFeeTiers = []any{}
+	}
 	var spotTiers map[string]any = this.ParseFeeTiers(spotFeeTiers)
 	var futuresTiers map[string]any = this.ParseFeeTiers(futuresFeeTiers)
-	var firstSpotTier any = this.SafeDict(spotTiers, 0, map[string]any{})
-	var firstFuturesTier any = this.SafeDict(futuresTiers, 0, map[string]any{})
+	firstSpotTier, _ := spotTiers["0"].(map[string]any)
+	if firstSpotTier == nil {
+		firstSpotTier = map[string]any{}
+	}
+	firstFuturesTier, _ := futuresTiers["0"].(map[string]any)
+	if firstFuturesTier == nil {
+		firstFuturesTier = map[string]any{}
+	}
 	var result map[string]any = map[string]any{}
-	var symbols []string = this.Symbols
-	for i := 0; i < len(symbols); i++ {
+	var symbols []string = this.Symbols.Get()
+	for i := int64(0); i < int64(len(symbols)); i++ {
 		var symbol string = symbols[i]
-		var market map[string]any = this.Market(symbol)
-		var tierObject any = func() any {
-			if market["spot"] == true {
-				return firstSpotTier
-			}
-			return firstFuturesTier
-		}()
+		var market map[string]any = this.Market(&symbol)
+		var tern1 map[string]any
+		if *this.SafeBool(market, "spot", false) {
+			tern1 = firstSpotTier
+		} else {
+			tern1 = firstFuturesTier
+		}
+		var tierObject map[string]any = tern1
 		result[symbol] = map[string]any{
 			"info":       spotFees,
 			"symbol":     symbol,
@@ -913,33 +921,29 @@ func (this *Onetrading) fetchPublicTradingFeesBody(ch chan EndpointResult[map[st
 			"tiers":      spotTiers,
 		}
 	}
-
-	ch <- EndpointResult[map[string]any]{Value: result, Raw: result}
-	return nil
+	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
 }
-func (this *Onetrading) FetchPrivateTradingFeesAsync(optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+
+func (this *Onetrading) FetchPrivateTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]TradingFeeInterface] {
+	ch := make(chan AsyncResult[map[string]TradingFeeInterface], 1)
 	go this.fetchPrivateTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchPrivateTradingFeesBody(ch chan EndpointResult[map[string]any], optionalArgs ...any) any {
+func (this *Onetrading) fetchPrivateTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-
 	r1 := <-this.PrivateGetAccountFees(params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = r1.Value
 	//
 	// {
 	//    "account_id":"b7f4e27e-b34a-493a-b0d4-4bd341a3f2e0",
@@ -971,9 +975,15 @@ func (this *Onetrading) fetchPrivateTradingFeesBody(ch chan EndpointResult[map[s
 	//    ]
 	// }
 	//
-	var activeFeeTier []any = SafeListTyped(response, "active_fee_tiers")
-	var spotFees map[string]any = SafeMapTyped(activeFeeTier, 0)
-	var futuresFees map[string]any = SafeMapTyped(activeFeeTier, 1)
+	activeFeeTier, _ := response["active_fee_tiers"].([]any)
+	var spotFees map[string]any
+	if 0 < len(activeFeeTier) {
+		spotFees, _ = activeFeeTier[0].(map[string]any)
+	}
+	var futuresFees map[string]any
+	if 1 < len(activeFeeTier) {
+		futuresFees, _ = activeFeeTier[1].(map[string]any)
+	}
 	var spotMakerFee *string = this.SafeString(spotFees, "maker_fee")
 	var spotTakerFee *string = this.SafeString(spotFees, "taker_fee")
 	spotMakerFee = Precise.StringDiv(spotMakerFee, "100")
@@ -985,22 +995,24 @@ func (this *Onetrading) fetchPrivateTradingFeesBody(ch chan EndpointResult[map[s
 	futuresTakerFee = Precise.StringDiv(futuresTakerFee, "100")
 	var result map[string]any = map[string]any{}
 	// const tiers = this.parseFeeTiers (feeTiers);
-	var symbols []string = this.Symbols
-	for i := 0; i < len(symbols); i++ {
+	var symbols []string = this.Symbols.Get()
+	for i := int64(0); i < int64(len(symbols)); i++ {
 		var symbol string = symbols[i]
-		var market map[string]any = this.Market(symbol)
-		var makerFee *string = func() *string {
-			if market["spot"] == true {
-				return spotMakerFee
-			}
-			return futuresMakerFee
-		}()
-		var takerFee *string = func() *string {
-			if market["spot"] == true {
-				return spotTakerFee
-			}
-			return futuresTakerFee
-		}()
+		var market map[string]any = this.Market(&symbol)
+		var tern1 *string
+		if *this.SafeBool(market, "spot", false) {
+			tern1 = spotMakerFee
+		} else {
+			tern1 = futuresMakerFee
+		}
+		var makerFee *string = tern1
+		var tern2 *string
+		if *this.SafeBool(market, "spot", false) {
+			tern2 = spotTakerFee
+		} else {
+			tern2 = futuresTakerFee
+		}
+		var takerFee *string = tern2
 		result[symbol] = map[string]any{
 			"info":       response,
 			"symbol":     symbol,
@@ -1011,17 +1023,14 @@ func (this *Onetrading) fetchPrivateTradingFeesBody(ch chan EndpointResult[map[s
 			"tiers":      nil,
 		}
 	}
-
-	ch <- EndpointResult[map[string]any]{Value: result, Raw: result}
-	return nil
+	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
 }
-func (this *Onetrading) ParseFeeTiers(feeTiers any, optionalArgs ...any) map[string]any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
+
+func (this *Onetrading) ParseFeeTiers(feeTiers []any, optionalArgs ...any) map[string]any {
 	var takerFees []any = []any{}
 	var makerFees []any = []any{}
-	for i := 0; i < GetArrayLength(feeTiers); i++ {
-		var tier map[string]any = SafeMapTyped(feeTiers, i)
+	for i := int64(0); i < int64(len(feeTiers)); i++ {
+		tier, _ := feeTiers[i].(map[string]any)
 		var volume *float64 = this.SafeNumber(tier, "volume")
 		var taker *string = this.SafeString(tier, "taker_fee")
 		var maker *string = this.SafeString(tier, "maker_fee")
@@ -1035,7 +1044,9 @@ func (this *Onetrading) ParseFeeTiers(feeTiers any, optionalArgs ...any) map[str
 		"taker": takerFees,
 	}
 }
-func (this *Onetrading) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+
+func (this *Onetrading) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// fetchTicker, fetchTickers
 	//
@@ -1056,8 +1067,6 @@ func (this *Onetrading) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 	//         "low":"8110.0"
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var timestamp *int64 = this.Parse8601(this.SafeString(ticker, "time"))
 	var marketId *string = this.SafeString(ticker, "instrument_code")
 	var symbol *string = this.SafeSymbol(marketId, market, "_")
@@ -1099,34 +1108,30 @@ func (this *Onetrading) ParseTicker(ticker any, optionalArgs ...any) Ticker {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
-func (this *Onetrading) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Onetrading) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Ticker] {
+	ch := make(chan AsyncResult[Ticker], 1)
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchTickerBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Onetrading) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"instrument_code": market["id"],
 	}
-
 	r1 := <-this.PublicGetMarketTickerInstrumentCode(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "instrument_code":"BTC_EUR",
@@ -1145,8 +1150,7 @@ func (this *Onetrading) fetchTickerBody(ch chan AsyncResult[map[string]any], sym
 	//         "low":"8110.0"
 	//     }
 	//
-	ch <- AsyncResult[map[string]any]{Value: TickerToMap(this.ParseTicker(response, market))}
-	return nil
+	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(response, market)}
 }
 
 /**
@@ -1158,32 +1162,28 @@ func (this *Onetrading) fetchTickerBody(ch chan AsyncResult[map[string]any], sym
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
-func (this *Onetrading) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Onetrading) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
+	ch := make(chan AsyncResult[map[string]Ticker], 1)
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchTickersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
-
-	listEp1134 := <-this.PublicGetMarketTicker(params)
-	if listEp1134.Err != nil {
-		panic(listEp1134.Err)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
+	r1 := <-this.PublicGetMarketTicker(params)
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var response []any = listEp1134.Value
+	var response []any = r1.Value
 	//
 	//     [
 	//         {
@@ -1205,22 +1205,19 @@ func (this *Onetrading) fetchTickersBody(ch chan AsyncResult[any], optionalArgs 
 	//     ]
 	//
 	var result map[string]any = map[string]any{}
-	var rawTickers []any = this.ToArray(response)
-	for i := 0; i < len(rawTickers); i++ {
-		var ticker map[string]any = TickerToMap(this.ParseTicker(func() any {
-			if i >= 0 && i < len(rawTickers) {
-				return DerefScalar(rawTickers[i])
-			}
-			return nil
-		}()))
-		var symbol *string = SafeStringPtr(ticker["symbol"])
+	var rawTickers []any = response
+	for i := int64(0); i < int64(len(rawTickers)); i++ {
+		dict1, _ := rawTickers[i].(map[string]any)
+		if dict1 == nil {
+			dict1 = map[string]any{}
+		}
+		var ticker map[string]any = TickerToMap(this.ParseTicker(dict1))
+		var symbol *string = this.SafeString(ticker, "symbol")
 		if symbol != nil {
 			result[*symbol] = ticker
 		}
 	}
-
-	ch <- AsyncResult[any]{Value: this.FilterByArrayTickers(result, "symbol", symbolsNormalized)}
-	return nil
+	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbolsNormalized))}
 }
 
 /**
@@ -1233,33 +1230,29 @@ func (this *Onetrading) fetchTickersBody(ch chan AsyncResult[any], optionalArgs 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
-func (this *Onetrading) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Onetrading) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook] {
+	ch := make(chan AsyncResult[OrderBook], 1)
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchOrderBookBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Onetrading) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"instrument_code": market["id"],
 	}
 	if limit != nil {
-		request["depth"] = limit
+		request["depth"] = *limit
 	}
-
 	r1 := <-this.PublicGetOrderBookInstrumentCode(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -1321,10 +1314,9 @@ func (this *Onetrading) fetchOrderBookBody(ch chan AsyncResult[map[string]any], 
 	//     }
 	//
 	var timestamp *int64 = this.Parse8601(this.SafeString(response, "time"))
-
-	ch <- AsyncResult[map[string]any]{Value: this.ParseOrderBook(response, market["symbol"], timestamp, "bids", "asks", "price", "amount")}
-	return nil
+	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(response, market["symbol"], timestamp, "bids", "asks", "price", "amount"))}
 }
+
 func (this *Onetrading) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	//
 	//     {
@@ -1340,9 +1332,8 @@ func (this *Onetrading) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	//         "last_sequence":461123
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
-	var granularity map[string]any = SafeMapTyped(ohlcv, "granularity")
+	object1, _ := ohlcv.(map[string]any)
+	granularity, _ := object1["granularity"].(map[string]any)
 	var unit *string = this.SafeString(granularity, "unit")
 	var period *string = this.SafeString(granularity, "period")
 	var units map[string]any = map[string]any{
@@ -1363,8 +1354,9 @@ func (this *Onetrading) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	if timestamp == nil {
 		panic(ExchangeError(this.Id + " parseOHLCV() missing timestamp"))
 	}
-	var alignedTimestamp int64 = duration * this.ParseToInt(Divide(timestamp, duration))
-	var options map[string]any = SafeMapTyped(this.Options, "fetchOHLCV")
+	var periods int64 = this.ParseToInt(float64(*timestamp) / float64(duration))
+	var alignedTimestamp int64 = duration * periods
+	options, _ := SafeMapGet(this.Options, "fetchOHLCV").(map[string]any)
 	var volumeField *string = this.SafeString(options, "volume", "total_amount")
 	return OHLCVFromList([]any{alignedTimestamp, this.SafeNumber(ohlcv, "open"), this.SafeNumber(ohlcv, "high"), this.SafeNumber(ohlcv, "low"), this.SafeNumber(ohlcv, "close"), this.SafeNumber(ohlcv, volumeField)})
 }
@@ -1381,59 +1373,59 @@ func (this *Onetrading) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Onetrading) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+func (this *Onetrading) FetchOHLCVAsync(symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
+	ch := make(chan AsyncResult[[]OHLCV], 1)
+	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Onetrading) fetchOHLCVBody(ch chan AsyncResult[any], symbol string, optionalArgs ...any) any {
+func (this *Onetrading) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
-	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if timeframe == nil {
+		def1 := "1m"
+		timeframe = &def1
+	}
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var periodUnit *string = this.SafeString(this.Timeframes, timeframe)
 	if periodUnit == nil {
 		panic(ExchangeError(this.Id + " fetchOHLCV() missing periodUnit"))
 	}
-	periodunitVariable := strings.Split(*periodUnit, "/")
-	var period *string = SafeStringPtr(GetValue(periodunitVariable, 0))
-	var unit *string = SafeStringPtr(GetValue(periodunitVariable, 1))
+	var periodUnitParts []string = strings.Split(*periodUnit, "/")
+	var period string = periodUnitParts[0]
+	var unit string = periodUnitParts[1]
 	var durationInSeconds int64 = this.ParseTimeframe(timeframe)
 	var duration int64 = durationInSeconds * 1000
-	var limitResolved any = func() any {
-		if limit == nil {
-			return 1500
-		}
-		return limit
-	}()
+	var tern2 int64
+	if limit == nil {
+		tern2 = 1500
+	} else {
+		tern2 = *limit
+	}
+	var limitResolved int64 = tern2
 	var request map[string]any = map[string]any{
 		"instrument_code": market["id"],
-		"period":          period,
-		"unit":            unit,
+		// 'from': this.iso8601 (since),
+		// 'to': this.iso8601 (this.milliseconds ()),
+		"period": period,
+		"unit":   unit,
 	}
 	if since == nil {
 		var now int64 = this.Milliseconds()
 		request["to"] = this.Iso8601(now)
-		request["from"] = this.Iso8601(Subtract(now, Multiply(limitResolved, duration)))
+		request["from"] = this.Iso8601(now - limitResolved*duration)
 	} else {
 		request["from"] = this.Iso8601(since)
-		request["to"] = this.Iso8601(this.Sum(since, Multiply(limitResolved, duration)))
+		request["to"] = this.Iso8601((*since + limitResolved*duration))
 	}
-
 	r1 := <-this.PublicGetCandlesticksInstrumentCode(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -1446,12 +1438,13 @@ func (this *Onetrading) fetchOHLCVBody(ch chan AsyncResult[any], symbol string, 
 	//         {"instrument_code":"BTC_EUR","granularity":{"unit":"HOURS","period":1},"high":"9135.7","low":"9002.59","open":"9055.45","close":"9133.98","total_amount":"26.21919","volume":"238278.8724959","time":"2020-05-09T00:59:59.999Z","last_sequence":461521},
 	//     ]
 	//
-	var ohlcv []any = SafeListTyped(response, "candlesticks")
-
-	ch <- AsyncResult[any]{Value: this.ParseOHLCVs(ohlcv, market, timeframe, since, limitResolved)}
-	return nil
+	rows3, _ := response["candlesticks"].([]any)
+	var ohlcv []any = rows3
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcv, market, *timeframe, since, &limitResolved, false))}
 }
+
 func (this *Onetrading) ParseTrade(trade any, optionalArgs ...any) Trade {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// fetchTrades (public)
 	//
@@ -1490,10 +1483,13 @@ func (this *Onetrading) ParseTrade(trade any, optionalArgs ...any) Trade {
 	//         }
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
-	var feeInfo map[string]any = SafeMapTyped(trade, "fee")
-	var tradeValue any = this.SafeDict(trade, "trade", trade)
+	object1, _ := trade.(map[string]any)
+	feeInfo, _ := object1["fee"].(map[string]any)
+	object2, _ := trade.(map[string]any)
+	tradeValue, _ := object2["trade"].(map[string]any)
+	if tradeValue == nil {
+		tradeValue = object2
+	}
 	var timestamp *int64 = this.SafeInteger(tradeValue, "trade_timestamp")
 	if timestamp == nil {
 		timestamp = this.Parse8601(this.SafeString(tradeValue, "time"))
@@ -1534,13 +1530,14 @@ func (this *Onetrading) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"info":         tradeValue,
 	}, market)
 }
-func (this *Onetrading) ParseBalance(response any) map[string]any {
-	var balances []any = SafeListTyped(response, "balances")
+
+func (this *Onetrading) ParseBalance(response map[string]any) map[string]any {
+	balances, _ := response["balances"].([]any)
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	for i := 0; i < len(balances); i++ {
-		var balance map[string]any = SafeMapTyped(balances, i)
+	for i := int64(0); i < int64(len(balances)); i++ {
+		balance, _ := balances[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "currency_code")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
@@ -1550,7 +1547,8 @@ func (this *Onetrading) ParseBalance(response any) map[string]any {
 			result[*code] = account
 		}
 	}
-	return this.SafeBalance(result).(map[string]any)
+	v1, _ := this.SafeBalance(result).(map[string]any)
+	return v1
 }
 
 /**
@@ -1561,30 +1559,26 @@ func (this *Onetrading) ParseBalance(response any) map[string]any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
-func (this *Onetrading) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Onetrading) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balances] {
+	ch := make(chan AsyncResult[Balances], 1)
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-
 	r1 := <-this.PrivateGetAccountBalances(params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var response map[string]any = MapTyped(r1.Raw)
-
+	var response map[string]any = r1.Value
 	//
 	//     {
 	//         "account_id":"4b95934f-55f1-460c-a525-bd5afc0cf071",
@@ -1601,9 +1595,9 @@ func (this *Onetrading) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs 
 	//         ]
 	//     }
 	//
-	ch <- AsyncResult[any]{Value: this.ParseBalance(response)}
-	return nil
+	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalance(response))}
 }
+
 func (this *Onetrading) ParseOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
 		"OPEN":                          "open",
@@ -1620,7 +1614,9 @@ func (this *Onetrading) ParseOrderStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Onetrading) ParseOrder(order any, optionalArgs ...any) Order {
+
+func (this *Onetrading) ParseOrder(order map[string]any, optionalArgs ...any) Order {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// createOrder
 	//
@@ -1687,9 +1683,10 @@ func (this *Onetrading) ParseOrder(order any, optionalArgs ...any) Order {
 	//         ]
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
-	var rawOrder any = this.SafeDict(order, "order", order)
+	rawOrder, _ := order["order"].(map[string]any)
+	if rawOrder == nil {
+		rawOrder = order
+	}
 	var id *string = this.SafeString(rawOrder, "order_id")
 	var clientOrderId *string = this.SafeString(rawOrder, "client_id")
 	var timestamp *int64 = this.Parse8601(this.SafeString(rawOrder, "time"))
@@ -1703,7 +1700,10 @@ func (this *Onetrading) ParseOrder(order any, optionalArgs ...any) Order {
 	var typeVar *string = this.SafeStringLower(rawOrder, "type")
 	var timeInForce *string = this.ParseTimeInForce(this.SafeString(rawOrder, "time_in_force"))
 	var postOnly *bool = this.SafeBool(rawOrder, "is_post_only")
-	var rawTrades []any = SafeListTypedDefault(order, "trades", []any{})
+	rawTrades, _ := order["trades"].([]any)
+	if rawTrades == nil {
+		rawTrades = []any{}
+	}
 	return this.SafeOrder(map[string]any{
 		"id":                 id,
 		"clientOrderId":      clientOrderId,
@@ -1724,9 +1724,11 @@ func (this *Onetrading) ParseOrder(order any, optionalArgs ...any) Order {
 		"filled":             filled,
 		"remaining":          nil,
 		"status":             status,
-		"trades":             rawTrades,
+		// 'fee': undefined,
+		"trades": rawTrades,
 	}, market)
 }
+
 func (this *Onetrading) ParseTimeInForce(timeInForce *string) *string {
 	var timeInForces map[string]any = map[string]any{
 		"GOOD_TILL_CANCELLED":    "GTC",
@@ -1752,33 +1754,30 @@ func (this *Onetrading) ParseTimeInForce(timeInForce *string) *string {
  * @param {float} [params.triggerPrice] onetrading only does stop limit orders and does not do stop market
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Onetrading) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Onetrading) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) createOrderBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Onetrading) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
-	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var uppercaseType string = strings.ToUpper(typeVar)
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var request map[string]any = map[string]any{
 		"instrument_code": market["id"],
 		"type":            uppercaseType,
 		"side":            strings.ToUpper(side),
-		"amount":          this.AmountToPrecision(symbol, amount),
+		"amount":          this.AmountToPrecision(&symbol, amount),
 	}
 	var priceIsRequired bool = false
 	if (uppercaseType == "LIMIT") || (uppercaseType == "STOP") {
@@ -1789,40 +1788,44 @@ func (this *Onetrading) createOrderBody(ch chan AsyncResult[map[string]any], sym
 		if uppercaseType == "MARKET" {
 			panic(BadRequest(this.Id + " createOrder() cannot place stop market orders, only stop limit"))
 		}
-		request["trigger_price"] = this.PriceToPrecision(symbol, triggerPrice)
+		request["trigger_price"] = this.PriceToPrecision(&symbol, triggerPrice)
 		request["type"] = "STOP"
 	} else if uppercaseType == "STOP" {
 		panic(ArgumentsRequired(this.Id + " createOrder() requires a triggerPrice param for " + typeVar + " orders"))
 	}
 	if priceIsRequired {
-		request["price"] = this.PriceToPrecision(symbol, price)
+		request["price"] = this.PriceToPrecision(&symbol, price)
 	}
 	var clientOrderId *string = this.SafeString2(params, "clientOrderId", "client_id")
 	if clientOrderId != nil {
-		request["client_id"] = clientOrderId
+		request["client_id"] = *clientOrderId
 	}
-	var triggerKeys any = func() any {
-		if triggerPrice != nil {
-			return []any{"triggerPrice", "trigger_price", "stopPrice"}
-		}
-		return []any{}
-	}()
-	var clientOrderIdKeys any = func() any {
-		if clientOrderId != nil {
-			return []any{"clientOrderId", "client_id"}
-		}
-		return []any{}
-	}()
-	var paramsOmitted map[string]any = this.OmitDict(params, this.ArrayConcat(this.ArrayConcat(triggerKeys, clientOrderIdKeys), []any{"timeInForce"}))
+	var tern1 []string
+	if triggerPrice != nil {
+		tern1 = []string{"triggerPrice", "trigger_price", "stopPrice"}
+	} else {
+		tern1 = []string{}
+	}
+	var triggerKeys []string = tern1
+	var tern2 []string
+	if clientOrderId != nil {
+		tern2 = []string{"clientOrderId", "client_id"}
+	} else {
+		tern2 = []string{}
+	}
+	var clientOrderIdKeys []string = tern2
+	var paramsOmitted map[string]any = this.OmitDict(params, this.ArrayConcat(this.ArrayConcat(triggerKeys, clientOrderIdKeys), []string{"timeInForce"}))
 	var timeInForce *string = this.SafeString2(params, "timeInForce", "time_in_force", "GOOD_TILL_CANCELLED")
-	request["time_in_force"] = timeInForce
-
+	if timeInForce != nil {
+		request["time_in_force"] = *timeInForce
+	} else {
+		request["time_in_force"] = nil
+	}
 	r1 := <-this.PrivatePostAccountOrders(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "order_id": "d5492c24-2995-4c18-993a-5b8bf8fffc0d",
@@ -1838,8 +1841,7 @@ func (this *Onetrading) createOrderBody(ch chan AsyncResult[map[string]any], sym
 	//         "time_in_force": "GOOD_TILL_CANCELLED"
 	//     }
 	//
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(response, market))}
-	return nil
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
 }
 
 /**
@@ -1853,57 +1855,40 @@ func (this *Onetrading) createOrderBody(ch chan AsyncResult[map[string]any], sym
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Onetrading) CancelOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Onetrading) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) cancelOrderBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Onetrading) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var clientOrderId *string = this.SafeString2(params, "clientOrderId", "client_id")
-	var paramsOmitted map[string]any = this.OmitDict(params, []any{"clientOrderId", "client_id"})
-	var method string = "privateDeleteAccountOrdersOrderId"
+	var paramsOmitted map[string]any = this.OmitDict(params, []string{"clientOrderId", "client_id"})
 	var request map[string]any = map[string]any{}
+	// responds with an empty body
 	if clientOrderId != nil {
-		method = "privateDeleteAccountOrdersClientClientId"
-		request["client_id"] = clientOrderId
-	} else {
-		request["order_id"] = id
-	}
-	var response map[string]any = nil
-	if method == "privateDeleteAccountOrdersOrderId" {
-
-		r1 := <-this.PrivateDeleteAccountOrdersOrderId(this.Extend(request, paramsOmitted))
+		request["client_id"] = *clientOrderId
+		r1 := <-this.PrivateDeleteAccountOrdersClientClientId(this.Extend(request, paramsOmitted))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Value
-	} else {
-
-		r2 := <-this.PrivateDeleteAccountOrdersClientClientId(this.Extend(request, paramsOmitted))
-		if r2.Err != nil {
-			panic(r2.Err)
-		}
-		response = r2.Value
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, r1.Value))}
+		return
 	}
-
-	//
-	// responds with an empty body
-	//
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(response))}
-	return nil
+	request["order_id"] = id
+	r2 := <-this.PrivateDeleteAccountOrdersOrderId(this.Extend(request, paramsOmitted))
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, r2.Value))}
 }
 
 /**
@@ -1915,21 +1900,18 @@ func (this *Onetrading) cancelOrderBody(ch chan AsyncResult[map[string]any], id 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Onetrading) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Onetrading) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) cancelAllOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1939,22 +1921,19 @@ func (this *Onetrading) cancelAllOrdersBody(ch chan AsyncResult[any], optionalAr
 		var market map[string]any = this.Market(symbol)
 		request["instrument_code"] = market["id"]
 	}
-
 	r1 := <-this.PrivateDeleteAccountOrders(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
-
+	var response []any = r1.Value
 	//
 	//     [
 	//         "a10e9bd1-8f72-4cfe-9f1b-7f1c8a9bd8ee"
 	//     ]
 	//
-	ch <- AsyncResult[any]{Value: []any{OrderToMap(this.SafeOrder(map[string]any{
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{OrderToMap(this.SafeOrder(map[string]any{
 		"info": response,
-	}))}}
-	return nil
+	}))})}
 }
 
 /**
@@ -1967,34 +1946,29 @@ func (this *Onetrading) cancelAllOrdersBody(ch chan AsyncResult[any], optionalAr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Onetrading) CancelOrdersAsync(ids any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Onetrading) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) cancelOrdersBody(ch chan AsyncResult[any], ids any, optionalArgs ...any) any {
+func (this *Onetrading) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{
-		"ids": Join(ids, ","),
+		"ids": strings.Join(ids, ","),
 	}
-
 	r1 := <-this.PrivateDeleteAccountOrders(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
+	var response []any = r1.Value
 	//
 	//     [
 	//         "a10e9bd1-8f72-4cfe-9f1b-7f1c8a9bd8ee"
@@ -2003,9 +1977,7 @@ func (this *Onetrading) cancelOrdersBody(ch chan AsyncResult[any], ids any, opti
 	var order map[string]any = OrderToMap(this.SafeOrder(map[string]any{
 		"info": response,
 	}))
-
-	ch <- AsyncResult[any]{Value: []any{order}}
-	return nil
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{order})}
 }
 
 /**
@@ -2018,21 +1990,17 @@ func (this *Onetrading) cancelOrdersBody(ch chan AsyncResult[any], ids any, opti
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Onetrading) FetchOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Onetrading) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchOrderBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Onetrading) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2040,13 +2008,11 @@ func (this *Onetrading) fetchOrderBody(ch chan AsyncResult[map[string]any], id a
 	var request map[string]any = map[string]any{
 		"order_id": id,
 	}
-
 	r1 := <-this.PrivateGetAccountOrdersOrderId(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
-
+	var response map[string]any = r1.Value
 	//
 	//     {
 	//         "order": {
@@ -2088,8 +2054,7 @@ func (this *Onetrading) fetchOrderBody(ch chan AsyncResult[map[string]any], id a
 	//         ]
 	//     }
 	//
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(response))}
-	return nil
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(response)}
 }
 
 /**
@@ -2104,25 +2069,19 @@ func (this *Onetrading) fetchOrderBody(ch chan AsyncResult[map[string]any], id a
  * @param {int} [params.until] timestamp in ms of the latest entry to fetch
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Onetrading) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+func (this *Onetrading) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Onetrading) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2137,24 +2096,24 @@ func (this *Onetrading) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalAr
 		request["from"] = this.Iso8601(since)
 	}
 	var until *int64 = this.SafeInteger(params, "until")
-	var paramsOmitted map[string]any = func() map[string]any {
-		if until != nil {
-			return this.OmitDict(params, "until")
-		}
-		return params
-	}()
+	var tern1 map[string]any
+	if until != nil {
+		tern1 = this.OmitDict(params, "until")
+	} else {
+		tern1 = params
+	}
+	var paramsOmitted map[string]any = tern1
 	if until != nil {
 		request["to"] = this.Iso8601(until)
 	}
 	if limit != nil {
-		request["max_page_size"] = limit
+		request["max_page_size"] = *limit
 	}
-
 	r1 := <-this.PrivateGetAccountOrders(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var response map[string]any = MapTyped(r1.Raw)
+	var response map[string]any = r1.Value
 	//
 	//     {
 	//         "order_history": [
@@ -2234,10 +2193,12 @@ func (this *Onetrading) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalAr
 	//         "max_page_size": 100
 	//     }
 	//
-	var orderHistory []any = SafeListTypedDefault(response, "order_history", []any{})
-
-	ch <- AsyncResult[any]{Value: this.ParseOrders(orderHistory, market, since, limit)}
-	return nil
+	rows2, _ := response["order_history"].([]any)
+	if rows2 == nil {
+		rows2 = []any{}
+	}
+	var orderHistory []any = rows2
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orderHistory, market, since, limit))}
 }
 
 /**
@@ -2252,37 +2213,25 @@ func (this *Onetrading) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalAr
  * @param {int} [params.until] timestamp in ms of the latest entry to fetch
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Onetrading) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+func (this *Onetrading) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Onetrading) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"with_cancelled_and_rejected": true,
 	}
-
 	r := <-this.FetchOpenOrdersAsync(symbol, since, limit, this.Extend(request, params))
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes179915 []any = ListTyped(r.Value)
-	if retRes179915 == nil {
-		ch <- AsyncResult[any]{Value: nil}
-	} else {
-		ch <- AsyncResult[any]{Value: retRes179915}
-	}
-	return nil
+	ch <- AsyncResult[[]Order]{Value: r.Value}
 }
 
 /**
@@ -2297,25 +2246,20 @@ func (this *Onetrading) fetchClosedOrdersBody(ch chan AsyncResult[any], optional
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Onetrading) FetchOrderTradesAsync(id string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Onetrading) FetchOrderTradesAsync(id string, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+	ch := make(chan AsyncResult[[]Trade], 1)
 	go this.fetchOrderTradesBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Onetrading) fetchOrderTradesBody(ch chan AsyncResult[any], id string, optionalArgs ...any) any {
+func (this *Onetrading) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2324,9 +2268,8 @@ func (this *Onetrading) fetchOrderTradesBody(ch chan AsyncResult[any], id string
 		"order_id": id,
 	}
 	if limit != nil {
-		request["max_page_size"] = limit
+		request["max_page_size"] = *limit
 	}
-
 	r1 := <-this.PrivateGetAccountOrdersOrderIdTrades(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -2362,14 +2305,12 @@ func (this *Onetrading) fetchOrderTradesBody(ch chan AsyncResult[any], id string
 	//         "cursor": "string"
 	//     }
 	//
-	var tradeHistory []any = SafeListTypedDefault(response, "trade_history", []any{})
+	tradeHistory, _ := response["trade_history"].([]any)
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-
-	ch <- AsyncResult[any]{Value: this.ParseTrades(tradeHistory, market, since, limit)}
-	return nil
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(tradeHistory, market, since, limit))}
 }
 
 /**
@@ -2384,25 +2325,19 @@ func (this *Onetrading) fetchOrderTradesBody(ch chan AsyncResult[any], id string
  * @param {int} [params.until] timestamp in ms of the latest entry to fetch
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Onetrading) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+func (this *Onetrading) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
+	ch := make(chan AsyncResult[[]Trade], 1)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Onetrading) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Onetrading) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2417,19 +2352,19 @@ func (this *Onetrading) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs
 		request["from"] = this.Iso8601(since)
 	}
 	var until *int64 = this.SafeInteger(params, "until")
-	var paramsOmitted map[string]any = func() map[string]any {
-		if until != nil {
-			return this.OmitDict(params, "until")
-		}
-		return params
-	}()
+	var tern1 map[string]any
+	if until != nil {
+		tern1 = this.OmitDict(params, "until")
+	} else {
+		tern1 = params
+	}
+	var paramsOmitted map[string]any = tern1
 	if until != nil {
 		request["to"] = this.Iso8601(until)
 	}
 	if limit != nil {
-		request["max_page_size"] = limit
+		request["max_page_size"] = *limit
 	}
-
 	r1 := <-this.PrivateGetAccountTrades(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -2465,47 +2400,47 @@ func (this *Onetrading) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs
 	//         "cursor": "string"
 	//     }
 	//
-	var tradeHistory []any = SafeListTypedDefault(response, "trade_history", []any{})
-
-	ch <- AsyncResult[any]{Value: this.ParseTrades(tradeHistory, market, since, limit)}
-	return nil
+	rows2, _ := response["trade_history"].([]any)
+	if rows2 == nil {
+		rows2 = []any{}
+	}
+	var tradeHistory []any = rows2
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(tradeHistory, market, since, limit))}
 }
-func (this *Onetrading) Sign(path string, optionalArgs ...any) any {
-	api := GetArg(optionalArgs, 0, []any{"public"})
-	_ = api
+
+func (this *Onetrading) Sign(path string, optionalArgs ...any) map[string]any {
+	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
 	var method string = GetArgString(optionalArgs, 1, "GET")
-	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
-	_ = params
-	var apiName *string = SafeStringPtr(GetValue(api, 0))
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
+	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
 	if apiUrl == nil {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + "/" + this.Version + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
-	if apiName != nil && *apiName == "public" {
-		if len(ObjectKeys(query)) > 0 {
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
+	if apiName == "public" {
+		if int64(len(query)) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
-	} else if apiName != nil && *apiName == "private" {
-		this.CheckRequiredCredentials()
+	} else if apiName == "private" {
+		this.CheckRequiredCredentials(true)
 		var headersSigned map[string]any = map[string]any{
 			"Accept":        "application/json",
-			"Authorization": Add("Bearer ", this.ApiKey),
+			"Authorization": "Bearer " + this.ApiKey,
 		}
-		var bodyJson *string = func() *string {
-			if method == "POST" {
-				return SafeStringPtr(this.Json(query))
-			}
-			return nil
-		}()
+		var tern2 *string
+		if method == "POST" {
+			var ptr1 string = this.Json(query)
+			tern2 = &ptr1
+		} else {
+			tern2 = nil
+		}
+		var bodyJson *string = tern2
 		if method == "POST" {
 			headersSigned["Content-Type"] = "application/json"
-		} else {
-			if len(ObjectKeys(query)) > 0 {
-				url += "?" + this.Urlencode(query)
-			}
+		} else if int64(len(query)) > 0 {
+			url += "?" + this.Urlencode(query)
 		}
 		return map[string]any{
 			"url":     url,
@@ -2521,7 +2456,8 @@ func (this *Onetrading) Sign(path string, optionalArgs ...any) any {
 		"headers": nil,
 	}
 }
-func (this *Onetrading) HandleErrors(code any, reason any, url any, method any, headers any, body string, response any, requestHeaders any, requestBody any) any {
+
+func (this *Onetrading) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil
 	}
@@ -2533,9 +2469,9 @@ func (this *Onetrading) HandleErrors(code any, reason any, url any, method any, 
 	var message *string = this.SafeString(response, "error")
 	if message != nil {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
-		panic(ExchangeError(feedback))
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
+		panic(ExchangeError(feedback)) // unknown message
 	}
 	return nil
 }
@@ -2549,8 +2485,7 @@ func NewOnetrading(userConfig map[string]any) *Onetrading {
 func (this *Onetrading) Init(userConfig map[string]any) {
 	this.Exchange = Exchange{}
 	this.Exchange.DerivedExchange = this
-	this.Exchange.InitParent(userConfig, this.Describe().(map[string]any), this)
-	this.exchangeTyped = NewExchangeTyped(&this.Exchange)
+	this.Exchange.InitParent(userConfig, this.Describe(), this)
 }
 
 // typed methods
@@ -2568,7 +2503,10 @@ func (this *Onetrading) FetchTime(params ...any) (int64, error) {
 	if r.Err != nil {
 		return -1, r.Err
 	}
-	var res int64 = ParseInt(r.Value)
+	var res int64 = 0
+	if r.Value != nil {
+		res = *r.Value
+	}
 	return res, nil
 }
 
@@ -2602,7 +2540,7 @@ func (this *Onetrading) FetchMarkets(params ...any) ([]MarketInterface, error) {
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []MarketInterface = NewMarketInterfaceArray(r.Value)
+	var res []MarketInterface = r.Value
 	return res, nil
 }
 
@@ -2621,7 +2559,7 @@ func (this *Onetrading) FetchTradingFees(params ...any) (TradingFees, error) {
 	if r.Err != nil {
 		return TradingFees{}, r.Err
 	}
-	var res TradingFees = NewTradingFees(r.Value)
+	var res TradingFees = TradingFees{TradingFees: r.Value}
 	return res, nil
 }
 func (this *Onetrading) FetchPublicTradingFees(params ...any) (map[string]any, error) {
@@ -2629,7 +2567,7 @@ func (this *Onetrading) FetchPublicTradingFees(params ...any) (map[string]any, e
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value
+	var res map[string]any = StructResultMap(r.Value, TradingFeeInterfaceMapToMap)
 	return res, nil
 }
 func (this *Onetrading) FetchPrivateTradingFees(params ...any) (map[string]any, error) {
@@ -2637,7 +2575,7 @@ func (this *Onetrading) FetchPrivateTradingFees(params ...any) (map[string]any, 
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value
+	var res map[string]any = StructResultMap(r.Value, TradingFeeInterfaceMapToMap)
 	return res, nil
 }
 
@@ -2661,7 +2599,7 @@ func (this *Onetrading) FetchTicker(symbol string, options ...FetchTickerOptions
 	if r.Err != nil {
 		return Ticker{}, r.Err
 	}
-	var res Ticker = NewTicker(r.Value)
+	var res Ticker = r.Value
 	return res, nil
 }
 
@@ -2685,7 +2623,7 @@ func (this *Onetrading) FetchTickers(options ...FetchTickersOptions) (Tickers, e
 	if r.Err != nil {
 		return Tickers{}, r.Err
 	}
-	var res Tickers = NewTickers(r.Value)
+	var res Tickers = Tickers{Tickers: r.Value}
 	return res, nil
 }
 
@@ -2710,7 +2648,7 @@ func (this *Onetrading) FetchOrderBook(symbol string, options ...FetchOrderBookO
 	if r.Err != nil {
 		return OrderBook{}, r.Err
 	}
-	var res OrderBook = NewOrderBook(r.Value)
+	var res OrderBook = r.Value
 	return res, nil
 }
 
@@ -2733,11 +2671,15 @@ func (this *Onetrading) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []OHLCV = NewOHLCVArray(r.Value)
+	var res []OHLCV = r.Value
 	return res, nil
 }
 
@@ -2754,7 +2696,7 @@ func (this *Onetrading) FetchBalance(params ...any) (Balances, error) {
 	if r.Err != nil {
 		return Balances{}, r.Err
 	}
-	var res Balances = NewBalances(r.Value)
+	var res Balances = r.Value
 	return res, nil
 }
 
@@ -2783,7 +2725,7 @@ func (this *Onetrading) CreateOrder(symbol string, typeVar string, side string, 
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -2809,7 +2751,7 @@ func (this *Onetrading) CancelOrder(id string, options ...CancelOrderOptions) (O
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -2833,7 +2775,7 @@ func (this *Onetrading) CancelAllOrders(options ...CancelAllOrdersOptions) ([]Or
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -2858,7 +2800,7 @@ func (this *Onetrading) CancelOrders(ids []string, options ...CancelOrdersOption
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -2883,7 +2825,7 @@ func (this *Onetrading) FetchOrder(id string, options ...FetchOrderOptions) (Ord
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -2906,11 +2848,15 @@ func (this *Onetrading) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Or
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -2933,11 +2879,15 @@ func (this *Onetrading) FetchClosedOrders(options ...FetchClosedOrdersOptions) (
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -2964,7 +2914,7 @@ func (this *Onetrading) FetchOrderTrades(id string, options ...FetchOrderTradesO
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Trade = NewTradeArray(r.Value)
+	var res []Trade = r.Value
 	return res, nil
 }
 
@@ -2987,577 +2937,14 @@ func (this *Onetrading) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade,
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Trade = NewTradeArray(r.Value)
+	var res []Trade = r.Value
 	return res, nil
-}
-
-// missing typed methods from base
-// nolint
-func (this *Onetrading) LoadMarkets(params ...any) (map[string]MarketInterface, error) {
-	return this.exchangeTyped.LoadMarkets(params...)
-}
-func (this *Onetrading) CancelOrdersWithClientOrderIds(clientOrderIds []string, options ...CancelOrdersWithClientOrderIdsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersWithClientOrderIds(clientOrderIds, options...)
-}
-func (this *Onetrading) CancelAllOrdersAfter(timeout int64, options ...CancelAllOrdersAfterOptions) (map[string]any, error) {
-	return this.exchangeTyped.CancelAllOrdersAfter(timeout, options...)
-}
-func (this *Onetrading) CancelOrderWithClientOrderId(clientOrderId string, options ...CancelOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.CancelOrderWithClientOrderId(clientOrderId, options...)
-}
-func (this *Onetrading) CancelOrdersForSymbols(orders []CancellationRequest, options ...CancelOrdersForSymbolsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersForSymbols(orders, options...)
-}
-func (this *Onetrading) CreateConvertTrade(id string, fromCode string, toCode string, options ...CreateConvertTradeOptions) (Conversion, error) {
-	return this.exchangeTyped.CreateConvertTrade(id, fromCode, toCode, options...)
-}
-func (this *Onetrading) CreateDepositAddress(code string, options ...CreateDepositAddressOptions) (DepositAddress, error) {
-	return this.exchangeTyped.CreateDepositAddress(code, options...)
-}
-func (this *Onetrading) CreateLimitBuyOrder(symbol string, amount float64, price float64, options ...CreateLimitBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitBuyOrder(symbol, amount, price, options...)
-}
-func (this *Onetrading) CreateLimitOrder(symbol string, side string, amount float64, price float64, options ...CreateLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitOrder(symbol, side, amount, price, options...)
-}
-func (this *Onetrading) CreateLimitSellOrder(symbol string, amount float64, price float64, options ...CreateLimitSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitSellOrder(symbol, amount, price, options...)
-}
-func (this *Onetrading) CreateMarketBuyOrder(symbol string, amount float64, options ...CreateMarketBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrder(symbol, amount, options...)
-}
-func (this *Onetrading) CreateMarketBuyOrderWithCost(symbol string, cost float64, options ...CreateMarketBuyOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrderWithCost(symbol, cost, options...)
-}
-func (this *Onetrading) CreateMarketOrder(symbol string, side string, amount float64, options ...CreateMarketOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrder(symbol, side, amount, options...)
-}
-func (this *Onetrading) CreateMarketOrderWithCost(symbol string, side string, cost float64, options ...CreateMarketOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWithCost(symbol, side, cost, options...)
-}
-func (this *Onetrading) CreateMarketSellOrder(symbol string, amount float64, options ...CreateMarketSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrder(symbol, amount, options...)
-}
-func (this *Onetrading) CreateMarketSellOrderWithCost(symbol string, cost float64, options ...CreateMarketSellOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrderWithCost(symbol, cost, options...)
-}
-func (this *Onetrading) CreateOrders(orders []OrderRequest, options ...CreateOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.CreateOrders(orders, options...)
-}
-func (this *Onetrading) CreateOrderWithTakeProfitAndStopLoss(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWithTakeProfitAndStopLossOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWithTakeProfitAndStopLoss(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreatePostOnlyOrder(symbol string, typeVar string, side string, amount float64, options ...CreatePostOnlyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreatePostOnlyOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateReduceOnlyOrder(symbol string, typeVar string, side string, amount float64, options ...CreateReduceOnlyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateReduceOnlyOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateStopLimitOrder(symbol string, side string, amount float64, price float64, triggerPrice float64, options ...CreateStopLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLimitOrder(symbol, side, amount, price, triggerPrice, options...)
-}
-func (this *Onetrading) CreateStopLossOrder(symbol string, typeVar string, side string, amount float64, options ...CreateStopLossOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLossOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateStopMarketOrder(symbol string, side string, amount float64, triggerPrice float64, options ...CreateStopMarketOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopMarketOrder(symbol, side, amount, triggerPrice, options...)
-}
-func (this *Onetrading) CreateStopOrder(symbol string, typeVar string, side string, amount float64, options ...CreateStopOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateTakeProfitOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTakeProfitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTakeProfitOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateTrailingAmountOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingAmountOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingAmountOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateTrailingPercentOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingPercentOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingPercentOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateTriggerOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTriggerOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTriggerOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) EditLimitBuyOrder(id string, symbol string, amount float64, options ...EditLimitBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitBuyOrder(id, symbol, amount, options...)
-}
-func (this *Onetrading) EditLimitOrder(id string, symbol string, side string, amount float64, options ...EditLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitOrder(id, symbol, side, amount, options...)
-}
-func (this *Onetrading) EditLimitSellOrder(id string, symbol string, amount float64, options ...EditLimitSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitSellOrder(id, symbol, amount, options...)
-}
-func (this *Onetrading) EditOrder(id string, symbol string, typeVar string, side string, options ...EditOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditOrder(id, symbol, typeVar, side, options...)
-}
-func (this *Onetrading) EditOrderWithClientOrderId(clientOrderId string, symbol string, typeVar string, side string, options ...EditOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.EditOrderWithClientOrderId(clientOrderId, symbol, typeVar, side, options...)
-}
-func (this *Onetrading) EditOrders(orders []OrderRequest, options ...EditOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.EditOrders(orders, options...)
-}
-func (this *Onetrading) FetchAccounts(params ...any) ([]Account, error) {
-	return this.exchangeTyped.FetchAccounts(params...)
-}
-func (this *Onetrading) FetchAllGreeks(options ...FetchAllGreeksOptions) (AllGreeks, error) {
-	return this.exchangeTyped.FetchAllGreeks(options...)
-}
-func (this *Onetrading) FetchBidsAsks(options ...FetchBidsAsksOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchBidsAsks(options...)
-}
-func (this *Onetrading) FetchBorrowInterest(options ...FetchBorrowInterestOptions) ([]BorrowInterest, error) {
-	return this.exchangeTyped.FetchBorrowInterest(options...)
-}
-func (this *Onetrading) FetchBorrowRate(code string, amount float64, options ...FetchBorrowRateOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchBorrowRate(code, amount, options...)
-}
-func (this *Onetrading) FetchCanceledAndClosedOrders(options ...FetchCanceledAndClosedOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchCanceledAndClosedOrders(options...)
-}
-func (this *Onetrading) FetchConvertCurrencies(params ...any) (Currencies, error) {
-	return this.exchangeTyped.FetchConvertCurrencies(params...)
-}
-func (this *Onetrading) FetchConvertQuote(fromCode string, toCode string, options ...FetchConvertQuoteOptions) (Conversion, error) {
-	return this.exchangeTyped.FetchConvertQuote(fromCode, toCode, options...)
-}
-func (this *Onetrading) FetchConvertTrade(id string, options ...FetchConvertTradeOptions) (Conversion, error) {
-	return this.exchangeTyped.FetchConvertTrade(id, options...)
-}
-func (this *Onetrading) FetchConvertTradeHistory(options ...FetchConvertTradeHistoryOptions) ([]Conversion, error) {
-	return this.exchangeTyped.FetchConvertTradeHistory(options...)
-}
-func (this *Onetrading) FetchCrossBorrowRate(code string, options ...FetchCrossBorrowRateOptions) (CrossBorrowRate, error) {
-	return this.exchangeTyped.FetchCrossBorrowRate(code, options...)
-}
-func (this *Onetrading) FetchCrossBorrowRates(params ...any) (CrossBorrowRates, error) {
-	return this.exchangeTyped.FetchCrossBorrowRates(params...)
-}
-func (this *Onetrading) FetchDepositAddress(code string, options ...FetchDepositAddressOptions) (DepositAddress, error) {
-	return this.exchangeTyped.FetchDepositAddress(code, options...)
-}
-func (this *Onetrading) FetchDepositAddresses(options ...FetchDepositAddressesOptions) ([]DepositAddress, error) {
-	return this.exchangeTyped.FetchDepositAddresses(options...)
-}
-func (this *Onetrading) FetchDepositAddressesByNetwork(code string, options ...FetchDepositAddressesByNetworkOptions) (DepositAddresses, error) {
-	return this.exchangeTyped.FetchDepositAddressesByNetwork(code, options...)
-}
-func (this *Onetrading) FetchDeposits(options ...FetchDepositsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDeposits(options...)
-}
-func (this *Onetrading) FetchDepositsWithdrawals(options ...FetchDepositsWithdrawalsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDepositsWithdrawals(options...)
-}
-func (this *Onetrading) FetchDepositWithdrawFee(code string, options ...FetchDepositWithdrawFeeOptions) (DepositWithdrawFee, error) {
-	return this.exchangeTyped.FetchDepositWithdrawFee(code, options...)
-}
-func (this *Onetrading) FetchDepositWithdrawFees(options ...FetchDepositWithdrawFeesOptions) (DepositWithdrawFees, error) {
-	return this.exchangeTyped.FetchDepositWithdrawFees(options...)
-}
-func (this *Onetrading) FetchFreeBalance(params ...any) (Balance, error) {
-	return this.exchangeTyped.FetchFreeBalance(params...)
-}
-func (this *Onetrading) FetchFundingHistory(options ...FetchFundingHistoryOptions) ([]FundingHistory, error) {
-	return this.exchangeTyped.FetchFundingHistory(options...)
-}
-func (this *Onetrading) FetchFundingInterval(symbol string, options ...FetchFundingIntervalOptions) (FundingRate, error) {
-	return this.exchangeTyped.FetchFundingInterval(symbol, options...)
-}
-func (this *Onetrading) FetchFundingIntervals(options ...FetchFundingIntervalsOptions) (FundingRates, error) {
-	return this.exchangeTyped.FetchFundingIntervals(options...)
-}
-func (this *Onetrading) FetchFundingRate(symbol string, options ...FetchFundingRateOptions) (FundingRate, error) {
-	return this.exchangeTyped.FetchFundingRate(symbol, options...)
-}
-func (this *Onetrading) FetchFundingRateHistory(options ...FetchFundingRateHistoryOptions) ([]FundingRateHistory, error) {
-	return this.exchangeTyped.FetchFundingRateHistory(options...)
-}
-func (this *Onetrading) FetchFundingRates(options ...FetchFundingRatesOptions) (FundingRates, error) {
-	return this.exchangeTyped.FetchFundingRates(options...)
-}
-func (this *Onetrading) FetchGreeks(symbol string, options ...FetchGreeksOptions) (Greeks, error) {
-	return this.exchangeTyped.FetchGreeks(symbol, options...)
-}
-func (this *Onetrading) FetchIndexOHLCV(symbol string, options ...FetchIndexOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchIndexOHLCV(symbol, options...)
-}
-func (this *Onetrading) FetchIsolatedBorrowRate(symbol string, options ...FetchIsolatedBorrowRateOptions) (IsolatedBorrowRate, error) {
-	return this.exchangeTyped.FetchIsolatedBorrowRate(symbol, options...)
-}
-func (this *Onetrading) FetchIsolatedBorrowRates(params ...any) (IsolatedBorrowRates, error) {
-	return this.exchangeTyped.FetchIsolatedBorrowRates(params...)
-}
-func (this *Onetrading) FetchLastPrices(options ...FetchLastPricesOptions) (LastPrices, error) {
-	return this.exchangeTyped.FetchLastPrices(options...)
-}
-func (this *Onetrading) FetchLedger(options ...FetchLedgerOptions) ([]LedgerEntry, error) {
-	return this.exchangeTyped.FetchLedger(options...)
-}
-func (this *Onetrading) FetchLedgerEntry(id string, options ...FetchLedgerEntryOptions) (LedgerEntry, error) {
-	return this.exchangeTyped.FetchLedgerEntry(id, options...)
-}
-func (this *Onetrading) FetchLeverage(symbol string, options ...FetchLeverageOptions) (Leverage, error) {
-	return this.exchangeTyped.FetchLeverage(symbol, options...)
-}
-func (this *Onetrading) FetchLeverages(options ...FetchLeveragesOptions) (Leverages, error) {
-	return this.exchangeTyped.FetchLeverages(options...)
-}
-func (this *Onetrading) FetchLeverageTiers(options ...FetchLeverageTiersOptions) (LeverageTiers, error) {
-	return this.exchangeTyped.FetchLeverageTiers(options...)
-}
-func (this *Onetrading) FetchLiquidations(symbol string, options ...FetchLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.FetchLiquidations(symbol, options...)
-}
-func (this *Onetrading) FetchLongShortRatio(symbol string, options ...FetchLongShortRatioOptions) (LongShortRatio, error) {
-	return this.exchangeTyped.FetchLongShortRatio(symbol, options...)
-}
-func (this *Onetrading) FetchLongShortRatioHistory(options ...FetchLongShortRatioHistoryOptions) ([]LongShortRatio, error) {
-	return this.exchangeTyped.FetchLongShortRatioHistory(options...)
-}
-func (this *Onetrading) FetchMarginAdjustmentHistory(options ...FetchMarginAdjustmentHistoryOptions) ([]MarginModification, error) {
-	return this.exchangeTyped.FetchMarginAdjustmentHistory(options...)
-}
-func (this *Onetrading) FetchMarginMode(symbol string, options ...FetchMarginModeOptions) (MarginMode, error) {
-	return this.exchangeTyped.FetchMarginMode(symbol, options...)
-}
-func (this *Onetrading) FetchMarginModes(options ...FetchMarginModesOptions) (MarginModes, error) {
-	return this.exchangeTyped.FetchMarginModes(options...)
-}
-func (this *Onetrading) FetchMarketLeverageTiers(symbol string, options ...FetchMarketLeverageTiersOptions) ([]LeverageTier, error) {
-	return this.exchangeTyped.FetchMarketLeverageTiers(symbol, options...)
-}
-func (this *Onetrading) FetchMarkOHLCV(symbol string, options ...FetchMarkOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchMarkOHLCV(symbol, options...)
-}
-func (this *Onetrading) FetchMarkPrice(symbol string, options ...FetchMarkPriceOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchMarkPrice(symbol, options...)
-}
-func (this *Onetrading) FetchMarkPrices(options ...FetchMarkPricesOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchMarkPrices(options...)
-}
-func (this *Onetrading) FetchMyLiquidations(options ...FetchMyLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.FetchMyLiquidations(options...)
-}
-func (this *Onetrading) FetchOpenInterest(symbol string, options ...FetchOpenInterestOptions) (OpenInterest, error) {
-	return this.exchangeTyped.FetchOpenInterest(symbol, options...)
-}
-func (this *Onetrading) FetchOpenInterestHistory(symbol string, options ...FetchOpenInterestHistoryOptions) ([]OpenInterest, error) {
-	return this.exchangeTyped.FetchOpenInterestHistory(symbol, options...)
-}
-func (this *Onetrading) FetchOpenInterests(options ...FetchOpenInterestsOptions) (OpenInterests, error) {
-	return this.exchangeTyped.FetchOpenInterests(options...)
-}
-func (this *Onetrading) FetchOption(symbol string, options ...FetchOptionOptions) (Option, error) {
-	return this.exchangeTyped.FetchOption(symbol, options...)
-}
-func (this *Onetrading) FetchOptionChain(code string, options ...FetchOptionChainOptions) (OptionChain, error) {
-	return this.exchangeTyped.FetchOptionChain(code, options...)
-}
-func (this *Onetrading) FetchOrderWithClientOrderId(clientOrderId string, options ...FetchOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.FetchOrderWithClientOrderId(clientOrderId, options...)
-}
-func (this *Onetrading) FetchOrderBooks(options ...FetchOrderBooksOptions) (OrderBooks, error) {
-	return this.exchangeTyped.FetchOrderBooks(options...)
-}
-func (this *Onetrading) FetchOrders(options ...FetchOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrders(options...)
-}
-func (this *Onetrading) FetchOrderStatus(id string, options ...FetchOrderStatusOptions) (string, error) {
-	return this.exchangeTyped.FetchOrderStatus(id, options...)
-}
-func (this *Onetrading) FetchPaymentMethods(params ...any) ([]map[string]any, error) {
-	return this.exchangeTyped.FetchPaymentMethods(params...)
-}
-func (this *Onetrading) FetchPosition(symbol string, options ...FetchPositionOptions) (Position, error) {
-	return this.exchangeTyped.FetchPosition(symbol, options...)
-}
-func (this *Onetrading) FetchPositionHistory(symbol string, options ...FetchPositionHistoryOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionHistory(symbol, options...)
-}
-func (this *Onetrading) FetchPositionMode(options ...FetchPositionModeOptions) (PositionModeInfo, error) {
-	return this.exchangeTyped.FetchPositionMode(options...)
-}
-func (this *Onetrading) FetchPositions(options ...FetchPositionsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositions(options...)
-}
-func (this *Onetrading) FetchPositionsForSymbol(symbol string, options ...FetchPositionsForSymbolOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsForSymbol(symbol, options...)
-}
-func (this *Onetrading) FetchPositionsHistory(options ...FetchPositionsHistoryOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsHistory(options...)
-}
-func (this *Onetrading) FetchPositionsRisk(options ...FetchPositionsRiskOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsRisk(options...)
-}
-func (this *Onetrading) FetchPremiumIndexOHLCV(symbol string, options ...FetchPremiumIndexOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchPremiumIndexOHLCV(symbol, options...)
-}
-func (this *Onetrading) FetchStatus(params ...any) (Status, error) {
-	return this.exchangeTyped.FetchStatus(params...)
-}
-func (this *Onetrading) FetchTrades(symbol string, options ...FetchTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchTrades(symbol, options...)
-}
-func (this *Onetrading) FetchTradingFee(symbol string, options ...FetchTradingFeeOptions) (TradingFeeInterface, error) {
-	return this.exchangeTyped.FetchTradingFee(symbol, options...)
-}
-func (this *Onetrading) FetchTradingLimits(options ...FetchTradingLimitsOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTradingLimits(options...)
-}
-func (this *Onetrading) FetchTransactionFee(code string, options ...FetchTransactionFeeOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTransactionFee(code, options...)
-}
-func (this *Onetrading) FetchTransactionFees(options ...FetchTransactionFeesOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTransactionFees(options...)
-}
-func (this *Onetrading) FetchTransactions(options ...FetchTransactionsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchTransactions(options...)
-}
-func (this *Onetrading) FetchTransfer(id string, options ...FetchTransferOptions) (TransferEntry, error) {
-	return this.exchangeTyped.FetchTransfer(id, options...)
-}
-func (this *Onetrading) FetchTransfers(options ...FetchTransfersOptions) ([]TransferEntry, error) {
-	return this.exchangeTyped.FetchTransfers(options...)
-}
-func (this *Onetrading) FetchWithdrawals(options ...FetchWithdrawalsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchWithdrawals(options...)
-}
-func (this *Onetrading) SetMargin(symbol string, amount float64, options ...SetMarginOptions) (MarginModification, error) {
-	return this.exchangeTyped.SetMargin(symbol, amount, options...)
-}
-func (this *Onetrading) SetMarginMode(marginMode string, options ...SetMarginModeOptions) (map[string]any, error) {
-	return this.exchangeTyped.SetMarginMode(marginMode, options...)
-}
-func (this *Onetrading) SetPositionMode(hedged bool, options ...SetPositionModeOptions) (map[string]any, error) {
-	return this.exchangeTyped.SetPositionMode(hedged, options...)
-}
-func (this *Onetrading) Transfer(code string, amount float64, fromAccount string, toAccount string, options ...TransferOptions) (TransferEntry, error) {
-	return this.exchangeTyped.Transfer(code, amount, fromAccount, toAccount, options...)
-}
-func (this *Onetrading) Withdraw(code string, amount float64, address string, options ...WithdrawOptions) (Transaction, error) {
-	return this.exchangeTyped.Withdraw(code, amount, address, options...)
-}
-func (this *Onetrading) CancelAllOrdersWs(options ...CancelAllOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelAllOrdersWs(options...)
-}
-func (this *Onetrading) CancelOrdersWs(ids []string, options ...CancelOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersWs(ids, options...)
-}
-func (this *Onetrading) CancelOrderWs(id string, options ...CancelOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CancelOrderWs(id, options...)
-}
-func (this *Onetrading) CreateLimitBuyOrderWs(symbol string, amount float64, price float64, options ...CreateLimitBuyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitBuyOrderWs(symbol, amount, price, options...)
-}
-func (this *Onetrading) CreateLimitOrderWs(symbol string, side string, amount float64, price float64, options ...CreateLimitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitOrderWs(symbol, side, amount, price, options...)
-}
-func (this *Onetrading) CreateLimitSellOrderWs(symbol string, amount float64, price float64, options ...CreateLimitSellOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitSellOrderWs(symbol, amount, price, options...)
-}
-func (this *Onetrading) CreateMarketBuyOrderWs(symbol string, amount float64, options ...CreateMarketBuyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrderWs(symbol, amount, options...)
-}
-func (this *Onetrading) CreateMarketOrderWithCostWs(symbol string, side string, cost float64, options ...CreateMarketOrderWithCostWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWithCostWs(symbol, side, cost, options...)
-}
-func (this *Onetrading) CreateMarketOrderWs(symbol string, side string, amount float64, options ...CreateMarketOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWs(symbol, side, amount, options...)
-}
-func (this *Onetrading) CreateMarketSellOrderWs(symbol string, amount float64, options ...CreateMarketSellOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrderWs(symbol, amount, options...)
-}
-func (this *Onetrading) CreateOrdersWs(orders []OrderRequest, options ...CreateOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CreateOrdersWs(orders, options...)
-}
-func (this *Onetrading) CreateOrderWithTakeProfitAndStopLossWs(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWithTakeProfitAndStopLossWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWithTakeProfitAndStopLossWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreatePostOnlyOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreatePostOnlyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreatePostOnlyOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateReduceOnlyOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateReduceOnlyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateReduceOnlyOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateStopLimitOrderWs(symbol string, side string, amount float64, price float64, triggerPrice float64, options ...CreateStopLimitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLimitOrderWs(symbol, side, amount, price, triggerPrice, options...)
-}
-func (this *Onetrading) CreateStopLossOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateStopLossOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLossOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateStopMarketOrderWs(symbol string, side string, amount float64, triggerPrice float64, options ...CreateStopMarketOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopMarketOrderWs(symbol, side, amount, triggerPrice, options...)
-}
-func (this *Onetrading) CreateStopOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateStopOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateTakeProfitOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTakeProfitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTakeProfitOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateTrailingAmountOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingAmountOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingAmountOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateTrailingPercentOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingPercentOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingPercentOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) CreateTriggerOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTriggerOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTriggerOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Onetrading) EditOrderWs(id string, symbol string, typeVar string, side string, options ...EditOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.EditOrderWs(id, symbol, typeVar, side, options...)
-}
-func (this *Onetrading) FetchBalanceWs(params ...any) (Balances, error) {
-	return this.exchangeTyped.FetchBalanceWs(params...)
-}
-func (this *Onetrading) FetchClosedOrdersWs(options ...FetchClosedOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchClosedOrdersWs(options...)
-}
-func (this *Onetrading) FetchDepositsWs(options ...FetchDepositsWsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDepositsWs(options...)
-}
-func (this *Onetrading) FetchMyTradesWs(options ...FetchMyTradesWsOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchMyTradesWs(options...)
-}
-func (this *Onetrading) FetchOHLCVWs(symbol string, options ...FetchOHLCVWsOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchOHLCVWs(symbol, options...)
-}
-func (this *Onetrading) FetchOpenOrdersWs(options ...FetchOpenOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOpenOrdersWs(options...)
-}
-func (this *Onetrading) FetchOrderBookWs(symbol string, options ...FetchOrderBookWsOptions) (OrderBook, error) {
-	return this.exchangeTyped.FetchOrderBookWs(symbol, options...)
-}
-func (this *Onetrading) FetchOrdersByStatusWs(status string, options ...FetchOrdersByStatusWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrdersByStatusWs(status, options...)
-}
-func (this *Onetrading) FetchOrdersWs(options ...FetchOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrdersWs(options...)
-}
-func (this *Onetrading) FetchOrderWs(id string, options ...FetchOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.FetchOrderWs(id, options...)
-}
-func (this *Onetrading) FetchPositionsForSymbolWs(symbol string, options ...FetchPositionsForSymbolWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsForSymbolWs(symbol, options...)
-}
-func (this *Onetrading) FetchPositionsWs(options ...FetchPositionsWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsWs(options...)
-}
-func (this *Onetrading) FetchPositionWs(symbol string, options ...FetchPositionWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionWs(symbol, options...)
-}
-func (this *Onetrading) FetchTickersWs(options ...FetchTickersWsOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchTickersWs(options...)
-}
-func (this *Onetrading) FetchTickerWs(symbol string, options ...FetchTickerWsOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchTickerWs(symbol, options...)
-}
-func (this *Onetrading) FetchTradesWs(symbol string, options ...FetchTradesWsOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchTradesWs(symbol, options...)
-}
-func (this *Onetrading) FetchTradingFeesWs(params ...any) (TradingFees, error) {
-	return this.exchangeTyped.FetchTradingFeesWs(params...)
-}
-func (this *Onetrading) FetchWithdrawalsWs(options ...FetchWithdrawalsWsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchWithdrawalsWs(options...)
-}
-func (this *Onetrading) UnWatchBidsAsks(options ...UnWatchBidsAsksOptions) (any, error) {
-	return this.exchangeTyped.UnWatchBidsAsks(options...)
-}
-func (this *Onetrading) UnWatchMyTrades(options ...UnWatchMyTradesOptions) (any, error) {
-	return this.exchangeTyped.UnWatchMyTrades(options...)
-}
-func (this *Onetrading) UnWatchOHLCV(symbol string, options ...UnWatchOHLCVOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOHLCV(symbol, options...)
-}
-func (this *Onetrading) UnWatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...UnWatchOHLCVForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOHLCVForSymbols(symbolsAndTimeframes, options...)
-}
-func (this *Onetrading) UnWatchOrderBook(symbol string, options ...UnWatchOrderBookOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrderBook(symbol, options...)
-}
-func (this *Onetrading) UnWatchOrderBookForSymbols(symbols []string, options ...UnWatchOrderBookForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrderBookForSymbols(symbols, options...)
-}
-func (this *Onetrading) UnWatchOrders(options ...UnWatchOrdersOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrders(options...)
-}
-func (this *Onetrading) UnWatchTicker(symbol string, options ...UnWatchTickerOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTicker(symbol, options...)
-}
-func (this *Onetrading) UnWatchTickers(options ...UnWatchTickersOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTickers(options...)
-}
-func (this *Onetrading) UnWatchTrades(symbol string, options ...UnWatchTradesOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTrades(symbol, options...)
-}
-func (this *Onetrading) UnWatchTradesForSymbols(symbols []string, options ...UnWatchTradesForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTradesForSymbols(symbols, options...)
-}
-func (this *Onetrading) WatchBalance(params ...any) (Balances, error) {
-	return this.exchangeTyped.WatchBalance(params...)
-}
-func (this *Onetrading) WatchBidsAsks(options ...WatchBidsAsksOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchBidsAsks(options...)
-}
-func (this *Onetrading) WatchLiquidations(symbol string, options ...WatchLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchLiquidations(symbol, options...)
-}
-func (this *Onetrading) WatchMarkPrice(symbol string, options ...WatchMarkPriceOptions) (Ticker, error) {
-	return this.exchangeTyped.WatchMarkPrice(symbol, options...)
-}
-func (this *Onetrading) WatchMarkPrices(options ...WatchMarkPricesOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchMarkPrices(options...)
-}
-func (this *Onetrading) WatchMyLiquidations(symbol string, options ...WatchMyLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchMyLiquidations(symbol, options...)
-}
-func (this *Onetrading) WatchMyLiquidationsForSymbols(symbols []string, options ...WatchMyLiquidationsForSymbolsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchMyLiquidationsForSymbols(symbols, options...)
-}
-func (this *Onetrading) WatchMyTrades(options ...WatchMyTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchMyTrades(options...)
-}
-func (this *Onetrading) WatchOHLCV(symbol string, options ...WatchOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.WatchOHLCV(symbol, options...)
-}
-func (this *Onetrading) WatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...WatchOHLCVForSymbolsOptions) (map[string]map[string][]OHLCV, error) {
-	return this.exchangeTyped.WatchOHLCVForSymbols(symbolsAndTimeframes, options...)
-}
-func (this *Onetrading) WatchOrderBook(symbol string, options ...WatchOrderBookOptions) (OrderBook, error) {
-	return this.exchangeTyped.WatchOrderBook(symbol, options...)
-}
-func (this *Onetrading) WatchOrderBookForSymbols(symbols []string, options ...WatchOrderBookForSymbolsOptions) (OrderBook, error) {
-	return this.exchangeTyped.WatchOrderBookForSymbols(symbols, options...)
-}
-func (this *Onetrading) WatchOrders(options ...WatchOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.WatchOrders(options...)
-}
-func (this *Onetrading) WatchOrdersForSymbols(symbols []string, options ...WatchOrdersForSymbolsOptions) ([]Order, error) {
-	return this.exchangeTyped.WatchOrdersForSymbols(symbols, options...)
-}
-func (this *Onetrading) WatchPosition(options ...WatchPositionOptions) (Position, error) {
-	return this.exchangeTyped.WatchPosition(options...)
-}
-func (this *Onetrading) WatchPositions(options ...WatchPositionsOptions) ([]Position, error) {
-	return this.exchangeTyped.WatchPositions(options...)
-}
-func (this *Onetrading) WatchTicker(symbol string, options ...WatchTickerOptions) (Ticker, error) {
-	return this.exchangeTyped.WatchTicker(symbol, options...)
-}
-func (this *Onetrading) WatchTickers(options ...WatchTickersOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchTickers(options...)
-}
-func (this *Onetrading) WatchTrades(symbol string, options ...WatchTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchTrades(symbol, options...)
-}
-func (this *Onetrading) WatchTradesForSymbols(symbols []string, options ...WatchTradesForSymbolsOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchTradesForSymbols(symbols, options...)
-}
-func (this *Onetrading) WithdrawWs(code string, amount float64, address string, options ...WithdrawWsOptions) (Transaction, error) {
-	return this.exchangeTyped.WithdrawWs(code, amount, address, options...)
 }

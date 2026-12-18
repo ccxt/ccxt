@@ -4,19 +4,20 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import InvalidNonce
 from ccxt.base.precise import Precise
 
 
 class nado(ccxt.async_support.nado):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(nado, self).describe(), {
             'has': {
                 'ws': True,
@@ -79,14 +80,13 @@ class nado(ccxt.async_support.nado):
             },
         })
 
-    def request_id(self) -> Int:
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+    def request_id(self) -> int:
+        requestId = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = requestId
         return requestId
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         watches information on multiple trades made in a market
@@ -107,7 +107,6 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         unWatches information on multiple trades made in a market
@@ -120,7 +119,6 @@ class nado(ccxt.async_support.nado):
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         get the list of most recent trades for a list of symbols
@@ -141,7 +139,7 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('trade:' + market['symbol'])
-        trades = await self.watch_public_multiple('trade', markets, messageHashes, params)
+        trades = await self.watch_public_multiple('trade', markets, messageHashes, None, params)
         first = self.safe_dict(trades, 0)
         tradeSymbol = self.safe_string(first, 'symbol')
         limitResolved = limit
@@ -151,7 +149,6 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         unWatches information on multiple trades made in a list of markets
@@ -170,14 +167,13 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('trade:' + market['symbol'])
-        return await self.un_watch_public_multiple('trade', markets, messageHashes, params)
+        return await self.un_watch_public_multiple('trade', markets, messageHashes, None, params)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -194,10 +190,9 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to unwatch the order book for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the exchange response
@@ -207,10 +202,9 @@ class nado(ccxt.async_support.nado):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data for a list of symbols
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for a list of symbols
         :param str[] symbols: unified symbols of the markets to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -232,15 +226,14 @@ class nado(ccxt.async_support.nado):
             if not (market['symbol'] in self.orderbooks):
                 snapshot = await self.fetch_order_book(symbol, limit)
                 self.orderbooks[market['symbol']] = self.order_book(snapshot, limit)
-        orderbook = await self.watch_public_multiple('book_depth', markets, messageHashes, params)
+        orderbook = await self.watch_public_multiple('book_depth', markets, messageHashes, None, params)
         return orderbook.limit()
 
     async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data for a list of symbols
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for a list of symbols
         :param str[] symbols: unified symbols of the markets to unwatch the order book for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the exchange response
@@ -256,11 +249,10 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('orderbook:' + market['symbol'])
-        return await self.un_watch_public_multiple('book_depth', markets, messageHashes, params)
+        return await self.un_watch_public_multiple('book_depth', markets, messageHashes, None, params)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -284,9 +276,8 @@ class nado(ccxt.async_support.nado):
             limitResolved = stored.getLimit(market['symbol'], limit)
         return self.filter_by_since_limit(stored, since, limitResolved, 0, True)
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         watches historical candlestick data containing the open, high, low, and close price, and the volume of multiple markets
@@ -294,16 +285,16 @@ class nado(ccxt.async_support.nado):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict} A dictionary of {@link https://docs.ccxt.com/#/?id=ohlcv-structure OHLCV: structures indexed by market symbols
+        :returns dict: A dictionary of {@link https://docs.ccxt.com/#/?id=ohlcv-structure OHLCV} structures indexed by market symbols
         """
         symbolsLength = len(symbolsAndTimeframes)
         if symbolsLength == 0 or not isinstance(symbolsAndTimeframes[0], list):
-            raise ArgumentsRequired(self.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]")
+            raise ArgumentsRequired(self.id + ' watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT0:USDT0\', \'1m\'], [\'ETH/USDT0:USDT0\', \'5m\']]')
         await self.load_markets()
         markets = []
         messageHashes = []
         subscriptionParams = []
-        for i in range(0, len(symbolsAndTimeframes)):
+        for i in range(0, symbolsLength):
             symbolAndTimeframe = self.safe_list(symbolsAndTimeframes, i)
             marketSymbol = self.safe_string(symbolAndTimeframe, 0)
             timeframe = self.safe_string(symbolAndTimeframe, 1, '1m')
@@ -313,7 +304,7 @@ class nado(ccxt.async_support.nado):
             subscriptionParams.append(self.extend({
                 'granularity': self.safe_integer(self.timeframes, timeframe, self.parse_timeframe(timeframe)),
             }, params))
-        resultSymbol, resultTimeframe, stored = await self.watch_public_multiple('latest_candlestick', markets, messageHashes, params, subscriptionParams)
+        resultSymbol, resultTimeframe, stored = await self.watch_public_multiple('latest_candlestick', markets, messageHashes, subscriptionParams, params)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = stored.getLimit(resultSymbol, limit)
@@ -322,7 +313,6 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -332,11 +322,12 @@ class nado(ccxt.async_support.nado):
         :returns dict: the exchange response
         """
         await self.load_markets()
-        return await self.un_watch_ohlcv_for_symbols([[symbol, timeframe]], params)
+        return await self.un_watch_ohlcv_for_symbols([
+            [symbol, timeframe],
+        ], params)
 
     async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of multiple markets
@@ -346,12 +337,12 @@ class nado(ccxt.async_support.nado):
         """
         symbolsLength = len(symbolsAndTimeframes)
         if symbolsLength == 0 or not isinstance(symbolsAndTimeframes[0], list):
-            raise ArgumentsRequired(self.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]")
+            raise ArgumentsRequired(self.id + ' unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT0:USDT0\', \'1m\'], [\'ETH/USDT0:USDT0\', \'5m\']]')
         await self.load_markets()
         markets = []
         messageHashes = []
         subscriptionParams = []
-        for i in range(0, len(symbolsAndTimeframes)):
+        for i in range(0, symbolsLength):
             symbolAndTimeframe = self.safe_list(symbolsAndTimeframes, i)
             marketSymbol = self.safe_string(symbolAndTimeframe, 0)
             timeframe = self.safe_string(symbolAndTimeframe, 1, '1m')
@@ -361,11 +352,10 @@ class nado(ccxt.async_support.nado):
             subscriptionParams.append(self.extend({
                 'granularity': self.safe_integer(self.timeframes, timeframe, self.parse_timeframe(timeframe)),
             }, params))
-        return await self.un_watch_public_multiple('latest_candlestick', markets, messageHashes, params, subscriptionParams)
+        return await self.un_watch_public_multiple('latest_candlestick', markets, messageHashes, subscriptionParams, params)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         watches a price ticker with the best bid and ask for a specific market
@@ -380,7 +370,6 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         unWatches a price ticker with the best bid and ask for a specific market
@@ -393,7 +382,6 @@ class nado(ccxt.async_support.nado):
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         watches price tickers with the best bid and ask for all markets of a specific list
@@ -409,8 +397,9 @@ class nado(ccxt.async_support.nado):
         if symbolsNormalized is not None:
             symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
-                market = self.market(symbolsNormalized[0])
-                messageHash = 'ticker:' + market['symbol']
+                symbolMarket = self.market(symbolsNormalized[0])
+                market = symbolMarket
+                messageHash = 'ticker:' + symbolMarket['symbol']
                 streamType = 'best_bid_offer'
         ticker = await self.watch_public(streamType, market, messageHash, params)
         if self.newUpdates:
@@ -425,7 +414,6 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         unWatches price tickers with the best bid and ask for all markets of a specific list
@@ -441,14 +429,14 @@ class nado(ccxt.async_support.nado):
         if symbolsNormalized is not None:
             symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
-                market = self.market(symbolsNormalized[0])
-                messageHash = 'ticker:' + market['symbol']
+                symbolMarket = self.market(symbolsNormalized[0])
+                market = symbolMarket
+                messageHash = 'ticker:' + symbolMarket['symbol']
                 streamType = 'best_bid_offer'
         return await self.un_watch_public(streamType, market, messageHash, params)
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         watches best bid & ask for symbols
@@ -464,8 +452,9 @@ class nado(ccxt.async_support.nado):
         if symbolsNormalized is not None:
             symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
-                market = self.market(symbolsNormalized[0])
-                messageHash = 'bidask:' + market['symbol']
+                symbolMarket = self.market(symbolsNormalized[0])
+                market = symbolMarket
+                messageHash = 'bidask:' + symbolMarket['symbol']
                 streamType = 'best_bid_offer'
         ticker = await self.watch_public(streamType, market, messageHash, params)
         if self.newUpdates:
@@ -480,7 +469,6 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
         unWatches best bid & ask for symbols
@@ -496,14 +484,14 @@ class nado(ccxt.async_support.nado):
         if symbolsNormalized is not None:
             symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
-                market = self.market(symbolsNormalized[0])
-                messageHash = 'bidask:' + market['symbol']
+                symbolMarket = self.market(symbolsNormalized[0])
+                market = symbolMarket
+                messageHash = 'bidask:' + symbolMarket['symbol']
                 streamType = 'best_bid_offer'
         return await self.un_watch_public(streamType, market, messageHash, params)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
         https://docs.nado.xyz/developer-resources/api/subscriptions/events
@@ -524,8 +512,10 @@ class nado(ccxt.async_support.nado):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash += ':' + symbolResolved
+            marketSymbol = market['symbol']
+            symbolResolved = marketSymbol
+            if marketSymbol is not None:
+                messageHash += ':' + marketSymbol
             productId = self.parse_to_int(market['id'])
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'watchOrders', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
@@ -542,7 +532,6 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_orders(self, symbol: Str = None, params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
@@ -557,11 +546,11 @@ class nado(ccxt.async_support.nado):
         market = None
         messageHash = 'orders'
         productId = None
-        symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = market['symbol']
-            messageHash += ':' + symbolResolved
+            marketSymbol = market['symbol']
+            if marketSymbol is not None:
+                messageHash += ':' + marketSymbol
             productId = self.parse_to_int(market['id'])
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'unWatchOrders', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
@@ -574,7 +563,6 @@ class nado(ccxt.async_support.nado):
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
         https://docs.nado.xyz/developer-resources/api/subscriptions/events
@@ -595,8 +583,10 @@ class nado(ccxt.async_support.nado):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash += ':' + symbolResolved
+            marketSymbol = market['symbol']
+            symbolResolved = marketSymbol
+            if marketSymbol is not None:
+                messageHash += ':' + marketSymbol
             productId = self.parse_to_int(market['id'])
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'watchMyTrades', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
@@ -613,7 +603,6 @@ class nado(ccxt.async_support.nado):
 
     async def un_watch_my_trades(self, symbol: Str = None, params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
@@ -628,11 +617,11 @@ class nado(ccxt.async_support.nado):
         market = None
         messageHash = 'myTrades'
         productId = None
-        symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = market['symbol']
-            messageHash += ':' + symbolResolved
+            marketSymbol = market['symbol']
+            if marketSymbol is not None:
+                messageHash += ':' + marketSymbol
             productId = self.parse_to_int(market['id'])
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'unWatchMyTrades', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
@@ -645,7 +634,6 @@ class nado(ccxt.async_support.nado):
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
         https://docs.nado.xyz/developer-resources/api/subscriptions/events
@@ -667,7 +655,9 @@ class nado(ccxt.async_support.nado):
             symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
                 market = self.market(symbolsNormalized[0])
-                messageHash += ':' + market['symbol']
+                marketSymbol = market['symbol']
+                if marketSymbol is not None:
+                    messageHash += ':' + marketSymbol
                 productId = self.parse_to_int(market['id'])
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'watchPositions', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
@@ -678,12 +668,11 @@ class nado(ccxt.async_support.nado):
         }
         positions = await self.watch_private('position_change', stream, messageHash, paramsSubaccount)
         if self.newUpdates:
-            return positions
+            return self.to_array(positions)
         return self.filter_by_symbols_since_limit(self.positions, symbolsNormalized, since, limit, True)
 
     async def un_watch_positions(self, symbols: Strings = None, params: dict = {}) -> object:
         """
-
         https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
         https://docs.nado.xyz/developer-resources/api/subscriptions/streams
 
@@ -702,7 +691,9 @@ class nado(ccxt.async_support.nado):
             symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
                 market = self.market(symbolsNormalized[0])
-                messageHash += ':' + market['symbol']
+                marketSymbol = market['symbol']
+                if marketSymbol is not None:
+                    messageHash += ':' + marketSymbol
                 productId = self.parse_to_int(market['id'])
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'unWatchPositions', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
@@ -739,7 +730,9 @@ class nado(ccxt.async_support.nado):
         self.check_required_credentials()
         await self.load_markets()
         market = self.market(symbol)
-        paramsExtended = self.extend({'id': self.request_id()}, params)
+        paramsExtended = self.extend({
+            'id': self.request_id(),
+        }, params)
         requestIdString = self.safe_string(paramsExtended, 'id')
         if requestIdString is None:
             raise ArgumentsRequired(self.id + ' ws execute requires params.id')
@@ -759,7 +752,9 @@ class nado(ccxt.async_support.nado):
         #         "id": 100
         #     }
         #
-        return self.parse_order(self.extend({'place_order': placeOrder}, response), market)
+        return self.parse_order(self.extend({
+            'place_order': placeOrder,
+        }, response), market)
 
     async def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -791,7 +786,9 @@ class nado(ccxt.async_support.nado):
         await self.load_markets()
         market = self.market(symbol)
         # for cancel_and_place the request id is echoed from the nested place_order object
-        paramsExtended = self.extend({'id': self.request_id()}, params)
+        paramsExtended = self.extend({
+            'id': self.request_id(),
+        }, params)
         requestIdString = self.safe_string(paramsExtended, 'id')
         if requestIdString is None:
             raise ArgumentsRequired(self.id + ' ws execute requires params.id')
@@ -810,7 +807,9 @@ class nado(ccxt.async_support.nado):
         #
         cancelAndPlace = self.safe_dict(request, 'cancel_and_place', {})
         placeOrder = self.safe_dict(cancelAndPlace, 'place_order', {})
-        return self.parse_order(self.extend({'place_order': placeOrder}, response), market)
+        return self.parse_order(self.extend({
+            'place_order': placeOrder,
+        }, response), market)
 
     async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -823,7 +822,7 @@ class nado(ccxt.async_support.nado):
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.subaccount]: the 12-byte subaccount identifier, defaults to 'default'
-        :param str [params.requiredUnfilledAmount]: cancel only if the order's absolute remaining unfilled amount matches self amount, exchange-specific raw x18 alias params.required_unfilled_amount
+        :param str [params.requiredUnfilledAmount]: cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
         :param int [params.id]: client-provided request id used to correlate the out-of-order v2 response, autogenerated when omitted
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -841,7 +840,7 @@ class nado(ccxt.async_support.nado):
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.subaccount]: the 12-byte subaccount identifier, defaults to 'default'
-        :param str [params.requiredUnfilledAmount]: cancel only if the order's absolute remaining unfilled amount matches self amount, exchange-specific raw x18 alias params.required_unfilled_amount
+        :param str [params.requiredUnfilledAmount]: cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
         :param int [params.id]: client-provided request id used to correlate the out-of-order v2 response, autogenerated when omitted
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -853,11 +852,13 @@ class nado(ccxt.async_support.nado):
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         if trigger is True:
             raise NotSupported(self.id + ' cancelOrdersWs() does not support trigger orders, use cancelOrders() instead')
-        paramsExtended = self.extend({'id': self.request_id()}, params)
+        paramsExtended = self.extend({
+            'id': self.request_id(),
+        }, params)
         requestIdString = self.safe_string(paramsExtended, 'id')
         if requestIdString is None:
             raise ArgumentsRequired(self.id + ' ws execute requires params.id')
-        request = await self.cancelOrdersRequest(ids, symbol, paramsExtended)
+        request = await self.cancel_orders_request(ids, symbol, paramsExtended)
         response = await self.watch_execute_request(requestIdString, request)
         #
         #     {
@@ -874,7 +875,9 @@ class nado(ccxt.async_support.nado):
         cancelledOrders = self.safe_list(data, 'cancelled_orders', [])
         result = []
         for i in range(0, len(cancelledOrders)):
-            result.append(self.parse_order(self.extend({'status': 'canceled'}, cancelledOrders[i]), market))
+            result.append(self.parse_order(self.extend({
+                'status': 'canceled',
+            }, cancelledOrders[i]), market))
         return result
 
     async def cancel_all_orders_ws(self, symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -898,36 +901,38 @@ class nado(ccxt.async_support.nado):
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         if trigger is True:
             raise NotSupported(self.id + ' cancelAllOrdersWs() does not support trigger orders, use cancelAllOrders() instead')
-        paramsExtended = self.extend({'id': self.request_id()}, params)
+        paramsExtended = self.extend({
+            'id': self.request_id(),
+        }, params)
         requestIdString = self.safe_string(paramsExtended, 'id')
         if requestIdString is None:
             raise ArgumentsRequired(self.id + ' ws execute requires params.id')
-        request = await self.cancelAllOrdersRequest(symbol, paramsExtended)
+        request = await self.cancel_all_orders_request(symbol, paramsExtended)
         response = await self.watch_execute_request(requestIdString, request)
         data = self.safe_dict(response, 'data', {})
         cancelledOrders = self.safe_list(data, 'cancelled_orders', [])
         result = []
         for i in range(0, len(cancelledOrders)):
-            result.append(self.parse_order(self.extend({'status': 'canceled'}, cancelledOrders[i]), market))
+            result.append(self.parse_order(self.extend({
+                'status': 'canceled',
+            }, cancelledOrders[i]), market))
         return result
 
-    async def watch_execute_request(self, requestIdString: Str, request: dict):
+    async def watch_execute_request(self, requestIdString: str, request: dict) -> Optional[dict]:
         # the v2 gateway dispatches requests concurrently, so responses arrive
         # in completion order, not send order — every execute carries a unique
         # request id and its response is correlated by the echoed id
-        if requestIdString is None:
-            raise ArgumentsRequired(self.id + ' watchExecuteRequest() requires requestIdString')
         url = self.urls['api']['ws']['gateway']
         messageHash = 'execute:' + requestIdString
         return await self.watch(url, messageHash, request, messageHash)
 
-    async def watch_public(self, streamType: Str, market: object, messageHash: str, params: dict = {}):
+    async def watch_public(self, streamType: Str, market: Market, messageHash: str, params: dict = {}) -> object:
         url = self.urls['api']['ws']['subscriptions']
         stream = {
             'type': streamType,
         }
-        if market is not None:
-            stream['product_id'] = self.parse_to_int(market['id'])
+        if self.safe_string(market, 'id') is not None:
+            stream['product_id'] = self.parse_to_int(self.safe_string(market, 'id'))
         request = {
             'method': 'subscribe',
             'stream': self.deep_extend(stream, params),
@@ -939,19 +944,18 @@ class nado(ccxt.async_support.nado):
             'symbol': self.safe_string(market, 'symbol'),
         }
         client = self.client(url)
-        clientSubscription = self.safe_value(client.subscriptions, subscribeHash)
+        clientSubscription = self.safe_dict(client.subscriptions, subscribeHash)
         if clientSubscription is None:
-            id = self.safe_string(request, 'id')
-            client.subscriptions['subscription:' + id] = {
+            client.subscriptions['subscription:' + self.safe_string(request, 'id', '')] = {
                 'subscribeHash': subscribeHash,
             }
             self.watch_multiple(url, [subscribeHash], request, [subscribeHash], subscription)
         return await self.watch(url, messageHash)
 
-    async def watch_private(self, streamType: Str, stream: dict, messageHash: str, params: dict = {}):
+    async def watch_private(self, streamType: Str, stream: dict, messageHash: str, params: dict = {}) -> ArrayCache:
         url = self.urls['api']['ws']['subscriptions']
         client = self.client(url)
-        clientSubscription = self.safe_value(client.subscriptions, messageHash)
+        clientSubscription = self.safe_dict(client.subscriptions, messageHash)
         if clientSubscription is not None:
             return await self.watch(url, messageHash)
         id = self.request_id()
@@ -964,13 +968,13 @@ class nado(ccxt.async_support.nado):
         subscription = {
             'streamType': streamType,
         }
-        client.subscriptions['subscription:' + self.number_to_string(id)] = {
+        client.subscriptions['subscription:' + self.safe_string(request, 'id', '')] = {
             'subscribeHash': subscribeHash,
         }
         self.watch_multiple(url, [subscribeHash], request, [messageHash], subscription)
         return await self.watch(url, messageHash)
 
-    async def un_watch_private(self, stream: dict, messageHash: str, params: dict = {}):
+    async def un_watch_private(self, stream: dict, messageHash: str, params: dict = {}) -> bool:
         url = self.urls['api']['ws']['subscriptions']
         id = self.request_id()
         unsubscribeHash = 'unsubscribe:' + messageHash
@@ -984,33 +988,33 @@ class nado(ccxt.async_support.nado):
             'messageHash': messageHash,
         }
         client = self.client(url)
-        client.subscriptions['unsubscription:' + self.number_to_string(id)] = {
+        client.subscriptions['unsubscription:' + self.safe_string(request, 'id', '')] = {
             'messageHash': messageHash,
             'unsubscribeHash': unsubscribeHash,
         }
         return await self.watch(url, unsubscribeHash, request, unsubscribeHash, subscription)
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> object:
         self.check_required_credentials()
         url = self.urls['api']['ws']['subscriptions']
         client = self.client(url)
         messageHash = 'authenticated'
-        authenticated = self.safe_value(client.subscriptions, messageHash)
-        if authenticated is not None:
-            future = self.safe_value(client.futures, messageHash)
-            if future is not None:
+        subscriptions = client.subscriptions
+        if messageHash in subscriptions:
+            if messageHash in client.futures:
+                future = client.futures[messageHash]
                 return await future
-            return authenticated
+            return subscriptions[messageHash]
         recvWindow, paramsRecvWindow = self.handle_option_integer_and_params(params, 'authenticate', 'recvWindow', 5000)
         subaccount, paramsSubaccount = self.handle_option_string_and_params(paramsRecvWindow, 'authenticate', 'subaccount', 'default')
         id = self.request_id()
         sender = self.create_subaccount(self.walletAddress, subaccount)
-        expiration = self.sum(self.milliseconds(), recvWindow)
+        expiration = (self.milliseconds() + recvWindow)
         tx = {
             'sender': sender,
             'expiration': self.number_to_string(expiration),
         }
-        contracts = await self.queryContracts()
+        contracts = await self.query_contracts()
         chainId = self.safe_string(contracts, 'chain_id')
         endpointAddress = self.safe_string(contracts, 'endpoint_addr')
         if endpointAddress is None:
@@ -1022,7 +1026,7 @@ class nado(ccxt.async_support.nado):
             'tx': tx,
             'signature': signature,
         }
-        client.subscriptions['authentication:' + self.number_to_string(id)] = messageHash
+        client.subscriptions['authentication:' + self.safe_string(request, 'id', '')] = messageHash
         return await self.watch(url, messageHash, self.extend(request, paramsSubaccount), messageHash)
 
     def sign_stream_authentication(self, tx: dict, chainId: Str, endpointAddress: Str) -> str:
@@ -1034,13 +1038,18 @@ class nado(ccxt.async_support.nado):
         }
         messageTypes = {
             'StreamAuthentication': [
-                {'name': 'sender', 'type': 'bytes32'},
-                {'name': 'expiration', 'type': 'uint64'},
+                {
+                    'name': 'sender',
+                    'type': 'bytes32',
+                },
+                {
+                    'name': 'expiration',
+                    'type': 'uint64',
+                },
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, tx)
-        hash = '0x' + self.hash(encoded, 'keccak', 'hex')
-        return self.signHash(hash, self.privateKey)
+        return self.sign_hash(self.hash(encoded, 'keccak', 'hex'), self.privateKey)
 
     def create_public_subscription_request(self, method: str, streamType: Str, market: Market = None, id: Int = None, params: dict = {}) -> dict:
         stream = {
@@ -1054,31 +1063,31 @@ class nado(ccxt.async_support.nado):
             'id': id,
         }
 
-    async def watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], params: dict = {}, subscriptionParams: list[dict] | None = None):
+    async def watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], subscriptionParams: list[dict] | None, params: dict = {}) -> object:
         url = self.urls['api']['ws']['subscriptions']
         client = self.client(url)
         for i in range(0, len(messageHashes)):
-            messageHash = messageHashes[i]
-            clientSubscription = self.safe_value(client.subscriptions, messageHash)
+            messageHash = self.safe_string(messageHashes, i, '')
+            clientSubscription = self.safe_bool(client.subscriptions, messageHash)
             if clientSubscription is None:
-                market = markets[i]
+                market = self.safe_dict(markets, i)
                 id = self.request_id()
-                requestParams = params if (subscriptionParams is None) else subscriptionParams[i]
+                requestParams = params if (subscriptionParams is None) else self.safe_dict(subscriptionParams, i, {})
                 request = self.create_public_subscription_request('subscribe', streamType, market, id, requestParams)
                 subscribeHash = 'subscribe:' + self.json(request['stream'])
-                streamSubscription = self.safe_value(client.subscriptions, subscribeHash)
+                streamSubscription = self.safe_dict(client.subscriptions, subscribeHash)
                 if streamSubscription is None:
                     subscription = {
                         'streamType': streamType,
                         'symbol': self.safe_string(market, 'symbol'),
                     }
-                    client.subscriptions['subscription:' + self.number_to_string(id)] = {
+                    client.subscriptions['subscription:' + self.safe_string(request, 'id', '')] = {
                         'subscribeHash': subscribeHash,
                     }
                     self.watch_multiple(url, [subscribeHash], request, [subscribeHash], subscription)
         return await self.watch_multiple(url, messageHashes, None, messageHashes)
 
-    async def un_watch_public(self, streamType: Str, market: Market, messageHash: str, params: dict = {}):
+    async def un_watch_public(self, streamType: Str, market: Market, messageHash: str, params: dict = {}) -> bool:
         url = self.urls['api']['ws']['subscriptions']
         id = self.request_id()
         request = self.create_public_subscription_request('unsubscribe', streamType, market, id, params)
@@ -1088,32 +1097,31 @@ class nado(ccxt.async_support.nado):
         }
         unsubscribeHash = 'unsubscribe:' + messageHash
         client = self.client(url)
-        client.subscriptions['unsubscription:' + self.number_to_string(id)] = {
+        client.subscriptions['unsubscription:' + self.safe_string(request, 'id', '')] = {
             'messageHash': messageHash,
             'unsubscribeHash': unsubscribeHash,
         }
         return await self.watch(url, unsubscribeHash, request, unsubscribeHash, subscription)
 
-    async def un_watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], params: dict = {}, subscriptionParams: list[dict] | None = None) -> list[object]:
+    async def un_watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], subscriptionParams: list[dict] | None, params: dict = {}) -> bool:
         url = self.urls['api']['ws']['subscriptions']
         client = self.client(url)
-        results = []
         for i in range(0, len(messageHashes)):
-            messageHash = messageHashes[i]
+            messageHash = self.safe_string(messageHashes, i, '')
             id = self.request_id()
             unsubscribeHash = 'unsubscribe:' + messageHash
-            requestParams = params if (subscriptionParams is None) else subscriptionParams[i]
-            request = self.create_public_subscription_request('unsubscribe', streamType, markets[i], id, requestParams)
+            requestParams = params if (subscriptionParams is None) else self.safe_dict(subscriptionParams, i, {})
+            request = self.create_public_subscription_request('unsubscribe', streamType, self.safe_dict(markets, i), id, requestParams)
             subscription = {
                 'id': id,
                 'messageHash': messageHash,
             }
-            client.subscriptions['unsubscription:' + self.number_to_string(id)] = {
+            client.subscriptions['unsubscription:' + self.safe_string(request, 'id', '')] = {
                 'messageHash': messageHash,
                 'unsubscribeHash': unsubscribeHash,
             }
-            results.append(await self.watch_multiple(url, [unsubscribeHash], request, [unsubscribeHash], subscription))
-        return results
+            await self.watch_multiple(url, [unsubscribeHash], request, [unsubscribeHash], subscription)
+        return True
 
     def parse_ws_timestamp(self, message: dict, key: str) -> Int:
         value = self.safe_string(message, key)
@@ -1155,8 +1163,8 @@ class nado(ccxt.async_support.nado):
             'type': None,
             'side': side,
             'takerOrMaker': 'taker',
-            'price': self.parseX18(self.safe_string(trade, 'price')),
-            'amount': self.parseX18(self.safe_string(trade, 'taker_qty')),
+            'price': self.parse_x18(self.safe_string(trade, 'price')),
+            'amount': self.parse_x18(self.safe_string(trade, 'taker_qty')),
             'cost': None,
             'fee': None,
         }, marketResolved)
@@ -1192,7 +1200,7 @@ class nado(ccxt.async_support.nado):
         takerOrMaker = None
         if isTaker is not None:
             takerOrMaker = 'taker' if isTaker else 'maker'
-        feeCost = self.parseX18(self.safe_string(trade, 'fee'))
+        feeCost = self.parse_x18(self.safe_string(trade, 'fee'))
         fee = None
         if feeCost is not None:
             fee = {
@@ -1211,8 +1219,8 @@ class nado(ccxt.async_support.nado):
             'type': None,
             'side': side,
             'takerOrMaker': takerOrMaker,
-            'price': self.parseX18(self.safe_string(trade, 'price')),
-            'amount': self.parseX18(self.safe_string(trade, 'filled_qty')),
+            'price': self.parse_x18(self.safe_string(trade, 'price')),
+            'amount': self.parse_x18(self.safe_string(trade, 'filled_qty')),
             'cost': None,
             'fee': fee,
         }, marketResolved)
@@ -1220,13 +1228,12 @@ class nado(ccxt.async_support.nado):
     def handle_trade(self, client: Client, message: dict):
         marketId = self.safe_string(message, 'product_id')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'trade:' + symbol
-        trades = self.safe_value(self.trades, symbol)
-        if trades is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            trades = ArrayCache(limit)
-            self.trades[symbol] = trades
+            self.trades[symbol] = ArrayCache(limit)
+        trades = self.trades[symbol]
         trade = self.parse_ws_trade(message, market)
         trades.append(trade)
         client.resolve(trades, messageHash)
@@ -1238,9 +1245,8 @@ class nado(ccxt.async_support.nado):
             self.myTrades = ArrayCacheBySymbolById(limit)
         trades = self.myTrades
         trades.append(trade)
-        symbol = trade['symbol']
         client.resolve(trades, 'myTrades')
-        client.resolve(trades, 'myTrades:' + symbol)
+        client.resolve(trades, 'myTrades:' + self.safe_string(trade, 'symbol', ''))
 
     def handle_ohlcv(self, client: Client, message: dict):
         #
@@ -1258,18 +1264,17 @@ class nado(ccxt.async_support.nado):
         #
         marketId = self.safe_string(message, 'product_id')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
-        granularity = self.safe_integer(message, 'granularity')
+        symbol = self.safe_string(market, 'symbol', '')
+        granularity = self.safe_string(message, 'granularity')
         timeframe = self.find_timeframe(granularity)
         if timeframe is None:
             return
-        if not (symbol in self.ohlcvs):
-            self.ohlcvs[symbol] = {}
-        stored = self.safe_value(self.ohlcvs[symbol], timeframe)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][timeframe] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
         parsed = self.parse_ohlcv(message, market)
         stored.append(parsed)
         messageHash = 'ohlcv:' + timeframe + ':' + symbol
@@ -1296,9 +1301,9 @@ class nado(ccxt.async_support.nado):
         amountString = self.safe_string(order, 'amount')
         remaining = None
         if amountString is not None:
-            remaining = self.parseX18(amountString)
-        filled = self.parseX18(self.safe_string(order, 'filled_qty'))
-        average = self.parseX18(self.safe_string(order, 'filled_price'))
+            remaining = self.parse_x18(amountString)
+        filled = self.parse_x18(self.safe_string(order, 'filled_qty'))
+        average = self.parse_x18(self.safe_string(order, 'filled_price'))
         reason = self.safe_string(order, 'reason')
         status = None
         if reason == 'placed':
@@ -1309,13 +1314,14 @@ class nado(ccxt.async_support.nado):
                 status = 'closed'
         elif reason == 'cancelled':
             status = 'canceled'
+        lastTradeTimestamp = None if (filled is None) else timestamp
         return self.safe_order({
             'info': order,
             'id': id,
             'clientOrderId': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'lastTradeTimestamp': None if (filled is None) else timestamp,
+            'lastTradeTimestamp': lastTradeTimestamp,
             'lastUpdateTimestamp': timestamp,
             'symbol': marketResolved['symbol'],
             'type': None,
@@ -1342,9 +1348,8 @@ class nado(ccxt.async_support.nado):
             self.orders = ArrayCacheBySymbolById(limit)
         orders = self.orders
         orders.append(order)
-        symbol = order['symbol']
         client.resolve(orders, 'orders')
-        client.resolve(orders, 'orders:' + symbol)
+        client.resolve(orders, 'orders:' + self.safe_string(order, 'symbol', ''))
 
     def parse_ws_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -1373,7 +1378,7 @@ class nado(ccxt.async_support.nado):
             elif Precise.string_lt(amountString, '0'):
                 side = 'short'
             absoluteAmount = Precise.string_abs(amountString)
-            contracts = self.parseX18(absoluteAmount)
+            contracts = self.parse_x18(absoluteAmount)
             if (vQuoteAmount is not None) and not Precise.string_equals(absoluteAmount, '0'):
                 entryPrice = self.parse_number(Precise.string_div(Precise.string_abs(vQuoteAmount), absoluteAmount))
         return self.safe_position({
@@ -1406,7 +1411,7 @@ class nado(ccxt.async_support.nado):
     def handle_position(self, client: Client, message: dict):
         marketId = self.safe_string(message, 'product_id')
         market = self.safe_market(marketId)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             return
         position = self.parse_ws_position(message, market)
         if self.positions is None:
@@ -1422,9 +1427,8 @@ class nado(ccxt.async_support.nado):
             positions.append(shortPosition)
         else:
             positions.append(position)
-        symbol = position['symbol']
         client.resolve(positions, 'positions')
-        client.resolve(positions, 'positions:' + symbol)
+        client.resolve(positions, 'positions:' + self.safe_string(position, 'symbol', ''))
 
     def parse_ws_bid_ask(self, bidask: dict, market: Market = None) -> Ticker:
         #
@@ -1445,16 +1449,16 @@ class nado(ccxt.async_support.nado):
             'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'ask': self.parseX18(self.safe_string(bidask, 'ask_price')),
-            'askVolume': self.parseX18(self.safe_string(bidask, 'ask_qty')),
-            'bid': self.parseX18(self.safe_string(bidask, 'bid_price')),
-            'bidVolume': self.parseX18(self.safe_string(bidask, 'bid_qty')),
+            'ask': self.parse_x18(self.safe_string(bidask, 'ask_price')),
+            'askVolume': self.parse_x18(self.safe_string(bidask, 'ask_qty')),
+            'bid': self.parse_x18(self.safe_string(bidask, 'bid_price')),
+            'bidVolume': self.parse_x18(self.safe_string(bidask, 'bid_qty')),
             'info': bidask,
         }, marketResolved)
 
     def handle_bid_ask(self, client: Client, message: dict):
         ticker = self.parse_ws_bid_ask(message)
-        symbol = self.safe_string(ticker, 'symbol')
+        symbol = ticker['symbol']
         if symbol is None:
             return
         self.bidsasks[symbol] = ticker
@@ -1466,7 +1470,7 @@ class nado(ccxt.async_support.nado):
         client.resolve(tickers, 'bidask')
         client.resolve(tickers, 'ticker')
 
-    def parse_ws_all_bids_asks(self, message: dict) -> Tickers:
+    def parse_ws_all_bids_asks(self, message: dict) -> dict:
         #
         #     {
         #         "type": "all_bbo",
@@ -1492,11 +1496,11 @@ class nado(ccxt.async_support.nado):
                     'symbol': market['symbol'],
                     'timestamp': timestamp,
                     'datetime': self.iso8601(timestamp),
-                    'ask': self.parseX18(ask),
-                    'bid': self.parseX18(bid),
+                    'ask': self.parse_x18(ask),
+                    'bid': self.parse_x18(bid),
                     'info': bbo,
                 }, market)
-                symbol = market['symbol']
+                symbol = self.safe_string(market, 'symbol', '')
                 result[symbol] = ticker
         return result
 
@@ -1513,11 +1517,8 @@ class nado(ccxt.async_support.nado):
         client.resolve(tickers, 'bidask')
         client.resolve(tickers, 'ticker')
 
-    def handle_delta(self, bookside: object, delta: object):
-        bidAsk = [
-            self.parseX18(self.safe_string(delta, 0)),
-            self.parseX18(self.safe_string(delta, 1)),
-        ]
+    def handle_delta(self, bookside: object, delta: list):
+        bidAsk = [self.parse_x18(self.safe_string(delta, 0)), self.parse_x18(self.safe_string(delta, 1))]
         bookside.storeArray(bidAsk)
 
     def handle_order_book(self, client: Client, message: dict):
@@ -1542,7 +1543,8 @@ class nado(ccxt.async_support.nado):
         maxTimestamp = self.safe_string(orderbook, 'maxTimestamp')
         lastMaxTimestamp = self.safe_string(message, 'last_max_timestamp')
         if (maxTimestamp is not None) and (lastMaxTimestamp is not None) and (maxTimestamp != lastMaxTimestamp):
-            subscriptions = list(client.subscriptions.keys())
+            subscriptionsByHash = client.subscriptions
+            subscriptions = list(subscriptionsByHash.keys())
             for i in range(0, len(subscriptions)):
                 subscriptionHash = subscriptions[i]
                 subscription = self.safe_dict(client.subscriptions, subscriptionHash)
@@ -1550,7 +1552,7 @@ class nado(ccxt.async_support.nado):
                 subscriptionSymbol = self.safe_string(subscription, 'symbol')
                 if (streamType == 'book_depth') and (subscriptionSymbol == symbol):
                     del client.subscriptions[subscriptionHash]
-            subscriptionMsg = self.safe_value(client.subscriptions, messageHash)
+            subscriptionMsg = self.safe_bool(client.subscriptions, messageHash)
             if subscriptionMsg is not None:
                 del client.subscriptions[messageHash]
             del self.orderbooks[symbol]
@@ -1584,13 +1586,15 @@ class nado(ccxt.async_support.nado):
         if id is None:
             return
         messageHash = 'execute:' + id
-        subscription = self.safe_value(client.subscriptions, messageHash)
+        subscription = self.safe_bool(client.subscriptions, messageHash)
         if subscription is not None:
             del client.subscriptions[messageHash]
         client.resolve(message, messageHash)
 
     def handle_subscription(self, client: Client, message: dict):
         id = self.safe_string(message, 'id')
+        if id is None:
+            return
         subscription = self.safe_dict(client.subscriptions, 'subscription:' + id)
         if subscription is not None:
             subscribeHash = self.safe_string(subscription, 'subscribeHash')
@@ -1599,6 +1603,8 @@ class nado(ccxt.async_support.nado):
 
     def handle_authentication(self, client: Client, message: dict):
         id = self.safe_string(message, 'id')
+        if id is None:
+            return
         messageHash = self.safe_string(client.subscriptions, 'authentication:' + id)
         if messageHash is not None:
             del client.subscriptions['authentication:' + id]
@@ -1606,7 +1612,7 @@ class nado(ccxt.async_support.nado):
             client.resolve(message, messageHash)
 
     def handle_unsubscription(self, client: Client, message: dict):
-        id = self.safe_string(message, 'id')
+        id = self.safe_string(message, 'id', '')
         unsubscription = self.safe_dict(client.subscriptions, 'unsubscription:' + id)
         if unsubscription is not None:
             messageHash = self.safe_string(unsubscription, 'messageHash')
@@ -1615,25 +1621,23 @@ class nado(ccxt.async_support.nado):
             if messageHash is not None:
                 self.clean_unsubscription(client, messageHash, unsubscribeHash)
                 self.handle_unsubscription_cache(messageHash)
-            client.resolve(message, unsubscribeHash)
+            client.resolve(True, unsubscribeHash)
             return
-        subscriptions = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        subscriptions = list(subscriptionsByHash.keys())
         for i in range(0, len(subscriptions)):
             unsubscribeHash = subscriptions[i]
-            subscription = self.safe_dict(client.subscriptions, unsubscribeHash)
-            subscriptionId = self.safe_string(subscription, 'id')
+            subscriptionId = self.safe_string(self.safe_dict(client.subscriptions, unsubscribeHash), 'id')
             if subscriptionId != id:
                 continue
-            messageHash = self.safe_string(subscription, 'messageHash')
+            messageHash = self.safe_string(self.safe_dict(client.subscriptions, unsubscribeHash), 'messageHash')
             if messageHash is not None:
                 self.clean_unsubscription(client, messageHash, unsubscribeHash)
                 self.handle_unsubscription_cache(messageHash)
-            client.resolve(message, unsubscribeHash)
+            client.resolve(True, unsubscribeHash)
             return
 
-    def handle_unsubscription_cache(self, messageHash: Str):
-        if messageHash is None:
-            return
+    def handle_unsubscription_cache(self, messageHash: str):
         if messageHash.find('trade:') == 0:
             symbol = messageHash.replace('trade:', '')
             if symbol in self.trades:
@@ -1646,24 +1650,30 @@ class nado(ccxt.async_support.nado):
             parts = messageHash.split(':')
             timeframe = self.safe_string(parts, 1)
             symbol = self.safe_string(parts, 2)
-            if (symbol is not None) and (timeframe is not None) and (symbol in self.ohlcvs) and (timeframe in self.ohlcvs[symbol]):
-                del self.ohlcvs[symbol][timeframe]
+            if (symbol is not None) and (timeframe is not None):
+                if symbol in self.ohlcvs:
+                    if timeframe in self.ohlcvs[symbol]:
+                        del self.ohlcvs[symbol][timeframe]
         elif messageHash.find('ticker:') == 0:
             symbol = messageHash.replace('ticker:', '')
             if symbol in self.tickers:
                 del self.tickers[symbol]
         elif messageHash == 'ticker':
-            symbols = list(self.tickers.keys())
+            tickers = self.extend({}, self.tickers)
+            symbols = list(tickers.keys())
             for i in range(0, len(symbols)):
-                del self.tickers[symbols[i]]
+                tickerSymbol = symbols[i]
+                del self.tickers[tickerSymbol]
         elif messageHash.find('bidask:') == 0:
             symbol = messageHash.replace('bidask:', '')
             if symbol in self.bidsasks:
                 del self.bidsasks[symbol]
         elif messageHash == 'bidask':
-            symbols = list(self.bidsasks.keys())
+            bidsAsks = self.extend({}, self.bidsasks)
+            symbols = list(bidsAsks.keys())
             for i in range(0, len(symbols)):
-                del self.bidsasks[symbols[i]]
+                bidaskSymbol = symbols[i]
+                del self.bidsasks[bidaskSymbol]
         elif messageHash.find('orders') == 0:
             self.orders = None
         elif messageHash.find('myTrades') == 0:
@@ -1671,7 +1681,7 @@ class nado(ccxt.async_support.nado):
         elif messageHash.find('positions') == 0:
             self.positions = None
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> Optional[dict]:
         gatewayUrl = self.urls['api']['ws']['gateway']
         if client.url == gatewayUrl:
             # the v2 gateway is kept alive with protocol-level ping frames,
@@ -1698,16 +1708,16 @@ class nado(ccxt.async_support.nado):
         client.lastPong = self.safe_integer(result, 'server_time', self.milliseconds())
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
-        error = self.safe_value(message, 'error')
+    def handle_error_message(self, client: Client, message: dict) -> bool:
+        error = self.safe_string(message, 'error')
         status = self.safe_string(message, 'status')
         if (error is None) and (status != 'failure'):
             return False
         feedback = ExchangeError(self.id + ' ' + self.json(message))
-        id = self.safe_string(message, 'id')
+        id = self.safe_string(message, 'id', '')
         if id is not None:
             executeHash = 'execute:' + id
-            executeSubscription = self.safe_value(client.subscriptions, executeHash)
+            executeSubscription = self.safe_bool(client.subscriptions, executeHash)
             if executeSubscription is not None:
                 del client.subscriptions[executeHash]
                 client.reject(feedback, executeHash)
@@ -1763,6 +1773,6 @@ class nado(ccxt.async_support.nado):
             'order_update': self.handle_order,
             'position_change': self.handle_position,
         }
-        handler = self.safe_value(methods, type)
-        if handler is not None:
+        if (type is not None) and (type in methods):
+            handler = methods[type]
             handler(client, message)

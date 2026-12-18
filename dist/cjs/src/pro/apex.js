@@ -64,8 +64,8 @@ class apex extends apex$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -93,8 +93,8 @@ class apex extends apex$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const topic = 'recentlyTrade.H.' + this.safeString(market, 'id2');
-            topics.push(topic);
+            const marketId = this.safeString(market, 'id2', '');
+            topics.push('recentlyTrade.H.' + marketId);
             const messageHash = 'trade:' + symbol;
             messageHashes.push(messageHash);
         }
@@ -128,23 +128,21 @@ class apex extends apex$1["default"] {
         //         ]
         //     }
         //
-        const data = this.safeList(message, 'data', []);
+        const trades = this.safeList(message, 'data', []);
         const topic = this.safeString(message, 'topic');
-        const trades = data;
         const parts = topic.split('.');
         const marketId = this.safeString(parts, 2);
         const market = this.safeMarket(marketId, undefined, undefined);
-        const symbol = market['symbol'];
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        const symbol = this.safeString(market, 'symbol', '');
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const length = trades.length;
         for (let j = 0; j < length; j++) {
             const index = length - j - 1;
-            const parsed = this.parseWsTrade(trades[index], market);
+            const parsed = this.parseWsTrade(this.safeDict(trades, index, {}), market);
             stored.append(parsed);
         }
         const messageHash = 'trade' + ':' + symbol;
@@ -167,7 +165,7 @@ class apex extends apex$1["default"] {
         const id = this.safeStringN(trade, ['i', 'id', 'v']);
         const marketId = this.safeString2(trade, 's', 'symbol');
         const marketResolved = this.safeMarket(marketId, market, undefined);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeIntegerN(trade, ['t', 'T', 'createdAt']);
         const side = this.safeStringLower2(trade, 'S', 'side');
         const price = this.safeString2(trade, 'p', 'price');
@@ -198,8 +196,8 @@ class apex extends apex$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    watchOrderBook(symbol, limit = undefined, params = {}) {
-        return this.watchOrderBookForSymbols([symbol], limit, params);
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
     }
     /**
      * @method
@@ -215,11 +213,11 @@ class apex extends apex$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbolsLength = symbols.length;
+        const symbolsNormalized = this.marketSymbols(symbols);
+        const symbolsLength = symbolsNormalized.length;
         if (symbolsLength === 0) {
             throw new errors.ArgumentsRequired(this.id + ' watchOrderBookForSymbols() requires a non-empty array of symbols');
         }
-        const symbolsNormalized = this.marketSymbols(symbols);
         const url = this.getWsPublicUrl();
         const topics = [];
         const messageHashes = [];
@@ -227,8 +225,8 @@ class apex extends apex$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const topic = 'orderBook' + limitValue.toString() + '.H.' + this.safeString(market, 'id2');
-            topics.push(topic);
+            const marketId = this.safeString(market, 'id2', '');
+            topics.push('orderBook' + this.numberToString(limitValue) + '.H.' + marketId);
             const messageHash = 'orderbook:' + symbol;
             messageHashes.push(messageHash);
         }
@@ -243,15 +241,15 @@ class apex extends apex$1["default"] {
         // are already subscribed, skip the subscribe entirely.
         const client = this.client(url);
         const newTopics = [];
-        let newTopicsCount = 0;
         for (let i = 0; i < topics.length; i++) {
-            if (!(messageHashes[i] in client.subscriptions)) {
+            const messageHash = this.safeString(messageHashes, i, '');
+            if (!(messageHash in client.subscriptions)) {
                 newTopics.push(topics[i]);
-                newTopicsCount = newTopicsCount + 1;
             }
         }
+        const newTopicsLength = newTopics.length;
         let message = undefined;
-        if (newTopicsCount > 0) {
+        if (newTopicsLength > 0) {
             const request = {
                 'op': 'subscribe',
                 'args': newTopics,
@@ -268,8 +266,9 @@ class apex extends apex$1["default"] {
         let url = this.safeString(this.options, 'wsPublicUrl');
         if (url === undefined) {
             const timeStamp = this.milliseconds().toString();
-            url = this.safeString(this.urls['api']['ws'], 'public') + '&timestamp=' + timeStamp;
-            this.options['wsPublicUrl'] = url;
+            const wsEndpoint = this.urls['api']['ws']['public'];
+            this.options['wsPublicUrl'] = wsEndpoint + '&timestamp=' + timeStamp;
+            url = this.safeString(this.options, 'wsPublicUrl', '');
         }
         return url;
     }
@@ -277,8 +276,9 @@ class apex extends apex$1["default"] {
         let url = this.safeString(this.options, 'wsPrivateUrl');
         if (url === undefined) {
             const timeStamp = this.milliseconds().toString();
-            url = this.safeString(this.urls['api']['ws'], 'private') + '&timestamp=' + timeStamp;
-            this.options['wsPrivateUrl'] = url;
+            const wsEndpoint = this.urls['api']['ws']['private'];
+            this.options['wsPrivateUrl'] = wsEndpoint + '&timestamp=' + timeStamp;
+            url = this.safeString(this.options, 'wsPrivateUrl', '');
         }
         return url;
     }
@@ -321,7 +321,7 @@ class apex extends apex$1["default"] {
         const data = this.safeDict(message, 'data', {});
         const marketId = this.safeString(data, 's');
         const market = this.safeMarket(marketId, undefined, undefined);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const timestamp = this.safeIntegerProduct(message, 'ts', 0.001);
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook();
@@ -340,7 +340,6 @@ class apex extends apex$1["default"] {
             orderbook['datetime'] = this.iso8601(timestamp);
         }
         const messageHash = 'orderbook' + ':' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve(orderbook, messageHash);
     }
     handleDelta(bookside, delta) {
@@ -369,8 +368,8 @@ class apex extends apex$1["default"] {
         const symbolValue = market['symbol'];
         const url = this.getWsPublicUrl();
         const messageHash = 'ticker:' + symbolValue;
-        const topic = 'instrumentInfo' + '.H.' + this.safeString(market, 'id2');
-        const topics = [topic];
+        const marketId = this.safeString(market, 'id2', '');
+        const topics = ['instrumentInfo' + '.H.' + marketId];
         return await this.watchTopics(url, [messageHash], topics, params);
     }
     /**
@@ -393,8 +392,8 @@ class apex extends apex$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const topic = 'instrumentInfo' + '.H.' + this.safeString(market, 'id2');
-            topics.push(topic);
+            const marketId = this.safeString(market, 'id2', '');
+            topics.push('instrumentInfo' + '.H.' + marketId);
             const messageHash = 'ticker:' + symbol;
             messageHashes.push(messageHash);
         }
@@ -434,11 +433,11 @@ class apex extends apex$1["default"] {
         const topic = this.safeString(message, 'topic', '');
         const updateType = this.safeString(message, 'type', '');
         const data = this.safeDict(message, 'data', {});
-        let symbol = undefined;
         let parsed = this.parseTicker(data);
+        let symbol = parsed['symbol'];
         if ((updateType === 'snapshot')) {
             parsed = this.parseTicker(data);
-            symbol = this.safeString(parsed, 'symbol');
+            symbol = parsed['symbol'];
         }
         else if (updateType === 'delta') {
             const topicParts = topic.split('.');
@@ -451,12 +450,17 @@ class apex extends apex$1["default"] {
             const merged = this.extend(rawTicker, data);
             parsed = this.parseTicker(merged);
         }
+        else {
+            symbol = undefined;
+        }
         const timestamp = this.safeIntegerProduct(message, 'ts', 0.001);
         parsed['timestamp'] = timestamp;
         parsed['datetime'] = this.iso8601(timestamp);
-        this.tickers[symbol] = parsed;
-        const messageHash = 'ticker:' + symbol;
-        client.resolve(this.tickers[symbol], messageHash);
+        if (symbol !== undefined) {
+            this.tickers[symbol] = parsed;
+            const messageHash = 'ticker:' + symbol;
+            client.resolve(parsed, messageHash);
+        }
     }
     /**
      * @method
@@ -473,7 +477,8 @@ class apex extends apex$1["default"] {
     async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         params['callerMethodName'] = 'watchOHLCV';
         const result = await this.watchOHLCVForSymbols([[symbol, timeframe]], since, limit, params);
-        return result[symbol][timeframe];
+        const bySymbol = result[symbol];
+        return bySymbol[timeframe];
     }
     /**
      * @method
@@ -495,12 +500,12 @@ class apex extends apex$1["default"] {
         const messageHashes = [];
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
             const data = this.safeList(symbolsAndTimeframes, i);
-            let symbolString = this.safeString(data, 0);
+            const symbolString = this.safeString(data, 0);
             const market = this.market(symbolString);
-            symbolString = market['id2'];
+            const marketId = this.safeString(market, 'id2', '');
             const unfiedTimeframe = this.safeString(data, 1, '1');
             const timeframeId = this.safeString(this.timeframes, unfiedTimeframe, unfiedTimeframe);
-            rawHashes.push('candle.' + timeframeId + '.' + symbolString);
+            rawHashes.push('candle.' + timeframeId + '.' + marketId);
             messageHashes.push('ohlcv::' + market['symbol'] + '::' + unfiedTimeframe);
         }
         const [symbol, timeframe, stored] = await this.watchTopics(url, messageHashes, rawHashes, params);
@@ -540,6 +545,9 @@ class apex extends apex$1["default"] {
         const topicLength = topicParts.length;
         const timeframeId = this.safeString(topicParts, 1);
         const timeframe = this.findTimeframe(timeframeId);
+        if (timeframe === undefined) {
+            return;
+        }
         const marketId = this.safeString(topicParts, topicLength - 1);
         const isSpot = client.url.indexOf('spot') > -1;
         let marketType = 'contract';
@@ -547,13 +555,10 @@ class apex extends apex$1["default"] {
             marketType = 'spot';
         }
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
+        const symbol = this.safeString(market, 'symbol', '');
+        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
         if (!(timeframe in this.ohlcvs[symbol])) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(this.safeInteger(this.options, 'OHLCVLimit', 1000));
         }
         const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
@@ -609,7 +614,7 @@ class apex extends apex$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             symbolResolved = this.symbol(symbol);
-            messageHash += ':' + symbolResolved;
+            messageHash = 'myTrades' + ':' + symbolResolved;
         }
         const url = this.getWsPrivateUrl();
         await this.authenticate(url);
@@ -636,13 +641,7 @@ class apex extends apex$1["default"] {
             await this.loadMarkets();
         }
         let messageHash = '';
-        let symbolsNormalized2 = undefined;
-        if (this.isEmpty(symbols)) {
-            symbolsNormalized2 = symbols;
-        }
-        else {
-            symbolsNormalized2 = this.marketSymbols(symbols);
-        }
+        const symbolsNormalized2 = this.marketSymbols(symbols);
         if (!this.isEmpty(symbols)) {
             messageHash = '::' + symbolsNormalized2.join(',');
         }
@@ -682,7 +681,7 @@ class apex extends apex$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             symbolResolved = this.symbol(symbol);
-            messageHash += ':' + symbolResolved;
+            messageHash = 'orders' + ':' + symbolResolved;
         }
         const url = this.getWsPrivateUrl();
         await this.authenticate(url);
@@ -719,15 +718,15 @@ class apex extends apex$1["default"] {
         const trades = this.myTrades;
         const symbols = {};
         for (let i = 0; i < lists.length; i++) {
-            const rawTrade = lists[i];
-            const parsed = this.parseWsTrade(rawTrade);
+            const parsed = this.parseWsTrade(this.safeDict(lists, i, {}));
             const symbol = parsed['symbol'];
             symbols[symbol] = true;
             trades.append(parsed);
         }
         const keys = Object.keys(symbols);
         for (let i = 0; i < keys.length; i++) {
-            const currentMessageHash = 'myTrades:' + keys[i];
+            const key = keys[i];
+            const currentMessageHash = 'myTrades:' + key;
             client.resolve(trades, currentMessageHash);
         }
         // non-symbol specific
@@ -771,14 +770,15 @@ class apex extends apex$1["default"] {
         const orders = this.orders;
         const symbols = {};
         for (let i = 0; i < lists.length; i++) {
-            const parsed = this.parseOrder(lists[i]);
+            const parsed = this.parseOrder(this.safeDict(lists, i, {}));
             const symbol = parsed['symbol'];
             symbols[symbol] = true;
             orders.append(parsed);
         }
         const symbolsArray = Object.keys(symbols);
         for (let i = 0; i < symbolsArray.length; i++) {
-            const currentMessageHash = 'orders:' + symbolsArray[i];
+            const orderKey = symbolsArray[i];
+            const currentMessageHash = 'orders:' + orderKey;
             client.resolve(orders, currentMessageHash);
         }
         const messageHash = 'orders';
@@ -796,18 +796,11 @@ class apex extends apex$1["default"] {
     }
     async loadPositionsSnapshot(client, messageHash) {
         // as only one ws channel gives positions for all types, for snapshot must load all positions
-        const fetchFunctions = [
-            this.fetchPositions(),
-        ];
-        const promises = await Promise.all(fetchFunctions);
+        const positions = await this.fetchPositions();
         this.positions = new Cache.ArrayCacheBySymbolBySide();
         const cache = this.positions;
-        for (let i = 0; i < promises.length; i++) {
-            const positions = promises[i];
-            for (let ii = 0; ii < positions.length; ii++) {
-                const position = positions[ii];
-                cache.append(position);
-            }
+        for (let i = 0; i < positions.length; i++) {
+            cache.append(positions[i]);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
@@ -845,8 +838,7 @@ class apex extends apex$1["default"] {
         const cache = this.positions;
         const newPositions = [];
         for (let i = 0; i < lists.length; i++) {
-            const rawPosition = lists[i];
-            const position = this.parsePosition(rawPosition);
+            const position = this.parsePosition(this.safeDict(lists, i, {}));
             const side = this.safeString(position, 'side');
             // hacky solution to handle closing positions
             // without crashing, we should handle this properly later
@@ -869,7 +861,7 @@ class apex extends apex$1["default"] {
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split('::');
-            const symbolsString = parts[1];
+            const symbolsString = this.safeString(parts, 1, '');
             const symbols = symbolsString.split(',');
             const positions = this.filterByArray(newPositions, 'symbol', symbols, false);
             if (!this.isEmpty(positions)) {
@@ -888,22 +880,20 @@ class apex extends apex$1["default"] {
         const messageHash = 'authenticated';
         const client = this.client(url);
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool(client.subscriptions, messageHash) === undefined) {
             // auth sign
-            const request = {
-                'type': 'login',
-                'topics': ['ws_zk_accounts_v3'],
-                'httpMethod': http_method,
-                'requestPath': request_path,
-                'apiKey': this.apiKey,
-                'passphrase': this.password,
-                'timestamp': timestamp,
-                'signature': signature,
-            };
             const message = {
                 'op': 'login',
-                'args': [JSON.stringify(request)],
+                'args': [this.json({
+                        'type': 'login',
+                        'topics': ['ws_zk_accounts_v3'],
+                        'httpMethod': http_method,
+                        'requestPath': request_path,
+                        'apiKey': this.apiKey,
+                        'passphrase': this.password,
+                        'timestamp': timestamp,
+                        'signature': signature,
+                    })],
             };
             this.watch(url, messageHash, message, messageHash);
         }
@@ -963,8 +953,8 @@ class apex extends apex$1["default"] {
                 throw new errors.ExchangeError(feedback);
             }
             const success = this.safeBool(message, 'success');
-            if ((success !== undefined) && (success !== true)) {
-                const ret_msg = this.safeString(message, 'ret_msg');
+            if ((success !== undefined) && (!success)) {
+                const ret_msg = this.safeString(message, 'ret_msg', '');
                 const request = this.safeDict(message, 'request', {});
                 const op = this.safeString(request, 'op');
                 // Benign re-subscribe notice (same shape as bitmart 90008 /
@@ -989,7 +979,7 @@ class apex extends apex$1["default"] {
             if (error instanceof errors.AuthenticationError) {
                 const messageHash = 'authenticated';
                 client.reject(error, messageHash);
-                if (messageHash in client.subscriptions) {
+                if (this.safeBool(client.subscriptions, messageHash) !== undefined) {
                     delete client.subscriptions[messageHash];
                 }
             }
@@ -1025,9 +1015,9 @@ class apex extends apex$1["default"] {
             'auth': this.handleAuthenticate,
             'ping': this.handlePing,
         };
-        const exacMethod = this.safeValue(methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call(this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call(this, client, message);
             return;
         }
         const keys = Object.keys(methods);
@@ -1108,17 +1098,18 @@ class apex extends apex$1["default"] {
         //        "conn_id": "ce3dpomvha7dha97tvp0-2xh"
         //    }
         //
-        const success = this.safeBool(message, 'success');
+        const success = this.safeBool(message, 'success', false);
         const code = this.safeInteger(message, 'retCode');
         const messageHash = 'authenticated';
-        if ((success === true) || (code === 0)) {
-            const future = this.safeValue(client.futures, messageHash);
-            future.resolve(true);
+        if (success || (code === 0)) {
+            if (messageHash in client.futures) {
+                client.reusableFuture(messageHash).resolve(true);
+            }
         }
         else {
             const error = new errors.AuthenticationError(this.id + ' ' + this.json(message));
             client.reject(error, messageHash);
-            if (messageHash in client.subscriptions) {
+            if (this.safeBool(client.subscriptions, messageHash) !== undefined) {
                 delete client.subscriptions[messageHash];
             }
         }

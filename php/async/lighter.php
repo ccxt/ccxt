@@ -7,10 +7,12 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\lighter as Exchange;
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
+use ccxt\AuthenticationError;
+use ccxt\BadRequest;
+use ccxt\InvalidOrder;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -18,13 +20,13 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class lighter extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'lighter',
             'name' => 'Lighter',
             'countries' => array(),
             'version' => 'v1',
-            'rateLimit' => 1000, // 60 requests per minute - normal account
+            'rateLimit' => 1000,
             'certified' => false,
             'pro' => true,
             'dex' => true,
@@ -162,189 +164,308 @@ class lighter extends Exchange {
                 'fees' => 'https://docs.lighter.xyz/perpetual-futures/fees',
                 'referral' => array(
                     'url' => 'https://app.lighter.xyz/?referral=715955W9',
-                    'discount' => 0.1, // user gets 10% of the points
+                    'discount' => 0.1,
                 ),
             ),
             'api' => array(
                 'root' => array(
                     'get' => array(
                         // root
-                        '' => array( 'cost' => 1 ), // status
-                        'info' => array( 'cost' => 1 ),
+                        '' => array(
+                            'cost' => 1,
+                        ),
+                        'info' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'public' => array(
                     'get' => array(
                         // account
-                        'account' => array( 'cost' => 1 ),
-                        'accountsByL1Address' => array( 'cost' => 1 ),
-                        'apikeys' => array( 'cost' => 1 ),
+                        'account' => array(
+                            'cost' => 1,
+                        ),
+                        'accountsByL1Address' => array(
+                            'cost' => 1,
+                        ),
+                        'apikeys' => array(
+                            'cost' => 1,
+                        ),
                         // order
-                        'exchangeStats' => array( 'cost' => 1 ),
-                        'assetDetails' => array( 'cost' => 1 ),
-                        'orderBookDetails' => array( 'cost' => 1 ),
-                        'orderBookOrders' => array( 'cost' => 1 ),
-                        'orderBooks' => array( 'cost' => 1 ),
-                        'recentTrades' => array( 'cost' => 1 ),
+                        'exchangeStats' => array(
+                            'cost' => 1,
+                        ),
+                        'assetDetails' => array(
+                            'cost' => 1,
+                        ),
+                        'orderBookDetails' => array(
+                            'cost' => 1,
+                        ),
+                        'orderBookOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'orderBooks' => array(
+                            'cost' => 1,
+                        ),
+                        'recentTrades' => array(
+                            'cost' => 1,
+                        ),
                         // transaction
-                        'blockTxs' => array( 'cost' => 1 ),
-                        'nextNonce' => array( 'cost' => 1 ),
-                        'tx' => array( 'cost' => 1 ),
-                        'txFromL1TxHash' => array( 'cost' => 1 ),
-                        'txs' => array( 'cost' => 1 ),
+                        'blockTxs' => array(
+                            'cost' => 1,
+                        ),
+                        'nextNonce' => array(
+                            'cost' => 1,
+                        ),
+                        'tx' => array(
+                            'cost' => 1,
+                        ),
+                        'txFromL1TxHash' => array(
+                            'cost' => 1,
+                        ),
+                        'txs' => array(
+                            'cost' => 1,
+                        ),
                         // announcement
-                        'announcement' => array( 'cost' => 1 ),
+                        'announcement' => array(
+                            'cost' => 1,
+                        ),
                         // block
-                        'block' => array( 'cost' => 1 ),
-                        'blocks' => array( 'cost' => 1 ),
-                        'currentHeight' => array( 'cost' => 1 ),
+                        'block' => array(
+                            'cost' => 1,
+                        ),
+                        'blocks' => array(
+                            'cost' => 1,
+                        ),
+                        'currentHeight' => array(
+                            'cost' => 1,
+                        ),
                         // candlestick
-                        'candles' => array( 'cost' => 1 ),
-                        'markPriceCandles' => array( 'cost' => 1 ),
-                        'fundings' => array( 'cost' => 1 ),
+                        'candles' => array(
+                            'cost' => 1,
+                        ),
+                        'markPriceCandles' => array(
+                            'cost' => 1,
+                        ),
+                        'fundings' => array(
+                            'cost' => 1,
+                        ),
                         // bridge
-                        'fastbridge/info' => array( 'cost' => 1 ),
+                        'fastbridge/info' => array(
+                            'cost' => 1,
+                        ),
                         // funding
-                        'funding-rates' => array( 'cost' => 1 ),
+                        'funding-rates' => array(
+                            'cost' => 1,
+                        ),
                         // info
-                        'withdrawalDelay' => array( 'cost' => 1 ),
-                        'partnerStats' => array( 'cost' => 1 ),
-                        'syntheticSpotInfo' => array( 'cost' => 1 ),
-                        'tokenlist' => array( 'cost' => 1 ),
+                        'withdrawalDelay' => array(
+                            'cost' => 1,
+                        ),
+                        'partnerStats' => array(
+                            'cost' => 1,
+                        ),
+                        'syntheticSpotInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'tokenlist' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
                         // transaction
-                        'sendTx' => array( 'cost' => 1 ),
-                        'sendTxBatch' => array( 'cost' => 1 ),
+                        'sendTx' => array(
+                            'cost' => 1,
+                        ),
+                        'sendTxBatch' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
                         // account
-                        'accountLimits' => array( 'cost' => 1 ),
-                        'accountMetadata' => array( 'cost' => 1 ),
-                        'pnl' => array( 'cost' => 1 ),
-                        'l1Metadata' => array( 'cost' => 1 ),
-                        'liquidations' => array( 'cost' => 1 ),
-                        'positionFunding' => array( 'cost' => 1 ),
-                        'publicPoolsMetadata' => array( 'cost' => 1 ),
-                        'getMakerOnlyApiKeys' => array( 'cost' => 1 ),
+                        'accountLimits' => array(
+                            'cost' => 1,
+                        ),
+                        'accountMetadata' => array(
+                            'cost' => 1,
+                        ),
+                        'pnl' => array(
+                            'cost' => 1,
+                        ),
+                        'l1Metadata' => array(
+                            'cost' => 1,
+                        ),
+                        'liquidations' => array(
+                            'cost' => 1,
+                        ),
+                        'positionFunding' => array(
+                            'cost' => 1,
+                        ),
+                        'publicPoolsMetadata' => array(
+                            'cost' => 1,
+                        ),
+                        'getMakerOnlyApiKeys' => array(
+                            'cost' => 1,
+                        ),
                         // order
-                        'accountActiveOrders' => array( 'cost' => 1 ),
-                        'accountInactiveOrders' => array( 'cost' => 1 ),
-                        'accountOrders' => array( 'cost' => 1 ),
-                        'export' => array( 'cost' => 1 ),
-                        'export/historicalTrades' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ),
+                        'accountActiveOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'accountInactiveOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'accountOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'export' => array(
+                            'cost' => 1,
+                        ),
+                        'export/historicalTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
                         // transaction
-                        'accountTxs' => array( 'cost' => 1 ),
-                        'deposit/history' => array( 'cost' => 1 ),
-                        'transfer/history' => array( 'cost' => 1 ),
-                        'withdraw/history' => array( 'cost' => 1 ),
+                        'accountTxs' => array(
+                            'cost' => 1,
+                        ),
+                        'deposit/history' => array(
+                            'cost' => 1,
+                        ),
+                        'transfer/history' => array(
+                            'cost' => 1,
+                        ),
+                        'withdraw/history' => array(
+                            'cost' => 1,
+                        ),
                         // referral
-                        'referral/points' => array( 'cost' => 1 ),
+                        'referral/points' => array(
+                            'cost' => 1,
+                        ),
                         // info
-                        'transferFeeInfo' => array( 'cost' => 1 ),
+                        'transferFeeInfo' => array(
+                            'cost' => 1,
+                        ),
                         // rfq
-                        'rfq/get' => array( 'cost' => 1 ),
-                        'rfq/list' => array( 'cost' => 1 ),
+                        'rfq/get' => array(
+                            'cost' => 1,
+                        ),
+                        'rfq/list' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
                         // account
-                        'changeAccountTier' => array( 'cost' => 1 ),
-                        'setMakerOnlyApiKeys' => array( 'cost' => 1 ),
+                        'changeAccountTier' => array(
+                            'cost' => 1,
+                        ),
+                        'setMakerOnlyApiKeys' => array(
+                            'cost' => 1,
+                        ),
                         // notification
-                        'notification/ack' => array( 'cost' => 1 ),
+                        'notification/ack' => array(
+                            'cost' => 1,
+                        ),
                         // rfq
-                        'rfq/create' => array( 'cost' => 1 ),
-                        'rfq/respond' => array( 'cost' => 1 ),
-                        'rfq/update' => array( 'cost' => 1 ),
+                        'rfq/create' => array(
+                            'cost' => 1,
+                        ),
+                        'rfq/respond' => array(
+                            'cost' => 1,
+                        ),
+                        'rfq/update' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
-            'httpExceptions' => array(
-            ),
+            'httpExceptions' => array(),
             'exceptions' => array(
                 'exact' => array(
-                    '21146' => '\\ccxt\\ExchangeError', // system account cannot be an integrator
-                    '21500' => '\\ccxt\\ExchangeError', // transaction not found
-                    '21501' => '\\ccxt\\ExchangeError', // invalid tx info
-                    '21502' => '\\ccxt\\ExchangeError', // marshal tx failed
-                    '21503' => '\\ccxt\\ExchangeError', // marshal event failed
-                    '21504' => '\\ccxt\\ExchangeError', // fail to l1 signature
-                    '21505' => '\\ccxt\\ExchangeError', // unsupported tx type
-                    '21506' => '\\ccxt\\ExchangeError', // too many pending txs. Please try again later
-                    '21507' => '\\ccxt\\ExchangeError', // account is below maintenance margin, can't execute transaction
-                    '21508' => '\\ccxt\\ExchangeError', // account is below initial margin, can't execute transaction
-                    '21511' => '\\ccxt\\ExchangeError', // invalid tx type for account
-                    '21512' => '\\ccxt\\ExchangeError', // invalid l1 request id
-                    '21600' => '\\ccxt\\InvalidOrder', // given order is not an active limit order
-                    '21601' => '\\ccxt\\InvalidOrder', // order book is full
-                    '21602' => '\\ccxt\\InvalidOrder', // invalid market index
-                    '21603' => '\\ccxt\\InvalidOrder', // invalid min amounts for market
-                    '21604' => '\\ccxt\\InvalidOrder', // invalid margin fractions for market
-                    '21605' => '\\ccxt\\InvalidOrder', // invalid market status
-                    '21606' => '\\ccxt\\InvalidOrder', // market already exist for given index
-                    '21607' => '\\ccxt\\InvalidOrder', // invalid market fees
-                    '21608' => '\\ccxt\\InvalidOrder', // invalid quote multiplier
-                    '21611' => '\\ccxt\\InvalidOrder', // invalid interest rate
-                    '21612' => '\\ccxt\\InvalidOrder', // invalid open interest
-                    '21613' => '\\ccxt\\InvalidOrder', // invalid margin mode
-                    '21614' => '\\ccxt\\InvalidOrder', // no position found
-                    '21700' => '\\ccxt\\InvalidOrder', // invalid order index
-                    '21701' => '\\ccxt\\InvalidOrder', // invalid base amount
-                    '21702' => '\\ccxt\\InvalidOrder', // invalid price
-                    '21703' => '\\ccxt\\InvalidOrder', // invalid isAsk
-                    '21704' => '\\ccxt\\InvalidOrder', // invalid OrderType
-                    '21705' => '\\ccxt\\InvalidOrder', // invalid OrderTimeInForce
-                    '21706' => '\\ccxt\\InvalidOrder', // invalid order base or quote amount
-                    '21707' => '\\ccxt\\InvalidOrder', // account is not owner of the order
-                    '21708' => '\\ccxt\\InvalidOrder', // order is empty
-                    '21709' => '\\ccxt\\InvalidOrder', // order is inactive
-                    '21710' => '\\ccxt\\InvalidOrder', // unsupported order type
-                    '21711' => '\\ccxt\\InvalidOrder', // invalid expiry
-                    '21712' => '\\ccxt\\InvalidOrder', // account has a queued cancel all orders request
-                    '21713' => '\\ccxt\\InvalidOrder', // invalid cancel all time in force
-                    '21714' => '\\ccxt\\InvalidOrder', // invalid cancel all time
-                    '21715' => '\\ccxt\\InvalidOrder', // given order is not an active order
-                    '21716' => '\\ccxt\\InvalidOrder', // order is not expired
-                    '21717' => '\\ccxt\\InvalidOrder', // maximum active limit order count reached
-                    '21718' => '\\ccxt\\InvalidOrder', // maximum active limit order count per market reached
-                    '21719' => '\\ccxt\\InvalidOrder', // maximum pending order count reached
-                    '21720' => '\\ccxt\\InvalidOrder', // maximum pending order count per market reached
-                    '21721' => '\\ccxt\\InvalidOrder', // maximum twap order count reached
-                    '21722' => '\\ccxt\\InvalidOrder', // maximum conditional order count reached
-                    '21723' => '\\ccxt\\InvalidOrder', // invalid account health
-                    '21724' => '\\ccxt\\InvalidOrder', // invalid liquidation size
-                    '21725' => '\\ccxt\\InvalidOrder', // invalid liquidation price
-                    '21726' => '\\ccxt\\InvalidOrder', // insurance fund cannot be partially liquidated
-                    '21727' => '\\ccxt\\InvalidOrder', // invalid client order index
-                    '21728' => '\\ccxt\\InvalidOrder', // client order index already exists
-                    '21729' => '\\ccxt\\InvalidOrder', // invalid order trigger price
-                    '21730' => '\\ccxt\\InvalidOrder', // order status is not pending
-                    '21731' => '\\ccxt\\InvalidOrder', // order can not be triggered
-                    '21732' => '\\ccxt\\InvalidOrder', // reduce only increases position
-                    '21733' => '\\ccxt\\InvalidOrder', // order price flagged as an accidental price
-                    '21734' => '\\ccxt\\InvalidOrder', // limit order price is too far from the mark price
-                    '21735' => '\\ccxt\\InvalidOrder', // SL/TP order price is too far from the trigger price
-                    '21736' => '\\ccxt\\InvalidOrder', // invalid order trigger status
-                    '21737' => '\\ccxt\\InvalidOrder', // invalid order status
-                    '21738' => '\\ccxt\\InvalidOrder', // invalid reduce only direction
-                    '21739' => '\\ccxt\\InvalidOrder', // not enough margin to create the order
-                    '21740' => '\\ccxt\\InvalidOrder', // invalid reduce only mode
-                    '21901' => '\\ccxt\\InvalidOrder', // deleverage against itself
-                    '21902' => '\\ccxt\\InvalidOrder', // deleverage does not match liquidation status
-                    '21903' => '\\ccxt\\InvalidOrder', // deleverage with open orders
-                    '21904' => '\\ccxt\\InvalidOrder', // invalid deleverage size
-                    '21905' => '\\ccxt\\InvalidOrder', // invalid deleverage price
-                    '21906' => '\\ccxt\\InvalidOrder', // invalid deleverage side
-                    '23000' => '\\ccxt\\RateLimitExceeded', // Too Many Requests!
-                    '23001' => '\\ccxt\\RateLimitExceeded', // Too Many Subscriptions!
-                    '23002' => '\\ccxt\\RateLimitExceeded', // Too Many Different Accounts!
-                    '23003' => '\\ccxt\\RateLimitExceeded', // Too Many Connections!
+                    '20001' => '\\ccxt\\BadRequest',
+                    '21146' => '\\ccxt\\ExchangeError',
+                    '21500' => '\\ccxt\\ExchangeError',
+                    '21501' => '\\ccxt\\ExchangeError',
+                    '21502' => '\\ccxt\\ExchangeError',
+                    '21503' => '\\ccxt\\ExchangeError',
+                    '21504' => '\\ccxt\\ExchangeError',
+                    '21505' => '\\ccxt\\ExchangeError',
+                    '21506' => '\\ccxt\\ExchangeError',
+                    '21507' => '\\ccxt\\ExchangeError',
+                    '21508' => '\\ccxt\\ExchangeError',
+                    '21511' => '\\ccxt\\ExchangeError',
+                    '21512' => '\\ccxt\\ExchangeError',
+                    '21600' => '\\ccxt\\InvalidOrder',
+                    '21601' => '\\ccxt\\InvalidOrder',
+                    '21602' => '\\ccxt\\InvalidOrder',
+                    '21603' => '\\ccxt\\InvalidOrder',
+                    '21604' => '\\ccxt\\InvalidOrder',
+                    '21605' => '\\ccxt\\InvalidOrder',
+                    '21606' => '\\ccxt\\InvalidOrder',
+                    '21607' => '\\ccxt\\InvalidOrder',
+                    '21608' => '\\ccxt\\InvalidOrder',
+                    '21611' => '\\ccxt\\InvalidOrder',
+                    '21612' => '\\ccxt\\InvalidOrder',
+                    '21613' => '\\ccxt\\InvalidOrder',
+                    '21614' => '\\ccxt\\InvalidOrder',
+                    '21700' => '\\ccxt\\InvalidOrder',
+                    '21701' => '\\ccxt\\InvalidOrder',
+                    '21702' => '\\ccxt\\InvalidOrder',
+                    '21703' => '\\ccxt\\InvalidOrder',
+                    '21704' => '\\ccxt\\InvalidOrder',
+                    '21705' => '\\ccxt\\InvalidOrder',
+                    '21706' => '\\ccxt\\InvalidOrder',
+                    '21707' => '\\ccxt\\InvalidOrder',
+                    '21708' => '\\ccxt\\InvalidOrder',
+                    '21709' => '\\ccxt\\InvalidOrder',
+                    '21710' => '\\ccxt\\InvalidOrder',
+                    '21711' => '\\ccxt\\InvalidOrder',
+                    '21712' => '\\ccxt\\InvalidOrder',
+                    '21713' => '\\ccxt\\InvalidOrder',
+                    '21714' => '\\ccxt\\InvalidOrder',
+                    '21715' => '\\ccxt\\InvalidOrder',
+                    '21716' => '\\ccxt\\InvalidOrder',
+                    '21717' => '\\ccxt\\InvalidOrder',
+                    '21718' => '\\ccxt\\InvalidOrder',
+                    '21719' => '\\ccxt\\InvalidOrder',
+                    '21720' => '\\ccxt\\InvalidOrder',
+                    '21721' => '\\ccxt\\InvalidOrder',
+                    '21722' => '\\ccxt\\InvalidOrder',
+                    '21723' => '\\ccxt\\InvalidOrder',
+                    '21724' => '\\ccxt\\InvalidOrder',
+                    '21725' => '\\ccxt\\InvalidOrder',
+                    '21726' => '\\ccxt\\InvalidOrder',
+                    '21727' => '\\ccxt\\InvalidOrder',
+                    '21728' => '\\ccxt\\InvalidOrder',
+                    '21729' => '\\ccxt\\InvalidOrder',
+                    '21730' => '\\ccxt\\InvalidOrder',
+                    '21731' => '\\ccxt\\InvalidOrder',
+                    '21732' => '\\ccxt\\InvalidOrder',
+                    '21733' => '\\ccxt\\InvalidOrder',
+                    '21734' => '\\ccxt\\InvalidOrder',
+                    '21735' => '\\ccxt\\InvalidOrder',
+                    '21736' => '\\ccxt\\InvalidOrder',
+                    '21737' => '\\ccxt\\InvalidOrder',
+                    '21738' => '\\ccxt\\InvalidOrder',
+                    '21739' => '\\ccxt\\InvalidOrder',
+                    '21740' => '\\ccxt\\InvalidOrder',
+                    '21901' => '\\ccxt\\InvalidOrder',
+                    '21902' => '\\ccxt\\InvalidOrder',
+                    '21903' => '\\ccxt\\InvalidOrder',
+                    '21904' => '\\ccxt\\InvalidOrder',
+                    '21905' => '\\ccxt\\InvalidOrder',
+                    '21906' => '\\ccxt\\InvalidOrder',
+                    '22400' => '\\ccxt\\BadRequest',
+                    '23000' => '\\ccxt\\RateLimitExceeded',
+                    '23001' => '\\ccxt\\RateLimitExceeded',
+                    '23002' => '\\ccxt\\RateLimitExceeded',
+                    '23003' => '\\ccxt\\RateLimitExceeded',
+                    '29404' => '\\ccxt\\BadRequest',
                 ),
-                'broad' => array(
-                ),
+                'broad' => array(),
             ),
             'fees' => array(
                 'taker' => 0,
@@ -366,14 +487,14 @@ class lighter extends Exchange {
                 'accountIndex' => null,
                 'apiKeyIndex' => null,
                 'lighterPrivateKey' => null,
-                'wasmExecPath' => null, // [JS Only] users should set the path to wasm_exec.js. It can be downloaded here https://github.com/ccxt/lighter-wasm
-                'libraryPath' => null, // users should set the path to the lighter signing library. It can be downloaded here https://github.com/elliottech/lighter-python/tree/main/lighter/signers, GO users don't need it
+                'wasmExecPath' => null,
+                'libraryPath' => null,
                 'integratorAccountIndex' => 718718,
                 'integratorMakerFee' => 1000,
                 'integratorTakerFee' => 1000,
-                'authDeadlineExpiry' => 28800, // 8h validity for auth tokens
+                'authDeadlineExpiry' => 28800,
                 'authDeadlineMinimumRemaining' => 60,
-                'tiersForAccountIndexes' => array(), // being filled on the fly
+                'tiersForAccountIndexes' => array(),
             ),
             'features' => array(
                 'default' => array(
@@ -397,14 +518,22 @@ class lighter extends Exchange {
         ));
     }
 
-    public function load_account(mixed $chainId, ?string $privateKey, string $apiKeyIndex, string $accountIndex, $params = array()) {
+    public function get_lighter_signer(array $auth): mixed {
+        // Native ports cache a library handle, not a JSON dictionary.
+        if ((is_array($auth) && array_key_exists('signer', $auth)) && !$this->is_empty_string($auth['signer'])) {
+            return $auth['signer'];
+        }
+        return null;
+    }
+
+    public function load_account(?int $chainId, ?string $privateKey, string $apiKeyIndex, string $accountIndex, $params = array()): PromiseInterface {
         return Async\async(self::do_load_account(...))($chainId, $privateKey, $apiKeyIndex, $accountIndex, $params);
     }
 
-    private function do_load_account(mixed $chainId, ?string $privateKey, string $apiKeyIndex, string $accountIndex, $params = array()) {
+    private function do_load_account(?int $chainId, ?string $privateKey, string $apiKeyIndex, string $accountIndex, $params = array()) {
         $this->init_auth_object($accountIndex, $apiKeyIndex);
-        $cachedAuths = $this->safe_dict($this->options['auths'][$accountIndex], $apiKeyIndex);
-        $signer = $this->safe_value($cachedAuths, 'signer');
+        $cachedAuths = $this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $accountIndex, array()), $apiKeyIndex, array());
+        $signer = $this->get_lighter_signer($cachedAuths);
         if ($signer !== null) {
             return $signer;
         }
@@ -413,17 +542,21 @@ class lighter extends Exchange {
         if ($lighterPrivateKeyIsSet && ($libraryPath !== null) && ($apiKeyIndex !== null) && ($accountIndex !== null)) {
             // load lighter library, and create lighter client
             $signer = Async\await($this->load_lighter_library($libraryPath, $chainId, $privateKey, $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), true));
-            $this->options['auths'][$accountIndex][$apiKeyIndex]['signer'] = $signer;
+            $this->set_auth_entry($accountIndex, $apiKeyIndex, array(
+                'signer' => $signer,
+            ));
             return $signer;
         }
         $privateKeyIsSet = ($this->privateKey !== null) && ($this->privateKey !== '');
         if ($privateKeyIsSet && ($apiKeyIndex !== null) && ($accountIndex !== null)) {
             if (strlen($this->privateKey) > 66) {
-                throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details => https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
+                throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
             }
             // load lighter library without creating lighter client
             $signer = Async\await($this->load_lighter_library($libraryPath, $chainId, '', $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), false));
-            $this->options['auths'][$accountIndex][$apiKeyIndex]['signer'] = $signer;
+            $this->set_auth_entry($accountIndex, $apiKeyIndex, array(
+                'signer' => $signer,
+            ));
             $res = Async\await($this->change_api_key());
             Async\await($this->handle_builder_fee_approval($this->parse_to_int($accountIndex), $this->parse_to_int($apiKeyIndex)));
             return $res;
@@ -431,37 +564,30 @@ class lighter extends Exchange {
         return $signer;
     }
 
-    public function init_auth_object(string $strAccountIndex, string $strApiKeyIndex) {
-        if (!(is_array($this->options) && array_key_exists('auths' ?? '', $this->options))) {
-            $this->options['auths'] = array();
-        }
-        if (!(is_array($this->options['auths']) && array_key_exists($strAccountIndex ?? '', $this->options['auths']))) {
-            $this->options['auths'][$strAccountIndex] = array();
-        }
-        if (!(is_array($this->options['auths'][$strAccountIndex]) && array_key_exists($strApiKeyIndex ?? '', $this->options['auths'][$strAccountIndex]))) {
-            $this->options['auths'][$strAccountIndex][$strApiKeyIndex] = array(
+    public function set_auth_entry(string $accIdx, string $keyIdx, array $entry): void {
+        $updated = array();
+        $updated[$keyIdx] = $this->extend($this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $accIdx, array()), $keyIdx, array()), $entry);
+        $auths = array();
+        $auths[$accIdx] = $this->extend($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $accIdx, array()), $updated);
+        $this->options['auths'] = $this->extend($this->safe_dict($this->options, 'auths', array()), $auths);
+    }
+
+    public function init_auth_object(string $strAccountIndex, string $strApiKeyIndex): void {
+        if ($this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $strAccountIndex, array()), $strApiKeyIndex) === null) {
+            $this->set_auth_entry($strAccountIndex, $strApiKeyIndex, array(
                 'signer' => null,
                 'lighterPrivateKey' => null,
                 'deadline' => null,
                 'token' => null,
-            );
+            ));
         }
     }
 
-    public function get_lighter_private_key(string $strAccountIndex, string $strApiKeyIndex) {
-        if (!(is_array($this->options) && array_key_exists('auths' ?? '', $this->options))) {
-            return null;
-        }
-        if (!(is_array($this->options['auths']) && array_key_exists($strAccountIndex ?? '', $this->options['auths']))) {
-            return null;
-        }
-        if (!(is_array($this->options['auths'][$strAccountIndex]) && array_key_exists($strApiKeyIndex ?? '', $this->options['auths'][$strAccountIndex]))) {
-            return null;
-        }
-        if (!(is_array($this->options['auths'][$strAccountIndex][$strApiKeyIndex]) && array_key_exists('lighterPrivateKey' ?? '', $this->options['auths'][$strAccountIndex][$strApiKeyIndex]))) {
-            return null;
-        }
-        return $this->options['auths'][$strAccountIndex][$strApiKeyIndex]['lighterPrivateKey'];
+    public function get_lighter_private_key(string $strAccountIndex, string $strApiKeyIndex): ?string {
+        $auths = $this->safe_dict($this->options, 'auths', array());
+        $accountAuths = $this->safe_dict($auths, $strAccountIndex, array());
+        $apiKeyAuths = $this->safe_dict($accountAuths, $strApiKeyIndex, array());
+        return $this->safe_string($apiKeyAuths, 'lighterPrivateKey');
     }
 
     public function pre_load_lighter_library($params = array()): PromiseInterface {
@@ -472,7 +598,7 @@ class lighter extends Exchange {
         /**
          * if the required credentials are available in options, it will pre-load the lighter Signer to avoid delaying sensitive calls like createOrder the first time they're executed
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {boolean} true if the $signer was loaded, false otherwise
+         * @return {boolean} true if the signer was loaded, false otherwise
          */
         list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($params, 'loadAccount', 'apiKeyIndex', 'api_key_index');
         $accountIndexAndParams = Async\await($this->handle_account_index($paramsApiKeyIndex, 'loadAccount', 'accountIndex', 'account_index'));
@@ -483,45 +609,49 @@ class lighter extends Exchange {
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
         $this->init_auth_object($strAccountIndex, $strApiKeyIndex);
-        $signer = $this->safe_dict($this->options['auths'][$strAccountIndex][$strApiKeyIndex], 'signer');
-        if ($signer !== null) {
+        $cachedSigner = $this->safe_dict($this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $strAccountIndex, array()), $strApiKeyIndex, array()), 'signer');
+        if ($cachedSigner !== null) {
             return true;
         }
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex));
-        Async\await($this->handle_builder_fee_approval($accountIndex, $apiKeyIndex));
-        return ($signer !== null);
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex));
+        Async\await($this->handle_builder_fee_approval($accountIndex, ($apiKeyIndex)));
+        $loaded = ($signer !== null);
+        return $loaded;
     }
 
-    public function handle_api_key_index(array $params, string $methodName1, string $optionName1, string $optionName2, mixed $defaultValue = null): array {
+    public function handle_api_key_index(array $params, string $methodName1, string $optionName1, string $optionName2, ?int $defaultValue = null): array {
         list($apiKeyIndexOption, $paramsApiKeyIndex) = $this->handle_option_and_params_2($params, $methodName1, $optionName1, $optionName2, $defaultValue);
-        $apiKeyIndex = $apiKeyIndexOption;
-        if (($apiKeyIndex === null) || ($apiKeyIndex < 4) || ($apiKeyIndex > 254)) {
-            // apiKeyIndex = this.randNumber (2);
-            $apiKeyIndex = 254;
-            $this->options['apiKeyIndex'] = $apiKeyIndex; // default to a value to avoid overriding other keys
+        $apiKeyIndex = $this->safe_integer(array($apiKeyIndexOption), 0);
+        if (($apiKeyIndex !== null) && ($apiKeyIndex >= 4) && ($apiKeyIndex <= 254)) {
+            return array($this->parse_to_int($apiKeyIndex), $paramsApiKeyIndex);
         }
-        return array( $this->parse_to_int($apiKeyIndex), $paramsApiKeyIndex );
+        // apiKeyIndex = this.randNumber (2);
+        $defaultApiKeyIndex = 254;
+        $this->options['apiKeyIndex'] = $defaultApiKeyIndex; // default to a value to avoid overriding other keys
+        return array($defaultApiKeyIndex, $paramsApiKeyIndex);
     }
 
-    public function handle_account_index(array $params, string $methodName1, string $optionName1, string $optionName2, mixed $defaultValue = null): PromiseInterface {
+    public function handle_account_index(array $params, string $methodName1, string $optionName1, string $optionName2, ?int $defaultValue = null): PromiseInterface {
         return Async\async(self::do_handle_account_index(...))($params, $methodName1, $optionName1, $optionName2, $defaultValue);
     }
 
-    private function do_handle_account_index(array $params, string $methodName1, string $optionName1, string $optionName2, mixed $defaultValue = null) {
+    private function do_handle_account_index(array $params, string $methodName1, string $optionName1, string $optionName2, ?int $defaultValue = null) {
         list($accountIndexOption, $paramsAccountIndex) = $this->handle_option_and_params_2($params, $methodName1, $optionName1, $optionName2, $defaultValue);
         $accountIndex = $accountIndexOption;
         if ($accountIndex === null) {
             $walletAddress = $this->walletAddress;
             if ($this->privateKey !== null) {
                 if (strlen($this->privateKey) > 66) {
-                    throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details => https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
+                    throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
                 }
                 $walletAddress = $this->eth_get_address_from_private_key($this->privateKey);
             }
             if ($walletAddress === null || $walletAddress === '') {
                 throw new ArgumentsRequired($this->id . ' ' . $methodName1 . '() requires an ' . $optionName1 . '/' . $optionName2 . ' parameter or walletAddress to fetch accountIndex. Alternatively set privateKey in credentials to enable automatic walletAddress detection.');
             }
-            $res = Async\await($this->publicGetAccountsByL1Address(array( 'l1_address' => $walletAddress )));
+            $res = Async\await($this->publicGetAccountsByL1Address(array(
+                'l1_address' => $walletAddress,
+            )));
             //
             // {
             //     "code": 200,
@@ -546,7 +676,7 @@ class lighter extends Exchange {
             // }
             //
             $subAccounts = $this->safe_list($res, 'sub_accounts');
-            if ((gettype($subAccounts) === 'array' && array_keys($subAccounts) === array_keys(array_keys($subAccounts)))) {
+            if ($subAccounts !== null) {
                 $account = $this->safe_dict($subAccounts, 0);
                 if ($account === null) {
                     throw new ArgumentsRequired($this->id . ' ' . $methodName1 . '() requires an ' . $optionName1 . ' or ' . $optionName2 . ' parameter');
@@ -555,7 +685,7 @@ class lighter extends Exchange {
                 $this->options['accountIndex'] = $accountIndex;
             }
         }
-        return array( $this->parse_to_int($accountIndex), $paramsAccountIndex );
+        return array($this->parse_to_int($accountIndex), $paramsAccountIndex);
     }
 
     public function create_sub_account(string $name, $params = array()): PromiseInterface {
@@ -573,7 +703,7 @@ class lighter extends Exchange {
         );
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
         list($txType, $txInfo) = $this->lighter_sign_create_sub_account($signer, $this->extend($signRaw, $paramsAccountIndex));
         $request = array(
             'tx_type' => $txType,
@@ -594,35 +724,42 @@ class lighter extends Exchange {
             $res = $this->handle_option_and_params_2(array(), 'createAuth', 'accountIndex', 'account_index');
             $accountIndex = $this->safe_string($res, 0);
         }
-        $auths = $this->safe_dict($this->options, 'auths');
-        $accountAuths = $this->safe_dict($auths, $accountIndex);
-        $cachedAuth = $this->safe_dict($accountAuths, $apiKeyIndex);
+        $auths = $this->safe_dict($this->options, 'auths', array());
+        $accountAuths = $this->safe_dict($auths, $accountIndex, array());
+        $cachedAuth = $this->safe_dict($accountAuths, $apiKeyIndex, array());
         $cachedDeadline = $this->safe_integer($cachedAuth, 'deadline');
-        if ($cachedDeadline !== null) {
-            $minimumDeadline = $this->seconds() . $this->safe_integer($this->options, 'authDeadlineMinimumRemaining', 60);
-            if ($cachedDeadline >= $minimumDeadline) {
-                return $this->safe_string($cachedAuth, 'token');
-            }
+        $minimumRemaining = $this->safe_integer($this->options, 'authDeadlineMinimumRemaining', 60);
+        if (($cachedDeadline !== null) && ($minimumRemaining !== null) && ($cachedDeadline - $minimumRemaining >= $this->seconds())) {
+            return $this->safe_string($cachedAuth, 'token');
         }
-        $deadline = $this->seconds() . $this->safe_integer($this->options, 'authDeadlineExpiry', 28800);
+        $deadline = ($this->seconds() + $this->safe_integer($this->options, 'authDeadlineExpiry', 28800));
         $request = array(
             'deadline' => $deadline,
             'api_key_index' => $this->parse_to_int($apiKeyIndex),
             'account_index' => $this->parse_to_int($accountIndex),
         );
-        $token = $this->lighter_create_auth_token($this->options['auths'][$accountIndex][$apiKeyIndex]['signer'], $request);
-        $this->options['auths'][$accountIndex][$apiKeyIndex]['deadline'] = $deadline;
-        $this->options['auths'][$accountIndex][$apiKeyIndex]['token'] = $token;
+        $signer = $this->get_lighter_signer($cachedAuth);
+        if ($signer === null) {
+            $this->check_required_credentials();
+            throw new AuthenticationError($this->id . ' could not load the signer, set options["libraryPath"] to the lighter signing library. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
+        }
+        $token = $this->lighter_create_auth_token($signer, $request);
+        if (($accountIndex !== null) && ($apiKeyIndex !== null)) {
+            $this->set_auth_entry($accountIndex, $apiKeyIndex, array(
+                'deadline' => $deadline,
+                'token' => $token,
+            ));
+        }
         return $token;
     }
 
-    public function pow(string $n, string $m) {
+    public function pow(string $n, string $m): ?string {
         $r = Precise::string_mul($n, '1');
         $c = $this->parse_to_int($m);
         if ($c < 0) {
             throw new BadRequest($this->id . ' pow() requires m > 0.');
         }
-        if ($c === 0) {
+        if (in_array($c, array(0, 0.0), true)) {
             return '1';
         }
         if ($c > 100) {
@@ -636,26 +773,26 @@ class lighter extends Exchange {
 
     public function hash_message(string $message): string {
         $binaryMessage = $this->encode($message);
-        $binaryMessageLength = $this->binary_length($binaryMessage);
+        $binaryMessageLength = strlen($binaryMessage);
         $x19 = $this->base16_to_binary('19');
         $newline = $this->base16_to_binary('0a');
-        $prefix = $this->binary_concat($x19, $this->encode('Ethereum Signed Message:'), $newline, $this->encode($this->number_to_string($binaryMessageLength)));
-        return '0x' . $this->hash($this->binary_concat($prefix, $binaryMessage), 'keccak', 'hex');
+        $prefix = ($x19 . $this->encode('Ethereum Signed Message:') . $newline . $this->encode($this->number_to_string($binaryMessageLength)));
+        return '0x' . $this->hash(($prefix . $binaryMessage), 'keccak', 'hex');
     }
 
-    public function sign_hash(mixed $hash, mixed $privateKey): string {
+    public function sign_hash(string $hash, string $privateKey): string {
         $this->check_required_credentials();
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-        $r = $signature['r'];
-        $s = $signature['s'];
-        $v = $this->int_to_base16($this->sum(27, $signature['v']));
+        $r = $this->safe_string($signature, 'r', '');
+        $s = $this->safe_string($signature, 's', '');
+        $v = $this->int_to_base16((27 + ($this->safe_integer($signature, 'v') ?? 0)));
         return '0x' . str_pad($r, 64, '0', STR_PAD_LEFT) . str_pad($s, 64, '0', STR_PAD_LEFT) . $v;
     }
 
-    public function sign_l1_and_prepare_tx_info(mixed $txInfo, mixed $message, mixed $privateKey): string {
+    public function sign_l1_and_prepare_tx_info(string $txInfo, string $message, string $privateKey): string {
         $hashMessage = $this->hash_message($message);
         $signature = $this->sign_hash($hashMessage, $privateKey);
-        $decTxInfo = $this->parse_json($txInfo);
+        $decTxInfo = $this->extend(array(), $this->parse_json($txInfo));
         $decTxInfo['L1Sig'] = $signature;
         return $this->json($decTxInfo);
     }
@@ -666,11 +803,11 @@ class lighter extends Exchange {
 
     private function do_handle_builder_fee_approval(float $accountIndex, float $apiKeyIndex) {
         $buildFee = $this->safe_bool($this->options, 'builderFee', true);
-        if ($buildFee !== true) {
+        if (!$buildFee) {
             return false;
         }
         $approvedBuilderFee = $this->safe_bool($this->options, 'approvedBuilderFee', false);
-        if ($approvedBuilderFee === true) {
+        if ($approvedBuilderFee) {
             return true;
         }
         $standardTier = false;
@@ -695,18 +832,21 @@ class lighter extends Exchange {
         return true;
     }
 
-    public function check_if_standard_tier(float $accountIndex) {
+    public function check_if_standard_tier(float $accountIndex): PromiseInterface {
         return Async\async(self::do_check_if_standard_tier(...))($accountIndex);
     }
 
     private function do_check_if_standard_tier(float $accountIndex) {
         $tiersForAccountIndexes = $this->safe_dict($this->options, 'tiersForAccountIndexes', array());
-        $accountIndexStr = (string) $accountIndex;
+        $accountIndexStr = $this->number_to_string($accountIndex);
         $isStandardTier = $this->safe_bool($tiersForAccountIndexes, $accountIndexStr);
         if ($isStandardTier !== null) {
-            return $isStandardTier;
+            $cachedIsStandard = ($isStandardTier === true);
+            return $cachedIsStandard;
         }
-        $accountLimits = Async\await($this->privateGetAccountLimits(array( 'account_index' => $accountIndex )));
+        $accountLimits = Async\await($this->privateGetAccountLimits(array(
+            'account_index' => $accountIndex,
+        )));
         //
         //    {
         //        "code": 200,
@@ -736,8 +876,12 @@ class lighter extends Exchange {
     private function do_approve_builder_fee(float $builder, float $takerFeeRate, float $makerFeeRate, float $accountIndex, float $apiKeyIndex, $params = array()) {
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $params));
-        $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $this->extend($params, array( 'skipNonce' => false ))));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $params));
+        $accountIndexInt = $this->parse_to_int($accountIndex);
+        $apiKeyIndexInt = $this->parse_to_int($apiKeyIndex);
+        $nonce = Async\await($this->fetch_nonce($accountIndexInt, $apiKeyIndexInt, $this->extend($params, array(
+            'skipNonce' => false,
+        ))));
         $expiry = $this->milliseconds() + 365 * 864000;
         $signRaw = array(
             'integrator_account_index' => $builder,
@@ -758,7 +902,7 @@ class lighter extends Exchange {
         return $response;
     }
 
-    public function change_api_key($params = array()) {
+    public function change_api_key($params = array()): PromiseInterface {
         return Async\async(self::do_change_api_key(...))($params);
     }
 
@@ -767,9 +911,12 @@ class lighter extends Exchange {
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsApiKeyIndex, 'changeApiKey', 'accountIndex', 'account_index'));
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signerNotLoad = $this->options['auths'][$strAccountIndex][$strApiKeyIndex]['signer'];
+        $cachedAuth = $this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $strAccountIndex, array()), $strApiKeyIndex, array());
+        $signerNotLoad = $this->get_lighter_signer($cachedAuth);
         list($privateKey, $publicKey) = $this->lighter_generate_api_key($signerNotLoad);
-        $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $this->extend($paramsAccountIndex, array( 'skipNonce' => false ))));
+        $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $this->extend($paramsAccountIndex, array(
+            'skipNonce' => false,
+        ))));
         $signRaw = array(
             'pubkey' => $this->encode($publicKey),
             'nonce' => $nonce,
@@ -777,7 +924,7 @@ class lighter extends Exchange {
             'account_index' => $accountIndex,
         );
         // create lighter client
-        $signer = $this->lighter_create_client($signerNotLoad, $this->options['chainId'], $privateKey, $apiKeyIndex, $accountIndex);
+        $signer = $this->lighter_create_client($signerNotLoad, $this->safe_integer($this->options, 'chainId'), $privateKey, $apiKeyIndex, $accountIndex);
         list($txType, $txInfo, $messageToSign) = $this->lighter_sign_change_pubkey($signer, $this->extend($signRaw, $paramsAccountIndex));
         $newTxInfo = $this->sign_l1_and_prepare_tx_info($txInfo, $messageToSign, $this->privateKey);
         $request = array(
@@ -785,19 +932,21 @@ class lighter extends Exchange {
             'tx_info' => $newTxInfo,
         );
         Async\await($this->publicPostSendTx($request));
-        $this->options['auths'][$strAccountIndex][$strApiKeyIndex]['lighterPrivateKey'] = $privateKey;
-        $this->options['auths'][$strAccountIndex][$strApiKeyIndex]['signer'] = $signer; // reassign signer in go
-        Async\await($this->handle_builder_fee_approval($accountIndex, $apiKeyIndex));
+        $this->set_auth_entry($strAccountIndex, $strApiKeyIndex, array(
+            'lighterPrivateKey' => $privateKey,
+            'signer' => $signer,
+        )); // reassign signer in go
+        Async\await($this->handle_builder_fee_approval(($accountIndex), ($apiKeyIndex)));
         return $signer;
     }
 
-    public function set_sandbox_mode(bool $enable) {
+    public function set_sandbox_mode(bool $enable): void {
         parent::set_sandbox_mode($enable);
         $this->options['sandboxMode'] = $enable;
         $this->options['chainId'] = $enable ? 300 : 304;
     }
 
-    public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
+    public function create_order_request(string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
@@ -805,19 +954,21 @@ class lighter extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
+         * @method
          * @ignore
-         * helper function to build the $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market $orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->nonce] $nonce for the account
-         * @param {int} [$params->apiKeyIndex] $apiKeyIndex
-         * @param {int} [$params->accountIndex] $accountIndex
-         * @param {int} [$params->orderExpiry] $orderExpiry
-         * @return {any[]} $request to be sent to the exchange
+         * @name lighter#createOrderRequest
+         * @description helper function to build the request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency
+         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {int} [params.nonce] nonce for the account
+         * @param {int} [params.apiKeyIndex] apiKeyIndex
+         * @param {int} [params.accountIndex] accountIndex
+         * @param {int} [params.orderExpiry] orderExpiry
+         * @returns {object[]} request to be sent to the exchange
          */
         if ($price === null) {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument');
@@ -825,7 +976,7 @@ class lighter extends Exchange {
         $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only', false); // default false
         $orderType = strtoupper($type);
         $market = $this->market($symbol);
-        $orderSide = strtoupper($side);
+        $orderSide = strtoupper(($side));
         $request = array(
             'market_index' => $this->parse_to_int($market['id']),
         );
@@ -840,8 +991,8 @@ class lighter extends Exchange {
         $request['api_key_index'] = $apiKeyIndex;
         $request['account_index'] = $this->parse_to_int($accountIndex);
         $triggerPrice = $this->safe_string_2($paramsOrderExpiry, 'triggerPrice', 'stopPrice');
-        $stopLossPrice = $this->safe_value($paramsOrderExpiry, 'stopLossPrice', $triggerPrice);
-        $takeProfitPrice = $this->safe_value($paramsOrderExpiry, 'takeProfitPrice');
+        $stopLossPrice = $this->safe_string($paramsOrderExpiry, 'stopLossPrice', $triggerPrice);
+        $takeProfitPrice = $this->safe_string($paramsOrderExpiry, 'takeProfitPrice');
         $stopLoss = $this->safe_dict($paramsOrderExpiry, 'stopLoss');
         $takeProfit = $this->safe_dict($paramsOrderExpiry, 'takeProfit');
         $hasStopLoss = ($stopLoss !== null);
@@ -849,8 +1000,8 @@ class lighter extends Exchange {
         $isConditional = (($stopLossPrice !== null) || ($takeProfitPrice !== null));
         $isMarketOrder = ($orderType === 'MARKET');
         $timeInForce = $this->safe_string_lower($paramsOrderExpiry, 'timeInForce', 'gtt');
-        $postOnly = $this->is_post_only($isMarketOrder, null, $paramsOrderExpiry);
-        $paramsOmitted = $this->omit($paramsOrderExpiry, array( 'stopLoss', 'takeProfit', 'timeInForce' ));
+        $postOnly = $this->is_post_only($isMarketOrder, false, $paramsOrderExpiry);
+        $paramsOmitted = $this->omit($paramsOrderExpiry, array('stopLoss', 'takeProfit', 'timeInForce'));
         $orderTypeNum = null;
         $timeInForceNum = null;
         if ($isMarketOrder) {
@@ -867,15 +1018,13 @@ class lighter extends Exchange {
         if ($postOnly) {
             $timeInForceNum = 2;
             $orderExpiry = -1;
-        } else {
-            if (!$isMarketOrder) {
-                if ($timeInForce === 'ioc') {
-                    $timeInForceNum = 0;
-                    $orderExpiry = 0;
-                } elseif ($timeInForce === 'gtt') {
-                    $timeInForceNum = 1;
-                    $orderExpiry = -1;
-                }
+        } elseif (!$isMarketOrder) {
+            if ($timeInForce === 'ioc') {
+                $timeInForceNum = 0;
+                $orderExpiry = 0;
+            } elseif ($timeInForce === 'gtt') {
+                $timeInForceNum = 1;
+                $orderExpiry = -1;
             }
         }
         $marketInfo = $this->safe_dict($market, 'info', array());
@@ -886,7 +1035,20 @@ class lighter extends Exchange {
         $triggerPriceStr = '0'; // default is 0
         $defaultClientOrderId = $this->rand_number(9); // c# only support int32 2147483647.
         $clientOrderId = $this->safe_integer_2($paramsOmitted, 'client_order_index', 'clientOrderId', $defaultClientOrderId);
-        $paramsRequest = $this->omit($paramsOmitted, array( 'reduceOnly', 'reduce_only', 'timeInForce', 'postOnly', 'nonce', 'apiKeyIndex', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'client_order_index', 'clientOrderId' ));
+        $paramsRequest = $this->omit($paramsOmitted, array(
+            'reduceOnly',
+            'reduce_only',
+            'timeInForce',
+            'postOnly',
+            'nonce',
+            'apiKeyIndex',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'client_order_index',
+            'clientOrderId',
+        ));
         if ($isConditional) {
             $amountStr = $this->number_to_string($amount);
             if ($stopLossPrice !== null) {
@@ -910,21 +1072,22 @@ class lighter extends Exchange {
         $request['order_expiry'] = $orderExpiry;
         $request['order_type'] = $orderTypeNum;
         $request['time_in_force'] = $timeInForceNum;
-        $request['reduce_only'] = ($reduceOnly === true) ? 1 : 0;
+        $request['reduce_only'] = ($reduceOnly) ? 1 : 0;
         $request['client_order_index'] = $clientOrderId;
         $request['base_amount'] = $this->parse_to_int(Precise::string_mul($amountStr, $amountScale));
         $request['avg_execution_price'] = $this->parse_to_int(Precise::string_mul($priceStr, $priceScale));
         $request['trigger_price'] = $this->parse_to_int(Precise::string_mul($triggerPriceStr, $priceScale));
         if ($this->safe_bool($this->options, 'builderFee', true)) {
-            $request['integrator_account_index'] = $this->options['integratorAccountIndex'];
-            $request['integrator_taker_fee'] = $this->options['integratorTakerFee'];
-            $request['integrator_maker_fee'] = $this->options['integratorMakerFee'];
+            $request['integrator_account_index'] = $this->safe_integer($this->options, 'integratorAccountIndex');
+            $request['integrator_taker_fee'] = $this->safe_integer($this->options, 'integratorTakerFee');
+            $request['integrator_maker_fee'] = $this->safe_integer($this->options, 'integratorMakerFee');
         }
         $orders = array();
-        $orders[] = $this->extend($request, $paramsRequest);
+        $firstOrder = $this->extend($request, $paramsRequest);
+        $orders[] = $firstOrder;
         if ($hasStopLoss || $hasTakeProfit) {
             // group order
-            $orders[0]['client_order_index'] = 0; // client order index should be 0
+            $firstOrder['client_order_index'] = 0; // client order index should be 0
             $triggerOrderSide = '';
             if ($orderSide === 'BUY') {
                 $triggerOrderSide = 'sell';
@@ -939,18 +1102,18 @@ class lighter extends Exchange {
             $takeProfitOrderLimitPrice = $this->safe_number_2($takeProfit, 'price', 'takeProfitPrice', $takeProfitOrderTriggerPrice);
             // amount should be 0 for child orders
             if ($stopLoss !== null) {
-                $orderObj = $this->create_order_request($symbol, $stopLossOrderType, $triggerOrderSide, 0, $stopLossOrderLimitPrice, $this->extend($paramsRequest, array(
+                $orderObj = $this->safe_dict($this->create_order_request($symbol, $stopLossOrderType, $triggerOrderSide, 0, $stopLossOrderLimitPrice, $this->extend($paramsRequest, array(
                     'stopLossPrice' => $stopLossOrderTriggerPrice,
                     'reduceOnly' => true,
-                )))[0];
+                ))), 0, array());
                 $orderObj['client_order_index'] = 0;
                 $orders[] = $orderObj;
             }
             if ($takeProfit !== null) {
-                $orderObj = $this->create_order_request($symbol, $takeProfitOrderType, $triggerOrderSide, 0, $takeProfitOrderLimitPrice, $this->extend($paramsRequest, array(
+                $orderObj = $this->safe_dict($this->create_order_request($symbol, $takeProfitOrderType, $triggerOrderSide, 0, $takeProfitOrderLimitPrice, $this->extend($paramsRequest, array(
                     'takeProfitPrice' => $takeProfitOrderTriggerPrice,
                     'reduceOnly' => true,
-                )))[0];
+                ))), 0, array());
                 $orderObj['client_order_index'] = 0;
                 $orders[] = $orderObj;
             }
@@ -958,35 +1121,38 @@ class lighter extends Exchange {
         return $orders;
     }
 
-    public function fetch_nonce(mixed $accountIndex, mixed $apiKeyIndex, $params = array()): PromiseInterface {
+    public function fetch_nonce(?int $accountIndex, ?int $apiKeyIndex, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_nonce(...))($accountIndex, $apiKeyIndex, $params);
     }
 
-    private function do_fetch_nonce(mixed $accountIndex, mixed $apiKeyIndex, $params = array()) {
+    private function do_fetch_nonce(?int $accountIndex, ?int $apiKeyIndex, $params = array()) {
         if (($accountIndex === null) || ($apiKeyIndex === null)) {
             throw new ArgumentsRequired($this->id . ' fetchNonce() requires accountIndex and apiKeyIndex.');
         }
-        if (is_array($params) && array_key_exists('nonce' ?? '', $params)) {
-            return $this->safe_integer($params, 'nonce');
+        if (is_array($params) && array_key_exists('nonce', $params)) {
+            return $this->parse_to_int($this->safe_integer($params, 'nonce'));
         }
         $nonceInOptions = $this->safe_integer($this->options, 'nonce');
         if ($nonceInOptions !== null) {
-            return $nonceInOptions;
+            return $this->parse_to_int($nonceInOptions);
         }
         // avoid skipNonce for l1 operations
         $skipNonce = $this->handle_option_bool_and_params($params, 'fetchNonce', 'skipNonce', true)[0];
         if ($skipNonce) {
             return $this->milliseconds();
         }
-        $response = Async\await($this->publicGetNextNonce(array( 'account_index' => $accountIndex, 'api_key_index' => $apiKeyIndex )));
-        return $this->safe_integer($response, 'nonce');
+        $response = Async\await($this->publicGetNextNonce(array(
+            'account_index' => $accountIndex,
+            'api_key_index' => $apiKeyIndex,
+        )));
+        return $this->parse_to_int($this->safe_integer($response, 'nonce'));
     }
 
-    public function sign_and_create_order(string $method, ?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): PromiseInterface {
+    public function sign_and_create_order(string $method, string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): PromiseInterface {
         return Async\async(self::do_sign_and_create_order(...))($method, $symbol, $type, $side, $amount, $price, $params);
     }
 
-    private function do_sign_and_create_order(string $method, ?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()) {
+    private function do_sign_and_create_order(string $method, string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()) {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -998,7 +1164,7 @@ class lighter extends Exchange {
         // before order-req creation, we need to know account status
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $params));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $params));
         try {
             $isStandardTier = Async\await($this->check_if_standard_tier($accountIndex));
             if ($isStandardTier) {
@@ -1010,43 +1176,46 @@ class lighter extends Exchange {
         list($groupingType, $paramsGroupingType) = $this->handle_option_integer_and_params($params, $method, 'groupingType', 3); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         $orderRequests = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsGroupingType);
         $totalOrderRequests = count($orderRequests);
-        if ($totalOrderRequests > 1) {
-            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            $groupOrderExpiry = $this->sum($this->milliseconds(), 2419200000); // 28 days
-            for ($i = 0; $i < $totalOrderRequests; $i++) {
-                if ($this->safe_integer($orderRequests[$i], 'order_expiry') === -1) {
-                    $orderRequests[$i]['order_expiry'] = $groupOrderExpiry;
-                }
-            }
+        if ($totalOrderRequests < 1) {
+            throw new InvalidOrder($this->id . ' createOrder() built no order request');
         }
-        $order = null;
-        if ($totalOrderRequests > 0) {
-            $order = $orderRequests[0];
-        }
+        $order = $this->extend(array(), $orderRequests[0]);
         // the nonce could be updated
         if ($this->safe_integer($order, 'nonce') === null) {
             $order['nonce'] = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex));
         }
         $txType = null;
+        $txInfo = null;
         if ($totalOrderRequests < 2) {
             list($txType, $txInfo) = $this->lighter_sign_create_order($signer, $order);
         } else {
+            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+            $groupOrderExpiry = ($this->milliseconds() + 2419200000); // 28 days
+            $updatedOrderRequests = array();
+            for ($i = 0; $i < $totalOrderRequests; $i++) {
+                $leg = $this->extend(array(), $this->safe_dict($orderRequests, $i, array()));
+                $legExpiry = $this->safe_integer($leg, 'order_expiry', 0);
+                if (in_array($legExpiry, array(-1, -1.0), true)) {
+                    $leg['order_expiry'] = $groupOrderExpiry;
+                }
+                $updatedOrderRequests[] = $leg;
+            }
             $signingPayload = array(
                 'grouping_type' => $groupingType,
-                'orders' => $orderRequests,
-                'nonce' => $order['nonce'],
+                'orders' => $updatedOrderRequests,
+                'nonce' => $this->safe_integer($order, 'nonce'),
                 'api_key_index' => $apiKeyIndex,
                 'account_index' => $accountIndex,
             );
             if ($this->safe_bool($this->options, 'builderFee', true)) {
-                $signingPayload['integrator_account_index'] = $order['integrator_account_index'];
-                $signingPayload['integrator_taker_fee'] = $order['integrator_taker_fee'];
-                $signingPayload['integrator_maker_fee'] = $order['integrator_maker_fee'];
+                $signingPayload['integrator_account_index'] = $this->safe_integer($order, 'integrator_account_index');
+                $signingPayload['integrator_taker_fee'] = $this->safe_integer($order, 'integrator_taker_fee');
+                $signingPayload['integrator_maker_fee'] = $this->safe_integer($order, 'integrator_maker_fee');
             }
             list($txType, $txInfo) = $this->lighter_sign_create_grouped_orders($signer, $signingPayload);
         }
-        return array( $txType, $txInfo, $order );
+        return array($txType, $txInfo, $order);
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -1055,22 +1224,22 @@ class lighter extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * create a trade order
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] 'GTT' or 'IOC', default is 'GTT'
-         * @param {int} [$params->clientOrderId] client $order id, should be unique for each $order, default is a random number
-         * @param {string} [$params->triggerPrice] trigger $price for stop loss or take profit orders, in units of the quote currency
-         * @param {boolean} [$params->reduceOnly] whether the $order is reduce only, default false
-         * @param {int} [$params->nonce] nonce for the account
-         * @param {int} [$params->apiKeyIndex] apiKeyIndex
-         * @param {int} [$params->accountIndex] accountIndex
-         * @param {int} [$params->orderExpiry] orderExpiry
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
+         * @param {int} [$params.clientOrderId] client order id, should be unique for each order, default is a random number
+         * @param {string} [$params.triggerPrice] trigger price for stop loss or take profit orders, in units of the quote currency
+         * @param {boolean} [$params.reduceOnly] whether the order is reduce only, default false
+         * @param {int} [$params.nonce] nonce for the account
+         * @param {int} [$params.apiKeyIndex] apiKeyIndex
+         * @param {int} [$params.accountIndex] accountIndex
+         * @param {int} [$params.orderExpiry] orderExpiry
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         list($txType, $txInfo, $order) = Async\await($this->sign_and_create_order('createOrder', $symbol, $type, $side, $amount, $price, $params));
         $market = $this->market($symbol);
@@ -1087,7 +1256,7 @@ class lighter extends Exchange {
         //     "predicted_execution_time_ms": 1766088500120
         // }
         //
-        return $this->parse_order($this->deep_extend($response, $order), $market);
+        return $this->parse_order($this->extend(array(), $this->deep_extend($response, $order)), $market);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
@@ -1097,16 +1266,16 @@ class lighter extends Exchange {
     private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
          * cancels an order and places a new order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->apiKeyIndex] api key index
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.apiKeyIndex] api key index
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1115,13 +1284,13 @@ class lighter extends Exchange {
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsApiKeyIndex, 'editOrder', 'accountIndex', 'account_index'));
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
         $market = $this->market($symbol);
         $marketInfo = $this->safe_dict($market, 'info', array());
         $amountScale = $this->pow('10', $marketInfo['size_decimals']);
         $priceScale = $this->pow('10', $marketInfo['price_decimals']);
-        $triggerPrice = $this->safe_string_n($paramsAccountIndex, array( 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
-        $paramsOmitted = $this->omit($paramsAccountIndex, array( 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $triggerPrice = $this->safe_string_n($paramsAccountIndex, array('stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'));
+        $paramsOmitted = $this->omit($paramsAccountIndex, array('stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'));
         $amountStr = null;
         $priceStr = $this->price_to_precision($symbol, $price);
         $triggerPriceStr = '0'; // default is 0
@@ -1143,9 +1312,9 @@ class lighter extends Exchange {
             'account_index' => $accountIndex,
         );
         if ($this->safe_bool($this->options, 'builderFee', true)) {
-            $signRaw['integrator_account_index'] = $this->options['integratorAccountIndex'];
-            $signRaw['integrator_taker_fee'] = $this->options['integratorTakerFee'];
-            $signRaw['integrator_maker_fee'] = $this->options['integratorMakerFee'];
+            $signRaw['integrator_account_index'] = $this->safe_integer($this->options, 'integratorAccountIndex');
+            $signRaw['integrator_taker_fee'] = $this->safe_integer($this->options, 'integratorTakerFee');
+            $signRaw['integrator_maker_fee'] = $this->safe_integer($this->options, 'integratorMakerFee');
         }
         list($txType, $txInfo) = $this->lighter_sign_modify_order($signer, $this->extend($signRaw, $paramsOmitted));
         $request = array(
@@ -1167,7 +1336,7 @@ class lighter extends Exchange {
          * @see https://apidocs.lighter.xyz/reference/status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->rootGet($params));
         //
@@ -1178,8 +1347,9 @@ class lighter extends Exchange {
         //     }
         //
         $status = $this->safe_string($response, 'status');
+        $statusValue = ($status === '200') ? 'ok' : 'error';
         return array(
-            'status' => ($status === '200') ? 'ok' : 'error', // if there's no Errors, status = 'ok'
+            'status' => $statusValue,
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -1217,12 +1387,12 @@ class lighter extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for lighter
+         * retrieves data on all markets for lighter
          *
          * @see https://apidocs.lighter.xyz/reference/orderbookdetails
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->publicGetOrderBookDetails($params));
         //
@@ -1307,7 +1477,7 @@ class lighter extends Exchange {
         //
         $spotMarkets = $this->safe_list($response, 'spot_order_book_details', array());
         $swapMarkets = $this->safe_list($response, 'order_book_details', array());
-        $markets = $this->array_concat($spotMarkets, $swapMarkets);
+        $markets = array_merge($spotMarkets, $swapMarkets);
         $result = array();
         for ($i = 0; $i < count($markets); $i++) {
             $market = $markets[$i];
@@ -1316,9 +1486,11 @@ class lighter extends Exchange {
             if ($type === 'perp') {
                 $type = 'swap';
             }
-            $baseId = $this->safe_string($market, 'symbol');
-            if ($baseId !== null && mb_strpos($baseId, '/') !== -1) {
-                $baseId = explode('/', $baseId)[0];
+            $marketSymbol = $this->safe_string($market, 'symbol');
+            $baseId = $marketSymbol;
+            if ($marketSymbol !== null && mb_strpos($marketSymbol, '/') !== false) {
+                $symbolParts = explode('/', $marketSymbol);
+                $baseId = $symbolParts[0];
             }
             $quoteId = 'USDC';
             $settleId = ($type === 'swap') ? 'USDC' : null;
@@ -1337,6 +1509,8 @@ class lighter extends Exchange {
             $amountPrecision = ($amountDecimals === null) ? null : $this->parse_number($this->parse_precision($amountDecimals));
             $pricePrecision = ($priceDecimals === null) ? null : $this->parse_number($this->parse_precision($priceDecimals));
             $quoteMultiplier = $this->safe_number($market, 'quote_multiplier');
+            $linear = ($type === 'swap') ? true : null;
+            $inverse = ($type === 'swap') ? false : null;
             $result[] = array(
                 'id' => $id,
                 'symbol' => $symbol,
@@ -1354,8 +1528,8 @@ class lighter extends Exchange {
                 'option' => false,
                 'active' => $this->safe_string($market, 'status') === 'active',
                 'contract' => $type === 'swap',
-                'linear' => ($type === 'swap') ? true : null,
-                'inverse' => ($type === 'swap') ? false : null,
+                'linear' => $linear,
+                'inverse' => $inverse,
                 'taker' => $this->safe_number($market, 'taker_fee'),
                 'maker' => $this->safe_number($market, 'maker_fee'),
                 'contractSize' => $quoteMultiplier,
@@ -1434,7 +1608,7 @@ class lighter extends Exchange {
     public function parse_currency(array $rawCurrency): array {
         $id = $this->safe_string($rawCurrency, 'asset_id');
         $code = $this->safe_currency_code($this->safe_string($rawCurrency, 'symbol'));
-        $decimals = $this->safe_string($rawCurrency, 'decimals');
+        $decimals = $this->safe_string($rawCurrency, 'decimals', '');
         $isUSDC = ($code === 'USDC');
         $depositMin = null;
         $withdrawMin = null;
@@ -1477,10 +1651,10 @@ class lighter extends Exchange {
          *
          * @see https://apidocs.lighter.xyz/reference/orderbookorders
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrderBook() requires a symbol argument');
@@ -1593,7 +1767,7 @@ class lighter extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'market_id');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $last = $this->safe_string($ticker, 'last_trade_price');
         $high = $this->safe_string($ticker, 'daily_price_high');
         $low = $this->safe_string($ticker, 'daily_price_low');
@@ -1632,13 +1806,13 @@ class lighter extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://apidocs.lighter.xyz/reference/orderbookdetails
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchTicker() requires a symbol argument');
@@ -1697,9 +1871,8 @@ class lighter extends Exchange {
         //
         $spotTickers = $this->safe_list($response, 'spot_order_book_details', array());
         $swapTickers = $this->safe_list($response, 'order_book_details', array());
-        $tickers = $this->array_concat($spotTickers, $swapTickers);
-        $first = $this->safe_dict($tickers, 0, array());
-        return $this->parse_ticker($first, $market);
+        $tickers = array_merge($spotTickers, $swapTickers);
+        return $this->parse_ticker($this->safe_dict($tickers, 0, array()), $market);
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -1708,13 +1881,13 @@ class lighter extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://apidocs.lighter.xyz/reference/orderbookdetails
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1723,7 +1896,7 @@ class lighter extends Exchange {
         $response = Async\await($this->publicGetOrderBookDetails($params));
         $spotTickers = $this->safe_list($response, 'spot_order_book_details', array());
         $swapTickers = $this->safe_list($response, 'order_book_details', array());
-        $tickers = $this->array_concat($spotTickers, $swapTickers);
+        $tickers = array_merge($spotTickers, $swapTickers);
         return $this->parse_tickers($tickers, $symbolsNormalized);
     }
 
@@ -1760,16 +1933,16 @@ class lighter extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1h', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://apidocs.lighter.xyz/reference/candles
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($symbol === null) {
@@ -1780,7 +1953,7 @@ class lighter extends Exchange {
         }
         $market = $this->market($symbol);
         $until = $this->safe_integer($params, 'until');
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         $now = $this->milliseconds();
         $startTs = null;
         $endTs = null;
@@ -1790,17 +1963,22 @@ class lighter extends Exchange {
                 $endTs = $until;
             } elseif ($limit !== null) {
                 $duration = $this->parse_timeframe($timeframe);
-                $endTs = $this->sum($since, $duration * $limit * 1000);
+                $endTs = ($since + ($duration * $limit * 1000));
             } else {
                 $endTs = $now;
             }
         } else {
-            $endTs = ($until !== null) ? $until : $now;
-            $defaultLimit = 100;
-            if ($limit !== null) {
-                $startTs = $endTs - $this->parse_timeframe($timeframe) * 1000 * $limit;
+            $count = $this->safe_integer(array(
+                'limit' => $limit,
+            ), 'limit', 100);
+            $timeframeMs = $this->parse_timeframe($timeframe) * 1000;
+            $span = $timeframeMs * $count;
+            if ($until !== null) {
+                $endTs = $until;
+                $startTs = $until - $span;
             } else {
-                $startTs = $endTs - $this->parse_timeframe($timeframe) * 1000 * $defaultLimit;
+                $endTs = $now;
+                $startTs = $now - $span;
             }
         }
         $request = array(
@@ -1837,7 +2015,7 @@ class lighter extends Exchange {
         return $this->parse_ohlcvs($ohlcvs, $market, $timeframe, $since, $limit);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "market_id": 0,
@@ -1875,13 +2053,13 @@ class lighter extends Exchange {
 
     private function do_fetch_funding_rates(?array $symbols = null, $params = array()) {
         /**
-         * fetch the current funding rate for multiple $symbols
+         * fetch the current funding rate for multiple symbols
          *
          * @see https://apidocs.lighter.xyz/reference/funding-rates
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
-         * @param {array} [$params] extra parameters specific to the $exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @param {string[]} [$symbols] list of unified market symbols
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1917,15 +2095,15 @@ class lighter extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * query for $balance and get the amount of funds available for trading or funds locked in orders
+         * query for balance and get the amount of funds available for trading or funds locked in orders
          *
          * @see https://apidocs.lighter.xyz/reference/account-1
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->by] fetch $balance by 'index' or 'l1_address', defaults to 'index'
-         * @param {string} [$params->value] fetch $balance value, $account index or l1 address
-         * @param {string} [$params->type] 'spot', 'swap', default is 'swap'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @param {string} [$params.by] fetch balance by 'index' or 'l1_address', defaults to 'index'
+         * @param {string} [$params.value] fetch balance value, account index or l1 address
+         * @param {string} [$params.type] 'spot', 'swap', default is 'swap'
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1982,17 +2160,19 @@ class lighter extends Exchange {
         //         ]
         //     }
         //
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $accounts = $this->safe_list($response, 'accounts', array());
         for ($i = 0; $i < count($accounts); $i++) {
-            $account = $this->safe_dict($accounts, $i);
+            $account = $this->safe_dict($accounts, $i, array());
             if ($type === 'spot') {
                 $assets = $this->safe_list($account, 'assets', array());
                 for ($j = 0; $j < count($assets); $j++) {
-                    $asset = $this->safe_dict($assets, $j);
+                    $asset = $this->safe_dict($assets, $j, array());
                     $codeId = $this->safe_string($asset, 'symbol');
                     $code = $this->safe_currency_code($codeId);
-                    $balance = $this->safe_dict($result, $code, $this->account());
+                    $balance = $this->extend($this->account(), $this->safe_dict($result, $code, array()));
                     $balance['total'] = Precise::string_add($balance['total'], $this->safe_string($asset, 'balance'));
                     $balance['used'] = Precise::string_add($balance['used'], $this->safe_string($asset, 'locked_balance'));
                     if ($code !== null) {
@@ -2000,7 +2180,7 @@ class lighter extends Exchange {
                     }
                 }
             } else {
-                $perpBalance = $this->safe_dict($result, 'USDC', $this->account());
+                $perpBalance = $this->extend($this->account(), $this->safe_dict($result, 'USDC', array()));
                 $perpTotal = $this->safe_string($perpBalance, 'total', '0');
                 $perpFree = $this->safe_string($perpBalance, 'free', '0');
                 $perpUSDCTotal = $this->safe_string($account, 'collateral', '0');
@@ -2023,13 +2203,13 @@ class lighter extends Exchange {
          *
          * @see https://apidocs.lighter.xyz/reference/account-1
          *
-         * @param {string} $symbol unified market $symbol of the market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->by] fetch balance by 'index' or 'l1_address', defaults to 'index'
-         * @param {string} [$params->value] fetch balance value, account index or l1 address
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.by] fetch balance by 'index' or 'l1_address', defaults to 'index'
+         * @param {string} [$params.value] fetch balance value, account index or l1 address
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
-        $positions = Async\await($this->fetch_positions(array( $symbol ), $params));
+        $positions = Async\await($this->fetch_positions(array($symbol), $params));
         return $this->safe_dict($positions, 0, array());
     }
 
@@ -2039,15 +2219,15 @@ class lighter extends Exchange {
 
     private function do_fetch_positions(?array $symbols = null, $params = array()) {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
          * @see https://apidocs.lighter.xyz/reference/account-1
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->by] fetch balance by 'index' or 'l1_address', defaults to 'index'
-         * @param {string} [$params->value] fetch balance value, $account index or l1 address
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.by] fetch balance by 'index' or 'l1_address', defaults to 'index'
+         * @param {string} [$params.value] fetch balance value, account index or l1 address
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2110,7 +2290,7 @@ class lighter extends Exchange {
         $allPositions = array();
         $accounts = $this->safe_list($response, 'accounts', array());
         for ($i = 0; $i < count($accounts); $i++) {
-            $account = $this->safe_dict($accounts, $i);
+            $account = $this->safe_dict($accounts, $i, array());
             $positions = $this->safe_list($account, 'positions', array());
             for ($j = 0; $j < count($positions); $j++) {
                 $allPositions[] = $positions[$j];
@@ -2201,14 +2381,14 @@ class lighter extends Exchange {
 
     private function do_fetch_accounts($params = array()) {
         /**
-         * fetch all the $accounts associated with a profile
+         * fetch all the accounts associated with a profile
          *
          * @see https://apidocs.lighter.xyz/reference/account-1
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->by] fetch balance by 'index' or 'l1_address', defaults to 'index'
-         * @param {string} [$params->value] fetch balance value, account index or l1 address
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$accounts-structure account structures~ indexed by the account type
+         * @param {string} [$params.by] fetch balance by 'index' or 'l1_address', defaults to 'index'
+         * @param {string} [$params.value] fetch balance value, account index or l1 address
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=accounts-structure account structures} indexed by the account type
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2281,9 +2461,10 @@ class lighter extends Exchange {
         //     }
         //
         $accountType = $this->safe_string($account, 'account_type');
+        $accountTypeValue = ($accountType === '0') ? 'main' : 'subaccount';
         return array(
             'id' => $this->safe_string($account, 'account_index'),
-            'type' => ($accountType === '0') ? 'main' : 'subaccount',
+            'type' => $accountTypeValue,
             'code' => null,
             'info' => $account,
         );
@@ -2299,12 +2480,12 @@ class lighter extends Exchange {
          *
          * @see https://apidocs.lighter.xyz/reference/accountactiveorders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.accountIndex] account index
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a symbol argument');
@@ -2316,7 +2497,7 @@ class lighter extends Exchange {
         list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($paramsAccountIndex, 'fetchOpenOrders', 'apiKeyIndex', 'api_key_index');
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
+        Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
         $market = $this->market($symbol);
         $request = array(
             'market_id' => $market['id'],
@@ -2379,12 +2560,12 @@ class lighter extends Exchange {
          *
          * @see https://apidocs.lighter.xyz/reference/accountinactiveorders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.accountIndex] account index
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchClosedOrders() requires a symbol argument');
@@ -2396,12 +2577,12 @@ class lighter extends Exchange {
         list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($paramsAccountIndex, 'fetchClosedOrders', 'apiKeyIndex', 'api_key_index');
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
+        Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
         $market = $this->market($symbol);
         $request = array(
             'market_id' => $market['id'],
             'account_index' => $accountIndex,
-            'limit' => 100, // required, max 100
+            'limit' => 100,
         );
         if ($limit !== null) {
             $request['limit'] = min($limit, 100);
@@ -2495,15 +2676,12 @@ class lighter extends Exchange {
         $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_timestamp($order, 'timestamp');
         $isAsk = $this->safe_bool($order, 'is_ask');
-        if ($isAsk === null) {
-            $isAskAsInteger = $this->safe_integer($order, 'is_ask');
-            if ($isAskAsInteger !== null) {
-                $isAsk = $isAskAsInteger === 1;
-            }
-        }
+        $isAskAsInteger = $this->safe_integer($order, 'is_ask');
         $side = null;
         if ($isAsk !== null) {
             $side = $isAsk ? 'sell' : 'buy';
+        } elseif ($isAskAsInteger !== null) {
+            $side = ($isAskAsInteger === 1) ? 'sell' : 'buy';
         }
         $type = $this->safe_string($order, 'type');
         if ($type === null) {
@@ -2522,19 +2700,13 @@ class lighter extends Exchange {
             }
         }
         // Try to parse to integer first, because parsing an integer to a string wouldn't result in undefined
-        $tif = null;
         $tifAsInteger = $this->safe_integer($order, 'time_in_force');
-        if ($tifAsInteger !== null) {
-            $tif = $this->parse_order_time_in_force_integer($tifAsInteger);
-        } else {
-            $tif = $this->safe_string($order, 'time_in_force');
-        }
-        $reduceOnly = $this->safe_bool($order, 'reduce_only');
-        if ($reduceOnly === null) {
-            $reduceOnlyAsInteger = $this->safe_integer($order, 'reduce_only');
-            if ($reduceOnlyAsInteger !== null) {
-                $reduceOnly = $reduceOnlyAsInteger === 1;
-            }
+        $tif = ($tifAsInteger !== null) ? $this->parse_order_time_in_force_integer($tifAsInteger) : $this->safe_string($order, 'time_in_force');
+        $reduceOnlyAsBool = $this->safe_bool($order, 'reduce_only');
+        $reduceOnlyAsInteger = $this->safe_integer($order, 'reduce_only');
+        $reduceOnly = $reduceOnlyAsBool;
+        if (($reduceOnlyAsBool === null) && ($reduceOnlyAsInteger !== null)) {
+            $reduceOnly = ($reduceOnlyAsInteger === 1);
         }
         $status = $this->safe_string($order, 'status');
         return $this->safe_order(array(
@@ -2566,7 +2738,7 @@ class lighter extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'in-progress' => 'open',
             'pending' => 'open',
@@ -2585,7 +2757,7 @@ class lighter extends Exchange {
             'canceled-child' => 'canceled',
             'canceled-liquidation' => 'canceled',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_order_type(?string $type): ?string {
@@ -2600,7 +2772,7 @@ class lighter extends Exchange {
             'twap-sub' => 'twap',
             'liquidation' => 'market',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_order_type_integer(?int $typeInteger): ?string {
@@ -2618,7 +2790,7 @@ class lighter extends Exchange {
             '7' => 'twap-sub',
             '8' => 'liquidation',
         );
-        return $this->safe_string($types, (string) $typeInteger);
+        return $this->safe_string($types, ((string) $typeInteger));
     }
 
     public function parse_order_time_in_force(?string $tif): ?string {
@@ -2631,13 +2803,13 @@ class lighter extends Exchange {
         return $this->safe_string($timeInForces, $tif, $tif);
     }
 
-    public function parse_order_time_in_force_integer(mixed $tifInteger) {
+    public function parse_order_time_in_force_integer(float $tifInteger): ?string {
         $timeInForces = array(
             '0' => 'immediate-or-cancel',
             '1' => 'good-till-time',
             '2' => 'post-only',
         );
-        return $this->safe_string($timeInForces, (string) $tifInteger);
+        return $this->safe_string($timeInForces, $this->number_to_string($tifInteger));
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): PromiseInterface {
@@ -2646,17 +2818,17 @@ class lighter extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
-         * @param {string} $code unified $currency $code
+         * transfer currency internally between wallets on the same account
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from (spot, perp)
          * @param {string} $toAccount account to transfer to (spot, perp)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->toAccountIndex] to account index, defaults to fromAccountIndex
-         * @param {string} [$params->apiKeyIndex] api key index
-         * @param {string} [$params->memo] hex encoding $memo
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.toAccountIndex] to account index, defaults to fromAccountIndex
+         * @param {string} [$params.apiKeyIndex] api key index
+         * @param {string} [$params.memo] hex encoding memo
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2666,7 +2838,7 @@ class lighter extends Exchange {
         list($toAccountIndex, $paramsToAccountIndex) = $this->handle_option_and_params_2($paramsAccountIndex, 'transfer', 'toAccountIndex', 'to_account_index', $accountIndex);
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsToAccountIndex));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsToAccountIndex));
         $currency = $this->currency($code);
         $currencyCode = $currency['code'];
         if (($currencyCode !== 'USDC') && ($currencyCode !== 'ETH')) {
@@ -2677,7 +2849,7 @@ class lighter extends Exchange {
         $fromRouteType = ($fromAccount === 'perp') ? 0 : 1; // 0: perp, 1: spot
         $toRouteType = ($toAccount === 'perp') ? 0 : 1;
         $memo = $this->safe_string($paramsToAccountIndex, 'memo', '0x000000000000000000000000000000');
-        $paramsOmitted = $this->omit($paramsToAccountIndex, array( 'memo' ));
+        $paramsOmitted = $this->omit($paramsToAccountIndex, array('memo'));
         $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $paramsOmitted));
         $signRaw = array(
             'to_account_index' => $toAccountIndex,
@@ -2710,13 +2882,13 @@ class lighter extends Exchange {
          *
          * @see https://apidocs.lighter.xyz/reference/transfer_history
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of  transfers structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {string} [$params.accountIndex] account index
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2732,7 +2904,7 @@ class lighter extends Exchange {
         list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($paramsAccountIndex, 'fetchTransfers', 'apiKeyIndex', 'api_key_index');
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
+        Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2765,7 +2937,8 @@ class lighter extends Exchange {
         $cursor = $this->safe_string($response, 'cursor');
         $first = $this->safe_dict($rows, 0);
         if (($first !== null) && ($cursor !== null)) {
-            $rows[0]['cursor'] = $cursor;
+            $first['cursor'] = $cursor;
+            $rows[0] = $first;
         }
         return $this->parse_transfers($rows, $currency, $since, $limit, $paramsApiKeyIndex);
     }
@@ -2816,14 +2989,14 @@ class lighter extends Exchange {
          *
          * @see https://apidocs.lighter.xyz/reference/deposit_history
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->address] l1_address
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.address] l1_address
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2844,7 +3017,7 @@ class lighter extends Exchange {
         list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($paramsAccountIndex, 'fetchDeposits', 'apiKeyIndex', 'api_key_index');
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
+        Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2871,7 +3044,8 @@ class lighter extends Exchange {
         $cursor = $this->safe_string($response, 'cursor');
         $first = $this->safe_dict($data, 0);
         if (($first !== null) && ($cursor !== null)) {
-            $data[0]['cursor'] = $cursor;
+            $first['cursor'] = $cursor;
+            $data[0] = $first;
         }
         return $this->parse_transactions($data, $currency, $since, $limit);
     }
@@ -2886,13 +3060,13 @@ class lighter extends Exchange {
          *
          * @see https://apidocs.lighter.xyz/reference/withdraw_history
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$params.accountIndex] account index
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchWithdrawals', 'paginate', false);
         if ($paginate) {
@@ -2908,7 +3082,7 @@ class lighter extends Exchange {
         list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($paramsAccountIndex, 'fetchWithdrawals', 'apiKeyIndex', 'api_key_index');
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
+        Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2936,7 +3110,8 @@ class lighter extends Exchange {
         $cursor = $this->safe_string($response, 'cursor');
         $first = $this->safe_dict($data, 0);
         if (($first !== null) && ($cursor !== null)) {
-            $data[0]['cursor'] = $cursor;
+            $first['cursor'] = $cursor;
+            $data[0] = $first;
         }
         return $this->parse_transactions($data, $currency, $since, $limit);
     }
@@ -2995,14 +3170,14 @@ class lighter extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'failed' => 'failed',
             'pending' => 'pending',
             'completed' => 'ok',
             'claimable' => 'ok',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
@@ -3012,15 +3187,15 @@ class lighter extends Exchange {
     private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->apiKeyIndex] api key index
-         * @param {int} [$params->routeType] wallet type, 0 => perp, 1 => spot, default is 0
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.apiKeyIndex] api key index
+         * @param {int} [$params.routeType] wallet type, 0: perp, 1: spot, default is 0
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3029,7 +3204,7 @@ class lighter extends Exchange {
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsApiKeyIndex, 'withdraw', 'accountIndex', 'account_index'));
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
         $currency = $this->currency($code);
         $currencyCode = $currency['code'];
         if (($currencyCode !== 'USDC') && ($currencyCode !== 'ETH')) {
@@ -3063,15 +3238,15 @@ class lighter extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://apidocs.lighter.xyz/reference/recenttrades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch, default 100, max 100
+         * @param {int} [$limit] the maximum amount of trades to fetch, default 100, max 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3120,14 +3295,14 @@ class lighter extends Exchange {
          *
          * @see https://apidocs.lighter.xyz/reference/trades
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {int} [$params->until] timestamp in ms of the latest trade to fetch
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {string} [$params.accountIndex] account index
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3140,7 +3315,7 @@ class lighter extends Exchange {
         list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index');
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
+        Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
         $request = array(
             'sort_by' => 'timestamp',
             'limit' => 100,
@@ -3191,13 +3366,14 @@ class lighter extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'trades', array());
-        for ($i = 0; $i < count($data); $i++) {
-            $data[$i]['account_index'] = $accountIndex;
-        }
         $nextCursor = $this->safe_string($response, 'next_cursor');
-        $first = $this->safe_dict($data, 0);
-        if (($first !== null) && ($nextCursor !== null)) {
-            $data[0]['next_cursor'] = $nextCursor;
+        for ($i = 0; $i < count($data); $i++) {
+            $trade = $data[$i];
+            $trade['account_index'] = $accountIndex;
+            if (($i === 0) && ($nextCursor !== null)) {
+                $trade['next_cursor'] = $nextCursor;
+            }
+            $data[$i] = $trade;
         }
         return $this->parse_trades($data, $market, $since, $limit, $paramsUntil);
     }
@@ -3249,11 +3425,11 @@ class lighter extends Exchange {
         }
         // public trades use Lighter's taker-side convention
         if (($side === null) && ($isMakerAsk !== null)) {
-            $side = ($isMakerAsk === true) ? 'buy' : 'sell';
+            $side = ($isMakerAsk) ? 'buy' : 'sell';
         }
         $takerOrMaker = null;
         if ($side !== null && $isMakerAsk !== null) {
-            $isMaker = ($side === 'sell') ? $isMakerAsk : !$isMakerAsk;
+            $isMaker = ($side === 'sell') ? ($isMakerAsk === true) : ($isMakerAsk === false);
             $takerOrMaker = $isMaker ? 'maker' : 'taker';
         }
         return $this->safe_trade(array(
@@ -3279,13 +3455,13 @@ class lighter extends Exchange {
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a market
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified market $symbol
+         * set the level of leverage for a market
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->apiKeyIndex] api key index
-         * @param {string} [$params->marginMode] margin mode, 'cross' or 'isolated'
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.apiKeyIndex] api key index
+         * @param {string} [$params.marginMode] margin mode, 'cross' or 'isolated'
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
@@ -3306,11 +3482,11 @@ class lighter extends Exchange {
         /**
          * set margin mode to 'cross' or 'isolated'
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->apiKeyIndex] api key index
-         * @param {int} [$params->leverage] required $leverage
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.apiKeyIndex] api key index
+         * @param {int} [$params.leverage] required leverage
          * @return {array} response from the exchange
          */
         if ($marginMode === null) {
@@ -3341,13 +3517,18 @@ class lighter extends Exchange {
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsApiKeyIndex, 'modifyLeverageAndMarginMode', 'accountIndex', 'account_index'));
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
         $market = $this->market($symbol);
         $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $paramsAccountIndex));
+        $leverageNum = $this->parse_number($leverage);
+        if (($leverageNum === null) || ($leverageNum <= 0)) {
+            throw new BadRequest($this->id . ' modifyLeverageAndMarginMode() requires leverage > 0');
+        }
+        $marginModeId = ($marginMode === 'cross') ? 0 : 1;
         $signRaw = array(
             'market_index' => $this->parse_to_int($market['id']),
-            'initial_margin_fraction' => $this->parse_to_int(10000 / $leverage),
-            'margin_mode' => ($marginMode === 'cross') ? 0 : 1, // 0: CROSS, 1: ISOLATED
+            'initial_margin_fraction' => $this->parse_to_int(10000 / $leverageNum),
+            'margin_mode' => $marginModeId,
             'nonce' => $nonce,
             'api_key_index' => $apiKeyIndex,
             'account_index' => $accountIndex,
@@ -3375,10 +3556,10 @@ class lighter extends Exchange {
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsApiKeyIndex, $method, 'accountIndex', 'account_index'));
         $market = $this->market($symbol);
         $clientOrderId = $this->safe_string_2($paramsAccountIndex, 'client_order_index', 'clientOrderId');
-        $paramsOmitted = $this->omit($paramsAccountIndex, array( 'client_order_index', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($paramsAccountIndex, array('client_order_index', 'clientOrderId'));
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsOmitted));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsOmitted));
         $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $paramsOmitted));
         $signRaw = array(
             'market_index' => $this->parse_to_int($market['id']),
@@ -3394,7 +3575,7 @@ class lighter extends Exchange {
             throw new ArgumentsRequired($this->id . ' ' . $method . ' requires order id or client order id');
         }
         list($txType, $txInfo) = $this->lighter_sign_cancel_order($signer, $this->extend($signRaw, $paramsOmitted));
-        return array( $txType, $txInfo );
+        return array($txType, $txInfo);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -3404,12 +3585,12 @@ class lighter extends Exchange {
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
          * cancels an open order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->apiKeyIndex] api key index
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.apiKeyIndex] api key index
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         list($txType, $txInfo) = Async\await($this->sign_and_cancel_order('cancelOrder', $id, $symbol, $params));
         $market = $this->market($symbol);
@@ -3433,11 +3614,11 @@ class lighter extends Exchange {
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsApiKeyIndex, $method, 'accountIndex', 'account_index'));
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
         $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $paramsAccountIndex));
         $signRaw = array(
-            'time_in_force' => 0, // 0: IMMEDIATE 1: SCHEDULED 2: ABORT
-            'time' => 0, // if time_in_force is not IMMEDIATE, set the timestamp_ms here
+            'time_in_force' => 0,
+            'time' => 0,
             'nonce' => $nonce,
             'api_key_index' => $apiKeyIndex,
             'account_index' => $accountIndex,
@@ -3447,7 +3628,7 @@ class lighter extends Exchange {
             $signRaw['cancel_all_market_index'] = $this->parse_to_int($market['id']);
         }
         list($txType, $txInfo) = $this->lighter_sign_cancel_all_orders($signer, $this->extend($signRaw, $paramsAccountIndex));
-        return array( $txType, $txInfo );
+        return array($txType, $txInfo);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -3457,11 +3638,11 @@ class lighter extends Exchange {
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
          * cancel all open orders
-         * @param {string} [$symbol] unified market $symbol, only orders in the market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->apiKeyIndex] api key index
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.apiKeyIndex] api key index
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         list($txType, $txInfo) = Async\await($this->sign_and_cancel_all_orders('cancelAllOrdersWs', $symbol, $params));
         $request = array(
@@ -3469,7 +3650,7 @@ class lighter extends Exchange {
             'tx_info' => $txInfo,
         );
         $response = Async\await($this->publicPostSendTx($request));
-        return $this->parse_orders(array( $response ));
+        return $this->parse_orders(array($response));
     }
 
     public function cancel_all_orders_after(?int $timeout, $params = array()): PromiseInterface {
@@ -3478,7 +3659,7 @@ class lighter extends Exchange {
 
     private function do_cancel_all_orders_after(?int $timeout, $params = array()) {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          * @param {number} $timeout time in milliseconds, 0 represents cancel the timer
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the api result
@@ -3490,20 +3671,20 @@ class lighter extends Exchange {
             throw new ArgumentsRequired($this->id . ' cancelAllOrdersAfter() requires a timeout argument');
         }
         $isScheduled = ($timeout !== 0);
-        if ($isScheduled && (($timeout < 300000) || ($timeout > 1296000000))) {
+        if ($isScheduled && ((($timeout) < 300000) || (($timeout) > 1296000000))) {
             throw new BadRequest($this->id . ' timeout should be between 5 minutes and 15 days, or 0 to cancel the timer.');
         }
         list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($params, 'cancelOrder', 'apiKeyIndex', 'api_key_index');
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsApiKeyIndex, 'cancelAllOrdersAfter', 'accountIndex', 'account_index'));
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
         $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $paramsAccountIndex));
         $timeInForce = 2; // 0: IMMEDIATE 1: SCHEDULED 2: ABORT
         $cancelTime = 0;
         if ($isScheduled) {
             $timeInForce = 1;
-            $cancelTime = $this->sum($this->milliseconds(), $timeout);
+            $cancelTime = ($this->milliseconds() + $timeout);
         }
         $signRaw = array(
             'time_in_force' => $timeInForce,
@@ -3528,10 +3709,10 @@ class lighter extends Exchange {
     private function do_add_margin(string $symbol, float $amount, $params = array()) {
         /**
          * add margin
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=add-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=add-margin-structure margin structure}
          */
         $request = array(
             'direction' => 1,
@@ -3546,10 +3727,10 @@ class lighter extends Exchange {
     private function do_reduce_margin(string $symbol, float $amount, $params = array()) {
         /**
          * remove margin from a position
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=reduce-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=reduce-margin-structure margin structure}
          */
         $request = array(
             'direction' => 0,
@@ -3564,12 +3745,12 @@ class lighter extends Exchange {
     private function do_set_margin(string $symbol, float $amount, $params = array()) {
         /**
          * Either adds or reduces margin in an isolated position in order to set the margin to a specific value
-         * @param {string} $symbol unified $market $symbol of the $market to set margin in
-         * @param {float} $amount the $amount to set the margin to
+         * @param {string} $symbol unified market symbol of the market to set margin in
+         * @param {float} $amount the amount to set the margin to
          * @param {array} [$params] parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountIndex] account index
-         * @param {string} [$params->apiKeyIndex] api key index
-         * @return {array} A ~@link https://docs.ccxt.com/?id=add-margin-structure margin structure~
+         * @param {string} [$params.accountIndex] account index
+         * @param {string} [$params.apiKeyIndex] api key index
+         * @return {array} A {@link https://docs.ccxt.com/?id=add-margin-structure margin structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3579,7 +3760,7 @@ class lighter extends Exchange {
         if ($direction === null) {
             throw new ArgumentsRequired($this->id . ' setMargin() requires a direction parameter either 1 (increase margin) or 0 (decrease margin)');
         }
-        if (!$this->in_array($direction, array( 0, 1 ))) {
+        if (!in_array($direction, array(0, 1), true)) {
             throw new ArgumentsRequired($this->id . ' setMargin() requires a direction parameter either 1 (increase margin) or 0 (decrease margin)');
         }
         if ($symbol === null) {
@@ -3588,12 +3769,13 @@ class lighter extends Exchange {
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsApiKeyIndex, 'setMargin', 'accountIndex', 'account_index'));
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $signer = Async\await($this->load_account($this->options['chainId'], $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
+        $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
         $market = $this->market($symbol);
         $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $paramsAccountIndex));
+        $usdcCode = 'USDC';
         $signRaw = array(
             'market_index' => $this->parse_to_int($market['id']),
-            'usdc_amount' => $this->parse_to_int(Precise::string_mul($this->pow('10', '6'), $this->currency_to_precision('USDC', $amount))),
+            'usdc_amount' => $this->parse_to_int(Precise::string_mul($this->pow('10', '6'), $this->currency_to_precision($usdcCode, $amount))),
             'direction' => $direction,
             'nonce' => $nonce,
             'api_key_index' => $apiKeyIndex,
@@ -3624,11 +3806,11 @@ class lighter extends Exchange {
         );
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()) {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $url = null;
         if ($apiName === 'root') {
-            $baseApiUrl = $this->safe_string($this->urls['api'], 'public');
+            $baseApiUrl = $this->urls['api']['public'];
             if ($baseApiUrl === null) {
                 throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
             }
@@ -3646,22 +3828,38 @@ class lighter extends Exchange {
                 'Authorization' => $this->create_auth($params),
             );
         }
-        if (count($params) > 0) {
+        $query = $this->extend(array(), $params);
+        if (count($query) > 0) {
             if ($method === 'POST') {
                 $multipartHeaders = array(
                     'Content-Type' => 'multipart/form-data',
                 );
-                return array( 'url' => $url, 'method' => $method, 'body' => $params, 'headers' => $multipartHeaders );
+                return array(
+                    'url' => $url,
+                    'method' => $method,
+                    'body' => $params,
+                    'headers' => $multipartHeaders,
+                );
             }
             $url .= '?' . $this->rawencode($params);
         }
         if ($apiName === 'private') {
-            return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => $authHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => null,
+                'headers' => $authHeaders,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             return null; // fallback to default error handler
         }
@@ -3671,12 +3869,12 @@ class lighter extends Exchange {
         //         "message": "string"
         //     }
         //
-        $code = $this->safe_string($response, 'code');
-        $message = $this->safe_string($response, 'msg');
-        if ($code !== null && $code !== '0' && $code !== '200') {
+        $codeError = $this->safe_string($response, 'code');
+        $message = $this->safe_string($response, 'message');
+        if ($codeError !== null && $codeError !== '0' && $codeError !== '200') {
             $feedback = $this->id . ' ' . $body;
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
             throw new ExchangeError($feedback); // unknown message
         }
         return null;

@@ -8,19 +8,20 @@ from ccxt.abstract.prediction.limitless import ImplicitAPI
 import asyncio
 import hashlib
 import math
-from ccxt.base.types import Account, Bool, Int, Market, Num, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
+from typing import Optional
+from ccxt.base.types import Account, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import InvalidAddress
 from ccxt.base.precise import Precise
 
 
 class limitless(PredictionExchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(limitless, self).describe(), {
             'id': 'limitless',
             'name': 'Limitless',
@@ -80,80 +81,196 @@ class limitless(PredictionExchange, ImplicitAPI):
                 'limitless': {
                     'public': {
                         'get': {
-                            'markets/active': {'cost': 1},
-                            'markets/active/{categoryId}': {'cost': 1},
-                            'categories': {'cost': 1},
-                            'markets/{addressOrSlug}': {'cost': 1},
-                            'markets/categories/count': {'cost': 1},
-                            'markets/active/slugs': {'cost': 1},
-                            'markets/search': {'cost': 1},
-                            'markets/{slug}/orderbook': {'cost': 1},
-                            'markets/{slug}/historical-price': {'cost': 1},
-                            'auth/signing-message': {'cost': 1},
-                            'markets/{addressOrSlug}/oracle-candles': {'cost': 1},
-                            'markets/{slug}/get-feed-events': {'cost': 1},
-                            'markets/{slug}/events': {'cost': 1},
-                            'markets/timeline': {'cost': 1},
-                            'markets/{slug}/timeline': {'cost': 1},
-                            'navigation': {'cost': 1},
-                            'market-pages/by-path': {'cost': 1},
-                            'market-pages/{id}/markets': {'cost': 1},
-                            'property-keys': {'cost': 1},
-                            'property-keys/{id}': {'cost': 1},
-                            'property-keys/{id}/options': {'cost': 1},
-                            'portfolio/{account}/traded-volume': {'cost': 1},
-                            'portfolio/{account}/positions': {'cost': 1},
-                            'portfolio/{account}/pnl-chart': {'cost': 1},
+                            'markets/active': {
+                                'cost': 1,
+                            },
+                            'markets/active/{categoryId}': {
+                                'cost': 1,
+                            },
+                            'categories': {
+                                'cost': 1,
+                            },
+                            'markets/{addressOrSlug}': {
+                                'cost': 1,
+                            },
+                            'markets/categories/count': {
+                                'cost': 1,
+                            },
+                            'markets/active/slugs': {
+                                'cost': 1,
+                            },
+                            'markets/search': {
+                                'cost': 1,
+                            },
+                            'markets/{slug}/orderbook': {
+                                'cost': 1,
+                            },
+                            'markets/{slug}/historical-price': {
+                                'cost': 1,
+                            },
+                            'auth/signing-message': {
+                                'cost': 1,
+                            },
+                            'markets/{addressOrSlug}/oracle-candles': {
+                                'cost': 1,
+                            },
+                            'markets/{slug}/get-feed-events': {
+                                'cost': 1,
+                            },
+                            'markets/{slug}/events': {
+                                'cost': 1,
+                            },
+                            'markets/timeline': {
+                                'cost': 1,
+                            },
+                            'markets/{slug}/timeline': {
+                                'cost': 1,
+                            },
+                            'navigation': {
+                                'cost': 1,
+                            },
+                            'market-pages/by-path': {
+                                'cost': 1,
+                            },
+                            'market-pages/{id}/markets': {
+                                'cost': 1,
+                            },
+                            'property-keys': {
+                                'cost': 1,
+                            },
+                            'property-keys/{id}': {
+                                'cost': 1,
+                            },
+                            'property-keys/{id}/options': {
+                                'cost': 1,
+                            },
+                            'portfolio/{account}/traded-volume': {
+                                'cost': 1,
+                            },
+                            'portfolio/{account}/positions': {
+                                'cost': 1,
+                            },
+                            'portfolio/{account}/pnl-chart': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'auth/api-keys': {'cost': 1},
-                            'profiles/partner-accounts': {'cost': 1},
-                            'markets/{slug}/user-orders': {'cost': 1},
-                            'portfolio/positions': {'cost': 1},
-                            'portfolio/trades': {'cost': 1},
-                            'markets/{slug}/locked-balance': {'cost': 1},
-                            'profiles/me': {'cost': 1},
-                            'profiles/{account}': {'cost': 1},
-                            'portfolio/pnl-chart': {'cost': 1},
-                            'portfolio/history': {'cost': 1},
-                            'portfolio/points': {'cost': 1},
-                            'portfolio/trading/allowance': {'cost': 1},
-                            'auth/api-tokens/capabilities': {'cost': 1},
-                            'auth/api-tokens': {'cost': 1},
-                            'profiles/partner-accounts/{profileId}/allowances': {'cost': 1},
+                            'auth/api-keys': {
+                                'cost': 1,
+                            },
+                            'profiles/partner-accounts': {
+                                'cost': 1,
+                            },
+                            'markets/{slug}/user-orders': {
+                                'cost': 1,
+                            },
+                            'portfolio/positions': {
+                                'cost': 1,
+                            },
+                            'portfolio/trades': {
+                                'cost': 1,
+                            },
+                            'markets/{slug}/locked-balance': {
+                                'cost': 1,
+                            },
+                            'profiles/me': {
+                                'cost': 1,
+                            },
+                            'profiles/{account}': {
+                                'cost': 1,
+                            },
+                            'portfolio/pnl-chart': {
+                                'cost': 1,
+                            },
+                            'portfolio/history': {
+                                'cost': 1,
+                            },
+                            'portfolio/points': {
+                                'cost': 1,
+                            },
+                            'portfolio/trading/allowance': {
+                                'cost': 1,
+                            },
+                            'auth/api-tokens/capabilities': {
+                                'cost': 1,
+                            },
+                            'auth/api-tokens': {
+                                'cost': 1,
+                            },
+                            'profiles/partner-accounts/{profileId}/allowances': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'auth/logout': {'cost': 1},
-                            'auth/api-keys': {'cost': 1},
-                            'auth/login': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'orders/cancel': {'cost': 1},
-                            'orders/cancel-batch': {'cost': 1},
-                            'orders/batch-cancel': {'cost': 1},
-                            'orders/status/batch': {'cost': 1},
-                            'portfolio/redeem': {'cost': 1},
-                            'portfolio/withdraw': {'cost': 1},
-                            'portfolio/withdrawal-addresses': {'cost': 1},
-                            'auth/api-tokens/derive': {'cost': 1},
-                            'profiles/partner-accounts': {'cost': 1},
-                            'profiles/partner-accounts/{profileId}/allowances/retry': {'cost': 1},
+                            'auth/logout': {
+                                'cost': 1,
+                            },
+                            'auth/api-keys': {
+                                'cost': 1,
+                            },
+                            'auth/login': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'orders/cancel': {
+                                'cost': 1,
+                            },
+                            'orders/cancel-batch': {
+                                'cost': 1,
+                            },
+                            'orders/batch-cancel': {
+                                'cost': 1,
+                            },
+                            'orders/status/batch': {
+                                'cost': 1,
+                            },
+                            'portfolio/redeem': {
+                                'cost': 1,
+                            },
+                            'portfolio/withdraw': {
+                                'cost': 1,
+                            },
+                            'portfolio/withdrawal-addresses': {
+                                'cost': 1,
+                            },
+                            'auth/api-tokens/derive': {
+                                'cost': 1,
+                            },
+                            'profiles/partner-accounts': {
+                                'cost': 1,
+                            },
+                            'profiles/partner-accounts/{profileId}/allowances/retry': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'auth/api-keys': {'cost': 1},
-                            'orders/{order_id}': {'cost': 1},
-                            'orders/all/{slug}': {'cost': 1},
-                            'auth/api-tokens/{tokenId}': {'cost': 1},
-                            'portfolio/withdrawal-addresses/{address}': {'cost': 1},
+                            'auth/api-keys': {
+                                'cost': 1,
+                            },
+                            'orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'orders/all/{slug}': {
+                                'cost': 1,
+                            },
+                            'auth/api-tokens/{tokenId}': {
+                                'cost': 1,
+                            },
+                            'portfolio/withdrawal-addresses/{address}': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
             },
             'requiredCredentials': {
-                'apiKey': True,   # Limitless API key
+                'apiKey': True,
                 'secret': True,
-                'privateKey': True,   # embedded/trading wallet key — createOrder signs with it (env-var loading needs this true)
+                'privateKey': True,
             },
             'fees': {
                 'trading': {
@@ -166,13 +283,13 @@ class limitless(PredictionExchange, ImplicitAPI):
             'options': {
                 'defaultFetchMarketsPages': 5,
                 'marketsPageSize': 25,
-                'usdcDecimals': 6,  # Limitless sizes are 6-decimal USDC
-                'warnOnCancelAllOrdersWithOutcome': True,  # cancelAllOrders with an outcome will cancel all orders for the entire slug (both YES and NO outcomes), so we warn by default to prevent mistakes. Set this option to false to suppress the warning.
+                'usdcDecimals': 6,
+                'warnOnCancelAllOrdersWithOutcome': True,
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
-                'chainId': 8453,  # Base
-                'rpcUrl': 'https://mainnet.base.org',  # Base RPC used by approve() for the on-chain allowance tx
-                'collateralAddress': '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',  # USDC on Base (default approve token)
-                'exchangeAddress': '0x05c748E2f4DcDe0ec9Fa8DDc40DE6b867f923fa5',  # Limitless CTF exchange (default approve spender)
+                'chainId': 8453,
+                'rpcUrl': 'https://mainnet.base.org',
+                'collateralAddress': '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+                'exchangeAddress': '0x05c748E2f4DcDe0ec9Fa8DDc40DE6b867f923fa5',
                 'createMarketBuyOrderRequiresPrice': True,
             },
             'exceptions': {
@@ -189,14 +306,14 @@ class limitless(PredictionExchange, ImplicitAPI):
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-        fetches all active limitless markets paginated and returns one CCXT market per child market, each containing a list of outcome objects(YES/NO)
+        fetches all active limitless markets paginated and returns one CCXT market per child market, each containing a list of outcome objects (YES/NO)
 
         https://docs.limitless.exchange/api-reference/markets/get-active-markets
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.query]: a single search query string to filter markets by
-        :param str[] [params.queries]: multiple search query strings(alternative to query)
-        :param int [params.limit]: max number of markets to collect(defaults to options.fetchMarketsLimit, 1000); caps the pages fetched
+        :param str[] [params.queries]: multiple search query strings (alternative to query)
+        :param int [params.limit]: max number of markets to collect (defaults to options.fetchMarketsLimit, 1000); caps the pages fetched
         :returns dict[]: an array of objects representing market data
         """
         queries = self.parse_search_queries(params)
@@ -210,12 +327,17 @@ class limitless(PredictionExchange, ImplicitAPI):
             requestedLimit = self.safe_integer(params, 'limit', 50)
             # the search endpoint rejects limit > 50 - cap the per-query request and let
             # maxMarkets bound the overall collection
-            limit = min(requestedLimit, 50)
+            limit = 50
+            if (requestedLimit is not None) and (requestedLimit < 50):
+                limit = requestedLimit
             searchRest = self.omit(rest, ['limit'])
             seen = {}
             for i in range(0, len(queries)):
                 q = queries[i]
-                response = await self.limitlessPublicGetMarketsSearch(self.extend({'query': q, 'limit': limit}, searchRest))
+                response = await self.limitlessPublicGetMarketsSearch(self.extend({
+                    'query': q,
+                    'limit': limit,
+                }, searchRest))
                 found = self.safe_list(response, 'markets', [])
                 for j in range(0, len(found)):
                     raw = found[j]
@@ -231,15 +353,15 @@ class limitless(PredictionExchange, ImplicitAPI):
                 'limit': pageSize,
             }
             firstPageResponse = await self.limitlessPublicGetMarketsActive(self.extend(request, rest))
-            totalMarketsCount = self.safe_integer(firstPageResponse, 'totalMarketsCount')
             firstData = self.safe_list(firstPageResponse, 'data', [])
-            allRaw = self.array_concat(allRaw, firstData)
+            allRaw = (allRaw + firstData)
             promises = []
             cappedPages = int(math.ceil(maxMarkets / pageSize))
-            knownTotal = totalMarketsCount if (totalMarketsCount is not None) else 0
-            allPages = int(math.ceil(knownTotal / pageSize))
-            totalPages = min(allPages, cappedPages)
-            for i in range(2, totalPages):
+            knownTotal = self.safe_integer(firstPageResponse, 'totalMarketsCount', 0)
+            allPages = self.parse_to_int(int(math.ceil(knownTotal / pageSize)))
+            for i in range(2, allPages + 1):
+                if i > cappedPages:
+                    break
                 page = i
                 request['page'] = page
                 promises.append(self.limitlessPublicGetMarketsActive(self.extend(request, rest)))
@@ -248,26 +370,22 @@ class limitless(PredictionExchange, ImplicitAPI):
             for j in range(0, length):
                 response = self.safe_dict(responses, j)
                 data = self.safe_list(response, 'data', [])
-                allRaw = self.array_concat(allRaw, data)
+                allRaw = (allRaw + data)
             lastPageResponse = self.safe_dict(responses, length - 1)
             lastPageData = self.safe_list(lastPageResponse, 'data', [])
             lastPageLength = len(lastPageData)
             allRawLength = len(allRaw)
             if lastPageLength >= pageSize and allRawLength < maxMarkets:
-                while(True):
-                    page = self.sum(page, 1)
+                while True:
+                    page = (page + 1)
                     request['page'] = page
                     response = await self.limitlessPublicGetMarketsActive(self.extend(request, rest))
-                    responseRows = []
-                    if isinstance(response, list):
-                        responseRows = response
-                    rawPageMarkets = self.safe_list(response, 'data', responseRows)
-                    page_markets = rawPageMarkets if (rawPageMarkets is not None) else []
+                    page_markets = self.safe_list(response, 'data', [])
                     pageMarketsLength = len(page_markets)
                     if pageMarketsLength == 0:
                         break
-                    for i in range(0, len(page_markets)):
-                        raw = page_markets[i]
+                    for i in range(0, pageMarketsLength):
+                        raw = self.safe_dict(page_markets, i)
                         allRaw.append(raw)
                     allRawCount = len(allRaw)
                     if pageMarketsLength < pageSize or allRawCount >= maxMarkets:
@@ -280,31 +398,29 @@ class limitless(PredictionExchange, ImplicitAPI):
         for i in range(0, len(expandedRaw)):
             raw = expandedRaw[i]
             groupId = self.safe_string_n(raw, ['groupSlug', 'groupId'], self.safe_string(raw, 'slug'))
-            eventKey = None
-            if groupId is not None and groupId != '':
-                eventKey = self.shorten_slug(groupId)
+            eventKey = self.shorten_slug(groupId)
             m = self.parse_market(raw)
             markets.append(m)
-            if (eventKey is not None) and (eventKey != ''):
-                if not (eventKey in eventGroups):
-                    eventGroups[eventKey] = {'groupId': groupId, 'title': self.safe_string_2(raw, 'groupTitle', 'title', groupId), 'raw': raw, 'markets': []}
-                eventGroup = eventGroups[eventKey]
-                # push through a local and write the slice back — the go transpiler's
-                # AppendToArray reassigns only a local copy of a map-stored array, so a
-                # direct push on eventGroup['markets'] loses the element in go
+            if eventKey != '':
+                eventGroup = self.safe_dict(eventGroups, eventKey, {
+                    'groupId': groupId,
+                    'title': self.safe_string_2(raw, 'groupTitle', 'title', groupId),
+                    'raw': raw,
+                    'markets': [],
+                })
                 groupMarkets = eventGroup['markets']
                 groupMarkets.append(m)
                 eventGroup['markets'] = groupMarkets
+                eventGroups[eventKey] = eventGroup
         eventsDict = {}
         eventKeys = list(eventGroups.keys())
         for i in range(0, len(eventKeys)):
             eventKey = eventKeys[i]
-            g = eventGroups[eventKey]
-            eventsDict[eventKey] = self.parse_event(g)
+            eventsDict[eventKey] = self.parse_event(self.safe_dict(eventGroups, eventKey, {}))
         self.events = eventsDict
         marketsLength = len(markets)
         if marketsLength > maxMarkets:
-            return self.array_slice(markets, 0, maxMarkets)
+            return markets[0:maxMarkets]
         return markets
 
     def parse_market(self, raw: dict) -> Market:
@@ -396,7 +512,7 @@ class limitless(PredictionExchange, ImplicitAPI):
         # market is tradeable only while it is FUNDED and not yet expired
         isExpired = self.safe_bool(raw, 'expired', False)
         marketStatus = self.safe_string(raw, 'status')
-        active = (isExpired is not True) and (marketStatus == 'FUNDED')
+        active = (not isExpired) and (marketStatus == 'FUNDED')
         # expiry is a ms timestamp string (`expirationTimestamp`); `deadline`/`expiresAt` do not exist
         expiryTimestamp = self.safe_integer(raw, 'expirationTimestamp')
         # limitless reports lifetime volume (human-readable in `volumeFormatted`), not a 24h figure
@@ -418,19 +534,18 @@ class limitless(PredictionExchange, ImplicitAPI):
         tokenEntries = list(tokens.keys())
         for i in range(0, len(tokenEntries)):
             outcomeLabel = tokenEntries[i]
-            tokenData = tokens[outcomeLabel]
-            tokenId = tokenData
+            tokenId = self.safe_string(tokens, outcomeLabel)
             outcomeHandle = self.slug_to_outcome_symbol(groupId, slug, outcomeLabel)
             # winningOutcomeIndex indexes the API's canonical outcome order (yes=0, no=1 for
             # limitless's binary yes/no markets). Object.keys iteration order is NOT stable across
             # languages (Go randomizes map iteration), so map the leg to its canonical index by
             # label rather than by loop position — otherwise Go/Java flag the wrong winner
             labelLower = outcomeLabel.lower()
-            legIndex = i
-            if labelLower == 'yes':
-                legIndex = 0
-            elif labelLower == 'no':
+            legIndex = 0
+            if labelLower == 'no':
                 legIndex = 1
+            elif labelLower != 'yes':
+                legIndex = i
             winnerRaw = None
             settleFractionRaw = None
             if marketResolved:
@@ -463,10 +578,11 @@ class limitless(PredictionExchange, ImplicitAPI):
         outcomesLength = len(outcomes)
         # effectively-final copy for the market object literal below (reassigned in the loop)
         marketResolvedOutcome = resolvedOutcome
+        marketType = 'categorical' if (outcomesLength > 2) else 'binary'
         return {
             'id': slug,
             'market': marketSymbol,
-            'marketType': 'categorical' if (outcomesLength > 2) else 'binary',
+            'marketType': marketType,
             'executionModel': 'clob',
             'collateral': 'USDC',
             'base': slug,
@@ -500,10 +616,22 @@ class limitless(PredictionExchange, ImplicitAPI):
             'feeSide': 'get',
             'precision': precision,
             'limits': {
-                'leverage': {'min': 1, 'max': 1},
-                'amount': {'min': 0, 'max': None},
-                'price': {'min': 0.001, 'max': 0.999},
-                'cost': {'min': None, 'max': None},
+                'leverage': {
+                    'min': 1,
+                    'max': 1,
+                },
+                'amount': {
+                    'min': 0,
+                    'max': None,
+                },
+                'price': {
+                    'min': 0.001,
+                    'max': 0.999,
+                },
+                'cost': {
+                    'min': None,
+                    'max': None,
+                },
             },
             'outcomes': outcomes,
             'info': self.extend(raw, {
@@ -524,24 +652,28 @@ class limitless(PredictionExchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
         """
-        request = {'addressOrSlug': id}
+        request = {
+            'addressOrSlug': id,
+        }
         response = await self.limitlessPublicGetMarketsAddressOrSlug(self.extend(request, params))
         # a group response carries its tradeable children in `markets` (each a full market row
         # with tokens) — expandGroupRows unwraps them; a single market has no nested markets
         # and wraps as its own one-market event, which parseEvent's loop then parses
         rows = self.expand_group_rows([response])
-        wrapped = self.extend(response, {'markets': rows})
+        wrapped = self.extend(response, {
+            'markets': rows,
+        })
         event = self.parse_event(wrapped)
         self.index_event_outcomes(event)
         return event
 
-    def expand_group_rows(self, rawRows: list[object]) -> list[object]:
+    def expand_group_rows(self, rawRows: list) -> list[dict]:
         """
- @ignore
+        @ignore
         flattens listing rows — a 'group' row carries no tradeable tokens itself and
- its children(each a full market row with tokens) appear nowhere else in the listing, so
- each group row is replaced by its nested markets, tagged with the group's slug and title
- (the child's own groupId is an opaque numeric venue id) so they regroup under one readable event
+        its children (each a full market row with tokens) appear nowhere else in the listing, so
+        each group row is replaced by its nested markets, tagged with the group's slug and title
+        (the child's own groupId is an opaque numeric venue id) so they regroup under one readable event
         :param dict[] rawRows: raw listing rows, single-market and group rows mixed
         :returns dict[]: raw single-market rows only
         """
@@ -556,13 +688,16 @@ class limitless(PredictionExchange, ImplicitAPI):
                 nestedMarketsLength = len(nestedMarkets)
                 for j in range(0, nestedMarketsLength):
                     # extend copies — the raw child stays untouched
-                    tagged = self.extend(nestedMarkets[j], {'groupSlug': groupSlug, 'groupTitle': groupTitle})
+                    tagged = self.extend(nestedMarkets[j], {
+                        'groupSlug': groupSlug,
+                        'groupTitle': groupTitle,
+                    })
                     result.append(tagged)
             else:
                 result.append(raw)
         return result
 
-    def parse_event(self, event: dict) -> object:
+    def parse_event(self, event: dict) -> PredictionEvent:
         # {
         #    "groupId":"trump-out-as-president-before-2027-1768933068297",
         #    "title":"💎 Trump out as President before 2027?",
@@ -813,7 +948,7 @@ class limitless(PredictionExchange, ImplicitAPI):
             marketInfo = self.safe_dict(rawMarket, 'info', rawMarket)
             # use volumeFormatted (human units) — the raw `volume` is 1e-6 fixed-point, which would
             # make the event volume 1,000,000x too big and useless for cross-venue ranking
-            totalVolume = self.sum(totalVolume, self.safe_number(marketInfo, 'volumeFormatted', 0))
+            totalVolume = sum(x for x in (totalVolume, self.safe_number(marketInfo, 'volumeFormatted', 0)) if isinstance(x, (int, float)))
         return self.extend({
             'id': groupId,
             'slug': groupId,
@@ -857,7 +992,9 @@ class limitless(PredictionExchange, ImplicitAPI):
         }
         promises = [
             self.limitlessPublicGetMarketsAddressOrSlug(self.extend(request, params)),
-            self.limitlessPublicGetMarketsSlugOrderbook({'slug': slug}),
+            self.limitlessPublicGetMarketsSlugOrderbook({
+                'slug': slug,
+            }),
         ]
         responses = await asyncio.gather(*promises)
         response = responses[0]
@@ -924,12 +1061,15 @@ class limitless(PredictionExchange, ImplicitAPI):
         #         "logo": "https://cdn.limitless.exchange/markets-logo/36814/9daba01d-6bcd-4a2c-9187-f4264b7191da.png"
         #     }
         #
-        tickerInput = {'market': response, 'book': responses[1]}
+        tickerInput = {
+            'market': response,
+            'book': responses[1],
+        }
         return self.parse_prediction_ticker(tickerInput, outcomeObj)
 
     def parse_prediction_ticker(self, ticker: dict, market: Market = None) -> PredictionTicker:
         """
- @ignore
+        @ignore
         parses a raw market object, or a composite market + book dict, into a unified ticker for the specified outcome token
         :param dict ticker: a raw limitless market object or a dict with market and book entries
         :param dict [market]: the outcome object the ticker belongs to
@@ -1016,10 +1156,8 @@ class limitless(PredictionExchange, ImplicitAPI):
             # the book endpoint is quoted in the yes token, the no side mirrors at 1 - price
             rawBids = self.safe_list(book, 'bids', [])
             rawAsks = self.safe_list(book, 'asks', [])
-            rawBidsLength = len(rawBids)
-            rawAsksLength = len(rawAsks)
-            yesBestBid = rawBids[0] if (rawBidsLength > 0) else None
-            yesBestAsk = rawAsks[0] if (rawAsksLength > 0) else None
+            yesBestBid = self.safe_dict(rawBids, 0)
+            yesBestAsk = self.safe_dict(rawAsks, 0)
             yesBidPrice = self.safe_string(yesBestBid, 'price')
             yesBidSize = self.safe_string(yesBestBid, 'size')
             yesAskPrice = self.safe_string(yesBestAsk, 'price')
@@ -1047,7 +1185,10 @@ class limitless(PredictionExchange, ImplicitAPI):
         prices = self.safe_list(raw, 'prices', [])
         pricesLength = len(prices)
         if (lastStr is None) and (pricesLength > 0):
-            lastStr = self.safe_string(prices, 0) if (isYes) else self.safe_string(prices, 1)
+            if isYes:
+                lastStr = self.safe_string(prices, 0)
+            else:
+                lastStr = self.safe_string(prices, 1)
         # volume and book sizes are in USDC micro-units (6 decimals)
         rawVolume = self.safe_string(raw, 'volume')
         volumeStr = None
@@ -1086,7 +1227,7 @@ class limitless(PredictionExchange, ImplicitAPI):
 
     async def fetch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
         """
-        fetches tickers for multiple outcome tokens, grouping requested outcomes by their parent market(two requests per market: detail + order book)
+        fetches tickers for multiple outcome tokens, grouping requested outcomes by their parent market (two requests per market: detail + order book)
 
         https://docs.limitless.exchange/api-reference/markets/get-market
         https://docs.limitless.exchange/api-reference/trading/orderbook
@@ -1113,23 +1254,30 @@ class limitless(PredictionExchange, ImplicitAPI):
                     outcomesBySlug[slug] = []
                 slugs.append(slug)
             # reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            grouped = self.safe_value(outcomesBySlug, slug)
+            grouped = self.safe_list(outcomesBySlug, slug, [])
             grouped.append(outcomeObj)
             if slug is not None:
                 outcomesBySlug[slug] = grouped
         promises = []
         for i in range(0, len(slugs)):
             slug = slugs[i]
-            promises.append(self.limitlessPublicGetMarketsAddressOrSlug(self.extend({'addressOrSlug': slug}, params)))
-            promises.append(self.limitlessPublicGetMarketsSlugOrderbook({'slug': slug}))
+            promises.append(self.limitlessPublicGetMarketsAddressOrSlug(self.extend({
+                'addressOrSlug': slug,
+            }, params)))
+            promises.append(self.limitlessPublicGetMarketsSlugOrderbook({
+                'slug': slug,
+            }))
         responses = await asyncio.gather(*promises)
         for i in range(0, len(slugs)):
             slug = slugs[i]
             detailIndex = i * 2
-            detail = responses[detailIndex]
-            book = responses[self.sum(detailIndex, 1)]
-            tickerInput = {'market': detail, 'book': book}
-            grouped = outcomesBySlug[slug]
+            detail = self.safe_dict(responses, detailIndex)
+            book = self.safe_dict(responses, (detailIndex + 1))
+            tickerInput = {
+                'market': detail,
+                'book': book,
+            }
+            grouped = self.safe_list(outcomesBySlug, slug, [])
             for j in range(0, len(grouped)):
                 ticker = self.parse_prediction_ticker(tickerInput, grouped[j])
                 symbolKey = self.safe_string(ticker, 'outcome')
@@ -1237,30 +1385,30 @@ class limitless(PredictionExchange, ImplicitAPI):
         rawBids = self.safe_list(response, 'bids', [])
         rawAsks = self.safe_list(response, 'asks', [])
         # the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        bidsSource = rawAsks
-        if isYes:
-            bidsSource = rawBids
-        asksSource = rawBids
-        if isYes:
-            asksSource = rawAsks
         bids = []
         asks = []
-        for bi in range(0, len(bidsSource)):
-            priceStr = self.safe_string(bidsSource[bi], 'price')
+        for bi in range(0, len(rawBids)):
+            priceStr = self.safe_string(self.safe_dict(rawBids, bi), 'price')
             if not isYes and (priceStr is not None):
                 priceStr = Precise.string_sub('1', priceStr)
-            sizeStr = self.safe_string(bidsSource[bi], 'size')
+            sizeStr = self.safe_string(self.safe_dict(rawBids, bi), 'size')
             if sizeStr is not None:
                 sizeStr = Precise.string_div(sizeStr, scaleStr)
-            bids.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
-        for ai in range(0, len(asksSource)):
-            priceStr = self.safe_string(asksSource[ai], 'price')
+            if isYes:
+                bids.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
+            else:
+                asks.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
+        for ai in range(0, len(rawAsks)):
+            priceStr = self.safe_string(self.safe_dict(rawAsks, ai), 'price')
             if not isYes and (priceStr is not None):
                 priceStr = Precise.string_sub('1', priceStr)
-            sizeStr = self.safe_string(asksSource[ai], 'size')
+            sizeStr = self.safe_string(self.safe_dict(rawAsks, ai), 'size')
             if sizeStr is not None:
                 sizeStr = Precise.string_div(sizeStr, scaleStr)
-            asks.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
+            if isYes:
+                asks.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
+            else:
+                bids.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
         orderbook = {
             'outcome': self.safe_outcome_symbol(outcome, outcomeObj),
             'bids': self.sort_by(bids, 0, True),
@@ -1325,11 +1473,8 @@ class limitless(PredictionExchange, ImplicitAPI):
         #         }
         #     ]
         #
-        responseRows = []
-        if isinstance(response, list):
-            responseRows = response
-        rawHistoryList = self.safe_list(response, 'data', self.safe_list(response, 'prices', responseRows))
-        rawHistory = rawHistoryList if (rawHistoryList is not None) else []
+        responseRows = self.parse_list_response(response)
+        rawHistory = self.safe_list(response, 'data', self.safe_list(response, 'prices', responseRows))
         history = rawHistory
         rawHistoryLength = len(rawHistory)
         if rawHistoryLength > 0:
@@ -1337,7 +1482,7 @@ class limitless(PredictionExchange, ImplicitAPI):
             firstPrices = self.safe_list(first, 'prices')
             if firstPrices is not None:
                 selectedSeries = first
-                for i in range(0, len(rawHistory)):
+                for i in range(0, rawHistoryLength):
                     series = self.safe_dict(rawHistory, i, {})
                     title = self.safe_string_upper(series, 'title', '')
                     if title is None:
@@ -1352,15 +1497,21 @@ class limitless(PredictionExchange, ImplicitAPI):
         for i in range(0, len(history)):
             point = self.safe_dict(history, i)
             pointPrice = self.safe_number(point, 'price')
-            pointTs = self.safe_integer(point, 'timestamp')
-            if pointTs is None:
+            rawTs = self.safe_integer(point, 'timestamp')
+            pointTs = rawTs
+            if rawTs is None:
                 tsString = self.safe_string(point, 'timestamp')
-                pointTs = self.parse8601(tsString) if (tsString is not None and tsString != '') else None
-            elif pointTs < 1000000000000:
+                if (tsString is not None) and (tsString != ''):
+                    pointTs = self.parse8601(tsString)
+            elif rawTs < 1000000000000:
                 # old responses may return unix seconds
-                pointTs = pointTs * 1000
+                pointTs = rawTs * 1000
             if (pointPrice is not None) and (pointTs is not None):
-                pseudoTrades.append({'timestamp': pointTs, 'price': pointPrice, 'amount': 0})
+                pseudoTrades.append({
+                    'timestamp': pointTs,
+                    'price': pointPrice,
+                    'amount': 0,
+                })
         # the endpoint returns points NEWEST-first, so sort ascending by timestamp before bucketing —
         # otherwise candles come back descending and open/close are inverted within each bucket
         # — the first point seen would be the latest, not the earliest. sortBy is stable, so equal
@@ -1375,23 +1526,30 @@ class limitless(PredictionExchange, ImplicitAPI):
             pPrice = self.safe_number(point, 'price')
             if pTs is None:
                 raise ExchangeError(self.id + ' method() missing pTs')
-            bucket = self.parse_to_int(pTs / ms) * ms
+            if pPrice is None:
+                raise ExchangeError(self.id + ' fetchOHLCV() missing pPrice')
+            bucketIndex = self.parse_to_int(pTs / ms)
+            bucket = bucketIndex * ms
             key = str(bucket)
             if not (key in candles):
                 candles[key] = [bucket, pPrice, pPrice, pPrice, pPrice, 0]
                 bucketOrder.append(key)
             else:
-                candle = candles[key]
-                pPriceOrZero = 0 if (pPrice is None) else pPrice
-                candle[2] = max(candle[2], pPriceOrZero)
-                candleLow = pPrice if (candle[3] is None) else candle[3]
-                pPriceOrCandleLow = candle[3] if (pPrice is None) else pPrice
-                candle[3] = min(candleLow, pPriceOrCandleLow)
-                candle[4] = pPrice
-                candles[key] = candle  # php arrays are value types - write the mutation back
+                prevHigh = self.safe_number(candles[key], 2, pPrice)
+                prevLow = self.safe_number(candles[key], 3, pPrice)
+                openTs = self.safe_integer(candles[key], 0)
+                openPrice = self.safe_number(candles[key], 1)
+                if (prevHigh is not None) and (pPrice > prevHigh):
+                    candles[key] = [openTs, openPrice, pPrice, prevLow, pPrice, 0]
+                elif (prevLow is not None) and (prevLow > pPrice):
+                    candles[key] = [openTs, openPrice, prevHigh, pPrice, pPrice, 0]
+                else:
+                    candles[key] = [openTs, openPrice, prevHigh, prevLow, pPrice, 0]
         result = []
         for i in range(0, len(bucketOrder)):
-            result.append(candles[bucketOrder[i]])
+            candle = self.safe_list(candles, bucketOrder[i])
+            if candle is not None:
+                result.append([candle[0], candle[1], candle[2], candle[3], candle[4], candle[5]])
         return self.filter_by_since_limit(result, since, limit, 0)
 
     async def fetch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
@@ -1482,7 +1640,7 @@ class limitless(PredictionExchange, ImplicitAPI):
         })
         return await self.fetch_orders(outcome, since, limit, paramsExtended)
 
-    async def fetch_orders_by_ids(self, ids: object, outcome: Str = None, params: dict = {}) -> list[PredictionOrder]:
+    async def fetch_orders_by_ids(self, ids: list[str], outcome: Str = None, params: dict = {}) -> list[PredictionOrder]:
         """
         fetch orders by the list of order id
 
@@ -1635,7 +1793,7 @@ class limitless(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_order(self, order: dict, market: Market = None) -> PredictionOrder:
         """
- @ignore
+        @ignore
         parses a raw limitless order object into a unified order object
         :param dict order: the raw order object
         :param dict [market]: the outcome object the order belongs to
@@ -1826,7 +1984,7 @@ class limitless(PredictionExchange, ImplicitAPI):
 
     def parse_order_status(self, status: Str) -> Str:
         """
- @ignore
+        @ignore
         maps an order status string to the CCXT unified status vocabulary
         :param str status: the raw limitless order status
         :returns str: the unified order status
@@ -1844,7 +2002,7 @@ class limitless(PredictionExchange, ImplicitAPI):
 
     def parse_order_time_in_force(self, timeInForce: Str) -> Str:
         """
- @ignore
+        @ignore
         maps an order time in force string to the CCXT unified type vocabulary
         :param str timeInForce: the raw limitless time in force
         :returns str: the unified time in force
@@ -1856,7 +2014,7 @@ class limitless(PredictionExchange, ImplicitAPI):
 
     def parse_order_side(self, side: Str) -> Str:
         """
- @ignore
+        @ignore
         maps an order side string to the CCXT unified side vocabulary
         :param str side: the raw limitless order side
         :returns str: the unified order side
@@ -1909,7 +2067,7 @@ class limitless(PredictionExchange, ImplicitAPI):
         :param str type: 'limit' or 'market'
         :param str side: 'buy' or 'sell'
         :param float amount: amount of outcome tokens
-        :param float [price]: limit price(0–1 range)
+        :param float [price]: limit price (0–1 range)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1950,7 +2108,7 @@ class limitless(PredictionExchange, ImplicitAPI):
             self.check_address(signer)
         except Exception as e:
             raise InvalidAddress(self.id + ' createOrder requires a valid signer address. Set the "signer" parameter to a valid address or set the "walletAddress" property in the constructor options.')
-        taker = self.safe_string(self.options, 'NoneAddress', '0x0000000000000000000000000000000000000000')
+        taker = self.safe_string(self.options, 'nullAddress', '0x0000000000000000000000000000000000000000')
         taker, paramsValue = self.handle_option_and_params(paramsValue, 'createOrder', 'taker', taker)
         try:
             self.check_address(taker)
@@ -2004,10 +2162,12 @@ class limitless(PredictionExchange, ImplicitAPI):
             paramsValue = self.omit(paramsValue, 'cost')
             if createMarketBuyOrderRequiresPrice:
                 if (price is None) and (cost is None):
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
                 else:
                     quoteAmount = self.parse_to_numeric(Precise.string_mul(amountString, priceString))
-                    costRequest = cost if (cost is not None) else quoteAmount
+                    costRequest = quoteAmount
+                    if cost is not None:
+                        costRequest = cost
                     makerAmount = self.cost_to_prediction_precision(outcome, costRequest)
             else:
                 makerAmount = self.cost_to_prediction_precision(outcome, amount)
@@ -2041,11 +2201,12 @@ class limitless(PredictionExchange, ImplicitAPI):
         response = await self.limitlessPrivatePostOrders(self.extend(request, paramsValue))
         parsedOrder = self.parse_prediction_order(response, outcomeObj)
         # the create-order response omits a status field; a freshly accepted order is open
-        if parsedOrder['status'] is None:
+        parsedStatus = self.safe_string(parsedOrder, 'status')
+        if parsedStatus is None:
             parsedOrder['status'] = 'open'
         return parsedOrder
 
-    def sign_order_request(self, signRequest: dict, marketSymbol: object):
+    def sign_order_request(self, signRequest: dict, marketSymbol: Str) -> str:
         self.check_required_credentials()
         if self.privateKey is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a privateKey (the embedded/trading wallet key) to sign orders')
@@ -2061,37 +2222,73 @@ class limitless(PredictionExchange, ImplicitAPI):
         }
         messageTypes = {
             'Order': [
-                {'name': 'salt', 'type': 'uint256'},
-                {'name': 'maker', 'type': 'address'},
-                {'name': 'signer', 'type': 'address'},
-                {'name': 'taker', 'type': 'address'},
-                {'name': 'tokenId', 'type': 'uint256'},
-                {'name': 'makerAmount', 'type': 'uint256'},
-                {'name': 'takerAmount', 'type': 'uint256'},
-                {'name': 'expiration', 'type': 'uint256'},
-                {'name': 'nonce', 'type': 'uint256'},
-                {'name': 'feeRateBps', 'type': 'uint256'},
-                {'name': 'side', 'type': 'uint8'},
-                {'name': 'signatureType', 'type': 'uint8'},
+                {
+                    'name': 'salt',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'maker',
+                    'type': 'address',
+                },
+                {
+                    'name': 'signer',
+                    'type': 'address',
+                },
+                {
+                    'name': 'taker',
+                    'type': 'address',
+                },
+                {
+                    'name': 'tokenId',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'makerAmount',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'takerAmount',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'expiration',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'nonce',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'feeRateBps',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'side',
+                    'type': 'uint8',
+                },
+                {
+                    'name': 'signatureType',
+                    'type': 'uint8',
+                },
             ],
         }
         msg = self.eth_encode_structured_data(domain, messageTypes, signRequest)
         return self.sign_message(msg, self.privateKey)
 
-    def hash_message(self, message: object):
+    def hash_message(self, message: str | bytes) -> str:
         return '0x' + self.hash(message, 'keccak', 'hex')
 
-    def sign_hash(self, hash: object, privateKey: object):
+    def sign_hash(self, hash: str, privateKey: str) -> str:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
-        r = signature['r']
-        s = signature['s']
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        r = self.safe_string(signature, 'r', '')
+        s = self.safe_string(signature, 's', '')
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         rPadded = r.rjust(64, '0')
         sPadded = s.rjust(64, '0')
         result = '0x' + rPadded + sPadded + v
         return result.lower()
 
-    def sign_message(self, message: object, privateKey: object):
+    def sign_message(self, message: str | bytes, privateKey: str) -> str:
         return self.sign_hash(self.hash_message(message), privateKey[-64:])
 
     def sign_evm_transaction(self, tx: dict, privateKey: str) -> str:
@@ -2111,10 +2308,8 @@ class limitless(PredictionExchange, ImplicitAPI):
         payload = '02' + self.rlp_encode_list(fields)
         hashHex = self.hash(self.base16_to_binary(payload), 'keccak', 'hex')
         signature = self.ecdsa(hashHex, self.remove0x_prefix(privateKey), 'secp256k1', None)
-        rHex = self.safe_string(signature, 'r')
-        sHex = self.safe_string(signature, 's')
-        rHex = self.pad_hex_to_even(rHex)
-        sHex = self.pad_hex_to_even(sHex)
+        rHex = self.pad_hex_to_even(self.safe_string(signature, 'r', ''))
+        sHex = self.pad_hex_to_even(self.safe_string(signature, 's', ''))
         yParity = self.safe_integer(signature, 'v')
         signedFields = []
         for i in range(0, len(fields)):
@@ -2124,16 +2319,16 @@ class limitless(PredictionExchange, ImplicitAPI):
         signedFields.append(self.rlp_encode_bytes(sHex))
         return '0x02' + self.rlp_encode_list(signedFields)
 
-    async def approve(self, params: dict = {}) -> object:
+    async def approve(self, params: dict = {}) -> dict:
         """
-        sets the on-chain ERC20 collateral(USDC) allowance for the limitless exchange contract on Base, which is required before an EOA maker can place orders("Insufficient collateral allowance" otherwise). Sends a real on-chain transaction signed with the privateKey and waits for the receipt
+        sets the on-chain ERC20 collateral (USDC) allowance for the limitless exchange contract on Base, which is required before an EOA maker can place orders ("Insufficient collateral allowance" otherwise). Sends a real on-chain transaction signed with the privateKey and waits for the receipt
         :param dict [params]: extra parameters
-        :param str [params.token]: the collateral token address(default USDC on Base)
-        :param str [params.spender]: the exchange contract to approve(default the limitless CTF exchange); read from a market's venue when omitted
-        :param str [params.owner]: the token holder address(default self.walletAddress or the address derived from the privateKey)
-        :param float [params.amount]: the allowance in USDC(default: unlimited / maxUint256)
+        :param str [params.token]: the collateral token address (default USDC on Base)
+        :param str [params.spender]: the exchange contract to approve (default the limitless CTF exchange); read from a market's venue when omitted
+        :param str [params.owner]: the token holder address (default this.walletAddress or the address derived from the privateKey)
+        :param float [params.amount]: the allowance in USDC (default: unlimited / maxUint256)
         :param str [params.rpcUrl]: the Base RPC url to broadcast through
-        :param str [params.gasLimit]: gas limit hex for the approve tx(default '0x186a0')
+        :param str [params.gasLimit]: gas limit hex for the approve tx (default '0x186a0')
         :returns dict: the transaction receipt
         """
         self.check_required_credentials()
@@ -2181,21 +2376,23 @@ class limitless(PredictionExchange, ImplicitAPI):
         response = await self.limitlessPrivateDeleteOrdersOrderId(self.extend(request, params))
         # the delete response carries no order body, so backfill the id and the resulting status
         order = self.parse_prediction_order(response)
-        if order['id'] is None:
+        orderId = self.safe_string(order, 'id')
+        if orderId is None:
             order['id'] = id
-        if order['status'] is None:
+        orderStatus = self.safe_string(order, 'status')
+        if orderStatus is None:
             order['status'] = 'canceled'
         return order
 
     async def redeem(self, outcome: Str = None, params: dict = {}) -> object:
         """
-        redeem a resolved winning position back to collateral(gasless — the operator settles on-chain)
+        redeem a resolved winning position back to collateral (gasless — the operator settles on-chain)
 
         https://docs.limitless.exchange/api-reference/portfolio/redeem
 
-        :param str [outcome]: a unified outcome on the resolved market to redeem(used to resolve the market conditionId)
+        :param str [outcome]: a unified outcome on the resolved market to redeem (used to resolve the market conditionId)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.conditionId]: the CTF condition id(bytes32 hex) to redeem directly, instead of resolving it from an outcome
+        :param str [params.conditionId]: the CTF condition id (bytes32 hex) to redeem directly, instead of resolving it from an outcome
         :returns dict: the raw redemption response
         """
         conditionId = self.safe_string_2(params, 'conditionId', 'condition_id')
@@ -2257,10 +2454,10 @@ class limitless(PredictionExchange, ImplicitAPI):
         """
         paramsValue = params
         if outcome is not None:
-            warn = True
-            warn, paramsValue = self.handle_option_and_params(paramsValue, 'cancelAllOrders', 'warnOnCancelAllOrdersWithOutcome', warn)
+            warn, paramsWarn = self.handle_option_bool_and_params(paramsValue, 'cancelAllOrders', 'warnOnCancelAllOrdersWithOutcome', True)
+            paramsValue = paramsWarn
             if warn:
-                raise BadRequest(self.id + ' cancelAllOrders cancels all orders for entire slug (both YES and NO outcomes). Please provide params.slug to specify the slug, or set the warnOnCancelAllOrdersWithOutcome option to False to suppress self warning message.')
+                raise BadRequest(self.id + ' cancelAllOrders cancels all orders for entire slug (both YES and NO outcomes). Please provide params.slug to specify the slug, or set the warnOnCancelAllOrdersWithOutcome option to false to suppress this warning message.')
         request = {}
         slug = self.safe_string(paramsValue, 'slug')
         if outcome is not None:
@@ -2274,7 +2471,11 @@ class limitless(PredictionExchange, ImplicitAPI):
         #         "message": "Orders canceled successfully"
         #     }
         #
-        return [self.safe_prediction_order({'info': response})]
+        return [
+            self.safe_prediction_order({
+                'info': response,
+            }),
+        ]
 
     async def fetch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
@@ -2293,16 +2494,14 @@ class limitless(PredictionExchange, ImplicitAPI):
         if outcome is not None:
             outcomeObj = await self.load_outcome(outcome)
             outcomeSymbol = self.safe_string(outcomeObj, 'outcome')
-        paginate = False
         maxLimit = 100
-        paramsValue = params
-        paginate, paramsValue = self.handle_option_and_params(paramsValue, 'fetchMyTrades', 'paginate', paginate)
+        paginate, paramsValue = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            paramsValue = self.omit(paramsValue, 'paginate')
-            return await self.fetch_paginated_call_cursor('fetchMyTrades', outcome, since, limit, paramsValue, 'nextCursor', 'cursor', None, maxLimit)
+            paramsCursor = self.omit(paramsValue, 'paginate')
+            return await self.fetch_paginated_call_cursor('fetchMyTrades', outcome, since, limit, paramsCursor, 'nextCursor', 'cursor', None, maxLimit)
         request = {}
         if limit is not None:
-            request['limit'] = min(limit, maxLimit)
+            request['limit'] = min(limit, 100)
         response = await self.limitlessPrivateGetPortfolioHistory(self.extend(request, paramsValue))
         #
         #     {
@@ -2383,7 +2582,7 @@ class limitless(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_trade(self, trade: dict, market: Market = None) -> PredictionTrade:
         """
- @ignore
+        @ignore
         parses a raw trade from either the public market events feed or the private portfolio history into a unified trade object
         :param dict trade: the raw trade object
         :param dict [market]: the outcome object the trade belongs to
@@ -2498,14 +2697,14 @@ class limitless(PredictionExchange, ImplicitAPI):
             'order': None,
             'type': type,
             'side': side,
-            'takerOrMaker': takerOrMaker,  # todo check
+            'takerOrMaker': takerOrMaker,
             'price': price,
             'amount': amount,
             'cost': cost,
             'fee': None,
         })
 
-    def get_outcome_by_slug_and_label(self, slug: Str, label: Str, market: Market = None) -> object:
+    def get_outcome_by_slug_and_label(self, slug: Str, label: Str, market: Market = None) -> Optional[dict]:
         mkt = self.safe_market(slug, market)
         outcomes = self.safe_list(mkt, 'outcomes', [])
         for i in range(0, len(outcomes)):
@@ -2617,17 +2816,14 @@ class limitless(PredictionExchange, ImplicitAPI):
         result = []
         labels = ['yes', 'no']
         for i in range(0, len(clob)):
-            entry = self.safe_dict(clob, i)
             for j in range(0, len(labels)):
                 label = self.safe_string(labels, j)
-                position = self.get_position_from_clob_entry(label, entry)
+                position = self.get_position_from_clob_entry(label, self.safe_dict(clob, i, {}))
                 if position is not None:
                     result.append(position)
         return result
 
-    def get_position_from_clob_entry(self, label: Str, entry: dict = None):
-        if entry is None:
-            return None
+    def get_position_from_clob_entry(self, label: Str, entry: dict) -> Optional[PredictionPosition]:
         tokensBalance = self.safe_dict(entry, 'tokensBalance')
         contracts = self.omit_zero(self.safe_string(tokensBalance, label))
         if contracts is None:
@@ -2647,9 +2843,9 @@ class limitless(PredictionExchange, ImplicitAPI):
         parsed['info'] = entry
         return self.safe_prediction_position(parsed)
 
-    def parse_prediction_position(self, position: dict, market: Market = None) -> PredictionPosition:
+    def parse_prediction_position(self, position: dict, market: Market | dict = None) -> PredictionPosition:
         """
- @ignore
+        @ignore
         parses a raw limitless portfolio position into a unified position object
         :param dict position: the raw position object
         :param dict [market]: the outcome object the position belongs to
@@ -2703,14 +2899,14 @@ class limitless(PredictionExchange, ImplicitAPI):
 
     async def fetch_events(self, params: fetchEventsParams = {}) -> list[PredictionEvent]:
         """
-        fetches prediction-market events matching the given scope(query/queries/tags/eventId/slug — required) and caches their markets and outcomes on the instance
+        fetches prediction-market events matching the given scope (query/queries/tags/eventId/slug — required) and caches their markets and outcomes on the instance
 
         https://docs.limitless.exchange/api-reference/markets/search
 
         :param dict [params]: extra exchange-specific parameters
         :param str [params.query]: a single search term; an eventId/slug does a direct lookup and tags resolve to limitless categories, paging only those categories' listings
-        :param str[] [params.queries]: multiple search terms(alternative to query)
-        :param str[] [params.tags]: category names to scope by(matched against GET /categories, e.g. ['crypto'])
+        :param str[] [params.queries]: multiple search terms (alternative to query)
+        :param str[] [params.tags]: category names to scope by (matched against GET /categories, e.g. ['crypto'])
         :param str [params.eventId]: direct lookup by market address or slug
         :param int [params.limit]: maximum number of markets per query, defaults to 50
         :returns dict[]: an array of event structures
@@ -2720,7 +2916,16 @@ class limitless(PredictionExchange, ImplicitAPI):
         if queries is None:
             raise ExchangeError(self.id + ' fetchEvents() missing queries')
         queriesLength = len(queries)
-        rest = self.omit(params, ['query', 'queries', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'status'])
+        rest = self.omit(params, [
+            'query',
+            'queries',
+            'limit',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'status',
+        ])
         eventId = self.safe_string_2(params, 'eventId', 'slug')
         # always fetch fresh from the API (never serve the possibly-cold cache): a query searches, an
         # eventId/slug does a direct lookup, and any other scope (tags) pages the active-markets listing
@@ -2728,7 +2933,9 @@ class limitless(PredictionExchange, ImplicitAPI):
         if queriesLength > 0:
             requestedLimit = self.safe_integer(params, 'limit', 50)
             # the search endpoint rejects limit > 50 - cap the per-query request
-            limit = min(requestedLimit, 50)
+            limit = 50
+            if (requestedLimit is not None) and (requestedLimit < 50):
+                limit = requestedLimit
             seen = {}
             for i in range(0, len(queries)):
                 if queries is None:
@@ -2746,7 +2953,9 @@ class limitless(PredictionExchange, ImplicitAPI):
                         seen[rawSlug] = True
                         rawMarkets.append(raw)
         elif eventId is not None:
-            response = await self.limitlessPublicGetMarketsAddressOrSlug(self.extend({'addressOrSlug': eventId}, rest))
+            response = await self.limitlessPublicGetMarketsAddressOrSlug(self.extend({
+                'addressOrSlug': eventId,
+            }, rest))
             rawMarkets.append(response)
         else:
             # tags scope: resolve the tags to limitless categories and page only those
@@ -2768,29 +2977,27 @@ class limitless(PredictionExchange, ImplicitAPI):
         for i in range(0, rawMarketsLength):
             raw = expandedMarkets[i]
             groupId = self.safe_string_n(raw, ['groupSlug', 'groupId'], self.safe_string(raw, 'slug'))
-            eventKey = None
-            if groupId is not None and groupId != '':
-                eventKey = self.shorten_slug(groupId)
+            eventKey = self.shorten_slug(groupId)
             m = self.parse_market(raw)
             if m is None:
                 raise ExchangeError(self.id + ' fetchEvents() missing m')
             self.markets[m['market']] = m
-            if (eventKey is not None) and (eventKey != ''):
-                if not (eventKey in eventGroups):
-                    eventGroups[eventKey] = {'groupId': groupId, 'title': self.safe_string_2(raw, 'groupTitle', 'title', groupId), 'raw': raw, 'markets': []}
-                eventGroup = eventGroups[eventKey]
-                # push through a local and write the slice back — the go transpiler's
-                # AppendToArray reassigns only a local copy of a map-stored array, so a
-                # direct push on eventGroup['markets'] loses the element in go
+            if eventKey != '':
+                eventGroup = self.safe_dict(eventGroups, eventKey, {
+                    'groupId': groupId,
+                    'title': self.safe_string_2(raw, 'groupTitle', 'title', groupId),
+                    'raw': raw,
+                    'markets': [],
+                })
                 groupMarkets = eventGroup['markets']
                 groupMarkets.append(m)
                 eventGroup['markets'] = groupMarkets
+                eventGroups[eventKey] = eventGroup
         result = []
         eventKeys = list(eventGroups.keys())
         eventKeysLength = len(eventKeys)
         for i in range(0, eventKeysLength):
-            g = eventGroups[eventKeys[i]]
-            ev = self.parse_event(g)
+            ev = self.parse_event(self.safe_dict(eventGroups, eventKeys[i], {}))
             result.append(ev)
         # setEvents keys events by id/slug/handle; populateOutcomes rebuilds the outcome cache
         self.set_events(result)
@@ -2801,14 +3008,26 @@ class limitless(PredictionExchange, ImplicitAPI):
         # tags were already applied server-side (category-scoped listing); strip them before the
         # client-side pass — events built from raw markets carry venue tags, not category names,
         # so the base tag filter would wrongly drop server-matched events
-        searchParams = self.extend({'searchIn': 'both'}, params)
+        searchParams = self.extend({
+            'searchIn': 'both',
+        }, params)
         postParams = self.omit(searchParams, ['tags'])
         return self.apply_event_fetch_params(result, postParams, queries)
 
-    async def fetch_raw_active_markets(self, params: dict = {}, categoryId: Str = None) -> list[object]:
+    # Categories and the per-outcome historical price series arrive as bare lists.
+    def parse_list_response(self, response: list | dict) -> list[dict]:
+        rows = []
+        items = []
+        if isinstance(response, list):
+            items = response
+        for i in range(0, len(items)):
+            rows.append(self.safe_dict(items, i, {}))
+        return rows
+
+    async def fetch_raw_active_markets(self, params: dict = {}, categoryId: Str = None) -> list[dict]:
         """
- @ignore
-        pages the active-markets listing(or a single category's listing), bounded by limit (or options.fetchMarketsLimit)
+        @ignore
+        pages the active-markets listing (or a single category's listing), bounded by limit (or options.fetchMarketsLimit)
         :param dict [params]: extra exchange-specific parameters
         :param int [params.limit]: max number of raw markets to collect
         :param str [categoryId]: a limitless category id — pages only that category's listing
@@ -2816,47 +3035,60 @@ class limitless(PredictionExchange, ImplicitAPI):
         """
         maxMarkets = self.safe_integer(params, 'limit', self.safe_integer(self.options, 'fetchMarketsLimit', 1000))
         pageSize = self.safe_integer(self.options, 'marketsPageSize', 25)
-        rest = self.omit(params, ['query', 'queries', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'status', 'tags'])
+        rest = self.omit(params, [
+            'query',
+            'queries',
+            'limit',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'status',
+            'tags',
+        ])
         allRaw = []
         page = 1
-        collected = 0
-        while(True):
-            request = {'page': page, 'limit': pageSize}
-            response = None
+        while True:
+            request = {
+                'page': page,
+                'limit': pageSize,
+            }
+            data = []
             if categoryId is not None:
                 request['categoryId'] = categoryId
                 response = await self.limitlessPublicGetMarketsActiveCategoryId(self.extend(request, rest))
+                data = self.safe_list(response, 'data', [])
             else:
                 response = await self.limitlessPublicGetMarketsActive(self.extend(request, rest))
-            data = self.safe_list(response, 'data', [])
+                data = self.safe_list(response, 'data', [])
             dataLength = len(data)
             if dataLength == 0:
                 break
             for i in range(0, dataLength):
+                collected = len(allRaw)
                 if collected < maxMarkets:
                     allRaw.append(data[i])
-                    collected = self.sum(collected, 1)
-            page = self.sum(page, 1)
-            if dataLength < pageSize or collected >= maxMarkets:
+            page = (page + 1)
+            collectedTotal = len(allRaw)
+            if dataLength < pageSize or collectedTotal >= maxMarkets:
                 break
         return allRaw
 
-    async def fetch_raw_markets_by_tags(self, tags: list[str], params: dict = {}) -> list[object]:
+    async def fetch_raw_markets_by_tags(self, tags: list[str], params: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         resolves the requested tags to limitless categories via GET /categories, then pages only those categories' active listings server-side
-        :param str[] tags: tag/category names to match(case-insensitive substring match on the category name)
+        :param str[] tags: tag/category names to match (case-insensitive substring match on the category name)
         :param dict [params]: extra exchange-specific parameters
         :param int [params.limit]: max number of raw markets to collect per category
         :returns dict[]: raw limitless market objects, deduped by slug
         """
         categoriesResponse = await self.limitlessPublicGetCategories()
-        categories = []
-        if isinstance(categoriesResponse, list):
-            categories = categoriesResponse
+        categories = self.parse_list_response(categoriesResponse)
         wanted = []
         for i in range(0, len(tags)):
-            wanted.append(tags[i].lower())
+            tag = self.safe_string(tags, i, '')
+            wanted.append(tag.lower())
         categoryIds = []
         categoriesLength = len(categories)
         for i in range(0, categoriesLength):
@@ -2865,8 +3097,6 @@ class limitless(PredictionExchange, ImplicitAPI):
             categoryId = self.safe_string(category, 'id')
             matched = False
             for wi in range(0, len(wanted)):
-                if name is None:
-                    raise ExchangeError(self.id + ' fetchRawMarketsByTags() missing name')
                 if name.find(wanted[wi]) >= 0:
                     matched = True
                     break
@@ -2888,14 +3118,14 @@ class limitless(PredictionExchange, ImplicitAPI):
                     allRaw.append(raw)
         return allRaw
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         # the order salt is a millisecond timestamp; incrementingNonce () reads this and keeps salts
         # unique when two orders are signed within the same millisecond
         return self.milliseconds()
 
-    def sign(self, path: str, api: list[str] = ['limitless'], method='GET', params: dict = {}):
+    def sign(self, path: str, api: list[str] = ['limitless'], method: str = 'GET', params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds the request URL and attaches the lmts authentication headers for private endpoints
         :param str path: the endpoint path
         :param str[] [api]: the api group and access level
@@ -2904,10 +3134,7 @@ class limitless(PredictionExchange, ImplicitAPI):
         :returns dict: a dictionary with url, method, body and headers
         """
         apiGroup = api[0]
-        apiLength = len(api)
-        access = api[1] if (apiLength > 1) else 'public'
-        baseUrls = self.urls['api']
-        baseUrl = self.safe_string(baseUrls, apiGroup, baseUrls['limitless'])
+        baseUrl = self.safe_string(self.urls['api'], apiGroup, self.urls['api']['limitless'])
         url = '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         querystring = self.urlencode_with_array_repeat(query)
@@ -2915,22 +3142,21 @@ class limitless(PredictionExchange, ImplicitAPI):
             url += '?' + querystring
         headersValue = None
         bodyValue = None
-        if access == 'private':
+        if api[1] == 'private':
             bodyString = ''
-            if headersValue is None:
-                headersValue = {}
+            headersValue = {}
             if method == 'POST' and (querystring != ''):
                 bodyString = self.json(query)
                 bodyValue = bodyString
-                headerDefaults = headersValue if (headersValue is not None) else {}
                 headersValue = self.extend({
                     'Accept': 'application/json',
                     'Content-Type': 'application/json',
-                }, headerDefaults)
+                }, headersValue)
             self.check_required_credentials()
             timestamp = self.iso8601(self.milliseconds())
-            newline = "\n"  # eslint-disable-line quotes
-            payload = timestamp + newline + method + newline + url + newline + bodyString
+            timestampStr = timestamp if (timestamp is not None) else ''
+            newline = '\n'  # eslint-disable-line quotes
+            payload = timestampStr + newline + method + newline + url + newline + bodyString
             signature = self.hmac(self.encode(payload), self.base64_to_binary(self.secret), hashlib.sha256, 'base64')
             headersValue = self.extend(headersValue, {
                 'lmts-timestamp': timestamp,
@@ -2941,26 +3167,32 @@ class limitless(PredictionExchange, ImplicitAPI):
             headersKey[headerKey] = self.apiKey
             headersValue = self.extend(headersValue, headersKey)
         url = baseUrl + url
-        return {'url': url, 'method': method, 'body': bodyValue, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyValue,
+            'headers': headersValue,
+        }
 
-    def handle_errors(self, statusCode: int, statusText: str, url: str, method: str, responseHeaders: dict, responseBody: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         """
- @ignore
+        @ignore
         maps limitless error responses to ccxt exceptions
         """
         if response is None:
             return None
-        if (statusCode >= 200) and (statusCode < 300):
+        statusCodeInt = self.parse_to_int(code)
+        if (statusCodeInt >= 200) and (statusCodeInt < 300):
             return None
-        feedback = self.id + ' ' + responseBody
+        feedback = self.id + ' ' + body
         # the API returns either a string message or an array of field-validation errors
         message = self.safe_string(response, 'message')
         if message is not None:
             self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
-        self.throw_broadly_matched_exception(self.exceptions['broad'], responseBody, feedback)
+        self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
         # a 400 is a client-side bad request (bad params, or a business rule like "market not
         # resolved"), not a transport outage — throw BadRequest with the exchange message instead
         # of letting the base map the bare 400 to a retryable network-unavailable error
-        if statusCode == 400:
+        if statusCodeInt == 400:
             raise BadRequest(feedback)
         return None

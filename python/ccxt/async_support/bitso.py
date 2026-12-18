@@ -6,26 +6,26 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitso import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Trade, TradingFees, DepositWithdrawFees, Transaction
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Trade, TradingFees, Transaction
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class bitso(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitso, self).describe(), {
             'id': 'bitso',
             'name': 'Bitso',
-            'countries': ['MX'],  # Mexico
-            'rateLimit': 2000,  # 30 requests per minute
+            'countries': ['MX'],
+            'rateLimit': 2000,
             'version': 'v3',
             'has': {
                 'CORS': None,
@@ -172,58 +172,142 @@ class bitso(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'available_books': {'cost': 1},
-                        'catalogues': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'order_book': {'cost': 1},
-                        'trades': {'cost': 1},
-                        'ohlc': {'cost': 1},
+                        'available_books': {
+                            'cost': 1,
+                        },
+                        'catalogues': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'order_book': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'ohlc': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'account_status': {'cost': 1},
-                        'balance': {'cost': 1},
-                        'fees': {'cost': 1},
-                        'fundings': {'cost': 1},
-                        'fundings/{fid}': {'cost': 1},
-                        'funding_destination': {'cost': 1},
-                        'kyc_documents': {'cost': 1},
-                        'ledger': {'cost': 1},
-                        'ledger/trades': {'cost': 1},
-                        'ledger/fees': {'cost': 1},
-                        'ledger/fundings': {'cost': 1},
-                        'ledger/withdrawals': {'cost': 1},
-                        'mx_bank_codes': {'cost': 1},
-                        'open_orders': {'cost': 1},
-                        'order_trades/{oid}': {'cost': 1},
-                        'orders/{oid}': {'cost': 1},
-                        'user_trades': {'cost': 1},
-                        'user_trades/{tid}': {'cost': 1},
-                        'withdrawals/': {'cost': 1},
-                        'withdrawals/{wid}': {'cost': 1},
+                        'account_status': {
+                            'cost': 1,
+                        },
+                        'balance': {
+                            'cost': 1,
+                        },
+                        'fees': {
+                            'cost': 1,
+                        },
+                        'fundings': {
+                            'cost': 1,
+                        },
+                        'fundings/{fid}': {
+                            'cost': 1,
+                        },
+                        'funding_destination': {
+                            'cost': 1,
+                        },
+                        'kyc_documents': {
+                            'cost': 1,
+                        },
+                        'ledger': {
+                            'cost': 1,
+                        },
+                        'ledger/trades': {
+                            'cost': 1,
+                        },
+                        'ledger/fees': {
+                            'cost': 1,
+                        },
+                        'ledger/fundings': {
+                            'cost': 1,
+                        },
+                        'ledger/withdrawals': {
+                            'cost': 1,
+                        },
+                        'mx_bank_codes': {
+                            'cost': 1,
+                        },
+                        'open_orders': {
+                            'cost': 1,
+                        },
+                        'order_trades/{oid}': {
+                            'cost': 1,
+                        },
+                        'orders/{oid}': {
+                            'cost': 1,
+                        },
+                        'user_trades': {
+                            'cost': 1,
+                        },
+                        'user_trades/{tid}': {
+                            'cost': 1,
+                        },
+                        'withdrawals/': {
+                            'cost': 1,
+                        },
+                        'withdrawals/{wid}': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'bitcoin_withdrawal': {'cost': 1},
-                        'debit_card_withdrawal': {'cost': 1},
-                        'ether_withdrawal': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'phone_number': {'cost': 1},
-                        'phone_verification': {'cost': 1},
-                        'phone_withdrawal': {'cost': 1},
-                        'spei_withdrawal': {'cost': 1},
-                        'ripple_withdrawal': {'cost': 1},
-                        'bcash_withdrawal': {'cost': 1},
-                        'litecoin_withdrawal': {'cost': 1},
+                        'bitcoin_withdrawal': {
+                            'cost': 1,
+                        },
+                        'debit_card_withdrawal': {
+                            'cost': 1,
+                        },
+                        'ether_withdrawal': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'phone_number': {
+                            'cost': 1,
+                        },
+                        'phone_verification': {
+                            'cost': 1,
+                        },
+                        'phone_withdrawal': {
+                            'cost': 1,
+                        },
+                        'spei_withdrawal': {
+                            'cost': 1,
+                        },
+                        'ripple_withdrawal': {
+                            'cost': 1,
+                        },
+                        'bcash_withdrawal': {
+                            'cost': 1,
+                        },
+                        'litecoin_withdrawal': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'orders': {'cost': 1},
-                        'orders/{oid}': {'cost': 1},
-                        'orders/all': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{oid}': {
+                            'cost': 1,
+                        },
+                        'orders/all': {
+                            'cost': 1,
+                        },
                     },
                     'patch': {
-                        'orders': {'cost': 1},
-                        'orders/{oid}': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{oid}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -232,11 +316,11 @@ class bitso(Exchange, ImplicitAPI):
                     'sandbox': False,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': True,  # todo implementation
+                        'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': None,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         # todo: implementation for TIF
                         'timeInForce': {
@@ -290,9 +374,9 @@ class bitso(Exchange, ImplicitAPI):
                 },
             },
             'exceptions': {
-                '0201': AuthenticationError,  # Invalid Nonce or Invalid Credentials
-                '104': InvalidNonce,  # Cannot perform request - nonce must be higher than 1520307203724237
-                '0304': BadRequest,  # {"success":false,"error":{"code":"0304","message":"The field time_bucket () is either invalid or missing"}}
+                '0201': AuthenticationError,
+                '104': InvalidNonce,
+                '0304': BadRequest,
             },
         })
 
@@ -343,7 +427,7 @@ class bitso(Exchange, ImplicitAPI):
             'trade': 'trade',
             'fee': 'fee',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -425,7 +509,7 @@ class bitso(Exchange, ImplicitAPI):
             cost = Precise.string_abs(amount)
             fee = {
                 'cost': cost,
-                'currency': currencyResolved,
+                'currency': code,
             }
         timestamp = self.parse8601(self.safe_string(item, 'created_at'))
         return self.safe_ledger_entry({
@@ -494,11 +578,13 @@ class bitso(Exchange, ImplicitAPI):
         for i in range(0, len(markets)):
             market = markets[i]
             id = self.safe_string(market, 'book')
-            baseId, quoteId = id.split('_')
-            base = baseId.upper()
-            quote = quoteId.upper()
-            base = self.safe_currency_code(base)
-            quote = self.safe_currency_code(quote)
+            parts = (id).split('_')
+            baseId = self.safe_string(parts, 0, '')
+            quoteId = self.safe_string(parts, 1, '')
+            baseIdUpper = baseId.upper()
+            quoteIdUpper = quoteId.upper()
+            base = self.safe_currency_code(baseIdUpper)
+            quote = self.safe_currency_code(quoteIdUpper)
             if (base is None) or (quote is None):
                 continue
             fees = self.safe_dict(market, 'fees', {})
@@ -654,7 +740,7 @@ class bitso(Exchange, ImplicitAPI):
             'type': self.safe_string(rawCurrency, 'type'),
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         payload = self.safe_dict(response, 'payload', {})
         balances = self.safe_list(payload, 'balances', [])
         result = {
@@ -715,7 +801,7 @@ class bitso(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.bitso.com/bitso-api/docs/list-order-book
 
@@ -837,7 +923,7 @@ class bitso(Exchange, ImplicitAPI):
             request['start'] = since
             if limit is not None:
                 duration = self.parse_timeframe(timeframe)
-                request['end'] = self.sum(since, duration * limit * 1000)
+                request['end'] = (since + (duration * limit * 1000))
         elif limit is not None:
             now = self.milliseconds()
             request['end'] = now
@@ -865,7 +951,7 @@ class bitso(Exchange, ImplicitAPI):
         payload = self.safe_list(response, 'payload', [])
         return self.parse_ohlcvs(payload, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "bucket_start_time":1648219140000,
@@ -949,11 +1035,10 @@ class bitso(Exchange, ImplicitAPI):
                 takerOrMaker = 'maker'
             else:
                 takerOrMaker = 'taker'
+        elif makerSide == 'buy':
+            side = 'sell'
         else:
-            if makerSide == 'buy':
-                side = 'sell'
-            else:
-                side = 'buy'
+            side = 'buy'
         amount = self.safe_string_2(trade, 'amount', 'major')
         if amount is not None:
             amount = Precise.string_abs(amount)
@@ -1108,12 +1193,12 @@ class bitso(Exchange, ImplicitAPI):
         # convert it to an integer unconditionally
         paramsMarker = params
         if markerInParams:
-            paramsMarker = self.extend(params, {'marker': int(params['marker'])})
+            paramsMarker = self.extend(params, {
+                'marker': self.parse_to_int(params['marker']),
+            })
         request = {
             'book': market['id'],
-            'limit': limit,  # default = 25, max = 100
-            # 'sort': 'desc', // default = desc
-            # 'marker': id, // integer id to start from
+            'limit': limit,
         }
         response = await self.privateGetUserTrades(self.extend(request, paramsMarker))
         payload = self.safe_list(response, 'payload', [])
@@ -1136,14 +1221,15 @@ class bitso(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        precisionSymbol = market['symbol']
         request = {
             'book': market['id'],
             'side': side,
             'type': type,
-            'major': self.amount_to_precision(market['symbol'], amount),
+            'major': self.amount_to_precision(precisionSymbol, amount),
         }
         if type == 'limit':
-            request['price'] = self.price_to_precision(market['symbol'], price)
+            request['price'] = self.price_to_precision(precisionSymbol, price)
         response = await self.privatePostOrders(self.extend(request, params))
         payload = self.safe_dict(response, 'payload', {})
         id = self.safe_string(payload, 'oid')
@@ -1159,7 +1245,7 @@ class bitso(Exchange, ImplicitAPI):
         https://docs.bitso.com/bitso-api/docs/cancel-an-order
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1212,8 +1298,12 @@ class bitso(Exchange, ImplicitAPI):
         payload = self.safe_list(response, 'payload', [])
         orders = []
         for i in range(0, len(payload)):
-            id = payload[i]
-            orders.append(self.parse_order(id, market))
+            id = self.safe_string(payload, i)
+            orders.append(self.safe_order({
+                'info': self.safe_string(payload, i),
+                'id': id,
+                'symbol': self.safe_symbol(None, market, '_'),
+            }, market))
         return orders
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -1238,13 +1328,17 @@ class bitso(Exchange, ImplicitAPI):
         payload = self.safe_list(response, 'payload', [])
         canceledOrders = []
         for i in range(0, len(payload)):
-            order = self.parse_order(payload[i])
-            canceledOrders.append(order)
+            id = self.safe_string(payload, i)
+            canceledOrders.append(self.safe_order({
+                'info': self.safe_string(payload, i),
+                'id': id,
+                'symbol': self.safe_symbol(None, None, '_'),
+            }))
         return canceledOrders
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
-            'partial-fill': 'open',  # this is a common substitution in ccxt
+            'partial-fill': 'open',
             'partially filled': 'open',
             'queued': 'open',
             'completed': 'closed',
@@ -1252,16 +1346,7 @@ class bitso(Exchange, ImplicitAPI):
         return self.safe_string(statuses, status, status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
-        #
-        #
-        # canceledOrder
-        # yWTQGxDMZ0VimZgZ
-        #
-        id = None
-        if isinstance(order, str):
-            id = order
-        else:
-            id = self.safe_string(order, 'oid')
+        id = self.safe_string(order, 'oid')
         side = self.safe_string(order, 'side')
         status = self.parse_order_status(self.safe_string(order, 'status'))
         marketId = self.safe_string(order, 'book')
@@ -1322,17 +1407,16 @@ class bitso(Exchange, ImplicitAPI):
         # convert it to an integer unconditionally
         paramsMarker = params
         if markerInParams:
-            paramsMarker = self.extend(params, {'marker': int(params['marker'])})
+            paramsMarker = self.extend(params, {
+                'marker': self.parse_to_int(params['marker']),
+            })
         request = {
             'book': market['id'],
-            'limit': limit,  # default = 25, max = 100
-            # 'sort': 'desc', // default = desc
-            # 'marker': id, // integer id to start from
+            'limit': limit,
         }
         response = await self.privateGetOpenOrders(self.extend(request, paramsMarker))
         payload = self.safe_list(response, 'payload', [])
-        orders = self.parse_orders(payload, market, since, limit)
-        return orders
+        return self.parse_orders(payload, market, since, limit)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1350,11 +1434,10 @@ class bitso(Exchange, ImplicitAPI):
         response = await self.privateGetOrdersOid({
             'oid': id,
         })
-        payload = self.safe_list(response, 'payload')
-        if isinstance(payload, list):
-            numOrders = len(payload)
-            if numOrders == 1:
-                return self.parse_order(payload[0])
+        payload = self.safe_list(response, 'payload', [])
+        numOrders = len(payload)
+        if numOrders == 1:
+            return self.parse_order(self.safe_dict(payload, 0, {}))
         raise OrderNotFound(self.id + ': The order ' + id + ' not found.')
 
     async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1387,7 +1470,7 @@ class bitso(Exchange, ImplicitAPI):
         https://docs.bitso.com/bitso-payouts-funding/docs/fundings
 
         :param str id: deposit id
-        :param str code: bitso does not support filtering by currency code and will ignore self argument
+        :param str code: bitso does not support filtering by currency code and will ignore this argument
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
@@ -1470,7 +1553,7 @@ class bitso(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
@@ -1485,8 +1568,8 @@ class bitso(Exchange, ImplicitAPI):
         payload = self.safe_dict(response, 'payload', {})
         address = self.safe_string(payload, 'account_identifier')
         tag = None
-        if address.find('?dt=') >= 0:
-            parts = address.split('?dt=')
+        if (address).find('?dt=') >= 0:
+            parts = (address).split('?dt=')
             address = self.safe_string(parts, 0)
             tag = self.safe_string(parts, 1)
         self.check_address(address)
@@ -1498,9 +1581,9 @@ class bitso(Exchange, ImplicitAPI):
             'tag': tag,
         }
 
-    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}):
+    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}) -> dict:
         """
- @deprecated
+        @deprecated
         please use fetchDepositWithdrawFees instead
 
         https://docs.bitso.com/bitso-api/docs/list-fees
@@ -1562,7 +1645,7 @@ class bitso(Exchange, ImplicitAPI):
             depositFee = depositFees[i]
             currencyId = self.safe_string(depositFee, 'currency')
             code = self.safe_currency_code(currencyId)
-            if (codes is not None) and not self.in_array(code, codes):
+            if (codes is not None) and (code not in codes):
                 continue
             if code is not None:
                 result[code] = {
@@ -1578,14 +1661,14 @@ class bitso(Exchange, ImplicitAPI):
         for i in range(0, len(currencyIds)):
             currencyId = currencyIds[i]
             code = self.safe_currency_code(currencyId)
-            if (codes is not None) and not self.in_array(code, codes):
+            if (codes is not None) and (code not in codes):
                 continue
             if code is not None:
                 result[code] = {
-                    'deposit': self.safe_value(self.safe_dict(result, code), 'deposit'),
+                    'deposit': self.safe_number(self.safe_dict(result, code), 'deposit'),
                     'withdraw': self.safe_number(withdrawalFees, currencyId),
                     'info': {
-                        'deposit': self.safe_value(self.safe_dict(self.safe_dict(result, code), 'info'), 'deposit'),
+                        'deposit': self.safe_dict(self.safe_dict(self.safe_dict(result, code), 'info'), 'deposit'),
                         'withdraw': self.safe_number(withdrawalFees, currencyId),
                     },
                 }
@@ -1650,7 +1733,7 @@ class bitso(Exchange, ImplicitAPI):
         payload = self.safe_list(response, 'payload', [])
         return self.parse_deposit_withdraw_fees(payload, codes)
 
-    def parse_deposit_withdraw_fees(self, response: object, codes: Strings = None, currencyIdKey: Str = None) -> object:
+    def parse_deposit_withdraw_fees(self, response: dict | list, codes: Strings = None, currencyIdKey: Str = None) -> DepositWithdrawFees:
         #
         #    {
         #        "fees": [
@@ -1720,9 +1803,25 @@ class bitso(Exchange, ImplicitAPI):
                 withdrawFee = self.parse_number(withdrawalResponse[currencyId])
                 resultValue = self.safe_dict(result, code)
                 if resultValue is None:
-                    result[code] = self.deposit_withdraw_fee({})
-                result[code]['withdraw']['fee'] = withdrawFee
-                result[code]['info'][code] = withdrawFee
+                    newInfo = {}
+                    newInfo[code] = self.parse_number(withdrawalResponse[currencyId])
+                    result[code] = self.extend(self.deposit_withdraw_fee(newInfo), {
+                        'withdraw': {
+                            'fee': withdrawFee,
+                            'percentage': None,
+                        },
+                    })
+                else:
+                    infoUpdate = {}
+                    infoUpdate[code] = self.parse_number(withdrawalResponse[currencyId])
+                    withdraw = self.extend(self.safe_dict(resultValue, 'withdraw', {}), {
+                        'fee': withdrawFee,
+                    })
+                    info = self.extend(self.safe_dict(resultValue, 'info', {}), infoUpdate)
+                    result[code] = self.extend(resultValue, {
+                        'withdraw': withdraw,
+                        'info': info,
+                    })
         return result
 
     async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
@@ -1747,7 +1846,7 @@ class bitso(Exchange, ImplicitAPI):
             'LTC': 'Litecoin',
         }
         currency = self.currency(code)
-        method = methods[code] if (code in methods) else None
+        method = self.safe_string(methods, code)
         if method is None:
             raise ExchangeError(self.id + ' not valid withdraw coin: ' + code)
         request = {
@@ -1755,8 +1854,7 @@ class bitso(Exchange, ImplicitAPI):
             'address': address,
             'destination_tag': tagWithdrawTag,
         }
-        classMethod = 'privatePost' + method + 'Withdrawal'
-        response = await getattr(self, classMethod)(self.extend(request, paramsWithdrawTag))
+        response = await self.submit_withdrawal(method, self.extend(request, paramsWithdrawTag))
         #
         #     {
         #         "success": true,
@@ -1777,8 +1875,20 @@ class bitso(Exchange, ImplicitAPI):
         #     }
         #
         payload = self.safe_list(response, 'payload', [])
-        first = self.safe_dict(payload, 0)
+        first = self.safe_dict(payload, 0, {})
         return self.parse_transaction(first, currency)
+
+    async def submit_withdrawal(self, method: str, request: dict) -> dict:
+        if method == 'Bitcoin':
+            return await self.privatePostBitcoinWithdrawal(request)
+        elif method == 'Ether':
+            return await self.privatePostEtherWithdrawal(request)
+        elif method == 'Ripple':
+            return await self.privatePostRippleWithdrawal(request)
+        elif method == 'Bcash':
+            return await self.privatePostBcashWithdrawal(request)
+        else:
+            return await self.privatePostLitecoinWithdrawal(request)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -1828,6 +1938,8 @@ class bitso(Exchange, ImplicitAPI):
         withdrawId = self.safe_string(transaction, 'wid')
         networkCode = self.network_id_to_code(networkId, self.safe_string(currencyResolved, 'code'))
         networkCodeUpper = networkCode.upper() if (networkCode is not None) else None
+        address = withdrawalAddress if (withdrawalAddress is not None) else receivingAddress
+        transactionType = 'deposit' if (withdrawId is None) else 'withdrawal'
         return {
             'id': self.safe_string_2(transaction, 'wid', 'fid'),
             'txid': self.safe_string(details, 'tx_hash'),
@@ -1835,10 +1947,10 @@ class bitso(Exchange, ImplicitAPI):
             'datetime': datetime,
             'network': networkCodeUpper,
             'addressFrom': receivingAddress,
-            'address': withdrawalAddress if (withdrawalAddress is not None) else receivingAddress,
+            'address': address,
             'addressTo': withdrawalAddress,
             'amount': self.safe_number(transaction, 'amount'),
-            'type': 'deposit' if (withdrawId is None) else 'withdrawal',
+            'type': transactionType,
             'currency': self.safe_currency_code(currencyId, currencyResolved),
             'status': self.parse_transaction_status(status),
             'updated': None,
@@ -1851,7 +1963,7 @@ class bitso(Exchange, ImplicitAPI):
             'info': transaction,
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'pending': 'pending',
             'in_progress': 'pending',
@@ -1860,10 +1972,10 @@ class bitso(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         requestHeaders = None
         requestBody = None
         endpoint = '/' + self.version + '/' + self.implode_params(path, params)
@@ -1871,48 +1983,47 @@ class bitso(Exchange, ImplicitAPI):
         if method == 'GET' or method == 'DELETE':
             if len(query) > 0:
                 endpoint += '?' + self.urlencode(query)
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + endpoint
         if api[0] == 'private':
             self.check_required_credentials()
             # bitso rejects a nonce that is not higher than the previous one (error 104)
             nonce = str(self.incrementing_nonce())
             endpoint = '/api' + endpoint
-            content = [nonce, method, endpoint]
-            request = ''.join(content)
+            request = nonce + method + endpoint
             if method != 'GET' and method != 'DELETE':
                 if len(query) > 0:
-                    requestBody = self.json(query)
-                    request += requestBody
+                    jsonBody = self.json(query)
+                    requestBody = jsonBody
+                    request += jsonBody
             signature = self.hmac(self.encode(request), self.encode(self.secret), hashlib.sha256)
             auth = self.apiKey + ':' + nonce + ':' + signature
             requestHeaders = {
                 'Authorization': 'Bitso ' + auth,
-                # 'Content-Type': 'application/json',
             }
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
-        if 'success' in response:
+        if self.safe_bool(response, 'success') is not None:
             #
             #     {"success":false,"error":{"code":104,"message":"Cannot perform request - nonce must be higher than 1520307203724237"}}
             #
             success = self.safe_bool(response, 'success', False)
-            if isinstance(success, str):
-                if (success == 'true') or (success == '1'):
-                    success = True
-                else:
-                    success = False
-            if success is not True:
+            if not success:
                 feedback = self.id + ' ' + self.json(response)
                 error = self.safe_dict(response, 'error')
                 if error is None:
                     raise ExchangeError(feedback)
-                code = self.safe_string(error, 'code')
-                self.throw_exactly_matched_exception(self.exceptions, code, feedback)
+                codeError = self.safe_string(error, 'code')
+                self.throw_exactly_matched_exception(self.exceptions, codeError, feedback)
                 raise ExchangeError(feedback)
         return None

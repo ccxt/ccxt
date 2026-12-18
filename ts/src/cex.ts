@@ -6,7 +6,7 @@ import Exchange from './abstract/cex.js';
 import { ExchangeError, ArgumentsRequired, NullResponse, PermissionDenied, InsufficientFunds, BadRequest, AuthenticationError, RateLimitExceeded } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Bool, Currency, CurrencyInterface, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, int, Account, Balances, LedgerEntry, Transaction, TransferEntry, DepositAddress, NullableDict, Endpoint } from './base/types.js';
+import type { Bool, Currency, CurrencyInterface, Currencies, Dict, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, int, Account, Balances, LedgerEntry, Transaction, TransferEntry, DepositAddress, NullableDict, Endpoint } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type { Bool, Currency, CurrencyInterface, Currencies, Dict, Int, Market, 
  * @augments Exchange
  */
 export default class cex extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'cex',
             'name': 'CEX.IO',
@@ -358,7 +358,7 @@ export default class cex extends Exchange {
         //            },
         //            ...
         //
-        const responses = await Promise.all (promises);
+        const responses: Dict[] = await Promise.all (promises);
         const dataCurrencies = this.safeList (responses[0], 'data', []);
         const dataNetworks = this.safeDict (responses[1], 'data', {});
         const currenciesIndexed = this.indexBy (dataCurrencies, 'currency');
@@ -840,7 +840,7 @@ export default class cex extends Exchange {
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 'timestamp'),
             this.safeNumber (ohlcv, 'open'),
@@ -888,7 +888,7 @@ export default class cex extends Exchange {
             if (useKeyAsId) {
                 market = this.safeMarket (key);
             }
-            const parsed = this.parseTradingFee (response[key], market);
+            const parsed = this.parseTradingFee (this.safeDict (response, key, {}), market);
             const parsedSymbol = this.safeString (parsed, 'symbol');
             if (parsedSymbol !== undefined) {
                 result[parsedSymbol] = parsed;
@@ -1007,7 +1007,7 @@ export default class cex extends Exchange {
         return this.parseBalance (accountBalance);
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const result: Dict = {
             'info': response,
         };
@@ -1157,10 +1157,11 @@ export default class cex extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {
-            'orderId': parseInt (id),
+            'orderId': this.parseToInt (id),
         };
         const result = await this.fetchOpenOrders (symbol, undefined, undefined, this.extend (request, params));
-        return result[0];
+        const order = this.safeDict (result, 0);
+        return order as Order;
     }
 
     /**
@@ -1178,13 +1179,14 @@ export default class cex extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {
-            'orderId': parseInt (id),
+            'orderId': this.parseToInt (id),
         };
         const result = await this.fetchClosedOrders (symbol, undefined, undefined, this.extend (request, params));
-        return result[0];
+        const order = this.safeDict (result, 0);
+        return order as Order;
     }
 
-    parseOrderStatus (status: Str) {
+    parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'PENDING_NEW': 'open',
             'NEW': 'open',
@@ -1238,7 +1240,7 @@ export default class cex extends Exchange {
             marketId = currency1 + '-' + currency2;
         }
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const status = this.parseOrderStatus (this.safeString (order, 'status'));
         const fee: Dict = {};
         const feeAmount = this.safeNumber (order, 'feeAmount');
@@ -1392,7 +1394,7 @@ export default class cex extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {
-            'orderId': parseInt (id),
+            'orderId': this.parseToInt (id),
             'cancelRequestId': 'c_' + (this.milliseconds ()).toString (),
             'timestamp': this.milliseconds (),
         };
@@ -1623,7 +1625,7 @@ export default class cex extends Exchange {
         };
     }
 
-    parseTransactionStatus (status: Str) {
+    parseTransactionStatus (status: Str): Str {
         const statuses: Dict = {
             'rejected': 'rejected',
             'pending': 'pending',
@@ -1645,19 +1647,14 @@ export default class cex extends Exchange {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     override async transfer (code: string, amount: number, fromAccount: string, toAccount:string, params: Dict = {}): Promise<TransferEntry> {
-        let transfer: NullableDict = undefined;
-        if (toAccount !== '' && fromAccount !== '') {
-            transfer = await this.transferBetweenSubAccounts (code, amount, fromAccount, toAccount, params);
-        } else {
-            transfer = await this.transferBetweenMainAndSubAccount (code, amount, fromAccount, toAccount, params);
-        }
-        const fillResponseFromRequest = this.handleOption ('transfer', 'fillResponseFromRequest', true);
-        const filled: Dict = {};
+        const betweenSubAccounts = (toAccount !== '') && (fromAccount !== '');
+        const transfer: Dict = betweenSubAccounts ? await this.transferBetweenSubAccounts (code, amount, fromAccount, toAccount, params) : await this.transferBetweenMainAndSubAccount (code, amount, fromAccount, toAccount, params);
+        const fillResponseFromRequest: Bool = this.handleOption ('transfer', 'fillResponseFromRequest', true);
         if (fillResponseFromRequest === true) {
-            filled['fromAccount'] = fromAccount;
-            filled['toAccount'] = toAccount;
+            transfer['fromAccount'] = fromAccount;
+            transfer['toAccount'] = toAccount;
         }
-        return this.extend (transfer, filled) as TransferEntry;
+        return transfer;
     }
 
     async transferBetweenMainAndSubAccount (code: string, amount: number, fromAccount: string, toAccount:string, params: Dict = {}): Promise<TransferEntry> {
@@ -1666,10 +1663,7 @@ export default class cex extends Exchange {
         }
         const currency = this.currency (code);
         const fromMain = (fromAccount === '');
-        let targetAccount: Str = fromAccount;
-        if (fromMain) {
-            targetAccount = toAccount;
-        }
+        const targetAccount = (fromMain) ? toAccount : fromAccount;
         const guid = this.safeString (params, 'guid', this.uuid ());
         const request: Dict = {
             'currency': currency['id'],
@@ -1677,12 +1671,8 @@ export default class cex extends Exchange {
             'accountId': targetAccount,
             'clientTxId': guid,
         };
-        let response: NullableDict = undefined;
-        if (fromMain) {
-            response = await this.privatePostDoDepositFundsFromWallet (this.extend (request, params));
-        } else {
-            response = await this.privatePostDoWithdrawalFundsToWallet (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = fromMain ? await this.privatePostDoDepositFundsFromWallet (query) : await this.privatePostDoWithdrawalFundsToWallet (query);
         // both endpoints return the same structure, the only difference is that
         // the "accountId" is filled with the "subAccount"
         //
@@ -1785,7 +1775,7 @@ export default class cex extends Exchange {
         const request: Dict = {
             'accountId': accountId,
             'currency': currency['id'], // documentation is wrong about this param
-            'blockchain': this.networkCodeToId (networkCode, this.safeString (currency, 'code')),
+            'blockchain': this.networkCodeToId (networkCode, currency['code']),
         };
         const response = await this.privatePostGetDepositAddress (this.extend (request, paramsNetworkCode));
         //
@@ -1817,7 +1807,7 @@ export default class cex extends Exchange {
         } as DepositAddress;
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
         const apiUrl = this.safeString (this.urls['api'], apiName);
         if (apiUrl === undefined) {
@@ -1854,15 +1844,15 @@ export default class cex extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         // in some cases, like from createOrder, exchange returns nested escaped JSON string:
         //      {"ok":"ok","data":{"messageType":"executionReport", "orderRejectReason":"{\"code\":405}"} }
         // and because of `.parseJson` bug, we need extra fix
-        let responseFixed = undefined;
+        let responseFixed: NullableDict = undefined;
         if (response === undefined) {
             if (body === undefined) {
                 throw new NullResponse (this.id + ' returned empty response');
-            } else if (body[0] === '{') {
+            } else if (body.startsWith ('{')) {
                 const fixed = this.fixStringifiedJsonMembers (body);
                 responseFixed = this.parseJson (fixed);
             } else {

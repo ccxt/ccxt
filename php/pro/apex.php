@@ -6,12 +6,11 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\ArgumentsRequired;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use ccxt\NetworkError;
 use React\Async;
-use React\Promise;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
 use ccxt\pro\ArrayCacheBySymbolById;
@@ -19,7 +18,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class apex extends \ccxt\async\apex {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -64,18 +63,22 @@ class apex extends \ccxt\async\apex {
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * watches information on multiple trades made in a market
          *
          * @see https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
          *
-         * @param {string} $symbol unified market $symbol of the market trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
-        return $this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params);
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -84,15 +87,15 @@ class apex extends \ccxt\async\apex {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -108,8 +111,8 @@ class apex extends \ccxt\async\apex {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $topic = 'recentlyTrade.H.' . $this->safe_string($market, 'id2');
-            $topics[] = $topic;
+            $marketId = $this->safe_string($market, 'id2', '');
+            $topics[] = 'recentlyTrade.H.' . $marketId;
             $messageHash = 'trade:' . $symbol;
             $messageHashes[] = $messageHash;
         }
@@ -123,7 +126,7 @@ class apex extends \ccxt\async\apex {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "topic": "recentlyTrade.H.BTCUSDT",
@@ -144,23 +147,21 @@ class apex extends \ccxt\async\apex {
         //         ]
         //     }
         //
-        $data = $this->safe_list($message, 'data', array());
+        $trades = $this->safe_list($message, 'data', array());
         $topic = $this->safe_string($message, 'topic');
-        $trades = $data;
-        $parts = explode('.', $topic);
+        $parts = explode('.', ($topic));
         $marketId = $this->safe_string($parts, 2);
         $market = $this->safe_market($marketId, null, null);
-        $symbol = $market['symbol'];
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        $symbol = $this->safe_string($market, 'symbol', '');
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $length = count($trades);
         for ($j = 0; $j < $length; $j++) {
             $index = $length - $j - 1;
-            $parsed = $this->parse_ws_trade($trades[$index], $market);
+            $parsed = $this->parse_ws_trade($this->safe_dict($trades, $index, array()), $market);
             $stored->append($parsed);
         }
         $messageHash = 'trade' . ':' . $symbol;
@@ -181,14 +182,14 @@ class apex extends \ccxt\async\apex {
         //         "BT": false
         //     }
         //
-        $id = $this->safe_string_n($trade, array( 'i', 'id', 'v' ));
+        $id = $this->safe_string_n($trade, array('i', 'id', 'v'));
         $marketId = $this->safe_string_2($trade, 's', 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, null);
-        $symbol = $marketResolved['symbol'];
-        $timestamp = $this->safe_integer_n($trade, array( 't', 'T', 'createdAt' ));
+        $symbol = $this->safe_string($marketResolved, 'symbol');
+        $timestamp = $this->safe_integer_n($trade, array('t', 'T', 'createdAt'));
         $side = $this->safe_string_lower_2($trade, 'S', 'side');
         $price = $this->safe_string_2($trade, 'p', 'price');
-        $amount = $this->safe_string_n($trade, array( 'q', 'v', 'size' ));
+        $amount = $this->safe_string_n($trade, array('q', 'v', 'size'));
         return $this->safe_trade(array(
             'id' => $id,
             'info' => $trade,
@@ -207,17 +208,21 @@ class apex extends \ccxt\async\apex {
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_order_book(...))($symbol, $limit, $params);
+    }
+
+    private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return $this->watch_order_book_for_symbols(array( $symbol ), $limit, $params);
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -230,19 +235,19 @@ class apex extends \ccxt\async\apex {
          *
          * @see https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsLength = count($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $symbolsLength = count($symbolsNormalized);
         if ($symbolsLength === 0) {
             throw new ArgumentsRequired($this->id . ' watchOrderBookForSymbols() requires a non-empty array of symbols');
         }
-        $symbolsNormalized = $this->market_symbols($symbols);
         $url = $this->get_ws_public_url();
         $topics = array();
         $messageHashes = array();
@@ -250,8 +255,8 @@ class apex extends \ccxt\async\apex {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $topic = 'orderBook' . (string) $limitValue . '.H.' . $this->safe_string($market, 'id2');
-            $topics[] = $topic;
+            $marketId = $this->safe_string($market, 'id2', '');
+            $topics[] = 'orderBook' . $this->number_to_string($limitValue) . '.H.' . $marketId;
             $messageHash = 'orderbook:' . $symbol;
             $messageHashes[] = $messageHash;
         }
@@ -259,7 +264,7 @@ class apex extends \ccxt\async\apex {
         return $orderbook->limit();
     }
 
-    public function watch_topics(string $url, array $messageHashes, array $topics, $params = array()) {
+    public function watch_topics(string $url, array $messageHashes, array $topics, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_topics(...))($url, $messageHashes, $topics, $params);
     }
 
@@ -271,15 +276,15 @@ class apex extends \ccxt\async\apex {
         // are already subscribed, skip the subscribe entirely.
         $client = $this->client($url);
         $newTopics = array();
-        $newTopicsCount = 0;
         for ($i = 0; $i < count($topics); $i++) {
-            if (!(is_array($client->subscriptions) && array_key_exists($messageHashes[$i] ?? '', $client->subscriptions))) {
+            $messageHash = $this->safe_string($messageHashes, $i, '');
+            if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
                 $newTopics[] = $topics[$i];
-                $newTopicsCount = $newTopicsCount + 1;
             }
         }
+        $newTopicsLength = count($newTopics);
         $message = null;
-        if ($newTopicsCount > 0) {
+        if ($newTopicsLength > 0) {
             $request = array(
                 'op' => 'subscribe',
                 'args' => $newTopics,
@@ -296,9 +301,10 @@ class apex extends \ccxt\async\apex {
         // Cache it per exchange instance.
         $url = $this->safe_string($this->options, 'wsPublicUrl');
         if ($url === null) {
-            $timeStamp = (string) $this->milliseconds();
-            $url = $this->safe_string($this->urls['api']['ws'], 'public') . '&timestamp=' . $timeStamp;
-            $this->options['wsPublicUrl'] = $url;
+            $timeStamp = ((string) $this->milliseconds());
+            $wsEndpoint = $this->urls['api']['ws']['public'];
+            $this->options['wsPublicUrl'] = $wsEndpoint . '&timestamp=' . $timeStamp;
+            $url = $this->safe_string($this->options, 'wsPublicUrl', '');
         }
         return $url;
     }
@@ -306,14 +312,15 @@ class apex extends \ccxt\async\apex {
     public function get_ws_private_url(): string {
         $url = $this->safe_string($this->options, 'wsPrivateUrl');
         if ($url === null) {
-            $timeStamp = (string) $this->milliseconds();
-            $url = $this->safe_string($this->urls['api']['ws'], 'private') . '&timestamp=' . $timeStamp;
-            $this->options['wsPrivateUrl'] = $url;
+            $timeStamp = ((string) $this->milliseconds());
+            $wsEndpoint = $this->urls['api']['ws']['private'];
+            $this->options['wsPrivateUrl'] = $wsEndpoint . '&timestamp=' . $timeStamp;
+            $url = $this->safe_string($this->options, 'wsPrivateUrl', '');
         }
         return $url;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "topic": "orderbook25.H.BTCUSDT",
@@ -352,7 +359,7 @@ class apex extends \ccxt\async\apex {
         $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 's');
         $market = $this->safe_market($marketId, null, null);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $timestamp = $this->safe_integer_product($message, 'ts', 0.001);
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book();
@@ -370,16 +377,15 @@ class apex extends \ccxt\async\apex {
             $orderbook['datetime'] = $this->iso8601($timestamp);
         }
         $messageHash = 'orderbook' . ':' . $symbol;
-        $this->orderbooks[$symbol] = $orderbook;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = $this->parse_order_book_bid_ask($delta, 0, 1);
         $bookside->storeArray($bidAsk);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -391,13 +397,13 @@ class apex extends \ccxt\async\apex {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -406,9 +412,9 @@ class apex extends \ccxt\async\apex {
         $symbolValue = $market['symbol'];
         $url = $this->get_ws_public_url();
         $messageHash = 'ticker:' . $symbolValue;
-        $topic = 'instrumentInfo' . '.H.' . $this->safe_string($market, 'id2');
-        $topics = array( $topic );
-        return Async\await($this->watch_topics($url, array( $messageHash ), $topics, $params));
+        $marketId = $this->safe_string($market, 'id2', '');
+        $topics = array('instrumentInfo' . '.H.' . $marketId);
+        return Async\await($this->watch_topics($url, array($messageHash), $topics, $params));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -417,13 +423,13 @@ class apex extends \ccxt\async\apex {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
          * @see https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -432,11 +438,11 @@ class apex extends \ccxt\async\apex {
         $messageHashes = array();
         $url = $this->get_ws_public_url();
         $topics = array();
-        for ($i = 0; $i < count(($symbolsNormalized)); $i++) {
-            $symbol = ($symbolsNormalized)[$i];
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $topic = 'instrumentInfo' . '.H.' . $this->safe_string($market, 'id2');
-            $topics[] = $topic;
+            $marketId = $this->safe_string($market, 'id2', '');
+            $topics[] = 'instrumentInfo' . '.H.' . $marketId;
             $messageHash = 'ticker:' . $symbol;
             $messageHashes[] = $messageHash;
         }
@@ -452,7 +458,7 @@ class apex extends \ccxt\async\apex {
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         // "topic":"instrumentInfo.H.BTCUSDT",
         //     "type":"snapshot",
         //     "data":{
@@ -477,11 +483,11 @@ class apex extends \ccxt\async\apex {
         $topic = $this->safe_string($message, 'topic', '');
         $updateType = $this->safe_string($message, 'type', '');
         $data = $this->safe_dict($message, 'data', array());
-        $symbol = null;
         $parsed = $this->parse_ticker($data);
-        if (($updateType === 'snapshot')) {
+        $symbol = $parsed['symbol'];
+        if ($updateType === 'snapshot') {
             $parsed = $this->parse_ticker($data);
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $parsed['symbol'];
         } elseif ($updateType === 'delta') {
             $topicParts = explode('.', $topic);
             $topicLength = count($topicParts);
@@ -492,13 +498,17 @@ class apex extends \ccxt\async\apex {
             $rawTicker = $this->safe_dict($ticker, 'info', array());
             $merged = $this->extend($rawTicker, $data);
             $parsed = $this->parse_ticker($merged);
+        } else {
+            $symbol = null;
         }
         $timestamp = $this->safe_integer_product($message, 'ts', 0.001);
         $parsed['timestamp'] = $timestamp;
         $parsed['datetime'] = $this->iso8601($timestamp);
-        $this->tickers[$symbol] = $parsed;
-        $messageHash = 'ticker:' . $symbol;
-        $client->resolve($this->tickers[$symbol], $messageHash);
+        if ($symbol !== null) {
+            $this->tickers[$symbol] = $parsed;
+            $messageHash = 'ticker:' . $symbol;
+            $client->resolve($parsed, $messageHash);
+        }
     }
 
     public function watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -511,7 +521,7 @@ class apex extends \ccxt\async\apex {
          *
          * @see https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -519,21 +529,24 @@ class apex extends \ccxt\async\apex {
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $params['callerMethodName'] = 'watchOHLCV';
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $since, $limit, $params));
-        return $result[$symbol][$timeframe];
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $since, $limit, $params));
+        $bySymbol = $result[$symbol];
+        return $bySymbol[$timeframe];
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -549,10 +562,10 @@ class apex extends \ccxt\async\apex {
             $data = $this->safe_list($symbolsAndTimeframes, $i);
             $symbolString = $this->safe_string($data, 0);
             $market = $this->market($symbolString);
-            $symbolString = $market['id2'];
+            $marketId = $this->safe_string($market, 'id2', '');
             $unfiedTimeframe = $this->safe_string($data, 1, '1');
             $timeframeId = $this->safe_string($this->timeframes, $unfiedTimeframe, $unfiedTimeframe);
-            $rawHashes[] = 'candle.' . $timeframeId . '.' . $symbolString;
+            $rawHashes[] = 'candle.' . $timeframeId . '.' . $marketId;
             $messageHashes[] = 'ohlcv::' . $market['symbol'] . '::' . $unfiedTimeframe;
         }
         list($symbol, $timeframe, $stored) = Async\await($this->watch_topics($url, $messageHashes, $rawHashes, $params));
@@ -564,7 +577,7 @@ class apex extends \ccxt\async\apex {
         return $this->create_ohlcv_object($symbol, $timeframe, $filtered);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "topic": "candle.5.BTCUSDT",
@@ -589,24 +602,24 @@ class apex extends \ccxt\async\apex {
         //
         $data = $this->safe_list($message, 'data', array());
         $topic = $this->safe_string($message, 'topic');
-        $topicParts = explode('.', $topic);
+        $topicParts = explode('.', ($topic));
         $topicLength = count($topicParts);
         $timeframeId = $this->safe_string($topicParts, 1);
         $timeframe = $this->find_timeframe($timeframeId);
+        if ($timeframe === null) {
+            return;
+        }
         $marketId = $this->safe_string($topicParts, $topicLength - 1);
-        $isSpot = mb_strpos($client->url, 'spot') > -1;
+        $isSpot = mb_strpos($client->url, 'spot') !== false;
         $marketType = 'contract';
         if ($isSpot) {
             $marketType = 'spot';
         }
         $market = $this->safe_market($marketId, null, null, $marketType);
-        $symbol = $market['symbol'];
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
         if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($this->safe_integer($this->options, 'OHLCVLimit', 1000));
         }
         $stored = $this->ohlcvs[$symbol][$timeframe];
         for ($i = 0; $i < count($data); $i++) {
@@ -614,7 +627,7 @@ class apex extends \ccxt\async\apex {
             $stored->append($parsed);
         }
         $messageHash = 'ohlcv::' . $symbol . '::' . $timeframe;
-        $resolveData = array( $symbol, $timeframe, $stored );
+        $resolveData = array($symbol, $timeframe, $stored);
         $client->resolve($resolveData, $messageHash);
     }
 
@@ -650,16 +663,16 @@ class apex extends \ccxt\async\apex {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://api-docs.pro.apex.exchange/#private-websocket
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unifiedMargin] use unified margin account
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.unifiedMargin] use unified margin account
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $messageHash = 'myTrades';
         if ($this->markets === null) {
@@ -668,11 +681,11 @@ class apex extends \ccxt\async\apex {
         $symbolResolved = null;
         if ($symbol !== null) {
             $symbolResolved = $this->symbol($symbol);
-            $messageHash .= ':' . $symbolResolved;
+            $messageHash = 'myTrades' . ':' . $symbolResolved;
         }
         $url = $this->get_ws_private_url();
         Async\await($this->authenticate($url));
-        $trades = Async\await($this->watch_topics($url, array( $messageHash ), array( 'myTrades' ), $params));
+        $trades = Async\await($this->watch_topics($url, array($messageHash), array('myTrades'), $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbolResolved, $limit);
@@ -686,11 +699,10 @@ class apex extends \ccxt\async\apex {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://api-docs.pro.apex.exchange/#private-websocket
          *
          * watch all open positions
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
@@ -700,12 +712,7 @@ class apex extends \ccxt\async\apex {
             Async\await($this->load_markets());
         }
         $messageHash = '';
-        $symbolsNormalized2 = null;
-        if ($this->is_empty($symbols)) {
-            $symbolsNormalized2 = $symbols;
-        } else {
-            $symbolsNormalized2 = $this->market_symbols($symbols);
-        }
+        $symbolsNormalized2 = $this->market_symbols($symbols);
         if (!$this->is_empty($symbols)) {
             $messageHash = '::' . implode(',', ($symbolsNormalized2));
         }
@@ -719,8 +726,8 @@ class apex extends \ccxt\async\apex {
             $snapshot = Async\await($client->future('fetchPositionsSnapshot'));
             return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized2, $since, $limit, true);
         }
-        $topics = array( 'positions' );
-        $newPositions = Async\await($this->watch_topics($url, array( $messageHash ), $topics, $params));
+        $topics = array('positions');
+        $newPositions = Async\await($this->watch_topics($url, array($messageHash), $topics, $params));
         if ($this->newUpdates) {
             return $newPositions;
         }
@@ -733,15 +740,15 @@ class apex extends \ccxt\async\apex {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://api-docs.pro.apex.exchange/#private-websocket
          *
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -750,12 +757,12 @@ class apex extends \ccxt\async\apex {
         $symbolResolved = null;
         if ($symbol !== null) {
             $symbolResolved = $this->symbol($symbol);
-            $messageHash .= ':' . $symbolResolved;
+            $messageHash = 'orders' . ':' . $symbolResolved;
         }
         $url = $this->get_ws_private_url();
         Async\await($this->authenticate($url));
-        $topics = array( 'orders' );
-        $orders = Async\await($this->watch_topics($url, array( $messageHash ), $topics, $params));
+        $topics = array('orders');
+        $orders = Async\await($this->watch_topics($url, array($messageHash), $topics, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $orders->getLimit($symbolResolved, $limit);
@@ -763,7 +770,7 @@ class apex extends \ccxt\async\apex {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trades(Client $client, array $lists) {
+    public function handle_my_trades(Client $client, array $lists): void {
         // [
         //     {
         //         "symbol":"ETH-USDT",
@@ -788,15 +795,15 @@ class apex extends \ccxt\async\apex {
         $trades = $this->myTrades;
         $symbols = array();
         for ($i = 0; $i < count($lists); $i++) {
-            $rawTrade = $lists[$i];
-            $parsed = $this->parse_ws_trade($rawTrade);
+            $parsed = $this->parse_ws_trade($this->safe_dict($lists, $i, array()));
             $symbol = $parsed['symbol'];
             $symbols[$symbol] = true;
             $trades->append($parsed);
         }
-        $keys = is_array($symbols) ? array_keys($symbols) : array();
+        $keys = (is_array($symbols) ? array_keys($symbols) : array());
         for ($i = 0; $i < count($keys); $i++) {
-            $currentMessageHash = 'myTrades:' . $keys[$i];
+            $key = $keys[$i];
+            $currentMessageHash = 'myTrades:' . $key;
             $client->resolve($trades, $currentMessageHash);
         }
         // non-symbol specific
@@ -804,7 +811,7 @@ class apex extends \ccxt\async\apex {
         $client->resolve($trades, $messageHash);
     }
 
-    public function handle_order(Client $client, array $lists) {
+    public function handle_order(Client $client, array $lists): void {
         // [
         //     {
         //         "symbol":"ETH-USDT",
@@ -841,21 +848,22 @@ class apex extends \ccxt\async\apex {
         $orders = $this->orders;
         $symbols = array();
         for ($i = 0; $i < count($lists); $i++) {
-            $parsed = $this->parse_order($lists[$i]);
+            $parsed = $this->parse_order($this->safe_dict($lists, $i, array()));
             $symbol = $parsed['symbol'];
             $symbols[$symbol] = true;
             $orders->append($parsed);
         }
-        $symbolsArray = is_array($symbols) ? array_keys($symbols) : array();
+        $symbolsArray = (is_array($symbols) ? array_keys($symbols) : array());
         for ($i = 0; $i < count($symbolsArray); $i++) {
-            $currentMessageHash = 'orders:' . $symbolsArray[$i];
+            $orderKey = $symbolsArray[$i];
+            $currentMessageHash = 'orders:' . $orderKey;
             $client->resolve($orders, $currentMessageHash);
         }
         $messageHash = 'orders';
         $client->resolve($orders, $messageHash);
     }
 
-    public function set_positions_cache(Client $client, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, ?array $symbols = null): void {
         if ($this->positions !== null) {
             return;
         }
@@ -866,24 +874,17 @@ class apex extends \ccxt\async\apex {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash) {
+    public function load_positions_snapshot(Client $client, string $messageHash): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash);
     }
 
     private function do_load_positions_snapshot(Client $client, string $messageHash) {
         // as only one ws channel gives positions for all types, for snapshot must load all positions
-        $fetchFunctions = array(
-            $this->fetch_positions(),
-        );
-        $promises = Async\await(Promise\all($fetchFunctions));
+        $positions = Async\await($this->fetch_positions());
         $this->positions = new ArrayCacheBySymbolBySide();
         $cache = $this->positions;
-        for ($i = 0; $i < count($promises); $i++) {
-            $positions = $promises[$i];
-            for ($ii = 0; $ii < count($positions); $ii++) {
-                $position = $positions[$ii];
-                $cache->append($position);
-            }
+        for ($i = 0; $i < count($positions); $i++) {
+            $cache->append($positions[$i]);
         }
         // don't remove the future from the .futures cache
         if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
@@ -893,7 +894,7 @@ class apex extends \ccxt\async\apex {
         }
     }
 
-    public function handle_positions(Client $client, array $lists) {
+    public function handle_positions(Client $client, array $lists): void {
         //
         // [
         //     {
@@ -922,8 +923,7 @@ class apex extends \ccxt\async\apex {
         $cache = $this->positions;
         $newPositions = array();
         for ($i = 0; $i < count($lists); $i++) {
-            $rawPosition = $lists[$i];
-            $position = $this->parse_position($rawPosition);
+            $position = $this->parse_position($this->safe_dict($lists, $i, array()));
             $side = $this->safe_string($position, 'side');
             // hacky solution to handle closing positions
             // without crashing, we should handle this properly later
@@ -945,7 +945,7 @@ class apex extends \ccxt\async\apex {
         for ($i = 0; $i < count($messageHashes); $i++) {
             $messageHash = $messageHashes[$i];
             $parts = explode('::', $messageHash);
-            $symbolsString = $parts[1];
+            $symbolsString = $this->safe_string($parts, 1, '');
             $symbols = explode(',', $symbolsString);
             $positions = $this->filter_by_array($newPositions, 'symbol', $symbols, false);
             if (!$this->is_empty($positions)) {
@@ -955,13 +955,13 @@ class apex extends \ccxt\async\apex {
         $client->resolve($newPositions, 'positions');
     }
 
-    public function authenticate(string $url, $params = array()) {
+    public function authenticate(string $url, $params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($url, $params);
     }
 
     private function do_authenticate(string $url, $params = array()) {
         $this->check_required_credentials();
-        $timestamp = (string) $this->milliseconds();
+        $timestamp = ((string) $this->milliseconds());
         $request_path = '/ws/accounts';
         $http_method = 'GET';
         $messageString = ($timestamp . $http_method . $request_path);
@@ -969,29 +969,29 @@ class apex extends \ccxt\async\apex {
         $messageHash = 'authenticated';
         $client = $this->client($url);
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
-        if ($authenticated === null) {
+        if ($this->safe_bool($client->subscriptions, $messageHash) === null) {
             // auth sign
-            $request = array(
-                'type' => 'login',
-                'topics' => array( 'ws_zk_accounts_v3' ),
-                'httpMethod' => $http_method,
-                'requestPath' => $request_path,
-                'apiKey' => $this->apiKey,
-                'passphrase' => $this->password,
-                'timestamp' => $timestamp,
-                'signature' => $signature,
-            );
             $message = array(
                 'op' => 'login',
-                'args' => array( json_encode($request) ),
+                'args' => array(
+                    $this->json(array(
+                        'type' => 'login',
+                        'topics' => array('ws_zk_accounts_v3'),
+                        'httpMethod' => $http_method,
+                        'requestPath' => $request_path,
+                        'apiKey' => $this->apiKey,
+                        'passphrase' => $this->password,
+                        'timestamp' => $timestamp,
+                        'signature' => $signature,
+                    )),
+                ),
             );
             $this->watch($url, $messageHash, $message, $messageHash);
         }
         return Async\await($future);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //   {
         //       "success": false,
@@ -1035,7 +1035,7 @@ class apex extends \ccxt\async\apex {
         //       "connId":"cojifin88smerbj9t560-406"
         //   }
         //
-        $code = $this->safe_string_n($message, array( 'code', 'ret_code', 'retCode' ));
+        $code = $this->safe_string_n($message, array('code', 'ret_code', 'retCode'));
         try {
             if ($code !== null && $code !== '0') {
                 $feedback = $this->id . ' ' . $this->json($message);
@@ -1045,8 +1045,8 @@ class apex extends \ccxt\async\apex {
                 throw new ExchangeError($feedback);
             }
             $success = $this->safe_bool($message, 'success');
-            if (($success !== null) && ($success !== true)) {
-                $ret_msg = $this->safe_string($message, 'ret_msg');
+            if (($success !== null) && (!$success)) {
+                $ret_msg = $this->safe_string($message, 'ret_msg', '');
                 $request = $this->safe_dict($message, 'request', array());
                 $op = $this->safe_string($request, 'op');
                 // Benign re-subscribe notice (same shape as bitmart 90008 /
@@ -1059,7 +1059,7 @@ class apex extends \ccxt\async\apex {
                     return false;
                 }
                 if ($op === 'auth') {
-                    throw new AuthenticationError('Authentication failed => ' . $ret_msg);
+                    throw new AuthenticationError('Authentication failed: ' . $ret_msg);
                 } else {
                     throw new ExchangeError($this->id . ' ' . $ret_msg);
                 }
@@ -1069,7 +1069,7 @@ class apex extends \ccxt\async\apex {
             if ($error instanceof AuthenticationError) {
                 $messageHash = 'authenticated';
                 $client->reject($error, $messageHash);
-                if (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions)) {
+                if ($this->safe_bool($client->subscriptions, $messageHash) !== null) {
                     unset($client->subscriptions[$messageHash]);
                 }
             } else {
@@ -1080,7 +1080,7 @@ class apex extends \ccxt\async\apex {
         }
     }
 
-    public function handle_message(Client $client, mixed $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -1105,12 +1105,12 @@ class apex extends \ccxt\async\apex {
             'auth' => array($this, 'handle_authenticate'),
             'ping' => array($this, 'handle_ping'),
         );
-        $exacMethod = $this->safe_value($methods, $topic);
-        if ($exacMethod !== null) {
-            $exacMethod($client, $message);
+        if (is_array($methods) && array_key_exists($topic ?? '', $methods)) {
+            $exactMethod = $methods[$topic];
+            $exactMethod($client, $message);
             return;
         }
-        $keys = is_array($methods) ? array_keys($methods) : array();
+        $keys = (is_array($methods) ? array_keys($methods) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if (mb_strpos($topic, $keys[$i]) !== false) {
@@ -1126,16 +1126,16 @@ class apex extends \ccxt\async\apex {
         }
     }
 
-    public function ping(Client $client) {
+    public function ping(Client $client): array {
         $timeStamp = $this->milliseconds();
         $client->lastPong = $timeStamp;
         return array(
-            'args' => array( (string) $timeStamp ),
+            'args' => array(((string) $timeStamp)),
             'op' => 'ping',
         );
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
@@ -1145,7 +1145,10 @@ class apex extends \ccxt\async\apex {
         //
         $timeStamp = $this->milliseconds();
         try {
-            Async\await($client->send(array( 'args' => array( (string) $timeStamp ), 'op' => 'pong' )));
+            Async\await($client->send(array(
+                'args' => array(((string) $timeStamp)),
+                'op' => 'pong',
+            )));
         } catch (Exception $e) {
             $error = new NetworkError($this->id . ' handlePing failed with error ' . $this->exception_message($e));
             $client->reset($error);
@@ -1167,12 +1170,12 @@ class apex extends \ccxt\async\apex {
         return $message;
     }
 
-    public function handle_ping(Client $client, array $message) {
+    public function handle_ping(Client $client, array $message): void {
         $client->lastPong = $this->milliseconds();
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 
-    public function handle_account(Client $client, array $message) {
+    public function handle_account(Client $client, array $message): void {
         $contents = $this->safe_dict($message, 'contents', array());
         $fills = $this->safe_list($contents, 'fills', array());
         if ($fills !== null) {
@@ -1197,16 +1200,17 @@ class apex extends \ccxt\async\apex {
         //        "conn_id": "ce3dpomvha7dha97tvp0-2xh"
         //    }
         //
-        $success = $this->safe_bool($message, 'success');
+        $success = $this->safe_bool($message, 'success', false);
         $code = $this->safe_integer($message, 'retCode');
         $messageHash = 'authenticated';
-        if (($success === true) || ($code === 0)) {
-            $future = $this->safe_value($client->futures, $messageHash);
-            $future->resolve(true);
+        if ($success || ($code === 0)) {
+            if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                $client->reusableFuture($messageHash)->resolve(true);
+            }
         } else {
             $error = new AuthenticationError($this->id . ' ' . $this->json($message));
             $client->reject($error, $messageHash);
-            if (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions)) {
+            if ($this->safe_bool($client->subscriptions, $messageHash) !== null) {
                 unset($client->subscriptions[$messageHash]);
             }
         }

@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\ArgumentsRequired;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -16,7 +16,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class bitvavo extends \ccxt\async\bitvavo {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -70,7 +70,7 @@ class bitvavo extends \ccxt\async\bitvavo {
                 ),
             ),
             'options' => array(
-                'supressMultipleWsRequestsError' => false, // if true, will not throw an error when using the same messageHash for more than one request. By making false you may receive responses from different requests on the same action
+                'supressMultipleWsRequestsError' => false,
                 'tradesLimit' => 1000,
                 'ordersLimit' => 1000,
                 'OHLCVLimit' => 1000,
@@ -78,7 +78,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         ));
     }
 
-    public function watch_public(string $name, string $symbol, $params = array()) {
+    public function watch_public(string $name, string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public(...))($name, $symbol, $params);
     }
 
@@ -87,16 +87,14 @@ class bitvavo extends \ccxt\async\bitvavo {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = $name . '@' . $market['id'];
+        $messageHash = $name . '@' . $this->safe_string($market, 'id', '');
         $url = $this->urls['api']['ws'];
         $request = array(
             'action' => 'subscribe',
             'channels' => array(
                 array(
                     'name' => $name,
-                    'markets' => array(
-                        $market['id'],
-                    ),
+                    'markets' => array($market['id']),
                 ),
             ),
         );
@@ -104,7 +102,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function watch_public_multiple(string $methodName, string $channelName, array $symbols, $params = array()) {
+    public function watch_public_multiple(string $methodName, string $channelName, array $symbols, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public_multiple(...))($methodName, $channelName, $symbols, $params);
     }
 
@@ -113,7 +111,7 @@ class bitvavo extends \ccxt\async\bitvavo {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $messageHashes = array( $methodName );
+        $messageHashes = array($methodName);
         $args = array();
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($symbolsNormalized[$i]);
@@ -134,16 +132,20 @@ class bitvavo extends \ccxt\async\bitvavo {
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_ticker(...))($symbol, $params);
+    }
+
+    private function do_watch_ticker(string $symbol, $params = array()) {
         /**
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.bitvavo.com/#tag/Market-data-subscription-WebSocket/paths/~1subscribeTicker24h/post
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return $this->watch_public('ticker24h', $symbol, $params);
+        return Async\await($this->watch_public('ticker24h', $symbol, $params));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -158,7 +160,7 @@ class bitvavo extends \ccxt\async\bitvavo {
          *
          * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -169,7 +171,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return $this->filter_by_array($tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "event": "ticker24h",
@@ -196,15 +198,14 @@ class bitvavo extends \ccxt\async\bitvavo {
         $tickers = $this->safe_list($message, 'data', array());
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
-            $data = $tickers[$i];
-            $marketId = $this->safe_string($data, 'market');
+            $marketId = $this->safe_string($tickers[$i], 'market');
             $market = $this->safe_market($marketId, null, '-');
-            $ticker = $this->parse_ticker($data, $market);
+            $ticker = $this->parse_ticker($this->safe_dict($tickers, $i, array()), $market);
             $symbol = $ticker['symbol'];
             $this->tickers[$symbol] = $ticker;
             $result[] = $ticker;
             if ($event !== null) {
-                $messageHash = $event . '@' . $marketId;
+                $messageHash = $event . '@' . $this->safe_string($tickers[$i], 'market', '');
                 $client->resolve($ticker, $messageHash);
             }
         }
@@ -217,13 +218,13 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://docs.bitvavo.com/#tag/Market-data-subscription-WebSocket/paths/~1subscribeTicker24h/post
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -234,14 +235,13 @@ class bitvavo extends \ccxt\async\bitvavo {
         return $this->filter_by_array($tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         $event = 'bidask';
         $tickers = $this->safe_list($message, 'data', array());
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
-            $data = $tickers[$i];
-            $ticker = $this->parse_ws_bid_ask($data);
-            $symbol = $ticker['symbol'];
+            $ticker = $this->parse_ws_bid_ask($this->safe_dict($tickers, $i, array()));
+            $symbol = $this->safe_string($ticker, 'symbol', '');
             $this->bidsasks[$symbol] = $ticker;
             $result[] = $ticker;
             $messageHash = $event . ':' . $symbol;
@@ -273,12 +273,12 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -292,7 +292,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         //     {
         //         "event": "trade",
@@ -306,17 +306,16 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         $marketId = $this->safe_string($message, 'market');
         $market = $this->safe_market($marketId, null, '-');
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $name = 'trades';
-        $messageHash = $name . '@' . $marketId;
+        $messageHash = $name . '@' . $this->safe_string($message, 'market', '');
         $trade = $this->parse_trade($message, $market);
-        $tradesArray = $this->safe_value($this->trades, $symbol);
-        if ($tradesArray === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $tradesArray = new ArrayCache($limit);
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $tradesArray = $this->trades[$symbol];
         $tradesArray->append($trade);
-        $this->trades[$symbol] = $tradesArray;
         $client->resolve($tradesArray, $messageHash);
     }
 
@@ -326,15 +325,15 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://docs.bitvavo.com/docs/websocket-api/trades-subscription/
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch $trades for
+         * @param {string[]} $symbols unified symbols of the markets to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -346,7 +345,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($symbolsNormalized[$i]);
             $marketIds[] = $market['id'];
-            $messageHashes[] = $name . '@' . $market['id'];
+            $messageHashes[] = $name . '@' . $this->safe_string($market, 'id', '');
         }
         $url = $this->urls['api']['ws'];
         $request = array(
@@ -375,15 +374,15 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * stop watching the list of most recent trades for a particular $symbol
+         * stop watching the list of most recent trades for a particular symbol
          *
          * @see https://docs.bitvavo.com/docs/websocket-api/trades-subscription/
          *
-         * @param {string} $symbol unified $symbol of the market to stop watching the trades for
+         * @param {string} $symbol unified symbol of the market to stop watching the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
     public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -392,11 +391,11 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         * stop watching the list of most recent trades for a list of $symbols
+         * stop watching the list of most recent trades for a list of symbols
          *
          * @see https://docs.bitvavo.com/docs/websocket-api/trades-subscription/
          *
-         * @param {string[]} $symbols unified $symbols of the markets to stop watching the trades for
+         * @param {string[]} $symbols unified symbols of the markets to stop watching the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -410,7 +409,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($symbolsNormalized[$i]);
             $marketIds[] = $market['id'];
-            $subMessageHashes[] = $name . '@' . $market['id'];
+            $subMessageHashes[] = $name . '@' . $this->safe_string($market, 'id', '');
         }
         $channels = array(
             array(
@@ -430,8 +429,8 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -446,15 +445,15 @@ class bitvavo extends \ccxt\async\bitvavo {
         $name = 'candles';
         $marketId = $market['id'];
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $messageHash = $name . '@' . $marketId . '_' . $interval;
+        $messageHash = $name . '@' . $this->safe_string($market, 'id', '') . '_' . $interval;
         $url = $this->urls['api']['ws'];
         $request = array(
             'action' => 'subscribe',
             'channels' => array(
                 array(
                     'name' => 'candles',
-                    'interval' => array( $interval ),
-                    'markets' => array( $marketId ),
+                    'interval' => array($interval),
+                    'markets' => array($marketId),
                 ),
             ),
         );
@@ -467,7 +466,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_fetch_ohlcv(Client $client, array $message) {
+    public function handle_fetch_ohlcv(Client $client, array $message): void {
         //
         //    {
         //        action: 'getCandles',
@@ -483,7 +482,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         $client->resolve($ohlcv, $messageHash);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "event": "candle",
@@ -504,30 +503,33 @@ class bitvavo extends \ccxt\async\bitvavo {
         $name = 'candles';
         $marketId = $this->safe_string($message, 'market');
         $market = $this->safe_market($marketId, null, '-');
-        $symbol = $market['symbol'];
-        $interval = $this->safe_string($message, 'interval');
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $interval = $this->safe_string($message, 'interval', '');
         // use a reverse lookup in a static map instead
         $timeframe = $this->find_timeframe($interval);
-        $messageHash = $name . '@' . $marketId . '_' . $interval;
+        $messageHash = $name . '@' . $this->safe_string($message, 'market', '') . '_' . $interval;
         $candles = $this->safe_list($message, 'candle', array());
-        $this->ohlcvs[$symbol] = $this->safe_value($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+        if ($timeframe === null) {
+            return;
         }
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $current = $this->safe_dict($this->ohlcvs, $symbol, array());
+        $stored = $current[$timeframe];
         for ($i = 0; $i < count($candles); $i++) {
-            $candle = $candles[$i];
-            $parsed = $this->parse_ohlcv($candle, $market);
+            $parsed = $this->parse_ohlcv($candles[$i], $market);
             $stored->append($parsed);
         }
         $client->resolve($stored, $messageHash);
         // watchOHLCVForSymbols needs the symbol and timeframe to assemble its result
-        $client->resolve(array( $symbol, $timeframe, $stored ), 'multi:' . $messageHash);
+        $client->resolve(array($symbol, $timeframe, $stored), 'multi:' . $messageHash);
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
@@ -539,9 +541,9 @@ class bitvavo extends \ccxt\async\bitvavo {
          *
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/EUR', '1m'], ['ETH/EUR', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of [$symbol, $timeframe] keyed arrays of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {array} a dictionary of [symbol, timeframe] keyed arrays of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -551,23 +553,26 @@ class bitvavo extends \ccxt\async\bitvavo {
         $marketIdsByInterval = array();
         for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
             $symbolAndTimeframe = $symbolsAndTimeframes[$i];
-            $market = $this->market($symbolAndTimeframe[0]);
-            $timeframeString = $symbolAndTimeframe[1];
+            $market = $this->market($this->safe_string($symbolAndTimeframe, 0, ''));
+            $timeframeString = $this->safe_string($symbolAndTimeframe, 1, '');
             $interval = $this->safe_string($this->timeframes, $timeframeString, $timeframeString);
+            if ($interval === null) {
+                continue;
+            }
             if (!(is_array($marketIdsByInterval) && array_key_exists($interval ?? '', $marketIdsByInterval))) {
                 $marketIdsByInterval[$interval] = array();
             }
             $intervalIds = $marketIdsByInterval[$interval];
             $intervalIds[] = $market['id'];
-            $messageHashes[] = 'multi:' . $name . '@' . $market['id'] . '_' . $interval;
+            $messageHashes[] = 'multi:' . $name . '@' . $this->safe_string($market, 'id', '') . '_' . $interval;
         }
         $channels = array();
-        $intervals = is_array($marketIdsByInterval) ? array_keys($marketIdsByInterval) : array();
+        $intervals = (is_array($marketIdsByInterval) ? array_keys($marketIdsByInterval) : array());
         for ($i = 0; $i < count($intervals); $i++) {
             $interval = $intervals[$i];
             $channels[] = array(
                 'name' => $name,
-                'interval' => array( $interval ),
+                'interval' => array($interval),
                 'markets' => $marketIdsByInterval[$interval],
             );
         }
@@ -596,12 +601,14 @@ class bitvavo extends \ccxt\async\bitvavo {
          *
          * @see https://docs.bitvavo.com/docs/websocket-api/candles-subscription/
          *
-         * @param {string} $symbol unified $symbol of the market to stop watching the candles for
+         * @param {string} $symbol unified symbol of the market to stop watching the candles for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
     }
 
     public function un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()): PromiseInterface {
@@ -626,25 +633,28 @@ class bitvavo extends \ccxt\async\bitvavo {
         $marketIdsByInterval = array();
         for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
             $symbolAndTimeframe = $symbolsAndTimeframes[$i];
-            $market = $this->market($symbolAndTimeframe[0]);
-            $timeframeString = $symbolAndTimeframe[1];
+            $market = $this->market($this->safe_string($symbolAndTimeframe, 0, ''));
+            $timeframeString = $this->safe_string($symbolAndTimeframe, 1, '');
             $interval = $this->safe_string($this->timeframes, $timeframeString, $timeframeString);
+            if ($interval === null) {
+                continue;
+            }
             if (!(is_array($marketIdsByInterval) && array_key_exists($interval ?? '', $marketIdsByInterval))) {
                 $marketIdsByInterval[$interval] = array();
             }
             $intervalIds = $marketIdsByInterval[$interval];
             $intervalIds[] = $market['id'];
             // both the single-symbol and the multi-symbol watch hashes must be released
-            $subMessageHashes[] = $name . '@' . $market['id'] . '_' . $interval;
-            $subMessageHashes[] = 'multi:' . $name . '@' . $market['id'] . '_' . $interval;
+            $subMessageHashes[] = $name . '@' . $this->safe_string($market, 'id', '') . '_' . $interval;
+            $subMessageHashes[] = 'multi:' . $name . '@' . $this->safe_string($market, 'id', '') . '_' . $interval;
         }
         $channels = array();
-        $intervals = is_array($marketIdsByInterval) ? array_keys($marketIdsByInterval) : array();
+        $intervals = (is_array($marketIdsByInterval) ? array_keys($marketIdsByInterval) : array());
         for ($i = 0; $i < count($intervals); $i++) {
             $interval = $intervals[$i];
             $channels[] = array(
                 'name' => $name,
-                'interval' => array( $interval ),
+                'interval' => array($interval),
                 'markets' => $marketIdsByInterval[$interval],
             );
         }
@@ -661,10 +671,10 @@ class bitvavo extends \ccxt\async\bitvavo {
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -672,16 +682,14 @@ class bitvavo extends \ccxt\async\bitvavo {
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
         $name = 'book';
-        $messageHash = $name . '@' . $market['id'];
+        $messageHash = $name . '@' . $this->safe_string($market, 'id', '');
         $url = $this->urls['api']['ws'];
         $request = array(
             'action' => 'subscribe',
             'channels' => array(
                 array(
                     'name' => $name,
-                    'markets' => array(
-                        $market['id'],
-                    ),
+                    'markets' => array($market['id']),
                 ),
             ),
         );
@@ -709,10 +717,10 @@ class bitvavo extends \ccxt\async\bitvavo {
          *
          * @see https://docs.bitvavo.com/docs/websocket-api/book-subscription/
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the order book for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -724,7 +732,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($symbolsNormalized[$i]);
             $marketIds[] = $market['id'];
-            $messageHashes[] = $name . '@' . $market['id'];
+            $messageHashes[] = $name . '@' . $this->safe_string($market, 'id', '');
         }
         $url = $this->urls['api']['ws'];
         $request = array(
@@ -755,15 +763,15 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
-         * stop watching the order book for a particular $symbol
+         * stop watching the order book for a particular symbol
          *
          * @see https://docs.bitvavo.com/docs/websocket-api/book-subscription/
          *
-         * @param {string} $symbol unified $symbol of the market to stop watching the order book for
+         * @param {string} $symbol unified symbol of the market to stop watching the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
     }
 
     public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -776,7 +784,7 @@ class bitvavo extends \ccxt\async\bitvavo {
          *
          * @see https://docs.bitvavo.com/docs/websocket-api/book-subscription/
          *
-         * @param {string[]} $symbols unified $symbols of the markets to stop watching the order book for
+         * @param {string[]} $symbols unified symbols of the markets to stop watching the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -790,7 +798,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($symbolsNormalized[$i]);
             $marketIds[] = $market['id'];
-            $subMessageHashes[] = $name . '@' . $market['id'];
+            $subMessageHashes[] = $name . '@' . $this->safe_string($market, 'id', '');
         }
         $channels = array(
             array(
@@ -804,19 +812,19 @@ class bitvavo extends \ccxt\async\bitvavo {
         return Async\await($this->un_watch_channels('orderbook', $channels, $subMessageHashes, $subscriptionArgs, $params));
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $price = $this->safe_float($delta, 0);
         $amount = $this->safe_float($delta, 1);
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
     }
 
-    public function handle_order_book_message(Client $client, array $message, mixed $orderbook) {
+    public function handle_order_book_message(Client $client, array $message, mixed $orderbook): mixed {
         //
         //     {
         //         "event": "book",
@@ -831,15 +839,17 @@ class bitvavo extends \ccxt\async\bitvavo {
         //     }
         //
         $nonce = $this->safe_integer($message, 'nonce');
-        if ($nonce > $orderbook['nonce']) {
-            $this->handle_deltas($orderbook['asks'], $this->safe_list($message, 'asks', array()));
-            $this->handle_deltas($orderbook['bids'], $this->safe_list($message, 'bids', array()));
-            $orderbook['nonce'] = $nonce;
+        $currentNonce = $this->safe_integer($orderbook, 'nonce');
+        if (($nonce !== null) && ($currentNonce !== null) && ($nonce > $currentNonce)) {
+            $book = $orderbook;
+            $this->handle_deltas($book['asks'], $this->safe_list($message, 'asks', array()));
+            $this->handle_deltas($book['bids'], $this->safe_list($message, 'bids', array()));
+            $book['nonce'] = $nonce;
         }
         return $orderbook;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "event": "book",
@@ -853,23 +863,28 @@ class bitvavo extends \ccxt\async\bitvavo {
         //         "asks": []
         //     }
         //
-        $event = $this->safe_string($message, 'event');
+        $event = $this->safe_string($message, 'event', '');
         $marketId = $this->safe_string($message, 'market');
         $market = $this->safe_market($marketId, null, '-');
-        $symbol = $market['symbol'];
-        $messageHash = $event . '@' . $market['id'];
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
+        $symbol = $this->safe_string($market, 'symbol');
+        $messageHash = $event . '@' . $this->safe_string($message, 'market', '');
+        if ($symbol === null) {
             return;
         }
-        if ($orderbook['nonce'] === null) {
-            $subscription = $this->safe_value($client->subscriptions, $messageHash, array());
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            return;
+        }
+        $orderbook = $this->orderbooks[$symbol];
+        if ($this->safe_integer($orderbook, 'nonce') === null) {
+            $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
             // multi-symbol watches share one subscription object, so the
             // snapshot-in-flight flag must be tracked per market
-            $flagKey = 'watchingOrderBookSnapshot@' . $marketId;
+            $flagKey = 'watchingOrderBookSnapshot@' . $this->safe_string($message, 'market', '');
             $watchingOrderBookSnapshot = $this->safe_bool($subscription, $flagKey);
             if ($watchingOrderBookSnapshot === null) {
-                $subscription[$flagKey] = true;
+                $flagged = array();
+                $flagged[$flagKey] = true;
+                $subscription = $this->extend($subscription, $flagged);
                 $client->subscriptions[$messageHash] = $subscription;
                 $options = $this->safe_dict($this->options, 'watchOrderBookSnapshot', array());
                 $delay = $this->safe_integer($options, 'delay', $this->rateLimit);
@@ -883,7 +898,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         }
     }
 
-    public function watch_order_book_snapshot(Client $client, array $message, array $subscription) {
+    public function watch_order_book_snapshot(Client $client, array $message, array $subscription): PromiseInterface {
         return Async\async(self::do_watch_order_book_snapshot(...))($client, $message, $subscription);
     }
 
@@ -892,6 +907,9 @@ class bitvavo extends \ccxt\async\bitvavo {
         // multi-symbol watches share one subscription object without a marketId,
         // in that case the buffered delta message identifies the market
         $marketId = $this->safe_string_2($subscription, 'marketId', 'market', $this->safe_string($message, 'market'));
+        if ($marketId === null) {
+            return null;
+        }
         $snapshotSymbol = $this->safe_symbol($marketId, null, '-');
         if (!(is_array($this->orderbooks) && array_key_exists($snapshotSymbol ?? '', $this->orderbooks))) {
             // this snapshot fetch was scheduled before an unsubscribe removed the
@@ -909,7 +927,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return $orderbook->limit();
     }
 
-    public function handle_order_book_snapshot(Client $client, array $message) {
+    public function handle_order_book_snapshot(Client $client, array $message): void {
         //
         //     {
         //         "action": "getBook",
@@ -936,19 +954,19 @@ class bitvavo extends \ccxt\async\bitvavo {
         $marketId = $this->safe_string($response, 'market');
         $symbol = $this->safe_symbol($marketId, null, '-');
         $name = 'book';
-        $messageHash = $name . '@' . $marketId;
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
+        $messageHash = $name . '@' . $this->safe_string($response, 'market', '');
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             // the market was unsubscribed while this snapshot request was in flight
             return;
         }
+        $orderbook = $this->orderbooks[$symbol];
         $snapshot = $this->parse_order_book($response, $symbol);
         $snapshot['nonce'] = $this->safe_integer($response, 'nonce');
         $orderbook->reset($snapshot);
         // unroll the accumulated deltas
         $messages = $orderbook->cache;
         for ($i = 0; $i < count($messages); $i++) {
-            $messageItem = $messages[$i];
+            $messageItem = $this->safe_dict($messages, $i, array());
             $this->handle_order_book_message($client, $messageItem, $orderbook);
         }
         $this->orderbooks[$symbol] = $orderbook;
@@ -956,18 +974,18 @@ class bitvavo extends \ccxt\async\bitvavo {
         // getBook is a one-shot request but this.watch tracks it as a persistent
         // subscription - drop it so a later unsubscribe/subscribe re-fetches the snapshot
         // instead of suppressing the request as an already-active subscription
-        $snapshotHash = 'getBook@' . $marketId;
+        $snapshotHash = 'getBook@' . $this->safe_string($response, 'market', '');
         if (is_array($client->subscriptions) && array_key_exists($snapshotHash ?? '', $client->subscriptions)) {
             unset($client->subscriptions[$snapshotHash]);
         }
     }
 
-    public function handle_order_book_subscription(Client $client, array $message, array $subscription) {
+    public function handle_order_book_subscription(Client $client, array $message, array $subscription): void {
         $symbol = $this->safe_string($subscription, 'symbol');
         $limit = $this->safe_integer($subscription, 'limit');
         $limits = $this->safe_dict($this->options, 'orderBookLimits', array());
         $storedLimit = $this->safe_integer($limits, $symbol);
-        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) || ($storedLimit !== $limit)) {
+        if (!(is_array($this->orderbooks) && array_key_exists(($symbol) ?? '', $this->orderbooks)) || ($storedLimit !== $limit)) {
             $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
             $limits[$symbol] = $limit;
             $this->options['orderBookLimits'] = $limits;
@@ -977,18 +995,18 @@ class bitvavo extends \ccxt\async\bitvavo {
         $orderbook->cache = array();
     }
 
-    public function handle_order_book_subscriptions(Client $client, array $message, array $marketIds) {
+    public function handle_order_book_subscriptions(Client $client, array $message, array $marketIds): void {
         $name = 'book';
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $this->safe_string($marketIds, $i);
             $symbol = $this->safe_symbol($marketId, null, '-');
-            $messageHash = $name . '@' . $marketId;
+            $messageHash = $name . '@' . $this->safe_string($marketIds, $i, '');
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-                $subscription = $this->safe_value($client->subscriptions, $messageHash);
-                $method = $this->safe_value($subscription, 'method');
-                if ($method !== null) {
-                    $method($client, $message, $subscription);
-                } elseif ($subscription !== null) {
+                $channelSubscriptions = $client->subscriptions;
+                $subscription = $this->safe_dict($channelSubscriptions, $messageHash, array());
+                if (is_array($subscription) && array_key_exists('method', $subscription)) {
+                    $this->handle_order_book_subscription($client, $message, $subscription);
+                } elseif (is_array($channelSubscriptions) && array_key_exists($messageHash ?? '', $channelSubscriptions)) {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly
                     $limit = $this->safe_integer($subscription, 'limit');
@@ -1010,7 +1028,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         );
         $unsubHashes = array();
         for ($i = 0; $i < count($subMessageHashes); $i++) {
-            $unsubHashes[] = 'unsubscribe:' . $subMessageHashes[$i];
+            $unsubHashes[] = 'unsubscribe:' . $this->safe_string($subMessageHashes, $i, '');
         }
         $subscription = $this->extend(array(
             'topic' => $topic,
@@ -1030,7 +1048,8 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         // the confirmation carries the remaining subscriptions without identifying
         // which unsubscribe request it belongs to, so settle every pending unsubscription
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if (!(is_array($client->subscriptions) && array_key_exists($key ?? '', $client->subscriptions))) {
@@ -1039,7 +1058,7 @@ class bitvavo extends \ccxt\async\bitvavo {
             if (!str_starts_with($key, 'unsubscribe:')) {
                 continue;
             }
-            $subscription = $client->subscriptions[$key];
+            $subscription = $this->safe_dict($client->subscriptions, $key);
             $subHash = str_replace('unsubscribe:', '', $key);
             $this->clean_cache($subscription);
             $this->clean_unsubscription($client, $subHash, $key);
@@ -1060,12 +1079,12 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' watchOrders() requires a symbol argument');
@@ -1085,7 +1104,7 @@ class bitvavo extends \ccxt\async\bitvavo {
             'channels' => array(
                 array(
                     'name' => $name,
-                    'markets' => array( $marketId ),
+                    'markets' => array($marketId),
                 ),
             ),
         );
@@ -1103,12 +1122,12 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' watchMyTrades() requires a symbol argument');
@@ -1128,7 +1147,7 @@ class bitvavo extends \ccxt\async\bitvavo {
             'channels' => array(
                 array(
                     'name' => $name,
-                    'markets' => array( $marketId ),
+                    'markets' => array($marketId),
                 ),
             ),
         );
@@ -1150,24 +1169,24 @@ class bitvavo extends \ccxt\async\bitvavo {
          *
          * @see https://docs.bitvavo.com/#tag/Orders/paths/~1order/post
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} $price the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} $price the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] "GTC", "IOC", or "PO"
-         * @param {float} [$params->stopPrice] The $price at which a trigger order is triggered at
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {bool} [$params->postOnly] If true, the order will only be posted to the order book and not executed immediately
-         * @param {float} [$params->stopLossPrice] The $price at which a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] The $price at which a take profit order is triggered at
-         * @param {string} [$params->triggerType] "price"
-         * @param {string} [$params->triggerReference] "lastTrade", "bestBid", "bestAsk", "midPrice" Only for stop orders => Use this to determine which parameter will trigger the order
-         * @param {string} [$params->selfTradePrevention] "decrementAndCancel", "cancelOldest", "cancelNewest", "cancelBoth"
-         * @param {bool} [$params->disableMarketProtection] don't cancel if the next fill $price is 10% worse than the best fill $price
-         * @param {bool} [$params->responseRequired] Set this to 'false' when only an acknowledgement of success or failure is required, this is faster.
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.timeInForce] "GTC", "IOC", or "PO"
+         * @param {float} [$params.stopPrice] The price at which a trigger order is triggered at
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {bool} [$params.postOnly] If true, the order will only be posted to the order book and not executed immediately
+         * @param {float} [$params.stopLossPrice] The price at which a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] The price at which a take profit order is triggered at
+         * @param {string} [$params.triggerType] "price"
+         * @param {string} [$params.triggerReference] "lastTrade", "bestBid", "bestAsk", "midPrice" Only for stop orders: Use this to determine which parameter will trigger the order
+         * @param {string} [$params.selfTradePrevention] "decrementAndCancel", "cancelOldest", "cancelNewest", "cancelBoth"
+         * @param {bool} [$params.disableMarketProtection] don't cancel if the next fill price is 10% worse than the best fill price
+         * @param {bool} [$params.responseRequired] Set this to 'false' when only an acknowledgement of success or failure is required, this is faster.
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1187,14 +1206,14 @@ class bitvavo extends \ccxt\async\bitvavo {
          *
          * @see https://docs.bitvavo.com/#tag/Orders/paths/~1order/put
          *
-         * @param {string} $id cancel order $id
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $id cancel order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} [$amount] how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1210,14 +1229,13 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_cancel_order_ws(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/Orders/paths/~1order/delete
          *
          * cancels an open order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1233,13 +1251,12 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_cancel_all_orders_ws(?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/Orders/paths/~1orders/delete
          *
          * cancel all open orders
-         * @param {string} $symbol unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} $symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1250,7 +1267,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' canceAllOrdersWs() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' canceAllOrdersWs() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890');
         }
         $market = null;
         if ($symbol !== null) {
@@ -1260,7 +1277,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return Async\await($this->watch_request('privateCancelOrders', $this->extend($request, $paramsOperatorId)));
     }
 
-    public function handle_multiple_orders(Client $client, array $message) {
+    public function handle_multiple_orders(Client $client, array $message): void {
         //
         //    {
         //        action: 'privateCancelOrders',
@@ -1287,14 +1304,13 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_order_ws(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/General/paths/~1assets/get
          *
          * fetches information on an order made by the user
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -1317,15 +1333,14 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/Orders/paths/~1orders/get
          *
-         * fetches information on multiple $orders made by the user
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * fetches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of  orde structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrdersWs() requires a symbol argument');
@@ -1334,25 +1349,25 @@ class bitvavo extends \ccxt\async\bitvavo {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $request = $this->fetchOrdersRequest($symbol, $since, $limit, $params);
+        $request = $this->fetch_orders_request($symbol, $since, $limit, $params);
         $orders = Async\await($this->watch_request('privateGetOrders', $request));
         return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit);
     }
 
-    public function request_id(): float {
-        $ts = (string) $this->milliseconds();
+    public function request_id(): int {
+        $ts = ((string) $this->milliseconds());
         $randomNumber = $this->rand_number(4);
-        $randomPart = (string) $randomNumber;
-        return intval($ts . $randomPart);
+        $randomPart = ((string) $randomNumber);
+        return $this->parse_to_int($ts . $randomPart);
     }
 
-    public function watch_request(string $action, array $request) {
+    public function watch_request(string $action, array $request): PromiseInterface {
         return Async\async(self::do_watch_request(...))($action, $request);
     }
 
     private function do_watch_request(string $action, array $request) {
         $messageHash = $this->request_id();
-        $messageHashStr = (string) $messageHash;
+        $messageHashStr = ((string) $messageHash);
         $request['action'] = $action;
         $request['requestId'] = $messageHash;
         $url = $this->urls['api']['ws'];
@@ -1365,20 +1380,18 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_open_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all unfilled currently open $orders
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of  open $orders structures to retrieve
+         * fetch all unfilled currently open orders
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $request = array(
-            // 'market': market['id'], // rate limit 25 without a market, 1 with market specified
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -1394,15 +1407,14 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_my_trades_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/Trades
          *
          * fetch all trades made by the user
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTradesWs() requires a symbol argument');
@@ -1411,12 +1423,12 @@ class bitvavo extends \ccxt\async\bitvavo {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $request = $this->fetchMyTradesRequest($symbol, $since, $limit, $params);
+        $request = $this->fetch_my_trades_request($symbol, $since, $limit, $params);
         $myTrades = Async\await($this->watch_request('privateGetTrades', $request));
         return $this->filter_by_symbol_since_limit($myTrades, $symbol, $since, $limit);
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         //    {
         //        action: 'privateGetTrades',
@@ -1439,7 +1451,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         //
         // const action = this.safeString (message, 'action');
-        $response = $this->safe_list($message, 'response');
+        $response = $this->safe_list($message, 'response', array());
         // const marketId = this.safeString (firstRawTrade, 'market');
         $trades = $this->parse_trades($response, null, null, null);
         // const messageHash = this.buildMessageHash (action, { 'market': marketId });
@@ -1454,12 +1466,12 @@ class bitvavo extends \ccxt\async\bitvavo {
     private function do_withdraw_ws(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
-         * @param {string} $code unified currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -1467,11 +1479,11 @@ class bitvavo extends \ccxt\async\bitvavo {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $request = $this->withdrawRequest($code, $amount, $address, $tagWithdrawTag, $paramsWithdrawTag);
+        $request = $this->withdraw_request($code, $amount, $address, $tagWithdrawTag, $paramsWithdrawTag);
         return Async\await($this->watch_request('privateWithdrawAssets', $request));
     }
 
-    public function handle_withdraw(Client $client, array $message) {
+    public function handle_withdraw(Client $client, array $message): void {
         //
         //    {
         //        action: 'privateWithdrawAssets',
@@ -1496,26 +1508,25 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_withdrawals_ws(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/Account/paths/~1withdrawalHistory/get
          *
          * fetch all withdrawals made from an account
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $request = $this->fetchWithdrawalsRequest($code, $since, $limit, $params);
+        $request = $this->fetch_withdrawals_request($code, $since, $limit, $params);
         $withdraws = Async\await($this->watch_request('privateGetWithdrawalHistory', $request));
         return $this->filter_by_currency_since_limit($withdraws, $code, $since, $limit);
     }
 
-    public function handle_withdraws(Client $client, array $message) {
+    public function handle_withdraws(Client $client, array $message): void {
         //
         //    {
         //        action: 'privateGetWithdrawalHistory',
@@ -1533,9 +1544,11 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         // const action = this.safeString (message, 'action');
         // const messageHash = this.buildMessageHash (action, message);
-        $response = $this->safe_list($message, 'response');
+        $response = $this->safe_list($message, 'response', array());
         $messageHash = $this->safe_string($message, 'requestId');
-        $withdrawals = $this->parse_transactions($response, null, null, null, array( 'type' => 'withdrawal' ));
+        $withdrawals = $this->parse_transactions($response, null, null, null, array(
+            'type' => 'withdrawal',
+        ));
         $client->resolve($withdrawals, $messageHash);
     }
 
@@ -1545,11 +1558,10 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_ohlcv_ws(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://docs.bitvavo.com/#tag/Market-Data/paths/{1}market~~1candles/get
+         * @see https://docs.bitvavo.com/#tag/Market-Data/paths/~1{market}~1candles/get
          *
          * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1559,7 +1571,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = $this->fetchOHLCVRequest($symbol, $timeframe, $since, $limit, $params);
+        $request = $this->fetch_ohlcv_request($symbol, $timeframe, $since, $limit, $params);
         $action = 'getCandles';
         $ohlcv = Async\await($this->watch_request($action, $request));
         return $this->filter_by_since_limit($ohlcv, $since, $limit, 0, true);
@@ -1571,26 +1583,25 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_deposits_ws(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/Account/paths/~1depositHistory/get
          *
-         * fetch all $deposits made to an account
-         * @param {string} $code unified currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $deposits for
-         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * fetch all deposits made to an account
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch deposits for
+         * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $request = $this->fetchDepositsRequest($code, $since, $limit, $params);
+        $request = $this->fetch_deposits_request($code, $since, $limit, $params);
         $deposits = Async\await($this->watch_request('privateGetDepositHistory', $request));
         return $this->filter_by_currency_since_limit($deposits, $code, $since, $limit);
     }
 
-    public function handle_deposits(Client $client, array $message) {
+    public function handle_deposits(Client $client, array $message): void {
         //
         //    {
         //        action: 'privateGetDepositHistory',
@@ -1607,7 +1618,9 @@ class bitvavo extends \ccxt\async\bitvavo {
         //    }
         //
         $response = $this->safe_list($message, 'response', array());
-        $deposits = $this->parse_transactions($response, null, null, null, array( 'type' => 'deposit' ));
+        $deposits = $this->parse_transactions($response, null, null, null, array(
+            'type' => 'deposit',
+        ));
         $messageHash = $this->safe_string($message, 'requestId');
         $client->resolve($deposits, $messageHash);
     }
@@ -1618,12 +1631,11 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_trading_fees_ws($params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/Account/paths/~1account/get
          *
          * fetch the trading fees for multiple markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1633,15 +1645,18 @@ class bitvavo extends \ccxt\async\bitvavo {
     }
 
     public function fetch_markets_ws($params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_markets_ws(...))($params);
+    }
+
+    private function do_fetch_markets_ws($params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/General/paths/~1markets/get
          *
          * retrieves data on all markets for bitvavo
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        return $this->watch_request('getMarkets', $params);
+        return Async\await($this->watch_request('getMarkets', $params));
     }
 
     public function fetch_currencies_ws($params = array()): PromiseInterface {
@@ -1650,7 +1665,6 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_currencies_ws($params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/General/paths/~1assets/get
          *
          * fetches all available currencies on an exchange
@@ -1663,7 +1677,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return Async\await($this->watch_request('getAssets', $params));
     }
 
-    public function handle_fetch_currencies(Client $client, array $message) {
+    public function handle_fetch_currencies(Client $client, array $message): void {
         //
         //    {
         //        action: 'getAssets',
@@ -1685,12 +1699,12 @@ class bitvavo extends \ccxt\async\bitvavo {
         //    }
         //
         $messageHash = $this->safe_string($message, 'requestId');
-        $response = $this->safe_list($message, 'response');
+        $response = $this->safe_list($message, 'response', array());
         $currencies = $this->parse_currencies($response);
         $client->resolve($currencies, $messageHash);
     }
 
-    public function handle_trading_fees(Client $client, array $message) {
+    public function handle_trading_fees(Client $client, array $message): void {
         //
         //    {
         //        action: 'privateGetAccount',
@@ -1715,12 +1729,11 @@ class bitvavo extends \ccxt\async\bitvavo {
 
     private function do_fetch_balance_ws($params = array()) {
         /**
-         *
          * @see https://docs.bitvavo.com/#tag/Account/paths/~1balance/get
          *
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/en/latest/manual.html?#balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html?#balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1729,7 +1742,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return Async\await($this->watch_request('privateGetBalance', $params));
     }
 
-    public function handle_fetch_balance(Client $client, array $message) {
+    public function handle_fetch_balance(Client $client, array $message): void {
         //
         //    {
         //        action: 'privateGetBalance',
@@ -1744,11 +1757,11 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         $messageHash = $this->safe_string($message, 'requestId');
         $response = $this->safe_list($message, 'response', array());
-        $balance = $this->parse_balance($response);
+        $balance = $this->parse_balance_list($response);
         $client->resolve($balance, $messageHash);
     }
 
-    public function handle_single_order(Client $client, array $message) {
+    public function handle_single_order(Client $client, array $message): void {
         //
         //    {
         //        action: 'privateCreateOrder',
@@ -1783,7 +1796,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         $client->resolve($order, $messageHash);
     }
 
-    public function handle_markets(Client $client, array $message) {
+    public function handle_markets(Client $client, array $message): void {
         //
         //    {
         //        action: 'getMarkets',
@@ -1810,17 +1823,11 @@ class bitvavo extends \ccxt\async\bitvavo {
     }
 
     public function build_message_hash(?string $action, $params = array()): ?string {
-        $methods = array(
-            'privateCreateOrder' => array($this, 'action_and_market_message_hash'),
-            'privateUpdateOrder' => array($this, 'action_and_order_id_message_hash'),
-            'privateCancelOrder' => array($this, 'action_and_order_id_message_hash'),
-            'privateGetOrder' => array($this, 'action_and_order_id_message_hash'),
-            'privateGetTrades' => array($this, 'action_and_market_message_hash'),
-        );
-        $method = $this->safe_value($methods, $action);
         $messageHash = $action;
-        if ($method !== null) {
-            $messageHash = $method($action, $params);
+        if (($action === 'privateCreateOrder') || ($action === 'privateGetTrades')) {
+            $messageHash = $this->action_and_market_message_hash($action, $params);
+        } elseif (($action === 'privateUpdateOrder') || ($action === 'privateCancelOrder') || ($action === 'privateGetOrder')) {
+            $messageHash = $this->action_and_order_id_message_hash($action, $params);
         }
         return $messageHash;
     }
@@ -1838,7 +1845,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         return $action . $orderId;
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     {
         //         "event": "order",
@@ -1862,9 +1869,9 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         $marketId = $this->safe_string($message, 'market');
         $market = $this->safe_market($marketId, null, '-');
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'order:' . $symbol;
-        $order = $this->parse_order($message, $market);
+        $order = $this->parse_order($this->extend(array(), $message), $market);
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheBySymbolById($limit);
@@ -1874,7 +1881,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         $client->resolve($this->orders, $messageHash);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //     {
         //         "event": "fill",
@@ -1892,7 +1899,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         $marketId = $this->safe_string($message, 'market');
         $market = $this->safe_market($marketId, null, '-');
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'myTrades:' . $symbol;
         $trade = $this->parse_trade($message, $market);
         if ($this->myTrades === null) {
@@ -1914,22 +1921,14 @@ class bitvavo extends \ccxt\async\bitvavo {
         //     }
         //
         $subscriptions = $this->safe_dict($message, 'subscriptions', array());
-        $methods = array(
-            'book' => array($this, 'handle_order_book_subscriptions'),
-        );
-        $names = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        for ($i = 0; $i < count($names); $i++) {
-            $name = $names[$i];
-            $method = $this->safe_value($methods, $name);
-            if ($method !== null) {
-                $subscription = $this->safe_value($subscriptions, $name);
-                $method($client, $message, $subscription);
-            }
+        $marketIds = $this->safe_list($subscriptions, 'book');
+        if ($marketIds !== null) {
+            $this->handle_order_book_subscriptions($client, $message, $marketIds);
         }
         return $message;
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1937,10 +1936,10 @@ class bitvavo extends \ccxt\async\bitvavo {
         $url = $this->urls['api']['ws'];
         $client = $this->client($url);
         $messageHash = 'authenticated';
-        $future = $this->safe_value($client->subscriptions, $messageHash);
-        if ($future === null) {
+        $future = $client->reusableFuture($messageHash);
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
             $timestamp = $this->milliseconds();
-            $stringTimestamp = (string) $timestamp;
+            $stringTimestamp = ((string) $timestamp);
             $auth = $stringTimestamp . 'GET/' . $this->version . '/websocket';
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
             $action = 'authenticate';
@@ -1951,13 +1950,12 @@ class bitvavo extends \ccxt\async\bitvavo {
                 'timestamp' => $timestamp,
             );
             $message = $this->extend($request, $params);
-            $future = Async\await($this->watch($url, $messageHash, $message, $messageHash));
-            $client->subscriptions[$messageHash] = $future;
+            $this->watch($url, $messageHash, $message, $messageHash);
         }
-        return $future;
+        return Async\await($future);
     }
 
-    public function handle_authentication_message(Client $client, array $message) {
+    public function handle_authentication_message(Client $client, array $message): void {
         //
         //     {
         //         "event": "authenticate",
@@ -1966,20 +1964,20 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         $messageHash = 'authenticated';
         $authenticated = $this->safe_bool($message, 'authenticated', false);
-        if ($authenticated === true) {
+        if ($authenticated) {
             // we resolve the future here permanently so authentication only happens once
-            $client->resolve($message, $messageHash);
+            if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                $client->reusableFuture($messageHash)->resolve($message);
+            }
         } else {
             $error = new AuthenticationError($this->json($message));
             $client->reject($error, $messageHash);
             // allows further authentication attempts
-            if (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions)) {
-                unset($client->subscriptions[$messageHash]);
-            }
+            unset($client->subscriptions[$messageHash]);
         }
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        action: 'privateCreateOrder',
@@ -1997,7 +1995,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         //
         $error = $this->safe_string($message, 'error');
         if ($error === null) {
-            return null;
+            return false;
         }
         $code = $this->safe_integer($error, 'errorCode');
         $action = $this->safe_string($message, 'action');
@@ -2005,7 +2003,7 @@ class bitvavo extends \ccxt\async\bitvavo {
         $messageHash = $this->safe_string($message, 'requestId', $buildMessage);
         $rejected = false;
         try {
-            $this->handle_errors($code, $error, $client->url, '', array(), $error, $message, array(), array());
+            $this->handle_errors($code, $error, $client->url, '', array(), $error, $message, array(), null);
         } catch (Exception $e) {
             $rejected = true;
             $client->reject($e, $messageHash);
@@ -2015,10 +2013,10 @@ class bitvavo extends \ccxt\async\bitvavo {
             $client->reject($feedback, $messageHash);
             return true;
         }
-        return null;
+        return false;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         //     {
         //         "event": "subscribed",
@@ -2066,17 +2064,25 @@ class bitvavo extends \ccxt\async\bitvavo {
         if ($error !== null) {
             $this->handle_error_message($client, $message);
         }
-        $methods = array(
+        $eventMethods = array(
             'subscribed' => array($this, 'handle_subscription_status'),
             'unsubscribed' => array($this, 'handle_unsubscription_status'),
             'book' => array($this, 'handle_order_book'),
-            'getBook' => array($this, 'handle_order_book_snapshot'),
             'trade' => array($this, 'handle_trade'),
             'candle' => array($this, 'handle_ohlcv'),
             'ticker24h' => array($this, 'handle_ticker'),
             'authenticate' => array($this, 'handle_authentication_message'),
             'order' => array($this, 'handle_order'),
             'fill' => array($this, 'handle_my_trade'),
+        );
+        $event = $this->safe_string($message, 'event');
+        if (($event !== null) && (is_array($eventMethods) && array_key_exists($event ?? '', $eventMethods))) {
+            $method = $eventMethods[$event];
+            $method($client, $message);
+            return;
+        }
+        $actionMethods = array(
+            'getBook' => array($this, 'handle_order_book_snapshot'),
             'privateCreateOrder' => array($this, 'handle_single_order'),
             'privateUpdateOrder' => array($this, 'handle_single_order'),
             'privateGetBalance' => array($this, 'handle_fetch_balance'),
@@ -2094,15 +2100,9 @@ class bitvavo extends \ccxt\async\bitvavo {
             'getCandles' => array($this, 'handle_fetch_ohlcv'),
             'getMarkets' => array($this, 'handle_markets'),
         );
-        $event = $this->safe_string($message, 'event');
-        $method = $this->safe_value($methods, $event);
-        if ($method === null) {
-            $action = $this->safe_string($message, 'action');
-            $method = $this->safe_value($methods, $action);
-            if ($method !== null) {
-                $method($client, $message);
-            }
-        } else {
+        $action = $this->safe_string($message, 'action');
+        if (($action !== null) && (is_array($actionMethods) && array_key_exists($action ?? '', $actionMethods))) {
+            $method = $actionMethods[$action];
             $method($client, $message);
         }
     }

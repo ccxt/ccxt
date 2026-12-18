@@ -1,8 +1,9 @@
 import alpacaRest from '../alpaca.js';
-import type { Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Bool, Market } from '../base/types.js';
+import type { List, Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class alpaca extends alpacaRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name alpaca#watchTicker
@@ -41,8 +42,7 @@ export default class alpaca extends alpacaRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any): void;
+    handleDelta(bookside: OrderBookSide, delta: Dict): void;
     /**
      * @method
      * @name alpaca#watchTrades
@@ -84,12 +84,13 @@ export default class alpaca extends alpacaRest {
     handleOrder(client: Client, message: Dict): void;
     handleMyTrade(client: Client, message: Dict): void;
     parseMyTrade(trade: Dict, market?: Market): Trade | undefined;
-    authenticate(url: string, params?: Dict): Promise<any>;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    authenticate(url: Str, params?: Dict): Promise<Dict>;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleConnected(client: Client, message: Dict): Dict;
-    handleCryptoMessage(client: Client, message: any[]): void;
+    handleCryptoMessage(client: Client, message: Dict[]): void;
     handleTradingMessage(client: Client, message: Dict): void;
-    handleMessage(client: Client, message: any): void;
+    handleMessage(client: Client, message: Dict): void;
+    handleListMessage(client: Client, message: List): void;
     handleAuthenticate(client: Client, message: Dict): void;
     handleSubscription(client: Client, message: Dict): Dict;
 }

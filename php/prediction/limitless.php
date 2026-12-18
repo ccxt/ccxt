@@ -7,19 +7,19 @@ namespace ccxt\prediction;
 
 use Exception; // a common import
 use ccxt\abstract\prediction\limitless as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use ccxt\BadRequest;
+use ccxt\OrderNotFound;
 use ccxt\InvalidAddress;
 use ccxt\InvalidOrder;
-use ccxt\OrderNotFound;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
 use React\Promise\PromiseInterface;
 
 class limitless extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'limitless',
             'name' => 'Limitless',
@@ -73,86 +73,202 @@ class limitless extends Exchange {
                     'limitless' => 'https://api.limitless.exchange',
                 ),
                 'www' => 'https://limitless.exchange',
-                'doc' => array( 'https://docs.limitless.exchange' ),
+                'doc' => array('https://docs.limitless.exchange'),
             ),
             'api' => array(
                 'limitless' => array(
                     'public' => array(
                         'get' => array(
-                            'markets/active' => array( 'cost' => 1 ),
-                            'markets/active/{categoryId}' => array( 'cost' => 1 ),
-                            'categories' => array( 'cost' => 1 ),
-                            'markets/{addressOrSlug}' => array( 'cost' => 1 ),
-                            'markets/categories/count' => array( 'cost' => 1 ),
-                            'markets/active/slugs' => array( 'cost' => 1 ),
-                            'markets/search' => array( 'cost' => 1 ),
-                            'markets/{slug}/orderbook' => array( 'cost' => 1 ),
-                            'markets/{slug}/historical-price' => array( 'cost' => 1 ),
-                            'auth/signing-message' => array( 'cost' => 1 ),
-                            'markets/{addressOrSlug}/oracle-candles' => array( 'cost' => 1 ),
-                            'markets/{slug}/get-feed-events' => array( 'cost' => 1 ),
-                            'markets/{slug}/events' => array( 'cost' => 1 ),
-                            'markets/timeline' => array( 'cost' => 1 ),
-                            'markets/{slug}/timeline' => array( 'cost' => 1 ),
-                            'navigation' => array( 'cost' => 1 ),
-                            'market-pages/by-path' => array( 'cost' => 1 ),
-                            'market-pages/{id}/markets' => array( 'cost' => 1 ),
-                            'property-keys' => array( 'cost' => 1 ),
-                            'property-keys/{id}' => array( 'cost' => 1 ),
-                            'property-keys/{id}/options' => array( 'cost' => 1 ),
-                            'portfolio/{account}/traded-volume' => array( 'cost' => 1 ),
-                            'portfolio/{account}/positions' => array( 'cost' => 1 ),
-                            'portfolio/{account}/pnl-chart' => array( 'cost' => 1 ),
+                            'markets/active' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/active/{categoryId}' => array(
+                                'cost' => 1,
+                            ),
+                            'categories' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{addressOrSlug}' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/categories/count' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/active/slugs' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/search' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{slug}/orderbook' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{slug}/historical-price' => array(
+                                'cost' => 1,
+                            ),
+                            'auth/signing-message' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{addressOrSlug}/oracle-candles' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{slug}/get-feed-events' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{slug}/events' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/timeline' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{slug}/timeline' => array(
+                                'cost' => 1,
+                            ),
+                            'navigation' => array(
+                                'cost' => 1,
+                            ),
+                            'market-pages/by-path' => array(
+                                'cost' => 1,
+                            ),
+                            'market-pages/{id}/markets' => array(
+                                'cost' => 1,
+                            ),
+                            'property-keys' => array(
+                                'cost' => 1,
+                            ),
+                            'property-keys/{id}' => array(
+                                'cost' => 1,
+                            ),
+                            'property-keys/{id}/options' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/{account}/traded-volume' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/{account}/positions' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/{account}/pnl-chart' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'get' => array(
-                            'auth/api-keys' => array( 'cost' => 1 ),
-                            'profiles/partner-accounts' => array( 'cost' => 1 ),
-                            'markets/{slug}/user-orders' => array( 'cost' => 1 ),
-                            'portfolio/positions' => array( 'cost' => 1 ),
-                            'portfolio/trades' => array( 'cost' => 1 ),
-                            'markets/{slug}/locked-balance' => array( 'cost' => 1 ),
-                            'profiles/me' => array( 'cost' => 1 ),
-                            'profiles/{account}' => array( 'cost' => 1 ),
-                            'portfolio/pnl-chart' => array( 'cost' => 1 ),
-                            'portfolio/history' => array( 'cost' => 1 ),
-                            'portfolio/points' => array( 'cost' => 1 ),
-                            'portfolio/trading/allowance' => array( 'cost' => 1 ),
-                            'auth/api-tokens/capabilities' => array( 'cost' => 1 ),
-                            'auth/api-tokens' => array( 'cost' => 1 ),
-                            'profiles/partner-accounts/{profileId}/allowances' => array( 'cost' => 1 ),
+                            'auth/api-keys' => array(
+                                'cost' => 1,
+                            ),
+                            'profiles/partner-accounts' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{slug}/user-orders' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/positions' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/trades' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{slug}/locked-balance' => array(
+                                'cost' => 1,
+                            ),
+                            'profiles/me' => array(
+                                'cost' => 1,
+                            ),
+                            'profiles/{account}' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/pnl-chart' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/history' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/points' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/trading/allowance' => array(
+                                'cost' => 1,
+                            ),
+                            'auth/api-tokens/capabilities' => array(
+                                'cost' => 1,
+                            ),
+                            'auth/api-tokens' => array(
+                                'cost' => 1,
+                            ),
+                            'profiles/partner-accounts/{profileId}/allowances' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'auth/logout' => array( 'cost' => 1 ),
-                            'auth/api-keys' => array( 'cost' => 1 ),
-                            'auth/login' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 1 ),
-                            'orders/cancel' => array( 'cost' => 1 ),
-                            'orders/cancel-batch' => array( 'cost' => 1 ),
-                            'orders/batch-cancel' => array( 'cost' => 1 ),
-                            'orders/status/batch' => array( 'cost' => 1 ),
-                            'portfolio/redeem' => array( 'cost' => 1 ),
-                            'portfolio/withdraw' => array( 'cost' => 1 ),
-                            'portfolio/withdrawal-addresses' => array( 'cost' => 1 ),
-                            'auth/api-tokens/derive' => array( 'cost' => 1 ),
-                            'profiles/partner-accounts' => array( 'cost' => 1 ),
-                            'profiles/partner-accounts/{profileId}/allowances/retry' => array( 'cost' => 1 ),
+                            'auth/logout' => array(
+                                'cost' => 1,
+                            ),
+                            'auth/api-keys' => array(
+                                'cost' => 1,
+                            ),
+                            'auth/login' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/cancel-batch' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/batch-cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/status/batch' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/redeem' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/withdraw' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/withdrawal-addresses' => array(
+                                'cost' => 1,
+                            ),
+                            'auth/api-tokens/derive' => array(
+                                'cost' => 1,
+                            ),
+                            'profiles/partner-accounts' => array(
+                                'cost' => 1,
+                            ),
+                            'profiles/partner-accounts/{profileId}/allowances/retry' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'delete' => array(
-                            'auth/api-keys' => array( 'cost' => 1 ),
-                            'orders/{order_id}' => array( 'cost' => 1 ),
-                            'orders/all/{slug}' => array( 'cost' => 1 ),
-                            'auth/api-tokens/{tokenId}' => array( 'cost' => 1 ),
-                            'portfolio/withdrawal-addresses/{address}' => array( 'cost' => 1 ),
+                            'auth/api-keys' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/all/{slug}' => array(
+                                'cost' => 1,
+                            ),
+                            'auth/api-tokens/{tokenId}' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/withdrawal-addresses/{address}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
             ),
             'requiredCredentials' => array(
-                'apiKey' => true,   // Limitless API key
+                'apiKey' => true,
                 'secret' => true,
-                'privateKey' => true,   // embedded/trading wallet key — createOrder signs with it (env-var loading needs this true)
+                'privateKey' => true,
             ),
             'fees' => array(
                 'trading' => array(
@@ -165,13 +281,13 @@ class limitless extends Exchange {
             'options' => array(
                 'defaultFetchMarketsPages' => 5,
                 'marketsPageSize' => 25,
-                'usdcDecimals' => 6,  // Limitless sizes are 6-decimal USDC
-                'warnOnCancelAllOrdersWithOutcome' => true, // cancelAllOrders with an outcome will cancel all orders for the entire slug (both YES and NO outcomes), so we warn by default to prevent mistakes. Set this option to false to suppress the warning.
+                'usdcDecimals' => 6,
+                'warnOnCancelAllOrdersWithOutcome' => true,
                 'zeroAddress' => '0x0000000000000000000000000000000000000000',
-                'chainId' => 8453,  // Base
-                'rpcUrl' => 'https://mainnet.base.org',  // Base RPC used by approve() for the on-chain allowance tx
-                'collateralAddress' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',  // USDC on Base (default approve token)
-                'exchangeAddress' => '0x05c748E2f4DcDe0ec9Fa8DDc40DE6b867f923fa5',  // Limitless CTF exchange (default approve spender)
+                'chainId' => 8453,
+                'rpcUrl' => 'https://mainnet.base.org',
+                'collateralAddress' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+                'exchangeAddress' => '0x05c748E2f4DcDe0ec9Fa8DDc40DE6b867f923fa5',
                 'createMarketBuyOrderRequiresPrice' => true,
             ),
             'exceptions' => array(
@@ -193,18 +309,18 @@ class limitless extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * fetches all active limitless $markets paginated and returns one CCXT market per child market, each containing a list of outcome objects (YES/NO)
+         * fetches all active limitless markets paginated and returns one CCXT market per child market, each containing a list of outcome objects (YES/NO)
          *
-         * @see https://docs.limitless.exchange/api-reference/markets/get-active-$markets
+         * @see https://docs.limitless.exchange/api-reference/markets/get-active-markets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->query] a single search query string to filter $markets by
-         * @param {string[]} [$params->queries] multiple search query strings (alternative to query)
-         * @param {int} [$params->limit] max number of $markets to collect (defaults to options.fetchMarketsLimit, 1000); caps the pages fetched
-         * @return {array[]} an array of objects representing market $data
+         * @param {string} [$params.query] a single search query string to filter markets by
+         * @param {string[]} [$params.queries] multiple search query strings (alternative to query)
+         * @param {int} [$params.limit] max number of markets to collect (defaults to options.fetchMarketsLimit, 1000); caps the pages fetched
+         * @return {array[]} an array of objects representing market data
          */
         $queries = $this->parse_search_queries($params);
-        $rest = $this->omit($params, array( 'query', 'queries', 'limit' ));
+        $rest = $this->omit($params, array('query', 'queries', 'limit'));
         // scope the listing: without a search query loadMarkets would otherwise page through
         // every active limitless market. Cap the total number of markets collected.
         $maxMarkets = $this->safe_integer($params, 'limit', $this->safe_integer($this->options, 'fetchMarketsLimit', 1000));
@@ -214,12 +330,18 @@ class limitless extends Exchange {
             $requestedLimit = $this->safe_integer($params, 'limit', 50);
             // the search endpoint rejects limit > 50 - cap the per-query request and let
             // maxMarkets bound the overall collection
-            $limit = min($requestedLimit, 50);
-            $searchRest = $this->omit($rest, array( 'limit' ));
+            $limit = 50;
+            if (($requestedLimit !== null) && ($requestedLimit < 50)) {
+                $limit = $requestedLimit;
+            }
+            $searchRest = $this->omit($rest, array('limit'));
             $seen = array();
             for ($i = 0; $i < count($queries); $i++) {
                 $q = $queries[$i];
-                $response = Async\await($this->limitlessPublicGetMarketsSearch($this->extend(array( 'query' => $q, 'limit' => $limit ), $searchRest)));
+                $response = Async\await($this->limitlessPublicGetMarketsSearch($this->extend(array(
+                    'query' => $q,
+                    'limit' => $limit,
+                ), $searchRest)));
                 $found = $this->safe_list($response, 'markets', array());
                 for ($j = 0; $j < count($found); $j++) {
                     $raw = $found[$j];
@@ -238,15 +360,16 @@ class limitless extends Exchange {
                 'limit' => $pageSize,
             );
             $firstPageResponse = Async\await($this->limitlessPublicGetMarketsActive($this->extend($request, $rest)));
-            $totalMarketsCount = $this->safe_integer($firstPageResponse, 'totalMarketsCount');
             $firstData = $this->safe_list($firstPageResponse, 'data', array());
-            $allRaw = $this->array_concat($allRaw, $firstData);
+            $allRaw = array_merge($allRaw, $firstData);
             $promises = array();
-            $cappedPages = (int) ceil($maxMarkets / $pageSize);
-            $knownTotal = ($totalMarketsCount !== null) ? $totalMarketsCount : 0;
-            $allPages = (int) ceil($knownTotal / $pageSize);
-            $totalPages = min($allPages, $cappedPages);
-            for ($i = 2; $i <= $totalPages; $i++) {
+            $cappedPages = ((int) ceil($maxMarkets / $pageSize));
+            $knownTotal = $this->safe_integer($firstPageResponse, 'totalMarketsCount', 0);
+            $allPages = $this->parse_to_int(((int) ceil($knownTotal / $pageSize)));
+            for ($i = 2; $i <= $allPages; $i++) {
+                if ($i > $cappedPages) {
+                    break;
+                }
                 $page = $i;
                 $request['page'] = $page;
                 $promises[] = $this->limitlessPublicGetMarketsActive($this->extend($request, $rest));
@@ -256,7 +379,7 @@ class limitless extends Exchange {
             for ($j = 0; $j < $length; $j++) {
                 $response = $this->safe_dict($responses, $j);
                 $data = $this->safe_list($response, 'data', array());
-                $allRaw = $this->array_concat($allRaw, $data);
+                $allRaw = array_merge($allRaw, $data);
             }
             $lastPageResponse = $this->safe_dict($responses, $length - 1);
             $lastPageData = $this->safe_list($lastPageResponse, 'data', array());
@@ -264,21 +387,16 @@ class limitless extends Exchange {
             $allRawLength = count($allRaw);
             if ($lastPageLength >= $pageSize && $allRawLength < $maxMarkets) {
                 while (true) {
-                    $page = $this->sum($page, 1);
+                    $page = ($page + 1);
                     $request['page'] = $page;
                     $response = Async\await($this->limitlessPublicGetMarketsActive($this->extend($request, $rest)));
-                    $responseRows = array();
-                    if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-                        $responseRows = $response;
-                    }
-                    $rawPageMarkets = $this->safe_list($response, 'data', $responseRows);
-                    $page_markets = ($rawPageMarkets !== null) ? $rawPageMarkets : array();
+                    $page_markets = $this->safe_list($response, 'data', array());
                     $pageMarketsLength = count($page_markets);
                     if ($pageMarketsLength === 0) {
                         break;
                     }
-                    for ($i = 0; $i < count($page_markets); $i++) {
-                        $raw = $page_markets[$i];
+                    for ($i = 0; $i < $pageMarketsLength; $i++) {
+                        $raw = $this->safe_dict($page_markets, $i);
                         $allRaw[] = $raw;
                     }
                     $allRawCount = count($allRaw);
@@ -295,42 +413,38 @@ class limitless extends Exchange {
         $expandedRaw = $this->expand_group_rows($allRaw);
         for ($i = 0; $i < count($expandedRaw); $i++) {
             $raw = $expandedRaw[$i];
-            $groupId = $this->safe_string_n($raw, array( 'groupSlug', 'groupId' ), $this->safe_string($raw, 'slug'));
-            $eventKey = null;
-            if ($groupId !== null && $groupId !== '') {
-                $eventKey = $this->shorten_slug($groupId);
-            }
+            $groupId = $this->safe_string_n($raw, array('groupSlug', 'groupId'), $this->safe_string($raw, 'slug'));
+            $eventKey = $this->shorten_slug($groupId);
             $m = $this->parse_market($raw);
             $markets[] = $m;
-            if (($eventKey !== null) && ($eventKey !== '')) {
-                if (!(is_array($eventGroups) && array_key_exists($eventKey ?? '', $eventGroups))) {
-                    $eventGroups[$eventKey] = array( 'groupId' => $groupId, 'title' => $this->safe_string_2($raw, 'groupTitle', 'title', $groupId), 'raw' => $raw, 'markets' => array() );
-                }
-                $eventGroup = $eventGroups[$eventKey];
-                // push through a local and write the slice back — the go transpiler's
-                // AppendToArray reassigns only a local copy of a map-stored array, so a
-                // direct push on eventGroup['markets'] loses the element in go
+            if ($eventKey !== '') {
+                $eventGroup = $this->safe_dict($eventGroups, $eventKey, array(
+                    'groupId' => $groupId,
+                    'title' => $this->safe_string_2($raw, 'groupTitle', 'title', $groupId),
+                    'raw' => $raw,
+                    'markets' => array(),
+                ));
                 $groupMarkets = $eventGroup['markets'];
                 $groupMarkets[] = $m;
                 $eventGroup['markets'] = $groupMarkets;
+                $eventGroups[$eventKey] = $eventGroup;
             }
         }
         $eventsDict = array();
-        $eventKeys = is_array($eventGroups) ? array_keys($eventGroups) : array();
+        $eventKeys = (is_array($eventGroups) ? array_keys($eventGroups) : array());
         for ($i = 0; $i < count($eventKeys); $i++) {
             $eventKey = $eventKeys[$i];
-            $g = $eventGroups[$eventKey];
-            $eventsDict[$eventKey] = $this->parse_event($g);
+            $eventsDict[$eventKey] = $this->parse_event($this->safe_dict($eventGroups, $eventKey, array()));
         }
         $this->events = $eventsDict;
         $marketsLength = count($markets);
         if ($marketsLength > $maxMarkets) {
-            return $this->array_slice($markets, 0, $maxMarkets);
+            return array_slice($markets, 0, $maxMarkets);
         }
         return $markets;
     }
 
-    public function parse_market(array $raw): array {
+    public function parse_market(array $raw): ?array {
         //
         // {
         //   "id":"36814",
@@ -411,7 +525,7 @@ class limitless extends Exchange {
         $address = $this->safe_string($raw, 'address', $slug);
         // groupSlug is stamped by expandGroupRows on children of a group row — prefer it over
         // the child's own numeric groupId so symbols/handles derive from the readable slug
-        $groupId = $this->safe_string_n($raw, array( 'groupSlug', 'groupId' ), $slug);
+        $groupId = $this->safe_string_n($raw, array('groupSlug', 'groupId'), $slug);
         // CTF condition id — needed to redeem a resolved winning position
         $conditionId = $this->safe_string($raw, 'conditionId');
         $tokens = $this->safe_dict($raw, 'tokens', array());
@@ -419,7 +533,7 @@ class limitless extends Exchange {
         // market is tradeable only while it is FUNDED and not yet expired
         $isExpired = $this->safe_bool($raw, 'expired', false);
         $marketStatus = $this->safe_string($raw, 'status');
-        $active = ($isExpired !== true) && ($marketStatus === 'FUNDED');
+        $active = (!$isExpired) && ($marketStatus === 'FUNDED');
         // expiry is a ms timestamp string (`expirationTimestamp`); `deadline`/`expiresAt` do not exist
         $expiryTimestamp = $this->safe_integer($raw, 'expirationTimestamp');
         // limitless reports lifetime volume (human-readable in `volumeFormatted`), not a 24h figure
@@ -438,22 +552,21 @@ class limitless extends Exchange {
             'price' => 0.001,
         );
         $outcomes = array();
-        $tokenEntries = is_array($tokens) ? array_keys($tokens) : array();
+        $tokenEntries = (is_array($tokens) ? array_keys($tokens) : array());
         for ($i = 0; $i < count($tokenEntries); $i++) {
             $outcomeLabel = $tokenEntries[$i];
-            $tokenData = $tokens[$outcomeLabel];
-            $tokenId = $tokenData;
+            $tokenId = $this->safe_string($tokens, $outcomeLabel);
             $outcomeHandle = $this->slug_to_outcome_symbol($groupId, $slug, $outcomeLabel);
             // winningOutcomeIndex indexes the API's canonical outcome order (yes=0, no=1 for
             // limitless's binary yes/no markets). Object.keys iteration order is NOT stable across
             // languages (Go randomizes map iteration), so map the leg to its canonical index by
             // label rather than by loop position — otherwise Go/Java flag the wrong winner
             $labelLower = strtolower($outcomeLabel);
-            $legIndex = $i;
-            if ($labelLower === 'yes') {
-                $legIndex = 0;
-            } elseif ($labelLower === 'no') {
+            $legIndex = 0;
+            if ($labelLower === 'no') {
                 $legIndex = 1;
+            } elseif ($labelLower !== 'yes') {
+                $legIndex = $i;
             }
             $winnerRaw = null;
             $settleFractionRaw = null;
@@ -490,10 +603,11 @@ class limitless extends Exchange {
         $outcomesLength = count($outcomes);
         // effectively-final copy for the market object literal below (reassigned in the loop)
         $marketResolvedOutcome = $resolvedOutcome;
+        $marketType = ($outcomesLength > 2) ? 'categorical' : 'binary';
         return array(
             'id' => $slug,
             'market' => $marketSymbol,
-            'marketType' => ($outcomesLength > 2) ? 'categorical' : 'binary',
+            'marketType' => $marketType,
             'executionModel' => 'clob',
             'collateral' => 'USDC',
             'base' => $slug,
@@ -527,10 +641,22 @@ class limitless extends Exchange {
             'feeSide' => 'get',
             'precision' => $precision,
             'limits' => array(
-                'leverage' => array( 'min' => 1, 'max' => 1 ),
-                'amount' => array( 'min' => 0, 'max' => null ),
-                'price' => array( 'min' => 0.001, 'max' => 0.999 ),
-                'cost' => array( 'min' => null, 'max' => null ),
+                'leverage' => array(
+                    'min' => 1,
+                    'max' => 1,
+                ),
+                'amount' => array(
+                    'min' => 0,
+                    'max' => null,
+                ),
+                'price' => array(
+                    'min' => 0.001,
+                    'max' => 0.999,
+                ),
+                'cost' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
             ),
             'outcomes' => $outcomes,
             'info' => $this->extend($raw, array(
@@ -548,21 +674,25 @@ class limitless extends Exchange {
 
     private function do_fetch_event(string $id, $params = array()) {
         /**
-         * fetches a single prediction-market $event by its market slug or address
+         * fetches a single prediction-market event by its market slug or address
          *
          * @see https://docs.limitless.exchange/api-reference/markets/get-market
          *
          * @param {string} $id the market slug or address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction $event structure](https://docs.ccxt.com/#/?$id=prediction-$event-structure)
+         * @return {array} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
          */
-        $request = array( 'addressOrSlug' => $id );
+        $request = array(
+            'addressOrSlug' => $id,
+        );
         $response = Async\await($this->limitlessPublicGetMarketsAddressOrSlug($this->extend($request, $params)));
         // a group response carries its tradeable children in `markets` (each a full market row
         // with tokens) — expandGroupRows unwraps them; a single market has no nested markets
         // and wraps as its own one-market event, which parseEvent's loop then parses
-        $rows = $this->expand_group_rows(array( $response ));
-        $wrapped = $this->extend($response, array( 'markets' => $rows ));
+        $rows = $this->expand_group_rows(array($response));
+        $wrapped = $this->extend($response, array(
+            'markets' => $rows,
+        ));
         $event = $this->parse_event($wrapped);
         $this->index_event_outcomes($event);
         return $event;
@@ -573,10 +703,10 @@ class limitless extends Exchange {
          * @ignore
          * flattens listing rows — a 'group' row carries no tradeable tokens itself and
          * its children (each a full market row with tokens) appear nowhere else in the listing, so
-         * each group row is replaced by its nested markets, $tagged with the group's slug and title
+         * each group row is replaced by its nested markets, tagged with the group's slug and title
          * (the child's own groupId is an opaque numeric venue id) so they regroup under one readable event
-         * @param {array[]} $rawRows $raw listing rows, single-market and group rows mixed
-         * @return {array[]} $raw single-market rows only
+         * @param {array[]} $rawRows raw listing rows, single-market and group rows mixed
+         * @return {array[]} raw single-market rows only
          */
         $result = array();
         for ($i = 0; $i < count($rawRows); $i++) {
@@ -589,7 +719,10 @@ class limitless extends Exchange {
                 $nestedMarketsLength = count($nestedMarkets);
                 for ($j = 0; $j < $nestedMarketsLength; $j++) {
                     // extend copies — the raw child stays untouched
-                    $tagged = $this->extend($nestedMarkets[$j], array( 'groupSlug' => $groupSlug, 'groupTitle' => $groupTitle ));
+                    $tagged = $this->extend($nestedMarkets[$j], array(
+                        'groupSlug' => $groupSlug,
+                        'groupTitle' => $groupTitle,
+                    ));
                     $result[] = $tagged;
                 }
             } else {
@@ -599,7 +732,7 @@ class limitless extends Exchange {
         return $result;
     }
 
-    public function parse_event(array $event): mixed {
+    public function parse_event(array $event): array {
         // {
         //    "groupId":"trump-out-as-president-before-2027-1768933068297",
         //    "title":"💎 Trump out as President before 2027?",
@@ -852,7 +985,7 @@ class limitless extends Exchange {
             $marketInfo = $this->safe_dict($rawMarket, 'info', $rawMarket);
             // use volumeFormatted (human units) — the raw `volume` is 1e-6 fixed-point, which would
             // make the event volume 1,000,000x too big and useless for cross-venue ranking
-            $totalVolume = $this->sum($totalVolume, $this->safe_number($marketInfo, 'volumeFormatted', 0));
+            $totalVolume = ($totalVolume + ($this->safe_number($marketInfo, 'volumeFormatted', 0) ?? 0));
         }
         return $this->extend(array(
             'id' => $groupId,
@@ -885,12 +1018,12 @@ class limitless extends Exchange {
 
     private function do_fetch_ticker(string $outcome, $params = array()) {
         /**
-         * fetches the current price and best bid/ask for a single $outcome token, combining the market detail and order book endpoints
+         * fetches the current price and best bid/ask for a single outcome token, combining the market detail and order book endpoints
          *
          * @see https://docs.limitless.exchange/api-reference/markets/get-market
          * @see https://docs.limitless.exchange/api-reference/trading/orderbook
          *
-         * @param {string} $outcome unified $outcome like TRUMP_OUT_PRESIDENT_2027:YES or an $outcome token id
+         * @param {string} $outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
@@ -902,7 +1035,9 @@ class limitless extends Exchange {
         );
         $promises = array(
             $this->limitlessPublicGetMarketsAddressOrSlug($this->extend($request, $params)),
-            $this->limitlessPublicGetMarketsSlugOrderbook(array( 'slug' => $slug )),
+            $this->limitlessPublicGetMarketsSlugOrderbook(array(
+                'slug' => $slug,
+            )),
         );
         $responses = Async\await(Promise\all($promises));
         $response = $responses[0];
@@ -969,17 +1104,20 @@ class limitless extends Exchange {
         //         "logo": "https://cdn.limitless.exchange/markets-logo/36814/9daba01d-6bcd-4a2c-9187-f4264b7191da.png"
         //     }
         //
-        $tickerInput = array( 'market' => $response, 'book' => $responses[1] );
+        $tickerInput = array(
+            'market' => $response,
+            'book' => $responses[1],
+        );
         return $this->parse_prediction_ticker($tickerInput, $outcomeObj);
     }
 
     public function parse_prediction_ticker(array $ticker, ?array $market = null): array {
         /**
          * @ignore
-         * parses a $raw $market object, or a composite $market . $book dict, into a unified $ticker for the specified outcome token
-         * @param {array} $ticker a $raw limitless $market object or a dict with $market and $book entries
-         * @param {array} [$market] the outcome object the $ticker belongs to
-         * @return {array} a [prediction $ticker structure](https://docs.ccxt.com/#/?id=prediction-$ticker-structure)
+         * parses a raw market object, or a composite market + book dict, into a unified ticker for the specified outcome token
+         * @param {array} $ticker a raw limitless market object or a dict with market and book entries
+         * @param {array} [$market] the outcome object the ticker belongs to
+         * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
         //
         //     {
@@ -1047,7 +1185,7 @@ class limitless extends Exchange {
         // ticker is either a plain raw market object, or a composite dict { 'market': rawMarket, 'book': rawOrderbook }
         $raw = $ticker;
         $book = null;
-        if (is_array($ticker) && array_key_exists('market' ?? '', $ticker)) {
+        if (is_array($ticker) && array_key_exists('market', $ticker)) {
             $raw = $this->safe_dict($ticker, 'market', array());
             $book = $this->safe_dict($ticker, 'book');
         }
@@ -1063,10 +1201,8 @@ class limitless extends Exchange {
             // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price
             $rawBids = $this->safe_list($book, 'bids', array());
             $rawAsks = $this->safe_list($book, 'asks', array());
-            $rawBidsLength = count($rawBids);
-            $rawAsksLength = count($rawAsks);
-            $yesBestBid = ($rawBidsLength > 0) ? $rawBids[0] : null;
-            $yesBestAsk = ($rawAsksLength > 0) ? $rawAsks[0] : null;
+            $yesBestBid = $this->safe_dict($rawBids, 0);
+            $yesBestAsk = $this->safe_dict($rawAsks, 0);
             $yesBidPrice = $this->safe_string($yesBestBid, 'price');
             $yesBidSize = $this->safe_string($yesBestBid, 'size');
             $yesAskPrice = $this->safe_string($yesBestAsk, 'price');
@@ -1100,7 +1236,11 @@ class limitless extends Exchange {
         $prices = $this->safe_list($raw, 'prices', array());
         $pricesLength = count($prices);
         if (($lastStr === null) && ($pricesLength > 0)) {
-            $lastStr = ($isYes) ? $this->safe_string($prices, 0) : $this->safe_string($prices, 1);
+            if ($isYes) {
+                $lastStr = $this->safe_string($prices, 0);
+            } else {
+                $lastStr = $this->safe_string($prices, 1);
+            }
         }
         // volume and book sizes are in USDC micro-units (6 decimals)
         $rawVolume = $this->safe_string($raw, 'volume');
@@ -1148,14 +1288,14 @@ class limitless extends Exchange {
 
     private function do_fetch_tickers(?array $outcomes = null, $params = array()) {
         /**
-         * fetches tickers for multiple outcome tokens, grouping requested $outcomes by their parent market (two requests per market => $detail . order $book)
+         * fetches tickers for multiple outcome tokens, grouping requested outcomes by their parent market (two requests per market: detail + order book)
          *
          * @see https://docs.limitless.exchange/api-reference/markets/get-market
          * @see https://docs.limitless.exchange/api-reference/trading/orderbook
          *
-         * @param {string[]} $outcomes unified $outcomes or outcome token ids — required => limitless has no endpoint returning all tickers at once, so an unscoped call is not supported
+         * @param {string[]} $outcomes unified outcomes or outcome token ids — required: limitless has no endpoint returning all tickers at once, so an unscoped call is not supported
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of [prediction $ticker structures](https://docs.ccxt.com/#/?id=prediction-$ticker-structure) indexed by outcome
+         * @return {array} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
          */
         if ($outcomes === null) {
             throw new ArgumentsRequired($this->id . ' fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())');
@@ -1179,7 +1319,7 @@ class limitless extends Exchange {
                 $slugs[] = $slug;
             }
             // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            $grouped = $this->safe_value($outcomesBySlug, $slug);
+            $grouped = $this->safe_list($outcomesBySlug, $slug, array());
             $grouped[] = $outcomeObj;
             if ($slug !== null) {
                 $outcomesBySlug[$slug] = $grouped;
@@ -1188,17 +1328,24 @@ class limitless extends Exchange {
         $promises = array();
         for ($i = 0; $i < count($slugs); $i++) {
             $slug = $slugs[$i];
-            $promises[] = $this->limitlessPublicGetMarketsAddressOrSlug($this->extend(array( 'addressOrSlug' => $slug ), $params));
-            $promises[] = $this->limitlessPublicGetMarketsSlugOrderbook(array( 'slug' => $slug ));
+            $promises[] = $this->limitlessPublicGetMarketsAddressOrSlug($this->extend(array(
+                'addressOrSlug' => $slug,
+            ), $params));
+            $promises[] = $this->limitlessPublicGetMarketsSlugOrderbook(array(
+                'slug' => $slug,
+            ));
         }
         $responses = Async\await(Promise\all($promises));
         for ($i = 0; $i < count($slugs); $i++) {
             $slug = $slugs[$i];
             $detailIndex = $i * 2;
-            $detail = $responses[$detailIndex];
-            $book = $responses[$this->sum($detailIndex, 1)];
-            $tickerInput = array( 'market' => $detail, 'book' => $book );
-            $grouped = $outcomesBySlug[$slug];
+            $detail = $this->safe_dict($responses, $detailIndex);
+            $book = $this->safe_dict($responses, ($detailIndex + 1));
+            $tickerInput = array(
+                'market' => $detail,
+                'book' => $book,
+            );
+            $grouped = $this->safe_list($outcomesBySlug, $slug, array());
             for ($j = 0; $j < count($grouped); $j++) {
                 $ticker = $this->parse_prediction_ticker($tickerInput, $grouped[$j]);
                 $symbolKey = $this->safe_string($ticker, 'outcome');
@@ -1216,11 +1363,11 @@ class limitless extends Exchange {
 
     private function do_fetch_trades(string $outcome, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches recent public trades for a single $outcome token from the market events feed
+         * fetches recent public trades for a single outcome token from the market events feed
          *
          * @see https://docs.limitless.exchange/api-reference/trading/market-events
          *
-         * @param {string} $outcome unified $outcome like TRUMP_OUT_PRESIDENT_2027:YES or an $outcome token id
+         * @param {string} $outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum number of trades to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1278,11 +1425,11 @@ class limitless extends Exchange {
 
     private function do_fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
-         * fetches the order book for a single $outcome token, converting 6-decimal USDC sizes to whole units, no outcomes are quoted at 1 - price with the sides swapped
+         * fetches the order book for a single outcome token, converting 6-decimal USDC sizes to whole units, no outcomes are quoted at 1 - price with the sides swapped
          *
          * @see https://docs.limitless.exchange/api-reference/trading/orderbook
          *
-         * @param {string} $outcome unified $outcome like TRUMP_OUT_PRESIDENT_2027:YES or an $outcome token id
+         * @param {string} $outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
          * @param {int} [$limit] not used by limitless fetchOrderBook
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
@@ -1322,37 +1469,37 @@ class limitless extends Exchange {
         $rawBids = $this->safe_list($response, 'bids', array());
         $rawAsks = $this->safe_list($response, 'asks', array());
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        $bidsSource = $rawAsks;
-        if ($isYes) {
-            $bidsSource = $rawBids;
-        }
-        $asksSource = $rawBids;
-        if ($isYes) {
-            $asksSource = $rawAsks;
-        }
         $bids = array();
         $asks = array();
-        for ($bi = 0; $bi < count($bidsSource); $bi++) {
-            $priceStr = $this->safe_string($bidsSource[$bi], 'price');
+        for ($bi = 0; $bi < count($rawBids); $bi++) {
+            $priceStr = $this->safe_string($this->safe_dict($rawBids, $bi), 'price');
             if (!$isYes && ($priceStr !== null)) {
                 $priceStr = Precise::string_sub('1', $priceStr);
             }
-            $sizeStr = $this->safe_string($bidsSource[$bi], 'size');
+            $sizeStr = $this->safe_string($this->safe_dict($rawBids, $bi), 'size');
             if ($sizeStr !== null) {
                 $sizeStr = Precise::string_div($sizeStr, $scaleStr);
             }
-            $bids[] = array( $this->parse_number($priceStr), $this->parse_number($sizeStr) );
+            if ($isYes) {
+                $bids[] = array($this->parse_number($priceStr), $this->parse_number($sizeStr));
+            } else {
+                $asks[] = array($this->parse_number($priceStr), $this->parse_number($sizeStr));
+            }
         }
-        for ($ai = 0; $ai < count($asksSource); $ai++) {
-            $priceStr = $this->safe_string($asksSource[$ai], 'price');
+        for ($ai = 0; $ai < count($rawAsks); $ai++) {
+            $priceStr = $this->safe_string($this->safe_dict($rawAsks, $ai), 'price');
             if (!$isYes && ($priceStr !== null)) {
                 $priceStr = Precise::string_sub('1', $priceStr);
             }
-            $sizeStr = $this->safe_string($asksSource[$ai], 'size');
+            $sizeStr = $this->safe_string($this->safe_dict($rawAsks, $ai), 'size');
             if ($sizeStr !== null) {
                 $sizeStr = Precise::string_div($sizeStr, $scaleStr);
             }
-            $asks[] = array( $this->parse_number($priceStr), $this->parse_number($sizeStr) );
+            if ($isYes) {
+                $asks[] = array($this->parse_number($priceStr), $this->parse_number($sizeStr));
+            } else {
+                $bids[] = array($this->parse_number($priceStr), $this->parse_number($sizeStr));
+            }
         }
         $orderbook = array(
             'outcome' => $this->safe_outcome_symbol($outcome, $outcomeObj),
@@ -1371,16 +1518,16 @@ class limitless extends Exchange {
 
     private function do_fetch_ohlcv(string $outcome, $timeframe = '1d', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical prices for a single limitless market $outcome and maps them to OHLCV format, uses the `$interval` query parameter and selects the YES/NO $series that matches the requested $outcome
+         * fetches historical prices for a single limitless market outcome and maps them to OHLCV format, uses the `interval` query parameter and selects the YES/NO series that matches the requested outcome
          *
          * @see https://docs.limitless.exchange/api-reference/trading/historical-price
          *
          * @param {string} $outcome outcome, e.g. "TRUMP_OUT:YES"
-         * @param {string} $timeframe the length of time each $candle represents
-         * @param {int} [$since] timestamp in $ms of the earliest $candle to fetch
-         * @param {int} [$limit] the maximum number of $candles to fetch
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum number of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int[][]} a list of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
          */
         Async\await($this->load_outcome($outcome));
         $outcomeObj = $this->outcome($outcome);
@@ -1423,12 +1570,8 @@ class limitless extends Exchange {
         //         }
         //     ]
         //
-        $responseRows = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $responseRows = $response;
-        }
-        $rawHistoryList = $this->safe_list($response, 'data', $this->safe_list($response, 'prices', $responseRows));
-        $rawHistory = ($rawHistoryList !== null) ? $rawHistoryList : array();
+        $responseRows = $this->parse_list_response($response);
+        $rawHistory = $this->safe_list($response, 'data', $this->safe_list($response, 'prices', $responseRows));
         $history = $rawHistory;
         $rawHistoryLength = count($rawHistory);
         if ($rawHistoryLength > 0) {
@@ -1436,7 +1579,7 @@ class limitless extends Exchange {
             $firstPrices = $this->safe_list($first, 'prices');
             if ($firstPrices !== null) {
                 $selectedSeries = $first;
-                for ($i = 0; $i < count($rawHistory); $i++) {
+                for ($i = 0; $i < $rawHistoryLength; $i++) {
                     $series = $this->safe_dict($rawHistory, $i, array());
                     $title = $this->safe_string_upper($series, 'title', '');
                     if ($title === null) {
@@ -1456,16 +1599,23 @@ class limitless extends Exchange {
         for ($i = 0; $i < count($history); $i++) {
             $point = $this->safe_dict($history, $i);
             $pointPrice = $this->safe_number($point, 'price');
-            $pointTs = $this->safe_integer($point, 'timestamp');
-            if ($pointTs === null) {
+            $rawTs = $this->safe_integer($point, 'timestamp');
+            $pointTs = $rawTs;
+            if ($rawTs === null) {
                 $tsString = $this->safe_string($point, 'timestamp');
-                $pointTs = ($tsString !== null && $tsString !== '') ? $this->parse8601($tsString) : null;
-            } elseif ($pointTs < 1000000000000) {
+                if (($tsString !== null) && ($tsString !== '')) {
+                    $pointTs = $this->parse8601($tsString);
+                }
+            } elseif ($rawTs < 1000000000000) {
                 // old responses may return unix seconds
-                $pointTs = $pointTs * 1000;
+                $pointTs = $rawTs * 1000;
             }
             if (($pointPrice !== null) && ($pointTs !== null)) {
-                $pseudoTrades[] = array( 'timestamp' => $pointTs, 'price' => $pointPrice, 'amount' => 0 );
+                $pseudoTrades[] = array(
+                    'timestamp' => $pointTs,
+                    'price' => $pointPrice,
+                    'amount' => 0,
+                );
             }
         }
         // the endpoint returns points NEWEST-first, so sort ascending by timestamp before bucketing —
@@ -1483,25 +1633,35 @@ class limitless extends Exchange {
             if ($pTs === null) {
                 throw new ExchangeError($this->id . ' method() missing pTs');
             }
-            $bucket = $this->parse_to_int($pTs / $ms) * $ms;
-            $key = (string) $bucket;
+            if ($pPrice === null) {
+                throw new ExchangeError($this->id . ' fetchOHLCV() missing pPrice');
+            }
+            $bucketIndex = $this->parse_to_int($pTs / $ms);
+            $bucket = $bucketIndex * $ms;
+            $key = ((string) $bucket);
             if (!(is_array($candles) && array_key_exists($key ?? '', $candles))) {
-                $candles[$key] = array( $bucket, $pPrice, $pPrice, $pPrice, $pPrice, 0 );
+                $candles[$key] = array($bucket, $pPrice, $pPrice, $pPrice, $pPrice, 0);
                 $bucketOrder[] = $key;
             } else {
-                $candle = $candles[$key];
-                $pPriceOrZero = ($pPrice === null) ? 0 : $pPrice;
-                $candle[2] = max($candle[2], $pPriceOrZero);
-                $candleLow = ($candle[3] === null) ? $pPrice : $candle[3];
-                $pPriceOrCandleLow = ($pPrice === null) ? $candle[3] : $pPrice;
-                $candle[3] = min($candleLow, $pPriceOrCandleLow);
-                $candle[4] = $pPrice;
-                $candles[$key] = $candle; // php arrays are value types - write the mutation back
+                $prevHigh = $this->safe_number($candles[$key], 2, $pPrice);
+                $prevLow = $this->safe_number($candles[$key], 3, $pPrice);
+                $openTs = $this->safe_integer($candles[$key], 0);
+                $openPrice = $this->safe_number($candles[$key], 1);
+                if (($prevHigh !== null) && ($pPrice > $prevHigh)) {
+                    $candles[$key] = array($openTs, $openPrice, $pPrice, $prevLow, $pPrice, 0);
+                } elseif (($prevLow !== null) && ($prevLow > $pPrice)) {
+                    $candles[$key] = array($openTs, $openPrice, $prevHigh, $pPrice, $pPrice, 0);
+                } else {
+                    $candles[$key] = array($openTs, $openPrice, $prevHigh, $prevLow, $pPrice, 0);
+                }
             }
         }
         $result = array();
         for ($i = 0; $i < count($bucketOrder); $i++) {
-            $result[] = $candles[$bucketOrder[$i]];
+            $candle = $this->safe_list($candles, $bucketOrder[$i]);
+            if ($candle !== null) {
+                $result[] = array($candle[0], $candle[1], $candle[2], $candle[3], $candle[4], $candle[5]);
+            }
         }
         return $this->filter_by_since_limit($result, $since, $limit, 0);
     }
@@ -1512,11 +1672,11 @@ class limitless extends Exchange {
 
     private function do_fetch_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches orders for the authenticated user for a single $outcome
+         * fetches orders for the authenticated user for a single outcome
          *
          * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
          *
-         * @param {string} [$outcome] $outcome, e.g. "TRUMP_OUT:YES"
+         * @param {string} [$outcome] outcome, e.g. "TRUMP_OUT:YES"
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1530,7 +1690,7 @@ class limitless extends Exchange {
         $info = $this->safe_dict($outcomeObj, 'info');
         $request = array(
             'slug' => $this->safe_string($info, 'slug'),
-            'statuses' => array( 'LIVE', 'MATCHED' ),
+            'statuses' => array('LIVE', 'MATCHED'),
         );
         if ($limit !== null) {
             $request['limit'] = $limit;
@@ -1567,11 +1727,11 @@ class limitless extends Exchange {
 
     private function do_fetch_open_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches open orders for the authenticated user for a single $outcome
+         * fetches open orders for the authenticated user for a single outcome
          *
          * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
          *
-         * @param {string} [$outcome] $outcome, e.g. "TRUMP_OUT:YES"
+         * @param {string} [$outcome] outcome, e.g. "TRUMP_OUT:YES"
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1582,7 +1742,7 @@ class limitless extends Exchange {
         }
         Async\await($this->load_outcome($outcome));
         $paramsExtended = $this->extend($params, array(
-            'statuses' => array( 'LIVE' ),
+            'statuses' => array('LIVE'),
         ));
         return Async\await($this->fetch_orders($outcome, $since, $limit, $paramsExtended));
     }
@@ -1593,11 +1753,11 @@ class limitless extends Exchange {
 
     private function do_fetch_closed_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches closed orders for the authenticated user for a single $outcome
+         * fetches closed orders for the authenticated user for a single outcome
          *
          * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
          *
-         * @param {string} [$outcome] $outcome, e.g. "TRUMP_OUT:YES"
+         * @param {string} [$outcome] outcome, e.g. "TRUMP_OUT:YES"
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1608,25 +1768,25 @@ class limitless extends Exchange {
         }
         Async\await($this->load_outcome($outcome));
         $paramsExtended = $this->extend($params, array(
-            'statuses' => array( 'MATCHED' ),
+            'statuses' => array('MATCHED'),
         ));
         return Async\await($this->fetch_orders($outcome, $since, $limit, $paramsExtended));
     }
 
-    public function fetch_orders_by_ids(mixed $ids, ?string $outcome = null, $params = array()): PromiseInterface {
+    public function fetch_orders_by_ids(array $ids, ?string $outcome = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_orders_by_ids(...))($ids, $outcome, $params);
     }
 
-    private function do_fetch_orders_by_ids(mixed $ids, ?string $outcome = null, $params = array()) {
+    private function do_fetch_orders_by_ids(array $ids, ?string $outcome = null, $params = array()) {
         /**
-         * fetch orders by the list of order $id
+         * fetch orders by the list of order id
          *
          * @see https://docs.limitless.exchange/api-reference/trading/order-status-batch
          *
-         * @param {string[]} $ids list of order $id
-         * @param {string} [$outcome] market $outcome, e.g. "TRUMP_OUT:YES"
+         * @param {string[]} $ids list of order id
+         * @param {string} [$outcome] market outcome, e.g. "TRUMP_OUT:YES"
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?$id=prediction-order-structure)
+         * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
@@ -1761,19 +1921,19 @@ class limitless extends Exchange {
 
     private function do_fetch_order(string $id, ?string $outcome = null, $params = array()) {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
          * @see https://docs.limitless.exchange/api-reference/trading/order-status-batch
          *
-         * @param {string} $id the $order $id
-         * @param {string} [$outcome] market $outcome, e.g. "TRUMP_OUT:YES"
+         * @param {string} $id the order id
+         * @param {string} [$outcome] market outcome, e.g. "TRUMP_OUT:YES"
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?$id=prediction-$order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
         }
-        $orders = Async\await($this->fetch_orders_by_ids(array( $id ), $outcome, $params));
+        $orders = Async\await($this->fetch_orders_by_ids(array($id), $outcome, $params));
         $order = $this->safe_dict($orders, 0);
         if ($order === null) {
             throw new OrderNotFound($this->id . ' fetchOrder() could not find order ' . $id);
@@ -1784,10 +1944,10 @@ class limitless extends Exchange {
     public function parse_prediction_order(array $order, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw limitless $order object into a unified $order object
-         * @param {array} $order the raw $order object
-         * @param {array} [$market] the outcome object the $order belongs to
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?$id=prediction-$order-structure)
+         * parses a raw limitless order object into a unified order object
+         * @param {array} $order the raw order object
+         * @param {array} [$market] the outcome object the order belongs to
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         //
         // fetchOrders, fetchOpenOrders, fetchClosedOrders
@@ -1981,9 +2141,9 @@ class limitless extends Exchange {
     public function parse_order_status(?string $status): ?string {
         /**
          * @ignore
-         * maps an order $status string to the CCXT unified $status vocabulary
-         * @param {string} $status the raw limitless order $status
-         * @return {string} the unified order $status
+         * maps an order status string to the CCXT unified status vocabulary
+         * @param {string} $status the raw limitless order status
+         * @return {string} the unified order status
          */
         $statuses = array(
             'LIVE' => 'open',
@@ -2013,9 +2173,9 @@ class limitless extends Exchange {
     public function parse_order_side(?string $side): ?string {
         /**
          * @ignore
-         * maps an order $side string to the CCXT unified $side vocabulary
-         * @param {string} $side the raw limitless order $side
-         * @return {string} the unified order $side
+         * maps an order side string to the CCXT unified side vocabulary
+         * @param {string} $side the raw limitless order side
+         * @return {string} the unified order side
          */
         $sides = array(
             'BUY' => 'buy',
@@ -2060,7 +2220,7 @@ class limitless extends Exchange {
          * @return {array[]} a list of [account structures]
          */
         $response = Async\await($this->limitlessPrivateGetProfilesMe($params));
-        $responseList = array( $response );
+        $responseList = array($response);
         return $this->parse_accounts($responseList);
     }
 
@@ -2070,15 +2230,15 @@ class limitless extends Exchange {
 
     private function do_create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * places a limit or market order on limitless for the given $outcome token
+         * places a limit or market order on limitless for the given outcome token
          *
          * @see https://docs.limitless.exchange/api-reference/orders/create-order
          *
-         * @param {string} $outcome outcome, $e->g. "TRUMP_OUT:YES"
+         * @param {string} $outcome outcome, e.g. "TRUMP_OUT:YES"
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount amount of $outcome tokens
-         * @param {float} [$price] limit $price (0–1 range)
+         * @param {float} $amount amount of outcome tokens
+         * @param {float} [$price] limit price (0–1 range)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
@@ -2184,7 +2344,10 @@ class limitless extends Exchange {
                     throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
                 } else {
                     $quoteAmount = $this->parse_to_numeric(Precise::string_mul($amountString, $priceString));
-                    $costRequest = ($cost !== null) ? $cost : $quoteAmount;
+                    $costRequest = $quoteAmount;
+                    if ($cost !== null) {
+                        $costRequest = $cost;
+                    }
                     $makerAmount = $this->cost_to_prediction_precision($outcome, $costRequest);
                 }
             } else {
@@ -2224,13 +2387,14 @@ class limitless extends Exchange {
         $response = Async\await($this->limitlessPrivatePostOrders($this->extend($request, $paramsValue)));
         $parsedOrder = $this->parse_prediction_order($response, $outcomeObj);
         // the create-order response omits a status field; a freshly accepted order is open
-        if ($parsedOrder['status'] === null) {
+        $parsedStatus = $this->safe_string($parsedOrder, 'status');
+        if ($parsedStatus === null) {
             $parsedOrder['status'] = 'open';
         }
         return $parsedOrder;
     }
 
-    public function sign_order_request(array $signRequest, mixed $marketSymbol) {
+    public function sign_order_request(array $signRequest, ?string $marketSymbol): string {
         $this->check_required_credentials();
         if ($this->privateKey === null) {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a privateKey (the embedded/trading wallet key) to sign orders');
@@ -2247,40 +2411,76 @@ class limitless extends Exchange {
         );
         $messageTypes = array(
             'Order' => array(
-                array( 'name' => 'salt', 'type' => 'uint256' ),
-                array( 'name' => 'maker', 'type' => 'address' ),
-                array( 'name' => 'signer', 'type' => 'address' ),
-                array( 'name' => 'taker', 'type' => 'address' ),
-                array( 'name' => 'tokenId', 'type' => 'uint256' ),
-                array( 'name' => 'makerAmount', 'type' => 'uint256' ),
-                array( 'name' => 'takerAmount', 'type' => 'uint256' ),
-                array( 'name' => 'expiration', 'type' => 'uint256' ),
-                array( 'name' => 'nonce', 'type' => 'uint256' ),
-                array( 'name' => 'feeRateBps', 'type' => 'uint256' ),
-                array( 'name' => 'side', 'type' => 'uint8' ),
-                array( 'name' => 'signatureType', 'type' => 'uint8' ),
+                array(
+                    'name' => 'salt',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'maker',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'signer',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'taker',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'tokenId',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'makerAmount',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'takerAmount',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'expiration',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'feeRateBps',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'side',
+                    'type' => 'uint8',
+                ),
+                array(
+                    'name' => 'signatureType',
+                    'type' => 'uint8',
+                ),
             ),
         );
         $msg = $this->eth_encode_structured_data($domain, $messageTypes, $signRequest);
         return $this->sign_message($msg, $this->privateKey);
     }
 
-    public function hash_message(mixed $message) {
+    public function hash_message(mixed $message): string {
         return '0x' . $this->hash($message, 'keccak', 'hex');
     }
 
-    public function sign_hash(mixed $hash, mixed $privateKey) {
+    public function sign_hash(string $hash, string $privateKey): string {
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-        $r = $signature['r'];
-        $s = $signature['s'];
-        $v = $this->int_to_base16($this->sum(27, $signature['v']));
+        $r = $this->safe_string($signature, 'r', '');
+        $s = $this->safe_string($signature, 's', '');
+        $v = $this->int_to_base16(array_sum(array_filter(array(27, $signature['v']), 'is_numeric')));
         $rPadded = str_pad($r, 64, '0', STR_PAD_LEFT);
         $sPadded = str_pad($s, 64, '0', STR_PAD_LEFT);
         $result = '0x' . $rPadded . $sPadded . $v;
         return strtolower($result);
     }
 
-    public function sign_message(mixed $message, mixed $privateKey) {
+    public function sign_message(mixed $message, string $privateKey): string {
         return $this->sign_hash($this->hash_message($message), mb_substr($privateKey, -64));
     }
 
@@ -2301,10 +2501,8 @@ class limitless extends Exchange {
         $payload = '02' . $this->rlp_encode_list($fields);
         $hashHex = $this->hash($this->base16_to_binary($payload), 'keccak', 'hex');
         $signature = $this->ecdsa($hashHex, $this->remove0x_prefix($privateKey), 'secp256k1', null);
-        $rHex = $this->safe_string($signature, 'r');
-        $sHex = $this->safe_string($signature, 's');
-        $rHex = $this->pad_hex_to_even($rHex);
-        $sHex = $this->pad_hex_to_even($sHex);
+        $rHex = $this->pad_hex_to_even($this->safe_string($signature, 'r', ''));
+        $sHex = $this->pad_hex_to_even($this->safe_string($signature, 's', ''));
         $yParity = $this->safe_integer($signature, 'v');
         $signedFields = array();
         for ($i = 0; $i < count($fields); $i++) {
@@ -2324,12 +2522,12 @@ class limitless extends Exchange {
         /**
          * sets the on-chain ERC20 collateral (USDC) allowance for the limitless exchange contract on Base, which is required before an EOA maker can place orders ("Insufficient collateral allowance" otherwise). Sends a real on-chain transaction signed with the privateKey and waits for the receipt
          * @param {array} [$params] extra parameters
-         * @param {string} [$params->token] the collateral $token address (default USDC on Base)
-         * @param {string} [$params->spender] the exchange contract to approve (default the limitless CTF exchange); read from a market's venue when omitted
-         * @param {string} [$params->owner] the $token holder address (default $this->walletAddress or the address derived from the privateKey)
-         * @param {float} [$params->amount] the allowance in USDC (default => unlimited / maxUint256)
-         * @param {string} [$params->rpcUrl] the Base RPC url to broadcast through
-         * @param {string} [$params->gasLimit] gas limit hex for the approve tx (default '0x186a0')
+         * @param {string} [$params.token] the collateral token address (default USDC on Base)
+         * @param {string} [$params.spender] the exchange contract to approve (default the limitless CTF exchange); read from a market's venue when omitted
+         * @param {string} [$params.owner] the token holder address (default this.walletAddress or the address derived from the privateKey)
+         * @param {float} [$params.amount] the allowance in USDC (default: unlimited / maxUint256)
+         * @param {string} [$params.rpcUrl] the Base RPC url to broadcast through
+         * @param {string} [$params.gasLimit] gas limit hex for the approve tx (default '0x186a0')
          * @return {array} the transaction receipt
          */
         $this->check_required_credentials();
@@ -2368,14 +2566,14 @@ class limitless extends Exchange {
 
     private function do_cancel_order(string $id, ?string $outcome = null, $params = array()) {
         /**
-         * cancels a single open $order by $id
+         * cancels a single open order by id
          *
-         * @see https://docs.limitless.exchange/api-reference/orders/cancel-$order
+         * @see https://docs.limitless.exchange/api-reference/orders/cancel-order
          *
-         * @param {string} $id $order $id
-         * @param {string} [$outcome] $outcome, e.g. "TRUMP_OUT:YES"
+         * @param {string} $id order id
+         * @param {string} [$outcome] outcome, e.g. "TRUMP_OUT:YES"
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?$id=prediction-$order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
@@ -2386,10 +2584,12 @@ class limitless extends Exchange {
         $response = Async\await($this->limitlessPrivateDeleteOrdersOrderId($this->extend($request, $params)));
         // the delete response carries no order body, so backfill the id and the resulting status
         $order = $this->parse_prediction_order($response);
-        if ($order['id'] === null) {
+        $orderId = $this->safe_string($order, 'id');
+        if ($orderId === null) {
             $order['id'] = $id;
         }
-        if ($order['status'] === null) {
+        $orderStatus = $this->safe_string($order, 'status');
+        if ($orderStatus === null) {
             $order['status'] = 'canceled';
         }
         return $order;
@@ -2405,10 +2605,10 @@ class limitless extends Exchange {
          *
          * @see https://docs.limitless.exchange/api-reference/portfolio/redeem
          *
-         * @param {string} [$outcome] a unified $outcome on the resolved market to redeem (used to resolve the market $conditionId)
+         * @param {string} [$outcome] a unified outcome on the resolved market to redeem (used to resolve the market conditionId)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->conditionId] the CTF condition id (bytes32 hex) to redeem directly, instead of resolving it from an $outcome
-         * @return {array} the raw redemption $response
+         * @param {string} [$params.conditionId] the CTF condition id (bytes32 hex) to redeem directly, instead of resolving it from an outcome
+         * @return {array} the raw redemption response
          */
         $conditionId = $this->safe_string_2($params, 'conditionId', 'condition_id');
         if ($conditionId === null) {
@@ -2425,7 +2625,7 @@ class limitless extends Exchange {
         $request = array(
             'conditionId' => $conditionId,
         );
-        $rest = $this->omit($params, array( 'conditionId', 'condition_id' ));
+        $rest = $this->omit($params, array('conditionId', 'condition_id'));
         $response = Async\await($this->limitlessPrivatePostPortfolioRedeem($this->extend($request, $rest)));
         return array(
             'info' => $response,
@@ -2444,8 +2644,8 @@ class limitless extends Exchange {
          *
          * @see https://docs.limitless.exchange/api-reference/trading/cancel-batch
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$outcome] unified market $outcome, default is null
+         * @param {string[]} $ids order ids
+         * @param {string} [$outcome] unified market outcome, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
@@ -2461,7 +2661,7 @@ class limitless extends Exchange {
         $failedLethgn = count($failed);
         if ($failedLethgn > 0) {
             $message = $this->json($response);
-            $feedback = $this->id . ' cancelOrders failed => ' . $message;
+            $feedback = $this->id . ' cancelOrders failed: ' . $message;
             throw new OrderNotFound($feedback);
         }
         return $this->parse_prediction_orders($canceled);
@@ -2473,19 +2673,19 @@ class limitless extends Exchange {
 
     private function do_cancel_all_orders(?string $outcome = null, $params = array()) {
         /**
-         * cancels all open orders for one market $slug
+         * cancels all open orders for one market slug
          *
          * @see https://docs.limitless.exchange/api-reference/orders/cancel-all-orders
          *
-         * @param {string} [$outcome] $outcome, e.g. "TRUMP_OUT:YES"
+         * @param {string} [$outcome] outcome, e.g. "TRUMP_OUT:YES"
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->slug] the market $slug to cancel all orders for
+         * @param {string} [$params.slug] the market slug to cancel all orders for
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $paramsValue = $params;
         if ($outcome !== null) {
-            $warn = true;
-            list($warn, $paramsValue) = $this->handle_option_and_params($paramsValue, 'cancelAllOrders', 'warnOnCancelAllOrdersWithOutcome', $warn);
+            list($warn, $paramsWarn) = $this->handle_option_bool_and_params($paramsValue, 'cancelAllOrders', 'warnOnCancelAllOrdersWithOutcome', true);
+            $paramsValue = $paramsWarn;
             if ($warn) {
                 throw new BadRequest($this->id . ' cancelAllOrders cancels all orders for entire slug (both YES and NO outcomes). Please provide params.slug to specify the slug, or set the warnOnCancelAllOrdersWithOutcome option to false to suppress this warning message.');
             }
@@ -2504,7 +2704,11 @@ class limitless extends Exchange {
         //         "message": "Orders canceled successfully"
         //     }
         //
-        return array( $this->safe_prediction_order(array( 'info' => $response )) );
+        return array(
+            $this->safe_prediction_order(array(
+                'info' => $response,
+            )),
+        );
     }
 
     public function fetch_my_trades(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2513,13 +2717,13 @@ class limitless extends Exchange {
 
     private function do_fetch_my_trades(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
-         * @see https://docs.limitless.exchange/api-reference/trades/get-$trades
+         * @see https://docs.limitless.exchange/api-reference/trades/get-trades
          *
-         * @param {string} [$outcome] $outcome, e.g. "TRUMP_OUT:YES"
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} [$outcome] outcome, e.g. "TRUMP_OUT:YES"
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
@@ -2529,17 +2733,15 @@ class limitless extends Exchange {
             $outcomeObj = Async\await($this->load_outcome($outcome));
             $outcomeSymbol = $this->safe_string($outcomeObj, 'outcome');
         }
-        $paginate = false;
         $maxLimit = 100;
-        $paramsValue = $params;
-        list($paginate, $paramsValue) = $this->handle_option_and_params($paramsValue, 'fetchMyTrades', 'paginate', $paginate);
+        list($paginate, $paramsValue) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
-            $paramsValue = $this->omit($paramsValue, 'paginate');
-            return Async\await($this->fetch_paginated_call_cursor('fetchMyTrades', $outcome, $since, $limit, $paramsValue, 'nextCursor', 'cursor', null, $maxLimit));
+            $paramsCursor = $this->omit($paramsValue, 'paginate');
+            return Async\await($this->fetch_paginated_call_cursor('fetchMyTrades', $outcome, $since, $limit, $paramsCursor, 'nextCursor', 'cursor', null, $maxLimit));
         }
         $request = array();
         if ($limit !== null) {
-            $request['limit'] = min($limit, $maxLimit);
+            $request['limit'] = min($limit, 100);
         }
         $response = Async\await($this->limitlessPrivateGetPortfolioHistory($this->extend($request, $paramsValue)));
         //
@@ -2626,10 +2828,10 @@ class limitless extends Exchange {
     public function parse_prediction_trade(array $trade, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw $trade from either the public $market events feed or the private portfolio history into a unified $trade object
-         * @param {array} $trade the raw $trade object
-         * @param {array} [$market] the $outcome object the $trade belongs to
-         * @return {array} a [prediction $trade structure](https://docs.ccxt.com/#/?$id=prediction-$trade-structure)
+         * parses a raw trade from either the public market events feed or the private portfolio history into a unified trade object
+         * @param {array} $trade the raw trade object
+         * @param {array} [$market] the outcome object the trade belongs to
+         * @return {array} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         $matchedSize = $this->safe_string($trade, 'matchedSize');
         if ($matchedSize !== null) {
@@ -2749,7 +2951,7 @@ class limitless extends Exchange {
             'order' => null,
             'type' => $type,
             'side' => $side,
-            'takerOrMaker' => $takerOrMaker, // todo check
+            'takerOrMaker' => $takerOrMaker,
             'price' => $price,
             'amount' => $amount,
             'cost' => $cost,
@@ -2757,7 +2959,7 @@ class limitless extends Exchange {
         ));
     }
 
-    public function get_outcome_by_slug_and_label(?string $slug, ?string $label, ?array $market = null): mixed {
+    public function get_outcome_by_slug_and_label(?string $slug, ?string $label, ?array $market = null): ?array {
         $mkt = $this->safe_market($slug, $market);
         $outcomes = $this->safe_list($mkt, 'outcomes', array());
         for ($i = 0; $i < count($outcomes); $i++) {
@@ -2780,9 +2982,9 @@ class limitless extends Exchange {
          *
          * @see https://docs.limitless.exchange/api-reference/portfolio/get-positions
          *
-         * @param {string[]} [$outcomes] filter by outcome ids or $outcomes
+         * @param {string[]} [$outcomes] filter by outcome ids or outcomes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $position structures](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * @return {array[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         $symbolsLength = 0;
         if ($outcomes !== null) {
@@ -2876,12 +3078,11 @@ class limitless extends Exchange {
         //
         $clob = $this->safe_list($response, 'clob', array());
         $result = array();
-        $labels = array( 'yes', 'no' );
+        $labels = array('yes', 'no');
         for ($i = 0; $i < count($clob); $i++) {
-            $entry = $this->safe_dict($clob, $i);
             for ($j = 0; $j < count($labels); $j++) {
                 $label = $this->safe_string($labels, $j);
-                $position = $this->get_position_from_clob_entry($label, $entry);
+                $position = $this->get_position_from_clob_entry($label, $this->safe_dict($clob, $i, array()));
                 if ($position !== null) {
                     $result[] = $position;
                 }
@@ -2890,10 +3091,7 @@ class limitless extends Exchange {
         return $result;
     }
 
-    public function get_position_from_clob_entry(?string $label, ?array $entry = null) {
-        if ($entry === null) {
-            return null;
-        }
+    public function get_position_from_clob_entry(?string $label, array $entry): ?array {
         $tokensBalance = $this->safe_dict($entry, 'tokensBalance');
         $contracts = $this->omit_zero($this->safe_string($tokensBalance, $label));
         if ($contracts === null) {
@@ -2916,13 +3114,13 @@ class limitless extends Exchange {
         return $this->safe_prediction_position($parsed);
     }
 
-    public function parse_prediction_position(array $position, ?array $market = null): array {
+    public function parse_prediction_position(array $position, mixed $market = null): array {
         /**
          * @ignore
-         * parses a raw limitless portfolio $position into a unified $position object
-         * @param {array} $position the raw $position object
-         * @param {array} [$market] the outcome object the $position belongs to
-         * @return {array} a [prediction $position structure](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * parses a raw limitless portfolio position into a unified position object
+         * @param {array} $position the raw position object
+         * @param {array} [$market] the outcome object the position belongs to
+         * @return {array} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         //
         //     {
@@ -2982,11 +3180,11 @@ class limitless extends Exchange {
          * @see https://docs.limitless.exchange/api-reference/markets/search
          *
          * @param {array} [$params] extra exchange-specific parameters
-         * @param {string} [$params->query] a single search term; an eventId/slug does a direct lookup and tags resolve to limitless categories, paging only those categories' listings
-         * @param {string[]} [$params->queries] multiple search terms (alternative to query)
-         * @param {string[]} [$params->tags] category names to scope by (matched against GET /categories, e.g. ['crypto'])
-         * @param {string} [$params->eventId] direct lookup by market address or slug
-         * @param {int} [$params->limit] maximum number of markets per query, defaults to 50
+         * @param {string} [$params.query] a single search term; an eventId/slug does a direct lookup and tags resolve to limitless categories, paging only those categories' listings
+         * @param {string[]} [$params.queries] multiple search terms (alternative to query)
+         * @param {string[]} [$params.tags] category names to scope by (matched against GET /categories, e.g. ['crypto'])
+         * @param {string} [$params.eventId] direct lookup by market address or slug
+         * @param {int} [$params.limit] maximum number of markets per query, defaults to 50
          * @return {array[]} an array of event structures
          */
         $this->require_event_query($params);
@@ -2995,7 +3193,16 @@ class limitless extends Exchange {
             throw new ExchangeError($this->id . ' fetchEvents() missing queries');
         }
         $queriesLength = count($queries);
-        $rest = $this->omit($params, array( 'query', 'queries', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'status' ));
+        $rest = $this->omit($params, array(
+            'query',
+            'queries',
+            'limit',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'status',
+        ));
         $eventId = $this->safe_string_2($params, 'eventId', 'slug');
         // always fetch fresh from the API (never serve the possibly-cold cache): a query searches, an
         // eventId/slug does a direct lookup, and any other scope (tags) pages the active-markets listing
@@ -3003,7 +3210,10 @@ class limitless extends Exchange {
         if ($queriesLength > 0) {
             $requestedLimit = $this->safe_integer($params, 'limit', 50);
             // the search endpoint rejects limit > 50 - cap the per-query request
-            $limit = min($requestedLimit, 50);
+            $limit = 50;
+            if (($requestedLimit !== null) && ($requestedLimit < 50)) {
+                $limit = $requestedLimit;
+            }
             $seen = array();
             for ($i = 0; $i < count($queries); $i++) {
                 if ($queries === null) {
@@ -3025,7 +3235,9 @@ class limitless extends Exchange {
                 }
             }
         } elseif ($eventId !== null) {
-            $response = Async\await($this->limitlessPublicGetMarketsAddressOrSlug($this->extend(array( 'addressOrSlug' => $eventId ), $rest)));
+            $response = Async\await($this->limitlessPublicGetMarketsAddressOrSlug($this->extend(array(
+                'addressOrSlug' => $eventId,
+            ), $rest)));
             $rawMarkets[] = $response;
         } else {
             // tags scope: resolve the tags to limitless categories and page only those
@@ -3050,35 +3262,31 @@ class limitless extends Exchange {
         $rawMarketsLength = count($expandedMarkets);
         for ($i = 0; $i < $rawMarketsLength; $i++) {
             $raw = $expandedMarkets[$i];
-            $groupId = $this->safe_string_n($raw, array( 'groupSlug', 'groupId' ), $this->safe_string($raw, 'slug'));
-            $eventKey = null;
-            if ($groupId !== null && $groupId !== '') {
-                $eventKey = $this->shorten_slug($groupId);
-            }
+            $groupId = $this->safe_string_n($raw, array('groupSlug', 'groupId'), $this->safe_string($raw, 'slug'));
+            $eventKey = $this->shorten_slug($groupId);
             $m = $this->parse_market($raw);
             if ($m === null) {
                 throw new ExchangeError($this->id . ' fetchEvents() missing m');
             }
             $this->markets[$m['market']] = $m;
-            if (($eventKey !== null) && ($eventKey !== '')) {
-                if (!(is_array($eventGroups) && array_key_exists($eventKey ?? '', $eventGroups))) {
-                    $eventGroups[$eventKey] = array( 'groupId' => $groupId, 'title' => $this->safe_string_2($raw, 'groupTitle', 'title', $groupId), 'raw' => $raw, 'markets' => array() );
-                }
-                $eventGroup = $eventGroups[$eventKey];
-                // push through a local and write the slice back — the go transpiler's
-                // AppendToArray reassigns only a local copy of a map-stored array, so a
-                // direct push on eventGroup['markets'] loses the element in go
+            if ($eventKey !== '') {
+                $eventGroup = $this->safe_dict($eventGroups, $eventKey, array(
+                    'groupId' => $groupId,
+                    'title' => $this->safe_string_2($raw, 'groupTitle', 'title', $groupId),
+                    'raw' => $raw,
+                    'markets' => array(),
+                ));
                 $groupMarkets = $eventGroup['markets'];
                 $groupMarkets[] = $m;
                 $eventGroup['markets'] = $groupMarkets;
+                $eventGroups[$eventKey] = $eventGroup;
             }
         }
         $result = array();
-        $eventKeys = is_array($eventGroups) ? array_keys($eventGroups) : array();
+        $eventKeys = (is_array($eventGroups) ? array_keys($eventGroups) : array());
         $eventKeysLength = count($eventKeys);
         for ($i = 0; $i < $eventKeysLength; $i++) {
-            $g = $eventGroups[$eventKeys[$i]];
-            $ev = $this->parse_event($g);
+            $ev = $this->parse_event($this->safe_dict($eventGroups, $eventKeys[$i], array()));
             $result[] = $ev;
         }
         // setEvents keys events by id/slug/handle; populateOutcomes rebuilds the outcome cache
@@ -3090,9 +3298,24 @@ class limitless extends Exchange {
         // tags were already applied server-side (category-scoped listing); strip them before the
         // client-side pass — events built from raw markets carry venue tags, not category names,
         // so the base tag filter would wrongly drop server-matched events
-        $searchParams = $this->extend(array( 'searchIn' => 'both' ), $params);
-        $postParams = $this->omit($searchParams, array( 'tags' ));
+        $searchParams = $this->extend(array(
+            'searchIn' => 'both',
+        ), $params);
+        $postParams = $this->omit($searchParams, array('tags'));
         return $this->apply_event_fetch_params($result, $postParams, $queries);
+    }
+
+    // Categories and the per-outcome historical price series arrive as bare lists.
+    public function parse_list_response(mixed $response): array {
+        $rows = array();
+        $items = array();
+        if (gettype($response) === 'array' && array_is_list($response)) {
+            $items = $response;
+        }
+        for ($i = 0; $i < count($items); $i++) {
+            $rows[] = $this->safe_dict($items, $i, array());
+        }
+        return $rows;
     }
 
     public function fetch_raw_active_markets($params = array(), ?string $categoryId = null): PromiseInterface {
@@ -3104,38 +3327,52 @@ class limitless extends Exchange {
          * @ignore
          * pages the active-markets listing (or a single category's listing), bounded by limit (or options.fetchMarketsLimit)
          * @param {array} [$params] extra exchange-specific parameters
-         * @param {int} [$params->limit] max number of raw markets to collect
+         * @param {int} [$params.limit] max number of raw markets to collect
          * @param {string} [$categoryId] a limitless category id — pages only that category's listing
          * @return {array[]} raw limitless market objects
          */
         $maxMarkets = $this->safe_integer($params, 'limit', $this->safe_integer($this->options, 'fetchMarketsLimit', 1000));
         $pageSize = $this->safe_integer($this->options, 'marketsPageSize', 25);
-        $rest = $this->omit($params, array( 'query', 'queries', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'status', 'tags' ));
+        $rest = $this->omit($params, array(
+            'query',
+            'queries',
+            'limit',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'status',
+            'tags',
+        ));
         $allRaw = array();
         $page = 1;
-        $collected = 0;
         while (true) {
-            $request = array( 'page' => $page, 'limit' => $pageSize );
-            $response = null;
+            $request = array(
+                'page' => $page,
+                'limit' => $pageSize,
+            );
+            $data = array();
             if ($categoryId !== null) {
                 $request['categoryId'] = $categoryId;
                 $response = Async\await($this->limitlessPublicGetMarketsActiveCategoryId($this->extend($request, $rest)));
+                $data = $this->safe_list($response, 'data', array());
             } else {
                 $response = Async\await($this->limitlessPublicGetMarketsActive($this->extend($request, $rest)));
+                $data = $this->safe_list($response, 'data', array());
             }
-            $data = $this->safe_list($response, 'data', array());
             $dataLength = count($data);
             if ($dataLength === 0) {
                 break;
             }
             for ($i = 0; $i < $dataLength; $i++) {
+                $collected = count($allRaw);
                 if ($collected < $maxMarkets) {
                     $allRaw[] = $data[$i];
-                    $collected = $this->sum($collected, 1);
                 }
             }
-            $page = $this->sum($page, 1);
-            if ($dataLength < $pageSize || $collected >= $maxMarkets) {
+            $page = ($page + 1);
+            $collectedTotal = count($allRaw);
+            if ($dataLength < $pageSize || $collectedTotal >= $maxMarkets) {
                 break;
             }
         }
@@ -3149,20 +3386,18 @@ class limitless extends Exchange {
     private function do_fetch_raw_markets_by_tags(array $tags, $params = array()) {
         /**
          * @ignore
-         * resolves the requested $tags to limitless $categories via GET /categories, then pages only those categories' active listings server-side
-         * @param {string[]} $tags tag/category names to match (case-insensitive substring match on the $category $name)
+         * resolves the requested tags to limitless categories via GET /categories, then pages only those categories' active listings server-side
+         * @param {string[]} $tags tag/category names to match (case-insensitive substring match on the category name)
          * @param {array} [$params] extra exchange-specific parameters
-         * @param {int} [$params->limit] max number of $raw markets to collect per $category
-         * @return {array[]} $raw limitless market objects, deduped by $slug
+         * @param {int} [$params.limit] max number of raw markets to collect per category
+         * @return {array[]} raw limitless market objects, deduped by slug
          */
         $categoriesResponse = Async\await($this->limitlessPublicGetCategories());
-        $categories = array();
-        if ((gettype($categoriesResponse) === 'array' && array_keys($categoriesResponse) === array_keys(array_keys($categoriesResponse)))) {
-            $categories = $categoriesResponse;
-        }
+        $categories = $this->parse_list_response($categoriesResponse);
         $wanted = array();
         for ($i = 0; $i < count($tags); $i++) {
-            $wanted[] = strtolower($tags[$i]);
+            $tag = $this->safe_string($tags, $i, '');
+            $wanted[] = strtolower($tag);
         }
         $categoryIds = array();
         $categoriesLength = count($categories);
@@ -3172,9 +3407,6 @@ class limitless extends Exchange {
             $categoryId = $this->safe_string($category, 'id');
             $matched = false;
             for ($wi = 0; $wi < count($wanted); $wi++) {
-                if ($name === null) {
-                    throw new ExchangeError($this->id . ' fetchRawMarketsByTags() missing name');
-                }
                 if (mb_strpos($name, $wanted[$wi]) !== false) {
                     $matched = true;
                     break;
@@ -3205,27 +3437,24 @@ class limitless extends Exchange {
         return $allRaw;
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         // the order salt is a millisecond timestamp; incrementingNonce () reads this and keeps salts
         // unique when two orders are signed within the same millisecond
         return $this->milliseconds();
     }
 
-    public function sign(string $path, array $api = array('limitless'), $method = 'GET', $params = array()) {
+    public function sign(string $path, array $api = array('limitless'), string $method = 'GET', $params = array()): array {
         /**
          * @ignore
          * builds the request URL and attaches the lmts authentication headers for private endpoints
-         * @param {string} $path the endpoint $path
-         * @param {string[]} [$api] the $api group and $access level
-         * @param {string} [$method] HTTP $method
+         * @param {string} $path the endpoint path
+         * @param {string[]} [$api] the api group and access level
+         * @param {string} [$method] HTTP method
          * @param {array} [$params] request parameters
-         * @return {array} a dictionary with $url, $method, body and headers
+         * @return {array} a dictionary with url, method, body and headers
          */
         $apiGroup = $api[0];
-        $apiLength = count($api);
-        $access = ($apiLength > 1) ? $api[1] : 'public';
-        $baseUrls = $this->urls['api'];
-        $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrls['limitless']);
+        $baseUrl = $this->safe_string($this->urls['api'], $apiGroup, $this->urls['api']['limitless']);
         $url = '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
         $querystring = $this->urlencode_with_array_repeat($query);
@@ -3234,24 +3463,22 @@ class limitless extends Exchange {
         }
         $headersValue = null;
         $bodyValue = null;
-        if ($access === 'private') {
+        if ($api[1] === 'private') {
             $bodyString = '';
-            if ($headersValue === null) {
-                $headersValue = array();
-            }
+            $headersValue = array();
             if ($method === 'POST' && ($querystring !== '')) {
                 $bodyString = $this->json($query);
                 $bodyValue = $bodyString;
-                $headerDefaults = ($headersValue !== null) ? $headersValue : array();
                 $headersValue = $this->extend(array(
                     'Accept' => 'application/json',
                     'Content-Type' => 'application/json',
-                ), $headerDefaults);
+                ), $headersValue);
             }
             $this->check_required_credentials();
             $timestamp = $this->iso8601($this->milliseconds());
+            $timestampStr = ($timestamp !== null) ? $timestamp : '';
             $newline = "\n"; // eslint-disable-line quotes
-            $payload = $timestamp . $newline . $method . $newline . $url . $newline . $bodyString;
+            $payload = $timestampStr . $newline . $method . $newline . $url . $newline . $bodyString;
             $signature = $this->hmac($this->encode($payload), base64_decode($this->secret), 'sha256', 'base64');
             $headersValue = $this->extend($headersValue, array(
                 'lmts-timestamp' => $timestamp,
@@ -3263,10 +3490,15 @@ class limitless extends Exchange {
             $headersValue = $this->extend($headersValue, $headersKey);
         }
         $url = $baseUrl . $url;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyValue, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyValue,
+            'headers' => $headersValue,
+        );
     }
 
-    public function handle_errors(int $statusCode, string $statusText, string $url, string $method, array $responseHeaders, string $responseBody, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         /**
          * @ignore
          * maps limitless error responses to ccxt exceptions
@@ -3274,20 +3506,21 @@ class limitless extends Exchange {
         if ($response === null) {
             return null;
         }
-        if (($statusCode >= 200) && ($statusCode < 300)) {
+        $statusCodeInt = $this->parse_to_int($code);
+        if (($statusCodeInt >= 200) && ($statusCodeInt < 300)) {
             return null;
         }
-        $feedback = $this->id . ' ' . $responseBody;
+        $feedback = $this->id . ' ' . $body;
         // the API returns either a string message or an array of field-validation errors
         $message = $this->safe_string($response, 'message');
         if ($message !== null) {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
         }
-        $this->throw_broadly_matched_exception($this->exceptions['broad'], $responseBody, $feedback);
+        $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
         // a 400 is a client-side bad request (bad params, or a business rule like "market not
         // resolved"), not a transport outage — throw BadRequest with the exchange message instead
         // of letting the base map the bare 400 to a retryable network-unavailable error
-        if ($statusCode === 400) {
+        if (in_array($statusCodeInt, array(400, 400.0), true)) {
             throw new BadRequest($feedback);
         }
         return null;

@@ -2,36 +2,100 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchOHLCV(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchOHLCV".into());
-    let mut timeframeKeys: Value = object_keys(&get_value(&exchange, &Value::Str("timeframes".into())));
-    assert!(ccxt::runtime::is_true(&((Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    // prefer 1m timeframe if available, otherwise return the first one
-    let mut chosenTimeframeKey: Value = Value::Str("1m".into());
-    if !is_true(&exchange.in_array(chosenTimeframeKey.clone(), timeframeKeys.clone())) {
-        chosenTimeframeKey = timeframeKeys.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
+pub async fn testFetchOHLCV(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchOHLCV";
+    let timeframeKeys = Arc::new(exchange.timeframes().as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let logText = shared::log_template(&exchange, Value::from(method), Value::Map(IndexMap::new()));
+    assert!(((timeframeKeys.len() as i64) > 0i64));
+    let mut chosenTimeframeKey = Some("1m");
+    if !({ let __n = Value::from(chosenTimeframeKey); ContainerArg::any_item(&(&timeframeKeys), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+        chosenTimeframeKey = timeframeKeys.get(0i64 as usize).unwrap_or(&NULL).as_str();
     }
-    let mut limit: Value = Value::Int(10);
-    let mut duration: Value = exchange.parse_timeframe(chosenTimeframeKey.clone());
-    let mut since: Value = (match (&((match (&(exchange.milliseconds()), &((match (&((match (&(duration), &(limit)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null }))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null });
-    let mut ohlcvs: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![symbol.clone(), chosenTimeframeKey.clone(), since.clone(), limit.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), ohlcvs.clone(), symbol.clone()]);
-    let mut now: Value = exchange.milliseconds();
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1555: bool = true;
-        while { if !__for_first_1555 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); } __for_first_1555 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(ohlcvs.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), ohlcvs.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone());
-    }
+    let durationMs = (exchange.parse_timeframe(chosenTimeframeKey) * 1000i64);
+    let sinceArray = Arc::new(vec![Value::Null, Value::Int((exchange.milliseconds() - (durationMs * 2800i64)))]);
+    let limitsArray = Arc::new(vec![Value::Null, Value::Int(50i64), Value::Int(25000i64)]);
+    for i in 0i64..(sinceArray.len() as i64) {
+        let sinceCurrent = sinceArray.get(i as usize).and_then(Value::as_i64);
+        for j in 0i64..(limitsArray.len() as i64) {
+            let limit = limitsArray.get(j as usize).and_then(Value::as_i64);
+            let ohlcvs = live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![Value::from(symbol), Value::from(chosenTimeframeKey), Value::from(sinceCurrent), Value::from(limit)]).await;
+            helperFetchOHLCVChecker(&exchange, skippedProperties, symbol, &ohlcvs, chosenTimeframeKey, &Value::from(sinceCurrent), &Value::from(limit));
+        }
     }
     return Value::Bool(true);
-
-    Value::Null
+}
+fn helperFetchOHLCVChecker(exchange: &Value, skippedProperties: Option<&Dict>, symbol: Option<&str>, ohlcvs: &Value, timeframe: Option<&str>, since: &Value, limit: &Value) {
+    let method = "fetchOHLCV";
+    let logText = shared::log_template(exchange, Value::from(method), Value::Map(IndexMap::new()));
+    assert!(matches!(ohlcvs, Value::Arr(_)));
+    let now = exchange.milliseconds();
+    for i in 0i64..(ohlcvs.len() as i64) {
+        { let __v0 = Value::Arr(if let Value::Arr(__a) = exchange.safe_list(ohlcvs, Value::Int(i), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() }); testOHLCV(exchange, skippedProperties, method, match &__v0 { Value::Arr(a) => Some(a), _ => None }, symbol, now) };
+    }
+    let durationMs = (exchange.parse_timeframe(timeframe) * 1000i64);
+    let barsLength = (ohlcvs.len() as i64);
+    if !matches!(limit, Value::Null) {
+        assert!(((barsLength as f64) <= limit.as_f64().unwrap_or(f64::NAN)));
+    }
+    if (barsLength == 0i64) {
+        if !(skippedProperties.is_some_and(|d| d.contains_key("compareAmountToZero"))) {
+            assert!((barsLength > 0i64));
+        }
+        return;
+    }
+    for i in 0i64..barsLength {
+        let ohlcv = if let Value::Arr(__a) = exchange.safe_list(ohlcvs, Value::Int(i), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+        let barTs = exchange.safe_integer(&ohlcv, 0i64, &[]);
+        if !matches!(&barTs, Value::Null) {
+            if !(skippedProperties.is_some_and(|d| d.contains_key("compareTimestampToSince"))) {
+                if ((i == 0i64) && !matches!(since, Value::Null)) {
+                    assert!((barTs.as_f64().unwrap_or(f64::NAN) >= since.as_f64().unwrap_or(f64::NAN)));
+                }
+            }
+            if (&Value::Int(i) == &Value::Int((barsLength - 1i64))) {
+                if !(skippedProperties.is_some_and(|d| d.contains_key("compareToNow"))) {
+                    assert!((barTs.as_f64().unwrap_or(f64::NAN) <= (now as f64)));
+                }
+                if !(skippedProperties.is_some_and(|d| d.contains_key("compareTimestampToLimit"))) {
+                    if (!matches!(since, Value::Null) && !matches!(limit, Value::Null)) {
+                        let maxExpectedTs = (since.as_f64().unwrap_or(f64::NAN) + (limit.as_f64().unwrap_or(f64::NAN) * (durationMs as f64)));
+                        assert!((barTs.as_f64().unwrap_or(f64::NAN) <= maxExpectedTs));
+                    }
+                }
+            }
+        }
+        if !(skippedProperties.is_some_and(|d| d.contains_key("compareDuration"))) {
+            if (i > 0i64) {
+                let barTsInt = exchange.safe_integer(&ohlcv, 0i64, &[]);
+                let previousBarTs = exchange.safe_integer(&exchange.safe_list(ohlcvs, Value::Int((i - 1i64)), &[]), 0i64, &[]);
+                assert!((!matches!(&barTsInt, Value::Null) && !matches!(&previousBarTs, Value::Null)));
+                if (!matches!(&barTsInt, Value::Null) && !matches!(&previousBarTs, Value::Null)) {
+                    let diffBetweenCurrentAndPrevious = (barTsInt.as_f64().unwrap_or(f64::NAN) - previousBarTs.as_f64().unwrap_or(f64::NAN));
+                    assert!((diffBetweenCurrentAndPrevious > (0i64 as f64)));
+                    let isRoundNumber = exchange.is_round_number(Value::Float((diffBetweenCurrentAndPrevious / (durationMs as f64))));
+                    assert!(Truthy::truthy(&isRoundNumber));
+                }
+            }
+        }
+    }
 }

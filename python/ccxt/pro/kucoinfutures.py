@@ -10,7 +10,7 @@ from ccxt.base.errors import BadRequest
 
 class kucoinfutures(kucoin):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(kucoinfutures, self).describe(), {
             'id': 'kucoinfutures',
             'name': 'KuCoin Futures',
@@ -69,7 +69,7 @@ class kucoinfutures(kucoin):
             'amount': amountToPrecision,
         }
         toAccountString = self.parse_transfer_type(toAccount)
-        response = None
+        data = None
         if toAccountString == 'TRADE' or toAccountString == 'MAIN':
             request['recAccountType'] = toAccountString
             response = await self.futuresPrivatePostTransferOut(self.extend(request, params))
@@ -97,6 +97,7 @@ class kucoinfutures(kucoin):
             #         }
             #     }
             #
+            data = self.safe_dict(response, 'data', {})
         elif toAccount == 'future' or toAccount == 'swap' or toAccount == 'contract':
             request['payAccountType'] = self.parse_transfer_type(fromAccount)
             response = await self.futuresPrivatePostTransferIn(self.extend(request, params))
@@ -108,9 +109,9 @@ class kucoinfutures(kucoin):
             #        }
             #    }
             #
+            data = self.safe_dict(response, 'data', {})
         else:
             raise BadRequest(self.id + ' transfer() only supports transfers between future/swap, spot and funding accounts')
-        data = self.safe_dict(response, 'data', {})
         return self.extend(self.parse_transfer(data, currency), {
             'amount': self.parse_number(amountToPrecision),
             'fromAccount': fromAccount,

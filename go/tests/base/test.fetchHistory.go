@@ -7,136 +7,66 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchHistoryBaseAsync() <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchHistoryBaseBody(ch)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		exchange := ccxt.NewExchange().(*ccxt.Exchange)
+		exchange.DerivedExchange = exchange
+		exchange.InitParent(map[string]any{"id": "sampleexchange", "fetchHistoryCacheSize": 2, "enableRateLimit": false}, map[string]any{}, exchange)
+		Assert(IsEqual(ExchangeProp(exchange, "fetchHistoryCacheSize", nil), 2), "fetchHistoryCacheSize should be 2")
+		trueAssertion := exchange.ParseNumber(nil) == nil
+		func() {
+			defer func() {
+				if error := recover(); error != nil {
+					Assert(trueAssertion)
+				}
+			}()
+			outcome1 := <-exchange.Fetch2Async("sample1")
+			if outcome1.Err != nil {
+				panic(outcome1.Err)
+			}
+		}()
+		Assert(len(exchange.GetFetchCache()) == 1, "fetchHistoryCache should be an array with 1 element")
+		func() {
+			defer func() {
+				if error := recover(); error != nil {
+					Assert(trueAssertion)
+				}
+			}()
+			outcome2 := <-exchange.Fetch2Async("sample2")
+			if outcome2.Err != nil {
+				panic(outcome2.Err)
+			}
+		}()
+		Assert(len(exchange.GetFetchCache()) == 2, "fetchHistoryCache should be an array with 2 elements")
+		func() {
+			defer func() {
+				if error := recover(); error != nil {
+					Assert(trueAssertion)
+				}
+			}()
+			outcome3 := <-exchange.Fetch2Async("sample3")
+			if outcome3.Err != nil {
+				panic(outcome3.Err)
+			}
+		}()
+		Assert(len(exchange.GetFetchCache()) == 2, "fetchHistoryCache should be an array with 2 elements")
+		Assert((1+1) < 3, "sample assertion")
+		ch <- ccxt.AsyncResult[any]{Value: true}
+	}()
 	return ch
 }
-func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
-	defer close(ch)
-	defer ccxt.ReturnPanicError(ch)
-	exchange := ccxt.NewExchange().(*ccxt.Exchange)
-	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id":                    "sampleexchange",
-		"fetchHistoryCacheSize": 2,
-		"enableRateLimit":       false,
-	}, map[string]any{}, exchange)
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "fetchHistoryCacheSize"), 2), "fetchHistoryCacheSize should be 2")
-	var trueAssertion bool = ccxt.IsEqual(exchange.ParseNumber(nil), nil)
-
-	{
-		func() (ret_ any) {
-			defer func() {
-				if error := recover(); error != nil {
-					if error == "break" {
-						return
-					}
-					ret_ = func() any {
-						// catch block:
-						Assert(trueAssertion) // just skip
-						return nil
-					}()
-				}
-			}()
-			// try block:
-
-			r := <-exchange.Fetch2Async("sample1")
-			if r.Err != nil {
-				panic(r.Err)
-			}
-			return nil
-		}()
-
-	}
-	assert((ccxt.GetArrayLength((exchange.GetFetchCache())) == 1), "fetchHistoryCache should be an array with 1 element")
-
-	{
-		func() (ret_ any) {
-			defer func() {
-				if error := recover(); error != nil {
-					if error == "break" {
-						return
-					}
-					ret_ = func() any {
-						// catch block:
-						Assert(trueAssertion) // just skip
-						return nil
-					}()
-				}
-			}()
-			// try block:
-
-			r1 := <-exchange.Fetch2Async("sample2")
-			if r1.Err != nil {
-				panic(r1.Err)
-			}
-			return nil
-		}()
-
-	}
-	assert((ccxt.GetArrayLength((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
-
-	{
-		func() (ret_ any) {
-			defer func() {
-				if error := recover(); error != nil {
-					if error == "break" {
-						return
-					}
-					ret_ = func() any {
-						// catch block:
-						Assert(trueAssertion) // just skip
-						return nil
-					}()
-				}
-			}()
-			// try block:
-
-			r2 := <-exchange.Fetch2Async("sample3")
-			if r2.Err != nil {
-				panic(r2.Err)
-			}
-			return nil
-		}()
-
-	}
-	assert((ccxt.GetArrayLength((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
-	assert((1+1 < 3), "sample assertion")
-	return nil
-}
-
-// async function testFetchHistoryDerived () {
-//     const exchange = new ccxt.coinbase ({
-//         'id': 'sampleexchange',
-//         'fetchHistoryCacheSize': 2,
-//     });
-//     // try 3 times
-//     // first
-//     await exchange.fetchTime (); // https://api.coinbase.com/api/v3/brokerage/time
-//     assert ((exchange.getFetchCache ()).length === 1, 'fetchHistoryCache should be an array with 1 element');
-//     // second
-//     await exchange.fetchOrderBook ('BTC/USD'); // https://api.coinbase.com/api/v3/brokerage/market/product_book?product_id=BTC-USD
-//     assert ((exchange.getFetchCache ()).length === 2, 'fetchHistoryCache should be an array with 2 elements');
-//     // third
-//     await exchange.fetchTrades ('BTC/USD'); // https://api.coinbase.com/api/v3/brokerage/market/products/BTC-USD/ticker
-//     assert ((exchange.getFetchCache ()).length === 2, 'fetchHistoryCache should be an array with 2 elements');
-//     const finalCache = exchange.getFetchCache ();
-//     assert (finalCache[0]['request']['url'].toString () === 'https://api.coinbase.com/api/v3/brokerage/market/product_book?product_id=BTC-USD', 'The first element in fetchHistoryCache is : ' + finalCache[0]['request']['url']);
-//     assert (finalCache[1]['request']['url'].toString () === 'https://api.coinbase.com/api/v3/brokerage/market/products/BTC-USD/ticker', 'The second element in fetchHistoryCache is : ' + finalCache[1]['request']['url']);
-//     assert (1 + 1 < 3, 'sample assertion');
-// }
 
 func TestFetchHistoryAsync() <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchHistoryBody(ch)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		outcome1 := <-TestFetchHistoryBaseAsync()
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+	}()
 	return ch
-}
-func testFetchHistoryBody(ch chan ccxt.AsyncResult[any]) any {
-	defer close(ch)
-	defer ccxt.ReturnPanicError(ch)
-
-	r := <-TestFetchHistoryBaseAsync()
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	return nil
 }

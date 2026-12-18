@@ -1,10 +1,16 @@
 import hashkeyRest from '../hashkey.js';
-import type { Balances, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
+import type { List, Balances, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, MarketInterface, NullableDict } from '../base/types.js';
+import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class hashkey extends hashkeyRest {
-    describe(): any;
-    wathPublic(market: Market, topic: string, messageHash: string, params?: Dict): Promise<any>;
-    watchPrivate(messageHash: any): Promise<any>;
+    describe(): Dict;
+    wathPublic(market: MarketInterface, subscriptionTopic: 'realtimes', messageHash: string, params?: Dict): Promise<Ticker>;
+    wathPublic(market: MarketInterface, subscriptionTopic: 'trade', messageHash: string, params?: Dict): Promise<ArrayCache>;
+    wathPublic(market: MarketInterface, subscriptionTopic: 'depth', messageHash: string, params?: Dict): Promise<WsOrderBook>;
+    wathPublic(market: MarketInterface, subscriptionTopic: `kline_${string}`, messageHash: string, params?: Dict): Promise<ArrayCacheByTimestamp>;
+    wathPublic(market: MarketInterface, subscriptionTopic: string, messageHash: string, params?: Dict): Promise<ArrayCacheByTimestamp | Ticker | ArrayCache | WsOrderBook>;
+    watchPrivate(messageHash: string): Promise<ArrayCache>;
     getPrivateUrl(listenKey: Str): string;
     /**
      * @method
@@ -21,7 +27,7 @@ export default class hashkey extends hashkeyRest {
      */
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name hashkey#watchTicker
@@ -87,7 +93,7 @@ export default class hashkey extends hashkeyRest {
      */
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     handleMyTrade(client: Client, message: Dict, subscription?: Dict): void;
-    parseWsTrade(trade: any, market?: Market): Trade;
+    parseWsTrade(trade: NullableDict, market?: Market): Trade;
     /**
      * @method
      * @name hashkey#watchPositions
@@ -117,5 +123,7 @@ export default class hashkey extends hashkeyRest {
     handleBalance(client: Client, message: Dict): void;
     authenticate(params?: Dict): Promise<Str>;
     keepAliveListenKey(listenKey: Str, params?: Dict): Promise<void>;
-    handleMessage(client: Client, message: any): void;
+    handleListMessage(client: Client, message: List): void;
+    handleMessage(client: Client, message: Dict): void;
+    handleStreamMessage(client: Client, message: Dict): void;
 }

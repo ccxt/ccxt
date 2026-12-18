@@ -7,14 +7,13 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
 use ccxt\pro\ArrayCacheBySymbolById;
 
 class hollaex extends \ccxt\async\hollaex {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -24,7 +23,7 @@ class hollaex extends \ccxt\async\hollaex {
                 'watchOrderBook' => true,
                 'watchOrders' => true,
                 'watchTicker' => false,
-                'watchTickers' => false, // for now
+                'watchTickers' => false,
                 'watchTrades' => true,
                 'watchTradesForSymbols' => false,
             ),
@@ -37,12 +36,8 @@ class hollaex extends \ccxt\async\hollaex {
                 ),
             ),
             'options' => array(
-                'watchBalance' => array(
-                    // 'api-expires': undefined,
-                ),
-                'watchOrders' => array(
-                    // 'api-expires': undefined,
-                ),
+                'watchBalance' => array(),
+                'watchOrders' => array(),
             ),
             'streaming' => array(
                 'ping' => array($this, 'ping'),
@@ -50,8 +45,8 @@ class hollaex extends \ccxt\async\hollaex {
             'exceptions' => array(
                 'ws' => array(
                     'exact' => array(
-                        'Bearer or HMAC authentication required' => '\\ccxt\\BadSymbol', // { error: 'Bearer or HMAC authentication required' }
-                        'Error => wrong input' => '\\ccxt\\BadRequest', // { error: 'Error: wrong input' }
+                        'Bearer or HMAC authentication required' => '\\ccxt\\BadSymbol',
+                        'Error: wrong input' => '\\ccxt\\BadRequest',
                     ),
                 ),
             ),
@@ -68,21 +63,22 @@ class hollaex extends \ccxt\async\hollaex {
          *
          * @see https://apidocs.hollaex.com/#sending-receiving-messages
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'orderbook' . ':' . $market['id'];
+        $marketId = $this->safe_string($market, 'id', '');
+        $messageHash = 'orderbook' . ':' . $marketId;
         $orderbook = Async\await($this->watch_public($messageHash, $params));
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "topic":"orderbook",
@@ -107,28 +103,28 @@ class hollaex extends \ccxt\async\hollaex {
         $marketId = $this->safe_string($message, 'symbol');
         $channel = $this->safe_string($message, 'topic');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        if ($symbol === null) {
-            return;
-        }
-        $data = $this->safe_dict($message, 'data');
-        $timestamp = $this->safe_string($data, 'timestamp');
-        $timestampMs = $this->parse8601($timestamp);
-        $snapshot = $this->parse_order_book($data, $symbol, $timestampMs);
-        $orderbook = null;
-        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-            $orderbook = $this->order_book($snapshot);
-            $this->orderbooks[$symbol] = $orderbook;
-        } else {
-            $orderbook = $this->orderbooks[$symbol];
-            if ($orderbook === null) {
-                return;
+        $marketIdValue = $this->safe_string($market, 'id', '');
+        $symbol = $this->safe_string($market, 'symbol');
+        if ($symbol !== null) {
+            $data = $this->safe_dict($message, 'data');
+            $timestamp = $this->safe_string($data, 'timestamp');
+            $timestampMs = $this->parse8601($timestamp);
+            $snapshot = $this->parse_order_book($data, $symbol, $timestampMs);
+            $orderbook = null;
+            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+                $orderbook = $this->order_book($snapshot);
+                $this->orderbooks[$symbol] = $orderbook;
+            } else {
+                $orderbook = $this->orderbooks[$symbol];
+                if ($orderbook === null) {
+                    return;
+                }
+                $orderbook->reset($snapshot);
             }
-            $orderbook->reset($snapshot);
-        }
-        if ($channel !== null) {
-            $messageHash = $channel . ':' . $marketId;
-            $client->resolve($orderbook, $messageHash);
+            if ($channel !== null) {
+                $messageHash = $channel . ':' . $marketIdValue;
+                $client->resolve($orderbook, $messageHash);
+            }
         }
     }
 
@@ -138,22 +134,23 @@ class hollaex extends \ccxt\async\hollaex {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://apidocs.hollaex.com/#sending-receiving-messages
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $messageHash = 'trade' . ':' . $market['id'];
+        $marketId = $this->safe_string($market, 'id', '');
+        $messageHash = 'trade' . ':' . $marketId;
         $trades = Async\await($this->watch_public($messageHash, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -162,7 +159,7 @@ class hollaex extends \ccxt\async\hollaex {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "topic": "trade",
@@ -181,20 +178,20 @@ class hollaex extends \ccxt\async\hollaex {
         $channel = $this->safe_string($message, 'topic');
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        $marketIdValue = $this->safe_string($market, 'id', '');
+        $symbol = $this->safe_string($market, 'symbol', '');
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $data = $this->safe_list($message, 'data', array());
         $parsedTrades = $this->parse_trades($data, $market);
-        for ($j = 0; $j < count($parsedTrades); $j++) {
-            $stored->append($parsedTrades[$j]);
+        for ($i = 0; $i < count($parsedTrades); $i++) {
+            $stored->append($parsedTrades[$i]);
         }
         if ($channel !== null) {
-            $messageHash = $channel . ':' . $marketId;
+            $messageHash = $channel . ':' . $marketIdValue;
             $client->resolve($stored, $messageHash);
         }
         $client->resolve($stored, $channel);
@@ -206,26 +203,26 @@ class hollaex extends \ccxt\async\hollaex {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://apidocs.hollaex.com/#sending-receiving-messages
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $messageHash = 'usertrade';
-        $market = null;
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash .= ':' . $market['id'];
+            $symbolResolved = $market['symbol'];
+            $marketId = $this->safe_string($market, 'id', '');
+            $messageHash = $messageHash . ':' . $marketId;
         }
         $trades = Async\await($this->watch_private($messageHash, $params));
         $limitResolved = $limit;
@@ -235,7 +232,7 @@ class hollaex extends \ccxt\async\hollaex {
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trades(Client $client, array $message, ?array $subscription = null) {
+    public function handle_my_trades(Client $client, array $message, ?array $subscription = null): void {
         //
         // {
         //     "topic":"usertrade",
@@ -259,7 +256,7 @@ class hollaex extends \ccxt\async\hollaex {
         // }
         //
         $channel = $this->safe_string($message, 'topic');
-        $rawTrades = $this->safe_value($message, 'data');
+        $rawTrades = $this->safe_list($message, 'data', array());
         // usually the first message is an empty array
         // when the user does not have any trades yet
         $dataLength = count($rawTrades);
@@ -276,7 +273,7 @@ class hollaex extends \ccxt\async\hollaex {
             $trade = $rawTrades[$i];
             $parsed = $this->parse_trade($trade);
             $stored->append($parsed);
-            $symbol = $trade['symbol'];
+            $symbol = $this->safe_string($trade, 'symbol');
             $market = $this->market($symbol);
             $marketId = $market['id'];
             if ($marketId !== null) {
@@ -285,7 +282,7 @@ class hollaex extends \ccxt\async\hollaex {
         }
         // non-symbol specific
         $client->resolve($this->myTrades, $channel);
-        $keys = is_array($marketIds) ? array_keys($marketIds) : array();
+        $keys = (is_array($marketIds) ? array_keys($marketIds) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $marketId = $keys[$i];
             if ($channel !== null) {
@@ -301,26 +298,26 @@ class hollaex extends \ccxt\async\hollaex {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://apidocs.hollaex.com/#sending-receiving-messages
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $messageHash = 'order';
-        $market = null;
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash .= ':' . $market['id'];
+            $symbolResolved = $market['symbol'];
+            $marketId = $this->safe_string($market, 'id', '');
+            $messageHash = $messageHash . ':' . $marketId;
         }
         $orders = Async\await($this->watch_private($messageHash, $params));
         $limitResolved = $limit;
@@ -330,7 +327,7 @@ class hollaex extends \ccxt\async\hollaex {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message, ?array $subscription = null) {
+    public function handle_order(Client $client, array $message, ?array $subscription = null): void {
         //
         //     {
         //         "topic": "order",
@@ -389,10 +386,14 @@ class hollaex extends \ccxt\async\hollaex {
         //       }
         //
         $channel = $this->safe_string($message, 'topic');
-        $data = $this->safe_value($message, 'data', array());
+        $dataDict = $this->safe_dict($message, 'data');
+        $rawOrders = $this->safe_list($message, 'data', array());
+        if ($dataDict !== null) {
+            $rawOrders = array($dataDict);
+        }
         // usually the first message is an empty array
-        $dataLength = count($data);
-        if ($dataLength === 0) {
+        $rawOrdersLength = count($rawOrders);
+        if ($rawOrdersLength === 0) {
             return;
         }
         if ($this->orders === null) {
@@ -400,18 +401,12 @@ class hollaex extends \ccxt\async\hollaex {
             $this->orders = new ArrayCacheBySymbolById($limit);
         }
         $stored = $this->orders;
-        $rawOrders = null;
-        if ((gettype($data) !== 'array' || array_keys($data) !== array_keys(array_keys($data)))) {
-            $rawOrders = array( $data );
-        } else {
-            $rawOrders = $data;
-        }
         $marketIds = array();
         for ($i = 0; $i < count($rawOrders); $i++) {
-            $order = $rawOrders[$i];
+            $order = $this->safe_dict($rawOrders, $i, array());
             $parsed = $this->parse_order($order);
             $stored->append($parsed);
-            $symbol = $order['symbol'];
+            $symbol = $this->safe_string($order, 'symbol');
             $market = $this->market($symbol);
             $marketId = $market['id'];
             if ($marketId !== null) {
@@ -420,7 +415,7 @@ class hollaex extends \ccxt\async\hollaex {
         }
         // non-symbol specific
         $client->resolve($this->orders, $channel);
-        $keys = is_array($marketIds) ? array_keys($marketIds) : array();
+        $keys = (is_array($marketIds) ? array_keys($marketIds) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $marketId = $keys[$i];
             if ($channel !== null) {
@@ -441,13 +436,13 @@ class hollaex extends \ccxt\async\hollaex {
          * @see https://apidocs.hollaex.com/#sending-receiving-messages
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $messageHash = 'wallet';
         return Async\await($this->watch_private($messageHash, $params));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "topic": "wallet",
@@ -465,8 +460,8 @@ class hollaex extends \ccxt\async\hollaex {
         //     }
         //
         $messageHash = $this->safe_string($message, 'topic');
-        $data = $this->safe_value($message, 'data');
-        $keys = is_array($data) ? array_keys($data) : array();
+        $data = $this->safe_dict($message, 'data', array());
+        $keys = (is_array($data) ? array_keys($data) : array());
         $timestamp = $this->safe_timestamp($message, 'time');
         $this->balance['info'] = $data;
         $this->balance['timestamp'] = $timestamp;
@@ -476,10 +471,7 @@ class hollaex extends \ccxt\async\hollaex {
             $parts = explode('_', $key);
             $currencyId = $this->safe_string($parts, 0);
             $code = $this->safe_currency_code($currencyId);
-            $account = $this->account();
-            if (($code !== null) && (is_array($this->balance) && array_key_exists($code ?? '', $this->balance))) {
-                $account = $this->balance[$code];
-            }
+            $account = $this->safe_dict($this->balance, $code, $this->account());
             $second = $this->safe_string($parts, 1);
             $freeOrTotal = ($second === 'available') ? 'free' : 'total';
             $account[$freeOrTotal] = $this->safe_string($data, $key);
@@ -491,7 +483,7 @@ class hollaex extends \ccxt\async\hollaex {
         $client->resolve($this->balance, $messageHash);
     }
 
-    public function watch_public(string $messageHash, $params = array()) {
+    public function watch_public(string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public(...))($messageHash, $params);
     }
 
@@ -499,26 +491,23 @@ class hollaex extends \ccxt\async\hollaex {
         $url = $this->urls['api']['ws'];
         $request = array(
             'op' => 'subscribe',
-            'args' => array( $messageHash ),
+            'args' => array($messageHash),
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function watch_private(string $messageHash, $params = array()) {
+    public function watch_private(string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private(...))($messageHash, $params);
     }
 
     private function do_watch_private(string $messageHash, $params = array()) {
         $this->check_required_credentials();
-        $expires = $this->safe_string($this->options, 'ws-expires');
-        if ($expires === null) {
-            $timeout = intval(($this->timeout / (string) 1000));
-            $expires = $this->sum($this->seconds(), $timeout);
-            if ($expires === null) {
-                throw new ArgumentsRequired($this->id . ' watchPrivate() expires is required');
-            }
-            $expires = (string) $expires;
+        $expires = $this->safe_string($this->options, 'ws-expires', '');
+        if ($expires === '') {
+            $timeoutMs = $this->parse_to_int($this->timeout);
+            $timeout = $this->parse_to_int($timeoutMs / 1000);
+            $expires = $this->number_to_string($this->parse_to_int(($this->seconds() + $timeout)));
             // we need to memoize these values to avoid generating a new url on each method execution
             // that would trigger a new connection on each received message
             $this->options['ws-expires'] = $expires;
@@ -534,13 +523,13 @@ class hollaex extends \ccxt\async\hollaex {
         $signedUrl = $url . '?' . $this->urlencode($authParams);
         $request = array(
             'op' => 'subscribe',
-            'args' => array( $messageHash ),
+            'args' => array($messageHash),
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($signedUrl, $messageHash, $message, $messageHash));
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     { error: "Bearer or HMAC authentication required" }
         //     { error: "Error: wrong input" }
@@ -549,7 +538,7 @@ class hollaex extends \ccxt\async\hollaex {
         try {
             if ($error !== null) {
                 $feedback = $this->id . ' ' . $this->json($message);
-                $this->throw_exactly_matched_exception($this->exceptions['ws']['exact'], $error, $feedback);
+                $this->throw_exactly_matched_exception($this->exceptions['ws']['exact'], $this->safe_string($message, 'error'), $feedback);
             }
         } catch (Exception $e) {
             if ($e instanceof AuthenticationError) {
@@ -559,7 +548,7 @@ class hollaex extends \ccxt\async\hollaex {
         return true;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         // pong
         //
@@ -653,23 +642,25 @@ class hollaex extends \ccxt\async\hollaex {
             $this->handle_pong($client, $message);
             return;
         }
-        $methods = array(
-            'trade' => array($this, 'handle_trades'),
-            'orderbook' => array($this, 'handle_order_book'),
-            'order' => array($this, 'handle_order'),
-            'wallet' => array($this, 'handle_balance'),
-            'usertrade' => array($this, 'handle_my_trades'),
-        );
         $topic = $this->safe_string($message, 'topic');
-        $method = $this->safe_value($methods, $topic);
-        if ($method !== null) {
-            $method($client, $message);
+        if ($topic === 'trade') {
+            $this->handle_trades($client, $message);
+        } elseif ($topic === 'orderbook') {
+            $this->handle_order_book($client, $message);
+        } elseif ($topic === 'order') {
+            $this->handle_order($client, $message);
+        } elseif ($topic === 'wallet') {
+            $this->handle_balance($client, $message);
+        } elseif ($topic === 'usertrade') {
+            $this->handle_my_trades($client, $message);
         }
     }
 
     public function ping(Client $client): array {
         // hollaex does not support built-in ws protocol-level ping-pong
-        return array( 'op' => 'ping' );
+        return array(
+            'op' => 'ping',
+        );
     }
 
     public function handle_pong(Client $client, array $message): array {
@@ -677,12 +668,12 @@ class hollaex extends \ccxt\async\hollaex {
         return $message;
     }
 
-    public function on_error(Client $client, mixed $error) {
+    public function on_error(Client $client, mixed $error): void {
         $this->options['ws-expires'] = null;
         parent::on_error($client, $error);
     }
 
-    public function on_close(Client $client, mixed $error) {
+    public function on_close(Client $client, mixed $error): void {
         $this->options['ws-expires'] = null;
         parent::on_close($client, $error);
     }

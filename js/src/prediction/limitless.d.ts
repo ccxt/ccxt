@@ -1,11 +1,11 @@
 import Exchange from '../abstract/prediction/limitless.js';
-import type { OrderSide, OrderType, int, Int, Str, Num, Dict, Strings, Market, PredictionOrderBook, OHLCV, Bool, Account, fetchEventsParams, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, NullableDict } from '../base/types.js';
+import type { OrderSide, OrderType, int, Int, Str, Num, Dict, List, Strings, Market, PredictionOrderBook, OHLCV, Bool, Account, fetchEventsParams, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, NullableDict } from '../base/types.js';
 /**
  * @class limitless
  * @augments Exchange
  */
 export default class limitless extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name limitless#fetchMarkets
@@ -40,8 +40,8 @@ export default class limitless extends Exchange {
      * @param {object[]} rawRows raw listing rows, single-market and group rows mixed
      * @returns {object[]} raw single-market rows only
      */
-    expandGroupRows(rawRows: any[]): any[];
-    parseEvent(event: Dict): any;
+    expandGroupRows(rawRows: List): Dict[];
+    parseEvent(event: Dict): PredictionEvent;
     /**
      * @method
      * @name limitless#fetchTicker
@@ -156,7 +156,7 @@ export default class limitless extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    fetchOrdersByIds(ids: any, outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
+    fetchOrdersByIds(ids: string[], outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
     /**
      * @method
      * @name limitless#fetchOrder
@@ -230,10 +230,10 @@ export default class limitless extends Exchange {
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     createOrder(outcome: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<PredictionOrder>;
-    signOrderRequest(signRequest: Dict, marketSymbol: any): string;
-    hashMessage(message: any): string;
-    signHash(hash: any, privateKey: any): string;
-    signMessage(message: any, privateKey: any): string;
+    signOrderRequest(signRequest: Dict, marketSymbol: Str): string;
+    hashMessage(message: string | Uint8Array): string;
+    signHash(hash: string, privateKey: string): string;
+    signMessage(message: string | Uint8Array, privateKey: string): string;
     signEvmTransaction(tx: Dict, privateKey: string): string;
     /**
      * @method
@@ -248,7 +248,7 @@ export default class limitless extends Exchange {
      * @param {string} [params.gasLimit] gas limit hex for the approve tx (default '0x186a0')
      * @returns {object} the transaction receipt
      */
-    approve(params?: Dict): Promise<any>;
+    approve(params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name limitless#cancelOrder
@@ -270,7 +270,7 @@ export default class limitless extends Exchange {
      * @param {string} [params.conditionId] the CTF condition id (bytes32 hex) to redeem directly, instead of resolving it from an outcome
      * @returns {object} the raw redemption response
      */
-    redeem(outcome?: Str, params?: Dict): Promise<any>;
+    redeem(outcome?: Str, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name limitless#cancelOrders
@@ -315,7 +315,7 @@ export default class limitless extends Exchange {
      * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     parsePredictionTrade(trade: Dict, market?: Market): PredictionTrade;
-    getOutcomeBySlugAndLabel(slug: Str, label: Str, market?: Market): any;
+    getOutcomeBySlugAndLabel(slug: Str, label: Str, market?: Market): NullableDict;
     /**
      * @method
      * @name limitless#fetchPositions
@@ -326,7 +326,7 @@ export default class limitless extends Exchange {
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     fetchPositions(outcomes?: Strings, params?: Dict): Promise<PredictionPosition[]>;
-    getPositionFromClobEntry(label: Str, entry?: NullableDict): PredictionPosition | undefined;
+    getPositionFromClobEntry(label: Str, entry: Dict): PredictionPosition | undefined;
     /**
      * @ignore
      * @method
@@ -336,7 +336,7 @@ export default class limitless extends Exchange {
      * @param {object} [market] the outcome object the position belongs to
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    parsePredictionPosition(position: Dict, market?: Market): PredictionPosition;
+    parsePredictionPosition(position: Dict, market?: Market | Dict): PredictionPosition;
     /**
      * @method
      * @name limitless#fetchEvents
@@ -351,6 +351,7 @@ export default class limitless extends Exchange {
      * @returns {object[]} an array of event structures
      */
     fetchEvents(params?: fetchEventsParams): Promise<PredictionEvent[]>;
+    parseListResponse(response: List | Dict): Dict[];
     /**
      * @ignore
      * @method
@@ -361,7 +362,7 @@ export default class limitless extends Exchange {
      * @param {string} [categoryId] a limitless category id — pages only that category's listing
      * @returns {object[]} raw limitless market objects
      */
-    fetchRawActiveMarkets(params?: Dict, categoryId?: Str): Promise<any[]>;
+    fetchRawActiveMarkets(params?: Dict, categoryId?: Str): Promise<Dict[]>;
     /**
      * @ignore
      * @method
@@ -372,8 +373,8 @@ export default class limitless extends Exchange {
      * @param {int} [params.limit] max number of raw markets to collect per category
      * @returns {object[]} raw limitless market objects, deduped by slug
      */
-    fetchRawMarketsByTags(tags: string[], params?: Dict): Promise<any[]>;
-    nonce(): number;
+    fetchRawMarketsByTags(tags: string[], params?: Dict): Promise<Dict[]>;
+    nonce(): int;
     /**
      * @ignore
      * @method
@@ -385,17 +386,12 @@ export default class limitless extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: any;
-        headers: any;
-    };
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
     /**
      * @ignore
      * @method
      * @name limitless#handleErrors
      * @description maps limitless error responses to ccxt exceptions
      */
-    handleErrors(statusCode: int, statusText: string, url: string, method: string, responseHeaders: Dict, responseBody: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

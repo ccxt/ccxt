@@ -7,11 +7,11 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\coinsph as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
-use ccxt\InvalidAddress;
 use ccxt\InvalidOrder;
+use ccxt\InvalidAddress;
+use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -19,13 +19,13 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class coinsph extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinsph',
             'name' => 'Coins.ph',
-            'countries' => array( 'PH' ), // Philippines
+            'countries' => array('PH'),
             'version' => 'v1',
-            'rateLimit' => 50, // 1200 per minute
+            'rateLimit' => 50,
             'certified' => false,
             'pro' => false,
             'has' => array(
@@ -184,9 +184,7 @@ class coinsph extends Exchange {
                     'private' => 'https://api.pro.coins.ph',
                 ),
                 'www' => 'https://coins.ph/',
-                'doc' => array(
-                    'https://coins-docs.github.io/rest-api',
-                ),
+                'doc' => array('https://coins-docs.github.io/rest-api'),
                 'fees' => 'https://support.coins.ph/hc/en-us/sections/4407198694681-Limits-Fees',
                 'referral' => array(
                     'url' => 'https://www.coins.ph/en-ph/register?invite_code=1371062463303277512&broker=9001',
@@ -196,106 +194,280 @@ class coinsph extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'openapi/v1/ping' => array( 'cost' => 1 ),
-                        'openapi/v1/time' => array( 'cost' => 1 ),
-                        'openapi/v1/user/ip' => array( 'cost' => 1 ),
+                        'openapi/v1/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/time' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/user/ip' => array(
+                            'cost' => 1,
+                        ),
                         // cost 1 if 'symbol' param defined (one market symbol) or if 'symbols' param is a list of 1-20 market symbols
                         // cost 20 if 'symbols' param is a list of 21-100 market symbols
                         // cost 40 if 'symbols' param is a list of 101 or more market symbols or if both 'symbol' and 'symbols' params are omitted
-                        'openapi/quote/v1/ticker/24hr' => array( 'cost' => 1, 'noSymbolAndNoSymbols' => 40, 'byNumberOfSymbols' => array( array( 101, 40 ), array( 21, 20 ), array( 0, 1 ) ) ),
+                        'openapi/quote/v1/ticker/24hr' => array(
+                            'cost' => 1,
+                            'noSymbolAndNoSymbols' => 40,
+                            'byNumberOfSymbols' => array(
+                                array(101, 40),
+                                array(21, 20),
+                                array(0, 1),
+                            ),
+                        ),
                         // cost 1 if 'symbol' param defined (one market symbol)
                         // cost 2 if 'symbols' param is a list of 1 or more market symbols or if both 'symbol' and 'symbols' params are omitted
-                        'openapi/quote/v1/ticker/price' => array( 'cost' => 1, 'noSymbol' => 2 ),
+                        'openapi/quote/v1/ticker/price' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
                         // cost 1 if 'symbol' param defined (one market symbol)
                         // cost 2 if 'symbols' param is a list of 1 or more market symbols or if both 'symbol' and 'symbols' params are omitted
-                        'openapi/quote/v1/ticker/bookTicker' => array( 'cost' => 1, 'noSymbol' => 2 ),
-                        'openapi/v1/exchangeInfo' => array( 'cost' => 10 ),
+                        'openapi/quote/v1/ticker/bookTicker' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
+                        'openapi/v1/exchangeInfo' => array(
+                            'cost' => 10,
+                        ),
                         // cost 1 if limit <= 100; 5 if limit > 100.
-                        'openapi/quote/v1/depth' => array( 'cost' => 1, 'byLimit' => array( array( 101, 5 ), array( 0, 1 ) ) ),
-                        'openapi/quote/v1/klines' => array( 'cost' => 1 ), // default limit 500; max 1000.
-                        'openapi/quote/v1/trades' => array( 'cost' => 1 ), // default limit 500; max 1000. if limit <=0 or > 1000 then return 1000
-                        'openapi/v1/pairs' => array( 'cost' => 1 ),
-                        'openapi/quote/v1/avgPrice' => array( 'cost' => 1 ),
+                        'openapi/quote/v1/depth' => array(
+                            'cost' => 1,
+                            'byLimit' => array(
+                                array(101, 5),
+                                array(0, 1),
+                            ),
+                        ),
+                        'openapi/quote/v1/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/quote/v1/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/pairs' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/quote/v1/avgPrice' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'openapi/v1/check-sys-status' => array( 'cost' => 1 ),
-                        'openapi/wallet/v1/config/getall' => array( 'cost' => 10 ),
-                        'openapi/wallet/v1/deposit/address' => array( 'cost' => 10 ),
-                        'openapi/wallet/v1/deposit/history' => array( 'cost' => 1 ),
-                        'openapi/wallet/v1/withdraw/history' => array( 'cost' => 1 ),
-                        'openapi/wallet/v1/withdraw/address-whitelist' => array( 'cost' => 1 ),
-                        'openapi/v1/account' => array( 'cost' => 10 ),
-                        'openapi/v1/api-keys' => array( 'cost' => 1 ),
+                        'openapi/v1/check-sys-status' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/wallet/v1/config/getall' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/wallet/v1/deposit/address' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/wallet/v1/deposit/history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/wallet/v1/withdraw/history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/wallet/v1/withdraw/address-whitelist' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/account' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/v1/api-keys' => array(
+                            'cost' => 1,
+                        ),
                         // cost 3 for a single symbol; 40 when the symbol parameter is omitted
-                        'openapi/v1/openOrders' => array( 'cost' => 3, 'noSymbol' => 40 ),
-                        'openapi/v1/asset/tradeFee' => array( 'cost' => 1 ),
-                        'openapi/v1/order' => array( 'cost' => 2 ),
+                        'openapi/v1/openOrders' => array(
+                            'cost' => 3,
+                            'noSymbol' => 40,
+                        ),
+                        'openapi/v1/asset/tradeFee' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/order' => array(
+                            'cost' => 2,
+                        ),
                         // cost 10 with symbol, 40 when the symbol parameter is omitted;
-                        'openapi/v1/historyOrders' => array( 'cost' => 10, 'noSymbol' => 40 ),
-                        'openapi/v1/myTrades' => array( 'cost' => 10 ),
-                        'openapi/v1/capital/deposit/history' => array( 'cost' => 1 ),
-                        'openapi/v1/capital/withdraw/history' => array( 'cost' => 1 ),
-                        'openapi/v3/payment-request/get-payment-request' => array( 'cost' => 1 ),
-                        'merchant-api/v1/get-invoices' => array( 'cost' => 1 ),
-                        'openapi/account/v3/crypto-accounts' => array( 'cost' => 1 ),
-                        'openapi/transfer/v3/transfers/{id}' => array( 'cost' => 1 ),
-                        'openapi/v1/sub-account/list' => array( 'cost' => 10 ),
-                        'openapi/v1/sub-account/asset' => array( 'cost' => 10 ),
-                        'openapi/v1/sub-account/transfer/universal-transfer-history' => array( 'cost' => 10 ),
-                        'openapi/v1/sub-account/transfer/sub-history' => array( 'cost' => 10 ),
-                        'openapi/v1/sub-account/apikey/ip-restriction' => array( 'cost' => 10 ),
-                        'openapi/v1/sub-account/wallet/deposit/address' => array( 'cost' => 1 ),
-                        'openapi/v1/sub-account/wallet/deposit/history' => array( 'cost' => 1 ),
-                        'openapi/v1/fund-collect/get-fund-record' => array( 'cost' => 1 ),
-                        'openapi/v1/asset/transaction/history' => array( 'cost' => 20 ),
+                        'openapi/v1/historyOrders' => array(
+                            'cost' => 10,
+                            'noSymbol' => 40,
+                        ),
+                        'openapi/v1/myTrades' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/v1/capital/deposit/history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/capital/withdraw/history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v3/payment-request/get-payment-request' => array(
+                            'cost' => 1,
+                        ),
+                        'merchant-api/v1/get-invoices' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/account/v3/crypto-accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/transfer/v3/transfers/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/sub-account/list' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/v1/sub-account/asset' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/v1/sub-account/transfer/universal-transfer-history' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/v1/sub-account/transfer/sub-history' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/v1/sub-account/apikey/ip-restriction' => array(
+                            'cost' => 10,
+                        ),
+                        'openapi/v1/sub-account/wallet/deposit/address' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/sub-account/wallet/deposit/history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/fund-collect/get-fund-record' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/asset/transaction/history' => array(
+                            'cost' => 20,
+                        ),
                     ),
                     'post' => array(
-                        'openapi/wallet/v1/withdraw/apply' => array( 'cost' => 600 ),
-                        'openapi/v1/order/test' => array( 'cost' => 1 ),
-                        'openapi/v1/order' => array( 'cost' => 1 ),
-                        'openapi/v1/order/cancelReplace' => array( 'cost' => 1 ),
-                        'openapi/v1/capital/withdraw/apply' => array( 'cost' => 1 ),
-                        'openapi/v1/capital/deposit/apply' => array( 'cost' => 1 ),
-                        'openapi/v3/payment-request/payment-requests' => array( 'cost' => 1 ),
-                        'openapi/v3/payment-request/delete-payment-request' => array( 'cost' => 1 ),
-                        'openapi/v3/payment-request/payment-request-reminder' => array( 'cost' => 1 ),
-                        'openapi/v1/userDataStream' => array( 'cost' => 1 ),
-                        'merchant-api/v1/invoices' => array( 'cost' => 1 ),
-                        'merchant-api/v1/invoices-cancel' => array( 'cost' => 1 ),
-                        'openapi/convert/v1/get-supported-trading-pairs' => array( 'cost' => 1 ),
-                        'openapi/convert/v1/get-quote' => array( 'cost' => 1 ),
-                        'openapi/convert/v1/accept-quote' => array( 'cost' => 1 ),
-                        'openapi/convert/v1/query-order-history' => array( 'cost' => 1 ),
-                        'openapi/otc-trade/v1/get-supported-trading-pairs' => array( 'cost' => 1 ),
-                        'openapi/otc-trade/v1/create-rfq' => array( 'cost' => 1 ),
-                        'openapi/otc-trade/v1/accept-rfq' => array( 'cost' => 1 ),
-                        'openapi/otc-trade/v1/manual-settle' => array( 'cost' => 1 ),
-                        'openapi/otc-trade/v1/query-order-history' => array( 'cost' => 1 ),
-                        'openapi/fiat/v1/support-channel' => array( 'cost' => 1 ),
-                        'openapi/fiat/v1/cash-out' => array( 'cost' => 1 ),
-                        'openapi/fiat/v1/history' => array( 'cost' => 1 ),
-                        'openapi/fiat/v2/history' => array( 'cost' => 1 ),
-                        'openapi/fiat/v1/cancel_qr_code' => array( 'cost' => 1 ),
-                        'openapi/migration/v4/sellorder' => array( 'cost' => 1 ),
-                        'openapi/migration/v4/validate-field' => array( 'cost' => 1 ),
-                        'openapi/transfer/v3/transfers' => array( 'cost' => 1 ),
-                        'openapi/transfer/v4/transfers' => array( 'cost' => 1 ),
-                        'openapi/v1/sub-account/create' => array( 'cost' => 30 ),
-                        'openapi/v1/sub-account/transfer/universal-transfer' => array( 'cost' => 100 ),
-                        'openapi/v1/sub-account/transfer/sub-to-master' => array( 'cost' => 100 ),
-                        'openapi/v1/sub-account/apikey/add-ip-restriction' => array( 'cost' => 30 ),
-                        'openapi/v1/sub-account/apikey/delete-ip-restriction' => array( 'cost' => 30 ),
-                        'openapi/v1/fund-collect/collect-from-sub-account' => array( 'cost' => 1 ),
+                        'openapi/wallet/v1/withdraw/apply' => array(
+                            'cost' => 600,
+                        ),
+                        'openapi/v1/order/test' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/order/cancelReplace' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/capital/withdraw/apply' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/capital/deposit/apply' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v3/payment-request/payment-requests' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v3/payment-request/delete-payment-request' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v3/payment-request/payment-request-reminder' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
+                        'merchant-api/v1/invoices' => array(
+                            'cost' => 1,
+                        ),
+                        'merchant-api/v1/invoices-cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/convert/v1/get-supported-trading-pairs' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/convert/v1/get-quote' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/convert/v1/accept-quote' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/convert/v1/query-order-history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/otc-trade/v1/get-supported-trading-pairs' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/otc-trade/v1/create-rfq' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/otc-trade/v1/accept-rfq' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/otc-trade/v1/manual-settle' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/otc-trade/v1/query-order-history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/fiat/v1/support-channel' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/fiat/v1/cash-out' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/fiat/v1/history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/fiat/v2/history' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/fiat/v1/cancel_qr_code' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/migration/v4/sellorder' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/migration/v4/validate-field' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/transfer/v3/transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/transfer/v4/transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/sub-account/create' => array(
+                            'cost' => 30,
+                        ),
+                        'openapi/v1/sub-account/transfer/universal-transfer' => array(
+                            'cost' => 100,
+                        ),
+                        'openapi/v1/sub-account/transfer/sub-to-master' => array(
+                            'cost' => 100,
+                        ),
+                        'openapi/v1/sub-account/apikey/add-ip-restriction' => array(
+                            'cost' => 30,
+                        ),
+                        'openapi/v1/sub-account/apikey/delete-ip-restriction' => array(
+                            'cost' => 30,
+                        ),
+                        'openapi/v1/fund-collect/collect-from-sub-account' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'openapi/v1/userDataStream' => array( 'cost' => 1 ),
+                        'openapi/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'openapi/v1/order' => array( 'cost' => 1 ),
-                        'openapi/v1/openOrders' => array( 'cost' => 1 ),
-                        'openapi/v1/userDataStream' => array( 'cost' => 1 ),
+                        'openapi/v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'openapi/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -309,28 +481,28 @@ class coinsph extends Exchange {
                     'taker' => $this->parse_number('0.003'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.003') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0027') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0024') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('500000000'), $this->parse_number('0.0009') ),
-                            array( $this->parse_number('1000000000'), $this->parse_number('0.0007') ),
-                            array( $this->parse_number('2500000000'), $this->parse_number('0.0005') ),
+                            array($this->parse_number('0'), $this->parse_number('0.003')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0027')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0024')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.002')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('10000000'), $this->parse_number('0.0015')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.0012')),
+                            array($this->parse_number('500000000'), $this->parse_number('0.0009')),
+                            array($this->parse_number('1000000000'), $this->parse_number('0.0007')),
+                            array($this->parse_number('2500000000'), $this->parse_number('0.0005')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0025') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0022') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('500000000'), $this->parse_number('0.0007') ),
-                            array( $this->parse_number('1000000000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('2500000000'), $this->parse_number('0.0005') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0025')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0022')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.0015')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0012')),
+                            array($this->parse_number('10000000'), $this->parse_number('0.001')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('500000000'), $this->parse_number('0.0007')),
+                            array($this->parse_number('1000000000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('2500000000'), $this->parse_number('0.0005')),
                         ),
                     ),
                 ),
@@ -338,7 +510,7 @@ class coinsph extends Exchange {
             'precisionMode' => TICK_SIZE,
             // exchange-specific options
             'options' => array(
-                'createMarketBuyOrderRequiresPrice' => true, // true or false
+                'createMarketBuyOrderRequiresPrice' => true,
                 'withdraw' => array(
                     'warning' => false,
                 ),
@@ -346,17 +518,17 @@ class coinsph extends Exchange {
                     'warning' => false,
                 ),
                 'createOrder' => array(
-                    'timeInForce' => 'GTC', // FOK, IOC
+                    'timeInForce' => 'GTC',
                     'newOrderRespType' => array(
-                        'market' => 'FULL', // FULL, RESULT. ACK
-                        'limit' => 'FULL', // we change it from 'ACK' by default to 'FULL'
+                        'market' => 'FULL',
+                        'limit' => 'FULL',
                     ),
                 ),
                 'fetchTicker' => array(
-                    'method' => 'publicGetOpenapiQuoteV1Ticker24hr', // publicGetOpenapiQuoteV1TickerPrice, publicGetOpenapiQuoteV1TickerBookTicker
+                    'method' => 'publicGetOpenapiQuoteV1Ticker24hr',
                 ),
                 'fetchTickers' => array(
-                    'method' => 'publicGetOpenapiQuoteV1Ticker24hr', // publicGetOpenapiQuoteV1TickerPrice, publicGetOpenapiQuoteV1TickerBookTicker
+                    'method' => 'publicGetOpenapiQuoteV1Ticker24hr',
                 ),
                 'networks' => array(
                     // all networks: 'ETH', 'TRX', 'BSC', 'ARBITRUM', 'RON', 'BTC', 'XRP'
@@ -378,8 +550,8 @@ class coinsph extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -392,7 +564,7 @@ class coinsph extends Exchange {
                         'leverage' => false,
                         'marketBuyByCost' => true,
                         'marketBuyRequiresPrice' => false,
-                        'selfTradePrevention' => true, // todo implement
+                        'selfTradePrevention' => true,
                         'iceberg' => false,
                     ),
                     'createOrders' => null,
@@ -400,7 +572,7 @@ class coinsph extends Exchange {
                         'marginMode' => false,
                         'limit' => 1000,
                         'daysBack' => 100000,
-                        'untilDays' => 100000, // todo implement
+                        'untilDays' => 100000,
                         'symbolRequired' => true,
                     ),
                     'fetchOrder' => array(
@@ -443,117 +615,117 @@ class coinsph extends Exchange {
             // https://coins-docs.github.io/errors/
             'exceptions' => array(
                 'exact' => array(
-                    '-1000' => '\\ccxt\\BadRequest', // An unknown error occured while processing the request.
-                    '-1001' => '\\ccxt\\BadRequest', // {"code":-1001,"msg":"Internal error."}
-                    '-1002' => '\\ccxt\\AuthenticationError', // You are not authorized to execute this request. Request need API Key included in . We suggest that API Key be included in any request.
-                    '-1003' => '\\ccxt\\RateLimitExceeded', // Too many requests; please use the websocket for live updates. Too many requests; current limit is %s requests per minute. Please use the websocket for live updates to avoid polling the API. Way too many requests; IP banned until %s. Please use the websocket for live updates to avoid bans.
-                    '-1004' => '\\ccxt\\InvalidOrder', // {"code":-1004,"msg":"Missing required parameter \u0027symbol\u0027"}
-                    '-1006' => '\\ccxt\\BadResponse', // An unexpected response was received from the message bus. Execution status unknown. OPEN API server find some exception in execute request .Please report to Customer service.
-                    '-1007' => '\\ccxt\\BadResponse', // Timeout waiting for response from backend server. Send status unknown; execution status unknown.
-                    '-1014' => '\\ccxt\\InvalidOrder', // Unsupported order combination.
-                    '-1015' => '\\ccxt\\RateLimitExceeded', // Reach the rate limit .Please slow down your request speed. Too many new orders. Too many new orders; current limit is %s orders per %s.
-                    '-1016' => '\\ccxt\\NotSupported', // This service is no longer available.
-                    '-1020' => '\\ccxt\\NotSupported', // This operation is not supported.
-                    '-1021' => '\\ccxt\\BadRequest', // {"code":-1021,"msg":"Timestamp for this request is outside of the recvWindow."}
-                    '-1022' => '\\ccxt\\BadRequest', // {"code":-1022,"msg":"Signature for this request is not valid."}
-                    '-1023' => '\\ccxt\\AuthenticationError', // Please set IP whitelist before using API.
-                    '-1024' => '\\ccxt\\BadRequest', // {"code":-1024,"msg":"recvWindow is not valid."}
-                    '-1025' => '\\ccxt\\BadRequest', // {"code":-1025,"msg":"recvWindow cannot be greater than 60000"}
-                    '-1030' => '\\ccxt\\ExchangeError', // Business error.
-                    '-1100' => '\\ccxt\\BadRequest', // Illegal characters found in a parameter. Illegal characters found in parameter ‘%s’; legal range is ‘%s’.
-                    '-1101' => '\\ccxt\\BadRequest', // Too many parameters sent for this endpoint. Too many parameters; expected ‘%s’ and received ‘%s’. Duplicate values for a parameter detected.
-                    '-1102' => '\\ccxt\\BadRequest', // A mandatory parameter was not sent, was empty/null, or malformed. Mandatory parameter ‘%s’ was not sent, was empty/null, or malformed. Param ‘%s’ or ‘%s’ must be sent, but both were empty/null!
-                    '-1103' => '\\ccxt\\BadRequest', // An unknown parameter was sent. In BHEx Open Api , each request requires at least one parameter. {Timestamp}.
-                    '-1104' => '\\ccxt\\BadRequest', // Not all sent parameters were read. Not all sent parameters were read; read ‘%s’ parameter(s) but was sent ‘%s’.
-                    '-1105' => '\\ccxt\\BadRequest', // {"code":-1105,"msg":"Parameter \u0027orderId and origClientOrderId\u0027 is empty."}
-                    '-1106' => '\\ccxt\\BadRequest', // A parameter was sent when not required. Parameter ‘%s’ sent when not required.
-                    '-1111' => '\\ccxt\\BadRequest', // Precision is over the maximum defined for this asset.
-                    '-1112' => '\\ccxt\\BadResponse', // No orders on book for symbol.
-                    '-1114' => '\\ccxt\\BadRequest', // TimeInForce parameter sent when not required.
-                    '-1115' => '\\ccxt\\InvalidOrder', // {"code":-1115,"msg":"Invalid timeInForce."}
-                    '-1116' => '\\ccxt\\InvalidOrder', // {"code":-1116,"msg":"Invalid orderType."}
-                    '-1117' => '\\ccxt\\InvalidOrder', // {"code":-1117,"msg":"Invalid side."}
-                    '-1118' => '\\ccxt\\InvalidOrder', // New client order ID was empty.
-                    '-1119' => '\\ccxt\\InvalidOrder', // Original client order ID was empty.
-                    '-1120' => '\\ccxt\\BadRequest', // Invalid interval.
-                    '-1121' => '\\ccxt\\BadSymbol', // Invalid symbol.
-                    '-1122' => '\\ccxt\\InvalidOrder', // Invalid newOrderRespType.
-                    '-1125' => '\\ccxt\\BadRequest', // This listenKey does not exist.
-                    '-1127' => '\\ccxt\\BadRequest', // Lookup interval is too big. More than %s hours between startTime and endTime.
-                    '-1128' => '\\ccxt\\BadRequest', // Combination of optional parameters invalid.
-                    '-1130' => '\\ccxt\\BadRequest', // Invalid data sent for a parameter. Data sent for paramter ‘%s’ is not valid.
-                    '-1131' => '\\ccxt\\InsufficientFunds', // {"code":-1131,"msg":"Balance insufficient "}
-                    '-1132' => '\\ccxt\\InvalidOrder', // Order price too high.
-                    '-1133' => '\\ccxt\\InvalidOrder', // Order price lower than the minimum,please check general broker info.
-                    '-1134' => '\\ccxt\\InvalidOrder', // Order price decimal too long,please check general broker info.
-                    '-1135' => '\\ccxt\\InvalidOrder', // Order quantity too large.
-                    '-1136' => '\\ccxt\\InvalidOrder', // Order quantity lower than the minimum.
-                    '-1137' => '\\ccxt\\InvalidOrder', // Order quantity decimal too long.
-                    '-1138' => '\\ccxt\\InvalidOrder', // Order price exceeds permissible range.
-                    '-1139' => '\\ccxt\\InvalidOrder', // Order has been filled.
-                    '-1140' => '\\ccxt\\InvalidOrder', // {"code":-1140,"msg":"Transaction amount lower than the minimum."}
-                    '-1141' => '\\ccxt\\DuplicateOrderId', // {"code":-1141,"msg":"Duplicate clientOrderId"}
-                    '-1142' => '\\ccxt\\InvalidOrder', // {"code":-1142,"msg":"Order has been canceled"}
-                    '-1143' => '\\ccxt\\OrderNotFound', // Cannot be found on order book
-                    '-1144' => '\\ccxt\\InvalidOrder', // Order has been locked
-                    '-1145' => '\\ccxt\\InvalidOrder', // This order type does not support cancellation
-                    '-1146' => '\\ccxt\\InvalidOrder', // Order creation timeout
-                    '-1147' => '\\ccxt\\InvalidOrder', // Order cancellation timeout
-                    '-1148' => '\\ccxt\\InvalidOrder', // Market order amount decimal too long
-                    '-1149' => '\\ccxt\\InvalidOrder', // Create order failed
-                    '-1150' => '\\ccxt\\InvalidOrder', // Cancel order failed
-                    '-1151' => '\\ccxt\\BadSymbol', // The trading pair is not open yet
-                    '-1152' => '\\ccxt\\NotSupported', // Coming soon
-                    '-1153' => '\\ccxt\\AuthenticationError', // User not exist
-                    '-1154' => '\\ccxt\\BadRequest', // Invalid price type
-                    '-1155' => '\\ccxt\\BadRequest', // Invalid position side
-                    '-1156' => '\\ccxt\\InvalidOrder', // Order quantity invalid
-                    '-1157' => '\\ccxt\\BadSymbol', // The trading pair is not available for api trading
-                    '-1158' => '\\ccxt\\InvalidOrder', // create limit maker order failed
-                    '-1159' => '\\ccxt\\InvalidOrder', // {"code":-1159,"msg":"STOP_LOSS/TAKE_PROFIT order is not allowed to trade immediately"}
-                    '-1160' => '\\ccxt\\BadRequest', // Modify futures margin error
-                    '-1161' => '\\ccxt\\BadRequest', // Reduce margin forbidden
-                    '-2010' => '\\ccxt\\InvalidOrder', // {"code":-2010,"msg":"New order rejected."}
-                    '-2013' => '\\ccxt\\OrderNotFound', // {"code":-2013,"msg":"Order does not exist."}
-                    '-2011' => '\\ccxt\\BadRequest', // CANCEL_REJECTED
-                    '-2014' => '\\ccxt\\BadRequest', // API-key format invalid.
-                    '-2015' => '\\ccxt\\AuthenticationError', // {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
-                    '-2016' => '\\ccxt\\BadResponse', // No trading window could be found for the symbol. Try ticker/24hrs instead
-                    '-3126' => '\\ccxt\\InvalidOrder', // {"code":-3126,"msg":"Order price lower than 72005.93415"}
-                    '-3127' => '\\ccxt\\InvalidOrder', // {"code":-3127,"msg":"Order price higher than 1523.192"}
-                    '-4001' => '\\ccxt\\BadRequest', // {"code":-4001,"msg":"start time must less than end time"}
-                    '-100011' => '\\ccxt\\BadSymbol', // {"code":-100011,"msg":"Not supported symbols"}
-                    '-100012' => '\\ccxt\\BadSymbol', // {"code":-100012,"msg":"Parameter symbol [String] missing!"}
-                    '-30008' => '\\ccxt\\InsufficientFunds', // {"code":-30008,"msg":"withdraw balance insufficient"}
-                    '-30036' => '\\ccxt\\InsufficientFunds', // {"code":-30036,"msg":"Available balance not enough!"}
+                    '-1000' => '\\ccxt\\BadRequest',
+                    '-1001' => '\\ccxt\\BadRequest',
+                    '-1002' => '\\ccxt\\AuthenticationError',
+                    '-1003' => '\\ccxt\\RateLimitExceeded',
+                    '-1004' => '\\ccxt\\InvalidOrder',
+                    '-1006' => '\\ccxt\\BadResponse',
+                    '-1007' => '\\ccxt\\BadResponse',
+                    '-1014' => '\\ccxt\\InvalidOrder',
+                    '-1015' => '\\ccxt\\RateLimitExceeded',
+                    '-1016' => '\\ccxt\\NotSupported',
+                    '-1020' => '\\ccxt\\NotSupported',
+                    '-1021' => '\\ccxt\\BadRequest',
+                    '-1022' => '\\ccxt\\BadRequest',
+                    '-1023' => '\\ccxt\\AuthenticationError',
+                    '-1024' => '\\ccxt\\BadRequest',
+                    '-1025' => '\\ccxt\\BadRequest',
+                    '-1030' => '\\ccxt\\ExchangeError',
+                    '-1100' => '\\ccxt\\BadRequest',
+                    '-1101' => '\\ccxt\\BadRequest',
+                    '-1102' => '\\ccxt\\BadRequest',
+                    '-1103' => '\\ccxt\\BadRequest',
+                    '-1104' => '\\ccxt\\BadRequest',
+                    '-1105' => '\\ccxt\\BadRequest',
+                    '-1106' => '\\ccxt\\BadRequest',
+                    '-1111' => '\\ccxt\\BadRequest',
+                    '-1112' => '\\ccxt\\BadResponse',
+                    '-1114' => '\\ccxt\\BadRequest',
+                    '-1115' => '\\ccxt\\InvalidOrder',
+                    '-1116' => '\\ccxt\\InvalidOrder',
+                    '-1117' => '\\ccxt\\InvalidOrder',
+                    '-1118' => '\\ccxt\\InvalidOrder',
+                    '-1119' => '\\ccxt\\InvalidOrder',
+                    '-1120' => '\\ccxt\\BadRequest',
+                    '-1121' => '\\ccxt\\BadSymbol',
+                    '-1122' => '\\ccxt\\InvalidOrder',
+                    '-1125' => '\\ccxt\\BadRequest',
+                    '-1127' => '\\ccxt\\BadRequest',
+                    '-1128' => '\\ccxt\\BadRequest',
+                    '-1130' => '\\ccxt\\BadRequest',
+                    '-1131' => '\\ccxt\\InsufficientFunds',
+                    '-1132' => '\\ccxt\\InvalidOrder',
+                    '-1133' => '\\ccxt\\InvalidOrder',
+                    '-1134' => '\\ccxt\\InvalidOrder',
+                    '-1135' => '\\ccxt\\InvalidOrder',
+                    '-1136' => '\\ccxt\\InvalidOrder',
+                    '-1137' => '\\ccxt\\InvalidOrder',
+                    '-1138' => '\\ccxt\\InvalidOrder',
+                    '-1139' => '\\ccxt\\InvalidOrder',
+                    '-1140' => '\\ccxt\\InvalidOrder',
+                    '-1141' => '\\ccxt\\DuplicateOrderId',
+                    '-1142' => '\\ccxt\\InvalidOrder',
+                    '-1143' => '\\ccxt\\OrderNotFound',
+                    '-1144' => '\\ccxt\\InvalidOrder',
+                    '-1145' => '\\ccxt\\InvalidOrder',
+                    '-1146' => '\\ccxt\\InvalidOrder',
+                    '-1147' => '\\ccxt\\InvalidOrder',
+                    '-1148' => '\\ccxt\\InvalidOrder',
+                    '-1149' => '\\ccxt\\InvalidOrder',
+                    '-1150' => '\\ccxt\\InvalidOrder',
+                    '-1151' => '\\ccxt\\BadSymbol',
+                    '-1152' => '\\ccxt\\NotSupported',
+                    '-1153' => '\\ccxt\\AuthenticationError',
+                    '-1154' => '\\ccxt\\BadRequest',
+                    '-1155' => '\\ccxt\\BadRequest',
+                    '-1156' => '\\ccxt\\InvalidOrder',
+                    '-1157' => '\\ccxt\\BadSymbol',
+                    '-1158' => '\\ccxt\\InvalidOrder',
+                    '-1159' => '\\ccxt\\InvalidOrder',
+                    '-1160' => '\\ccxt\\BadRequest',
+                    '-1161' => '\\ccxt\\BadRequest',
+                    '-2010' => '\\ccxt\\InvalidOrder',
+                    '-2013' => '\\ccxt\\OrderNotFound',
+                    '-2011' => '\\ccxt\\BadRequest',
+                    '-2014' => '\\ccxt\\BadRequest',
+                    '-2015' => '\\ccxt\\AuthenticationError',
+                    '-2016' => '\\ccxt\\BadResponse',
+                    '-3126' => '\\ccxt\\InvalidOrder',
+                    '-3127' => '\\ccxt\\InvalidOrder',
+                    '-4001' => '\\ccxt\\BadRequest',
+                    '-100011' => '\\ccxt\\BadSymbol',
+                    '-100012' => '\\ccxt\\BadSymbol',
+                    '-30008' => '\\ccxt\\InsufficientFunds',
+                    '-30036' => '\\ccxt\\InsufficientFunds',
                     '403' => '\\ccxt\\ExchangeNotAvailable',
                 ),
                 'broad' => array(
-                    'Unknown order sent' => '\\ccxt\\OrderNotFound', // The order (by either orderId, clOrdId, origClOrdId) could not be found
-                    'Duplicate order sent' => '\\ccxt\\DuplicateOrderId', // The clOrdId is already in use
-                    'Market is closed' => '\\ccxt\\BadSymbol', // The symbol is not trading
-                    'Account has insufficient balance for requested action' => '\\ccxt\\InsufficientFunds', // Not enough funds to complete the action
-                    'Market orders are not supported for this symbol' => '\\ccxt\\BadSymbol', // MARKET is not enabled on the symbol
-                    'Iceberg orders are not supported for this symbol' => '\\ccxt\\BadSymbol', // icebergQty is not enabled on the symbol
-                    'Stop loss orders are not supported for this symbol' => '\\ccxt\\BadSymbol', // STOP_LOSS is not enabled on the symbol
-                    'Stop loss limit orders are not supported for this symbol' => '\\ccxt\\BadSymbol', // STOP_LOSS_LIMIT is not enabled on the symbol
-                    'Take profit orders are not supported for this symbol' => '\\ccxt\\BadSymbol', // TAKE_PROFIT is not enabled on the symbol
-                    'Take profit limit orders are not supported for this symbol' => '\\ccxt\\BadSymbol', // TAKE_PROFIT_LIMIT is not enabled on the symbol
-                    'Price* QTY is zero or less' => '\\ccxt\\BadRequest', // price* quantity is too low
-                    'IcebergQty exceeds QTY' => '\\ccxt\\BadRequest', // icebergQty must be less than the order quantity
-                    'This action disabled is on this account' => '\\ccxt\\PermissionDenied', // Contact customer support; some actions have been disabled on the account.
-                    'Unsupported order combination' => '\\ccxt\\InvalidOrder', // The orderType, timeInForce, stopPrice, and or icebergQty combination isn’t allowed.
-                    'Order would trigger immediately' => '\\ccxt\\InvalidOrder', // The order’s stop price is not valid when compared to the last traded price.
-                    'Cancel order is invalid. Check origClOrdId and orderId' => '\\ccxt\\InvalidOrder', // No origClOrdId or orderId was sent in.
-                    'Order would immediately match and take' => '\\ccxt\\OrderImmediatelyFillable', // LIMIT_MAKER order type would immediately match and trade, and not be a pure maker order.
-                    'PRICE_FILTER' => '\\ccxt\\InvalidOrder', // price is too high, too low, and or not following the tick size rule for the symbol.
-                    'LOT_SIZE' => '\\ccxt\\InvalidOrder', // quantity is too high, too low, and or not following the step size rule for the symbol.
-                    'MIN_NOTIONAL' => '\\ccxt\\InvalidOrder', // price* quantity is too low to be a valid order for the symbol.
-                    'MAX_NUM_ORDERS' => '\\ccxt\\InvalidOrder', // Account has too many open orders on the symbol.
-                    'MAX_ALGO_ORDERS' => '\\ccxt\\InvalidOrder', // Account has too many open stop loss and or take profit orders on the symbol.
-                    'BROKER_MAX_NUM_ORDERS' => '\\ccxt\\InvalidOrder', // Account has too many open orders on the broker.
-                    'BROKER_MAX_ALGO_ORDERS' => '\\ccxt\\InvalidOrder', // Account has too many open stop loss and or take profit orders on the broker.
-                    'ICEBERG_PARTS' => '\\ccxt\\BadRequest', // Iceberg order would break into too many parts; icebergQty is too small.
+                    'Unknown order sent' => '\\ccxt\\OrderNotFound',
+                    'Duplicate order sent' => '\\ccxt\\DuplicateOrderId',
+                    'Market is closed' => '\\ccxt\\BadSymbol',
+                    'Account has insufficient balance for requested action' => '\\ccxt\\InsufficientFunds',
+                    'Market orders are not supported for this symbol' => '\\ccxt\\BadSymbol',
+                    'Iceberg orders are not supported for this symbol' => '\\ccxt\\BadSymbol',
+                    'Stop loss orders are not supported for this symbol' => '\\ccxt\\BadSymbol',
+                    'Stop loss limit orders are not supported for this symbol' => '\\ccxt\\BadSymbol',
+                    'Take profit orders are not supported for this symbol' => '\\ccxt\\BadSymbol',
+                    'Take profit limit orders are not supported for this symbol' => '\\ccxt\\BadSymbol',
+                    'Price* QTY is zero or less' => '\\ccxt\\BadRequest',
+                    'IcebergQty exceeds QTY' => '\\ccxt\\BadRequest',
+                    'This action disabled is on this account' => '\\ccxt\\PermissionDenied',
+                    'Unsupported order combination' => '\\ccxt\\InvalidOrder',
+                    'Order would trigger immediately' => '\\ccxt\\InvalidOrder',
+                    'Cancel order is invalid. Check origClOrdId and orderId' => '\\ccxt\\InvalidOrder',
+                    'Order would immediately match and take' => '\\ccxt\\OrderImmediatelyFillable',
+                    'PRICE_FILTER' => '\\ccxt\\InvalidOrder',
+                    'LOT_SIZE' => '\\ccxt\\InvalidOrder',
+                    'MIN_NOTIONAL' => '\\ccxt\\InvalidOrder',
+                    'MAX_NUM_ORDERS' => '\\ccxt\\InvalidOrder',
+                    'MAX_ALGO_ORDERS' => '\\ccxt\\InvalidOrder',
+                    'BROKER_MAX_NUM_ORDERS' => '\\ccxt\\InvalidOrder',
+                    'BROKER_MAX_ALGO_ORDERS' => '\\ccxt\\InvalidOrder',
+                    'ICEBERG_PARTS' => '\\ccxt\\BadRequest',
                 ),
             ),
         ));
@@ -643,7 +815,7 @@ class coinsph extends Exchange {
     public function parse_currency(array $rawCurrency): array {
         $id = $this->safe_string($rawCurrency, 'coin');
         $code = $this->safe_currency_code($id);
-        $isFiat = $this->safe_bool($rawCurrency, 'isLegalMoney');
+        $isFiat = $this->safe_bool($rawCurrency, 'isLegalMoney', false);
         $networkList = $this->safe_list($rawCurrency, 'networkList', array());
         $networks = array();
         for ($j = 0; $j < count($networkList); $j++) {
@@ -673,11 +845,12 @@ class coinsph extends Exchange {
                 );
             }
         }
+        $currencyType = $isFiat ? 'fiat' : 'crypto';
         return $this->safe_currency_structure(array(
             'id' => $id,
             'name' => $this->safe_string($rawCurrency, 'name'),
             'code' => $code,
-            'type' => ($isFiat === true) ? 'fiat' : 'crypto',
+            'type' => $currencyType,
             'precision' => $this->parse_number($this->parse_precision($this->safe_string($rawCurrency, 'transferPrecision'))),
             'info' => $rawCurrency,
             'active' => null,
@@ -690,32 +863,36 @@ class coinsph extends Exchange {
         ));
     }
 
-    public function calculate_rate_limiter_cost(array $api, mixed $method, mixed $path, mixed $params, array $config = array()) {
-        if ((is_array($config) && array_key_exists('noSymbol' ?? '', $config)) && !(is_array($params) && array_key_exists('symbol' ?? '', $params))) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()): ?float {
+        $hasSymbolParam = ($this->safe_string($params, 'symbol') !== null);
+        $hasSymbolsParam = (is_array($params) && array_key_exists('symbols', $params));
+        $limit = $this->safe_integer($params, 'limit');
+        if ((is_array($config) && array_key_exists('noSymbol', $config)) && !$hasSymbolParam) {
             return $config['noSymbol'];
-        } elseif ((is_array($config) && array_key_exists('noSymbolAndNoSymbols' ?? '', $config)) && !(is_array($params) && array_key_exists('symbol' ?? '', $params)) && !(is_array($params) && array_key_exists('symbols' ?? '', $params))) {
+        } elseif ((is_array($config) && array_key_exists('noSymbolAndNoSymbols', $config)) && !$hasSymbolParam && !$hasSymbolsParam) {
             return $config['noSymbolAndNoSymbols'];
-        } elseif ((is_array($config) && array_key_exists('byNumberOfSymbols' ?? '', $config)) && (is_array($params) && array_key_exists('symbols' ?? '', $params))) {
-            $symbols = $params['symbols'];
+        } elseif ((is_array($config) && array_key_exists('byNumberOfSymbols', $config)) && $hasSymbolsParam) {
+            $symbols = $this->safe_list($params, 'symbols', array());
             $symbolsAmount = count($symbols);
             $byNumberOfSymbols = $this->safe_list($config, 'byNumberOfSymbols', array());
             for ($i = 0; $i < count($byNumberOfSymbols); $i++) {
                 $entry = $byNumberOfSymbols[$i];
-                if ($symbolsAmount >= $entry[0]) {
-                    return $entry[1];
+                $threshold = $this->safe_integer($entry, 0);
+                if ($threshold !== null && $symbolsAmount >= $threshold) {
+                    return $this->safe_integer($entry, 1);
                 }
             }
-        } elseif ((is_array($config) && array_key_exists('byLimit' ?? '', $config)) && (is_array($params) && array_key_exists('limit' ?? '', $params))) {
-            $limit = $params['limit'];
+        } elseif ((is_array($config) && array_key_exists('byLimit', $config)) && ($limit !== null)) {
             $byLimit = $this->safe_list($config, 'byLimit', array());
             for ($i = 0; $i < count($byLimit); $i++) {
                 $entry = $byLimit[$i];
-                if ($limit >= $entry[0]) {
-                    return $entry[1];
+                $threshold = $this->safe_integer($entry, 0);
+                if ($threshold !== null && $limit >= $threshold) {
+                    return $this->safe_integer($entry, 1);
                 }
             }
         }
-        return $this->safe_value($config, 'cost', 1);
+        return $this->safe_number($config, 'cost', 1);
     }
 
     public function fetch_status($params = array()): PromiseInterface {
@@ -729,11 +906,11 @@ class coinsph extends Exchange {
          * @see https://docs.coins.ph/rest-api/#test-connectivity
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->publicGetOpenapiV1Ping($params));
         return array(
-            'status' => 'ok', // if there's no Errors, status = 'ok'
+            'status' => 'ok',
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -767,12 +944,12 @@ class coinsph extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for coinsph
+         * retrieves data on all markets for coinsph
          *
          * @see https://docs.coins.ph/rest-api/#exchange-information
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->publicGetOpenapiV1ExchangeInfo($params));
         //
@@ -912,15 +1089,15 @@ class coinsph extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://docs.coins.ph/rest-api/#24hr-ticker-price-change-statistics
          * @see https://docs.coins.ph/rest-api/#symbol-price-ticker
          * @see https://docs.coins.ph/rest-api/#symbol-order-book-ticker
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?$id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -936,16 +1113,9 @@ class coinsph extends Exchange {
             $request['symbols'] = $ids;
         }
         $defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
-        $options = $this->safe_dict($this->options, 'fetchTickers', array());
+        $options = $this->options['fetchTickers'];
         $method = $this->safe_string($options, 'method', $defaultMethod);
-        $tickers = array();
-        if ($method === 'publicGetOpenapiQuoteV1TickerPrice') {
-            $tickers = Async\await($this->publicGetOpenapiQuoteV1TickerPrice($this->extend($request, $params)));
-        } elseif ($method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
-            $tickers = Async\await($this->publicGetOpenapiQuoteV1TickerBookTicker($this->extend($request, $params)));
-        } else {
-            $tickers = Async\await($this->publicGetOpenapiQuoteV1Ticker24hr($this->extend($request, $params)));
-        }
+        $tickers = Async\await($this->fetch_ticker_by_method($method, $this->extend($request, $params)));
         return $this->parse_tickers($tickers, $symbols, $params);
     }
 
@@ -955,15 +1125,15 @@ class coinsph extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://docs.coins.ph/rest-api/#24hr-$ticker-price-change-statistics
-         * @see https://docs.coins.ph/rest-api/#$symbol-price-$ticker
-         * @see https://docs.coins.ph/rest-api/#$symbol-order-book-$ticker
+         * @see https://docs.coins.ph/rest-api/#24hr-ticker-price-change-statistics
+         * @see https://docs.coins.ph/rest-api/#symbol-price-ticker
+         * @see https://docs.coins.ph/rest-api/#symbol-order-book-ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -973,17 +1143,23 @@ class coinsph extends Exchange {
             'symbol' => $market['id'],
         );
         $defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
-        $options = $this->safe_dict($this->options, 'fetchTicker', array());
+        $options = $this->options['fetchTicker'];
         $method = $this->safe_string($options, 'method', $defaultMethod);
-        $ticker = array();
+        $ticker = Async\await($this->fetch_ticker_by_method($method, $this->extend($request, $params)));
+        return $this->parse_ticker($this->extend(array(), $ticker), $market);
+    }
+
+    public function fetch_ticker_by_method(string $method, array $request): PromiseInterface {
+        return Async\async(self::do_fetch_ticker_by_method(...))($method, $request);
+    }
+
+    private function do_fetch_ticker_by_method(string $method, array $request) {
         if ($method === 'publicGetOpenapiQuoteV1TickerPrice') {
-            $ticker = Async\await($this->publicGetOpenapiQuoteV1TickerPrice($this->extend($request, $params)));
+            return Async\await($this->publicGetOpenapiQuoteV1TickerPrice($request));
         } elseif ($method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
-            $ticker = Async\await($this->publicGetOpenapiQuoteV1TickerBookTicker($this->extend($request, $params)));
-        } else {
-            $ticker = Async\await($this->publicGetOpenapiQuoteV1Ticker24hr($this->extend($request, $params)));
+            return Async\await($this->publicGetOpenapiQuoteV1TickerBookTicker($request));
         }
-        return $this->parse_ticker($ticker, $market);
+        return Async\await($this->publicGetOpenapiQuoteV1Ticker24hr($request));
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -1075,10 +1251,10 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return (default 100, max 200)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1115,16 +1291,16 @@ class coinsph extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.coins.ph/rest-api/#klinecandlestick-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch (default 500, max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1144,16 +1320,14 @@ class coinsph extends Exchange {
             if ($until !== null) {
                 $request['endTime'] = $until;
             } else {
-                $duration = $this->parse_timeframe($timeframe) * 1000;
-                $endTimeByLimit = $this->sum($since, $duration * ($limitResolved - 1));
+                $endTimeByLimit = ($since + ($this->parse_timeframe($timeframe) * 1000 * ($limitResolved - 1)));
                 $now = $this->milliseconds();
                 $request['endTime'] = min($endTimeByLimit, $now);
             }
         } elseif ($until !== null) {
             $request['endTime'] = $until;
             // since work properly only when it is "younger" than last "limit" candle
-            $duration = $this->parse_timeframe($timeframe) * 1000;
-            $request['startTime'] = $until - ($duration * ($limitResolved - 1));
+            $request['startTime'] = $until - ($this->parse_timeframe($timeframe) * 1000 * ($limitResolved - 1));
         }
         $request['limit'] = $limitResolved;
         $paramsOmitted = $this->omit($params, 'until');
@@ -1196,15 +1370,15 @@ class coinsph extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.coins.ph/rest-api/#recent-trades-list
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch (default 500, max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1216,10 +1390,8 @@ class coinsph extends Exchange {
         if ($since !== null) {
             // since work properly only when it is "younger" than last 'limit' trade
             $request['limit'] = 1000;
-        } else {
-            if ($limit !== null) {
-                $request['limit'] = $limit;
-            }
+        } elseif ($limit !== null) {
+            $request['limit'] = $limit;
         }
         $response = Async\await($this->publicGetOpenapiQuoteV1Trades($this->extend($request, $params)));
         //
@@ -1248,11 +1420,11 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#account-trade-list-user_data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve (default 500, max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1285,12 +1457,12 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#account-trade-list-user_data
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrderTrades() requires a symbol argument');
@@ -1341,13 +1513,12 @@ class coinsph extends Exchange {
         //
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string_2($trade, 'id', 'tradeId');
         $orderId = $this->safe_string($trade, 'orderId');
         $timestamp = $this->safe_integer($trade, 'time');
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'qty');
-        $type = null;
         $fee = array();
         $feeCost = $this->safe_string($trade, 'commission');
         if ($feeCost !== null) {
@@ -1360,7 +1531,7 @@ class coinsph extends Exchange {
         $isBuyer = $this->safe_bool_2($trade, 'isBuyer', 'isBuyerMaker');
         $side = null;
         if ($isBuyer !== null) {
-            $side = ($isBuyer === true) ? 'buy' : 'sell';
+            $side = ($isBuyer) ? 'buy' : 'sell';
         }
         $isMaker = $this->safe_string($trade, 'isMaker');
         $takerOrMaker = null;
@@ -1377,7 +1548,7 @@ class coinsph extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $symbol,
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => $takerOrMaker,
             'price' => $priceString,
@@ -1399,7 +1570,7 @@ class coinsph extends Exchange {
          * @see https://docs.coins.ph/rest-api/#accept-the-quote
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1429,7 +1600,7 @@ class coinsph extends Exchange {
         return $this->parse_balance($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_list($response, 'balances', array());
         $result = array(
             'info' => $response,
@@ -1460,15 +1631,15 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#new-order--trade
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market', 'limit', 'stop_loss', 'take_profit', 'stop_loss_limit', 'take_profit_limit' or 'limit_maker'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] the quote quantity that can be used as an alternative for the $amount for $market buy orders
-         * @param {bool} [$params->test] set to true to test an order, no order will be created but the $request will be validated
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.cost] the quote quantity that can be used as an alternative for the amount for market buy orders
+         * @param {bool} [$params.test] set to true to test an order, no order will be created but the request will be validated
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         // todo: add test order low priority
         if ($this->markets === null) {
@@ -1480,29 +1651,29 @@ class coinsph extends Exchange {
         $orderType = $this->safe_string($paramsOmitted, 'type', $type);
         $orderType = $this->encode_order_type($orderType);
         $paramsType = $this->omit($paramsOmitted, 'type');
-        $paramsQuote = null;
+        $paramsQuote = $paramsType;
         $orderSide = $this->encode_order_side($side);
         $request = array(
             'symbol' => $market['id'],
             'type' => $orderType,
             'side' => $orderSide,
         );
-        $options = $this->safe_dict($this->options, 'createOrder', array());
-        $newOrderRespType = $this->safe_value($options, 'newOrderRespType', array());
+        $options = $this->options['createOrder'];
+        $newOrderRespTypes = $this->safe_dict($options, 'newOrderRespType', array());
+        $newOrderRespType = 'FULL';
         // if limit order
         if ($orderType === 'LIMIT' || $orderType === 'STOP_LOSS_LIMIT' || $orderType === 'TAKE_PROFIT_LIMIT' || $orderType === 'LIMIT_MAKER') {
             if ($price === null) {
                 throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for a ' . $type . ' order');
             }
-            $newOrderRespType = $this->safe_string($newOrderRespType, 'limit', 'FULL');
+            $newOrderRespType = $this->safe_string($newOrderRespTypes, 'limit', 'FULL');
             $request['price'] = $this->price_to_precision($symbol, $price);
             $request['quantity'] = $this->amount_to_precision($symbol, $amount);
             if ($orderType !== 'LIMIT_MAKER') {
                 $request['timeInForce'] = $this->safe_string($options, 'timeInForce', 'GTC');
             }
-        // if market order
         } elseif ($orderType === 'MARKET' || $orderType === 'STOP_LOSS' || $orderType === 'TAKE_PROFIT') {
-            $newOrderRespType = $this->safe_string($newOrderRespType, 'market', 'FULL');
+            $newOrderRespType = $this->safe_string($newOrderRespTypes, 'market', 'FULL');
             if ($orderSide === 'SELL') {
                 $request['quantity'] = $this->amount_to_precision($symbol, $amount);
             } elseif ($orderSide === 'BUY') {
@@ -1535,14 +1706,9 @@ class coinsph extends Exchange {
             $request['stopPrice'] = $this->price_to_precision($symbol, $triggerPrice);
         }
         $request['newOrderRespType'] = $newOrderRespType;
-        $paramsBase = ($paramsQuote !== null) ? $paramsQuote : $paramsType;
-        $paramsRequest = $this->omit($paramsBase, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
-        $response = array();
-        if ($testOrder === true) {
-            $response = Async\await($this->privatePostOpenapiV1OrderTest($this->extend($request, $paramsRequest)));
-        } else {
-            $response = Async\await($this->privatePostOpenapiV1Order($this->extend($request, $paramsRequest)));
-        }
+        $paramsRequest = $this->omit($paramsQuote, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
+        $orderRequest = $this->extend($request, $paramsRequest);
+        $response = $testOrder ? Async\await($this->privatePostOpenapiV1OrderTest($orderRequest)) : Async\await($this->privatePostOpenapiV1Order($orderRequest));
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -1583,10 +1749,10 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#query-order-user_data
          *
-         * @param {int|string} $id order $id
+         * @param {int|string} $id order id
          * @param {string} $symbol not used by fetchOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1598,7 +1764,7 @@ class coinsph extends Exchange {
         } else {
             $request['orderId'] = $id;
         }
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'origClientOrderId' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'origClientOrderId'));
         $response = Async\await($this->privateGetOpenapiV1Order($this->extend($request, $paramsOmitted)));
         return $this->parse_order($response);
     }
@@ -1613,11 +1779,11 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#current-open-orders-user_data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1642,11 +1808,11 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#history-orders-user_data
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve (default 500, max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchClosedOrders() requires a symbol argument');
@@ -1679,10 +1845,10 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#cancel-order-trade
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1694,7 +1860,7 @@ class coinsph extends Exchange {
         } else {
             $request['orderId'] = $id;
         }
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'origClientOrderId' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'origClientOrderId'));
         $response = Async\await($this->privateDeleteOpenapiV1Order($this->extend($request, $paramsOmitted)));
         return $this->parse_order($response);
     }
@@ -1705,13 +1871,13 @@ class coinsph extends Exchange {
 
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
-         * cancel open orders of $market
+         * cancel open orders of market
          *
-         * @see https://docs.coins.ph/rest-api/#cancel-all-open-orders-on-a-$symbol-trade
+         * @see https://docs.coins.ph/rest-api/#cancel-all-open-orders-on-a-symbol-trade
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
@@ -1832,7 +1998,7 @@ class coinsph extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_order_side(?string $status) {
+    public function parse_order_side(?string $status): ?string {
         $statuses = array(
             'BUY' => 'buy',
             'SELL' => 'sell',
@@ -1843,18 +2009,16 @@ class coinsph extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function encode_order_side(?string $status) {
+    public function encode_order_side(?string $status): ?string {
         $statuses = array(
             'buy' => 'BUY',
             'sell' => 'SELL',
         );
-        if ($status === null) {
-            return null;
-        }
+        // safeString returns the status itself when it is absent, so no early return
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_type(?string $status) {
+    public function parse_order_type(?string $status): ?string {
         $statuses = array(
             'MARKET' => 'market',
             'LIMIT' => 'limit',
@@ -1870,7 +2034,7 @@ class coinsph extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function encode_order_type(?string $status) {
+    public function encode_order_type(?string $status): ?string {
         $statuses = array(
             'market' => 'MARKET',
             'limit' => 'LIMIT',
@@ -1880,13 +2044,11 @@ class coinsph extends Exchange {
             'take_profit' => 'TAKE_PROFIT',
             'take_profit_limit' => 'TAKE_PROFIT_LIMIT',
         );
-        if ($status === null) {
-            return null;
-        }
+        // safeString returns the status itself when it is absent, so no early return
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'NEW' => 'open',
             'FILLED' => 'closed',
@@ -1901,7 +2063,7 @@ class coinsph extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_time_in_force(?string $status) {
+    public function parse_order_time_in_force(?string $status): ?string {
         $statuses = array(
             'GTC' => 'GTC',
             'FOK' => 'FOK',
@@ -1919,13 +2081,13 @@ class coinsph extends Exchange {
 
     private function do_fetch_trading_fee(string $symbol, $params = array()) {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://docs.coins.ph/rest-api/#trade-fee-user_data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1954,12 +2116,12 @@ class coinsph extends Exchange {
 
     private function do_fetch_trading_fees($params = array()) {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
-         * @see https://docs.coins.ph/rest-api/#trade-$fee-user_data
+         * @see https://docs.coins.ph/rest-api/#trade-fee-user_data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1982,8 +2144,9 @@ class coinsph extends Exchange {
         $result = array();
         $fees = $this->to_array($response);
         for ($i = 0; $i < count($fees); $i++) {
-            $fee = $this->parse_trading_fee($fees[$i]);
-            $symbol = $fee['symbol'];
+            $feeRow = $this->safe_dict($fees, $i, array());
+            $fee = $this->parse_trading_fee($feeRow);
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -2001,7 +2164,7 @@ class coinsph extends Exchange {
         //
         $marketId = $this->safe_string($fee, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         return array(
             'info' => $fee,
             'symbol' => $symbol,
@@ -2022,18 +2185,18 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#withdrawuser_data
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
          * @param {string} $address not used by withdraw ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination $tag, required for currencies in $options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
-        $options = $this->safe_dict($this->options, 'withdraw');
+        $options = $this->options['withdraw'];
         $warning = $this->safe_bool($options, 'warning', true);
-        if ($warning === true) {
-            throw new InvalidAddress($this->id . " withdraw() makes a withdrawals only to coins_ph account, add .options['withdraw']['warning'] = false to make a withdrawal to your coins_ph account");
+        if ($warning) {
+            throw new InvalidAddress($this->id . ' withdraw() makes a withdrawals only to coins_ph account, add .options[\'withdraw\'][\'warning\'] = false to make a withdrawal to your coins_ph account');
         }
         $networkCode = $this->safe_string($paramsWithdrawTag, 'network');
         $networkId = ($networkCode === null) ? null : $this->network_code_to_id($networkCode, $code);
@@ -2068,11 +2231,11 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#deposit-history-user_data
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         // todo: returns an empty array - find out why
         if ($this->markets === null) {
@@ -2132,11 +2295,11 @@ class coinsph extends Exchange {
          *
          * @see https://docs.coins.ph/rest-api/#withdraw-history-user_data
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         // todo: returns an empty array - find out why
         if ($this->markets === null) {
@@ -2238,11 +2401,9 @@ class coinsph extends Exchange {
             }
         }
         $txid = $this->safe_string($transaction, 'txId');
-        $currencyId = $this->safe_string($transaction, 'coin');
-        $code = $this->safe_currency_code($currencyId, $currency);
+        $code = $this->safe_currency_code($this->safe_string($transaction, 'coin'), $currency);
         $timestamp = null;
         $timestamp = $this->safe_integer_2($transaction, 'insertTime', 'applyTime');
-        $updated = null;
         $type = null;
         $withdrawOrderId = $this->safe_string($transaction, 'withdrawOrderId');
         $depositOrderId = $this->safe_string($transaction, 'depositOrderId');
@@ -2256,7 +2417,10 @@ class coinsph extends Exchange {
         $feeCost = $this->safe_number($transaction, 'transactionFee');
         $fee = null;
         if ($feeCost !== null) {
-            $fee = array( 'currency' => $code, 'cost' => $feeCost );
+            $fee = array(
+                'currency' => $code,
+                'cost' => $feeCost,
+            );
         }
         $networkId = $this->safe_string($transaction, 'network');
         $internal = $networkId === 'Internal';
@@ -2277,14 +2441,14 @@ class coinsph extends Exchange {
             'amount' => $amount,
             'currency' => $code,
             'status' => $status,
-            'updated' => $updated,
+            'updated' => null,
             'internal' => $internal,
             'comment' => null,
             'fee' => $fee,
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             '0' => 'pending',
             '1' => 'ok',
@@ -2303,14 +2467,14 @@ class coinsph extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://docs.coins.ph/rest-api/#deposit-address-user_data
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] network for fetch deposit address
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network] network for fetch deposit address
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $networkCode = $this->safe_string($params, 'network');
         $networkId = ($networkCode === null) ? null : $this->network_code_to_id($networkCode, $code);
@@ -2356,13 +2520,13 @@ class coinsph extends Exchange {
         );
     }
 
-    public function url_encode_query(array $query = array()) {
+    public function url_encode_query(array $query = array()): string {
         $encodedArrayParams = '';
         $remainingQuery = $query;
-        $keys = is_array($query) ? array_keys($query) : array();
+        $keys = (is_array($query) ? array_keys($query) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ((gettype($query[$key]) === 'array' && array_keys($query[$key]) === array_keys(array_keys($query[$key])))) {
+            if (gettype($query[$key]) === 'array' && array_is_list($query[$key])) {
                 if ($i !== 0) {
                     $encodedArrayParams .= '&';
                 }
@@ -2380,7 +2544,7 @@ class coinsph extends Exchange {
         }
     }
 
-    public function parse_array_param(mixed $array, string $key): string {
+    public function parse_array_param(array $array, string $key): string {
         $stringifiedArray = $this->json($array);
         $stringifiedArray = str_replace('[', '%5B', $stringifiedArray);
         $stringifiedArray = str_replace(']', '%5D', $stringifiedArray);
@@ -2388,13 +2552,13 @@ class coinsph extends Exchange {
         return $urlEncodedParam;
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $apiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $query = $this->omit($params, $this->extract_params($path));
+        $query = $this->extend(array(), $this->omit($params, $this->extract_params($path)));
         $endpoint = $this->implode_params($path, $params);
         $url = $apiUrl . '/' . $endpoint;
         if ($apiName === 'private') {
@@ -2409,20 +2573,30 @@ class coinsph extends Exchange {
             }
             $signedQuery = $this->url_encode_query($query);
             $signature = $this->hmac($this->encode($signedQuery), $this->encode($this->secret), 'sha256');
-            $url = $url . '?' . $signedQuery . '&signature=' . $signature;
+            $url = $apiUrl . '/' . $endpoint . '?' . $signedQuery . '&signature=' . $signature;
             $signedHeaders = array(
                 'X-COINS-APIKEY' => $this->apiKey,
             );
-            return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => $signedHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => null,
+                'headers' => $signedHeaders,
+            );
         }
         $encodedQuery = $this->url_encode_query($query);
         if (strlen($encodedQuery) !== 0) {
-            $url .= '?' . $encodedQuery;
+            $url = $apiUrl . '/' . $endpoint . '?' . $encodedQuery;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

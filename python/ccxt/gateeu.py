@@ -9,11 +9,11 @@ from ccxt.abstract.gateeu import ImplicitAPI
 
 class gateeu(gate, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(gateeu, self).describe(), {
             'id': 'gateeu',
             'name': 'Gate EU',
-            'countries': ['EU'],  # European Union
+            'countries': ['EU'],
             'version': 'v4',
             'rateLimit': 20,
             'pro': True,
@@ -55,7 +55,7 @@ class gateeu(gate, ImplicitAPI):
                     'types': ['spot'],
                 },
                 'fetchOrderBook': {
-                    'maxSpotLimit': 100,  # this venue returns an empty book above 100
+                    'maxSpotLimit': 100,
                 },
                 'mica': True,
             },

@@ -16,7 +16,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class hashkey extends \ccxt\async\hashkey {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -48,8 +48,8 @@ class hashkey extends \ccxt\async\hashkey {
                 'listenKeyRefreshRate' => 3600000,
                 'listenKey' => null,
                 'watchBalance' => array(
-                    'fetchBalanceSnapshot' => true, // or false
-                    'awaitBalanceSnapshot' => false, // whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot' => true,
+                    'awaitBalanceSnapshot' => false,
                 ),
             ),
             'streaming' => array(
@@ -58,7 +58,7 @@ class hashkey extends \ccxt\async\hashkey {
         ));
     }
 
-    public function wath_public(array $market, string $topic, string $messageHash, $params = array()) {
+    public function wath_public(array $market, string $topic, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_wath_public(...))($market, $topic, $messageHash, $params);
     }
 
@@ -72,20 +72,20 @@ class hashkey extends \ccxt\async\hashkey {
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $messageHash));
     }
 
-    public function watch_private(mixed $messageHash) {
+    public function watch_private(string $messageHash): PromiseInterface {
         return Async\async(self::do_watch_private(...))($messageHash);
     }
 
-    private function do_watch_private(mixed $messageHash) {
+    private function do_watch_private(string $messageHash) {
         $listenKey = Async\await($this->authenticate());
         $url = $this->get_private_url($listenKey);
         return Async\await($this->watch($url, $messageHash, null, $messageHash));
     }
 
     public function get_private_url(?string $listenKey): string {
-        $wsUrl = $this->safe_string($this->urls['api']['ws'], 'private');
-        if ($wsUrl === null) {
-            throw new ExchangeError($this->id . ' getPrivateUrl() has no private websocket url');
+        $wsUrl = $this->urls['api']['ws']['private'];
+        if (($wsUrl === null) || ($listenKey === null)) {
+            throw new ExchangeError($this->id . ' getPrivateUrl() requires a private websocket url and a listen key');
         }
         return $wsUrl . '/' . $listenKey;
     }
@@ -96,16 +96,16 @@ class hashkey extends \ccxt\async\hashkey {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->binary] true or false - default false
+         * @param {bool} [$params.binary] true or false - default false
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -124,7 +124,7 @@ class hashkey extends \ccxt\async\hashkey {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "symbol": "DOGEUSDT",
@@ -153,19 +153,23 @@ class hashkey extends \ccxt\async\hashkey {
         //
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $this->safe_symbol($marketId, $market);
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
+        $symbol = $this->safe_string($market, 'symbol', '');
         $params = $this->safe_dict($message, 'params');
         $klineType = $this->safe_string($params, 'klineType');
         $timeframe = $this->find_timeframe($klineType);
-        if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
+        if ($timeframe === null) {
+            return;
+        }
+        $ohlcvsBySymbol = $this->ohlcvs;
+        $symbolOhlcvs = $this->safe_dict($ohlcvsBySymbol, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+            $symbolOhlcvs[$timeframe] = new ArrayCacheByTimestamp($limit);
+            $ohlcvsBySymbol[$symbol] = $symbolOhlcvs;
+            $this->ohlcvs = $ohlcvsBySymbol;
         }
         $data = $this->safe_list($message, 'data', array());
-        $stored = $this->ohlcvs[$symbol][$timeframe];
+        $stored = $symbolOhlcvs[$timeframe];
         for ($i = 0; $i < count($data); $i++) {
             $candle = $this->safe_dict($data, $i, array());
             $parsed = $this->parse_ws_ohlcv($candle, $market);
@@ -204,14 +208,14 @@ class hashkey extends \ccxt\async\hashkey {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->binary] true or false - default false
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {bool} [$params.binary] true or false - default false
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -223,7 +227,7 @@ class hashkey extends \ccxt\async\hashkey {
         return Async\await($this->wath_public($market, $topic, $messageHash, $params));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -254,10 +258,10 @@ class hashkey extends \ccxt\async\hashkey {
         //
         $data = $this->safe_list($message, 'data', array());
         $ticker = $this->parse_ticker($this->safe_dict($data, 0, array()));
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol', '');
         $messageHash = 'ticker:' . $symbol;
-        $this->tickers[$symbol] = $ticker;
-        $client->resolve($this->tickers[$symbol], $messageHash);
+        $this->tickers[($symbol)] = $ticker;
+        $client->resolve($ticker, $messageHash);
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -266,16 +270,16 @@ class hashkey extends \ccxt\async\hashkey {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->binary] true or false - default false
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {bool} [$params.binary] true or false - default false
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -292,7 +296,7 @@ class hashkey extends \ccxt\async\hashkey {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -319,12 +323,14 @@ class hashkey extends \ccxt\async\hashkey {
         //
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $tradesBySymbol = $this->trades;
+        if (!(is_array($tradesBySymbol) && array_key_exists($symbol ?? '', $tradesBySymbol))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $this->trades[$symbol] = new ArrayCache($limit);
+            $tradesBySymbol[$symbol] = new ArrayCache($limit);
+            $this->trades = $tradesBySymbol;
         }
-        $stored = $this->trades[$symbol];
+        $stored = $tradesBySymbol[$symbol];
         $data = $this->safe_list($message, 'data');
         if ($data !== null) {
             $data = $this->sort_by($data, 't');
@@ -348,10 +354,10 @@ class hashkey extends \ccxt\async\hashkey {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -364,7 +370,7 @@ class hashkey extends \ccxt\async\hashkey {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -397,10 +403,12 @@ class hashkey extends \ccxt\async\hashkey {
         $marketId = $this->safe_string($message, 'symbol');
         $symbol = $this->safe_symbol($marketId);
         $messageHash = 'orderbook:' . $symbol;
-        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-            $this->orderbooks[$symbol] = $this->order_book(array());
+        $orderbooks = $this->orderbooks;
+        if (!(is_array($orderbooks) && array_key_exists($symbol ?? '', $orderbooks))) {
+            $orderbooks[$symbol] = $this->order_book(array());
+            $this->orderbooks = $orderbooks;
         }
-        $orderbook = $this->orderbooks[$symbol];
+        $orderbook = $orderbooks[$symbol];
         $data = $this->safe_list($message, 'data', array());
         $dataEntry = $this->safe_dict($data, 0);
         $timestamp = $this->safe_integer($dataEntry, 't');
@@ -417,15 +425,15 @@ class hashkey extends \ccxt\async\hashkey {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#private-stream
          *
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -433,7 +441,7 @@ class hashkey extends \ccxt\async\hashkey {
         $messageHash = 'orders';
         $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
         if ($symbol !== null) {
-            $messageHash = $messageHash . ':' . $symbolResolved;
+            $messageHash = 'orders' . ':' . $this->symbol($symbol);
         }
         $orders = Async\await($this->watch_private($messageHash));
         $limitResolved = $limit;
@@ -443,7 +451,7 @@ class hashkey extends \ccxt\async\hashkey {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         // swap
         //     {
@@ -488,7 +496,7 @@ class hashkey extends \ccxt\async\hashkey {
         $orders->append($parsed);
         $messageHash = 'orders';
         $client->resolve($orders, $messageHash);
-        $symbol = $parsed['symbol'];
+        $symbol = $this->safe_string($parsed, 'symbol', '');
         $symbolSpecificMessageHash = $messageHash . ':' . $symbol;
         $client->resolve($orders, $symbolSpecificMessageHash);
     }
@@ -497,14 +505,13 @@ class hashkey extends \ccxt\async\hashkey {
         $marketId = $this->safe_string($order, 's');
         $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_integer($order, 'O');
-        $side = $this->safe_string_lower($order, 'S');
-        $reduceOnly = null;
-        list($side, $reduceOnly) = $this->parseOrderSideAndReduceOnly($side);
-        $type = $this->parseOrderType($this->safe_string($order, 'o'));
-        $timeInForce = $this->safe_string($order, 'f');
-        $postOnly = null;
-        list($type, $timeInForce, $postOnly) = $this->parseOrderTypeTimeInForceAndPostOnly($type, $timeInForce);
-        if ($marketResolved['contract'] === true) { // swap orders are always have type 'LIMIT', thus we can not define the correct type
+        $rawSide = $this->safe_string_lower($order, 'S');
+        $side = $this->parse_order_side_value($rawSide);
+        $rawType = $this->safe_string($order, 'o');
+        $rawTimeInForce = $this->safe_string($order, 'f');
+        $timeInForce = $this->parse_order_time_in_force_value($rawType, $rawTimeInForce);
+        $type = $this->parse_order_type($rawType);
+        if ($marketResolved['contract']) {
             $type = null;
         }
         return $this->safe_order(array(
@@ -534,8 +541,8 @@ class hashkey extends \ccxt\async\hashkey {
                 'currency' => $this->safe_currency_code($this->safe_string($order, 'N')),
                 'amount' => $this->omit_zero(($this->safe_string($order, 'n'))),
             ),
-            'reduceOnly' => $reduceOnly,
-            'postOnly' => $postOnly,
+            'reduceOnly' => $this->parse_order_reduce_only_value($rawSide),
+            'postOnly' => $this->parse_order_post_only_value($rawType, $rawTimeInForce),
             'info' => $order,
         ), $marketResolved);
     }
@@ -546,15 +553,15 @@ class hashkey extends \ccxt\async\hashkey {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#private-stream
          *
-         * @param {string} $symbol unified market $symbol of the market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -562,7 +569,7 @@ class hashkey extends \ccxt\async\hashkey {
         $messageHash = 'myTrades';
         $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
         if ($symbol !== null) {
-            $messageHash .= ':' . $symbolResolved;
+            $messageHash = 'myTrades' . ':' . $this->symbol($symbol);
         }
         $trades = Async\await($this->watch_private($messageHash));
         $limitResolved = $limit;
@@ -572,7 +579,7 @@ class hashkey extends \ccxt\async\hashkey {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_my_trade(Client $client, array $message, array $subscription = array()) {
+    public function handle_my_trade(Client $client, array $message, array $subscription = array()): void {
         //
         //     {
         //         "e": "ticketInfo",
@@ -599,12 +606,12 @@ class hashkey extends \ccxt\async\hashkey {
         $this->myTrades = $tradesArray;
         $messageHash = 'myTrades';
         $client->resolve($tradesArray, $messageHash);
-        $symbol = $parsed['symbol'];
+        $symbol = $this->safe_string($parsed, 'symbol', '');
         $symbolSpecificMessageHash = $messageHash . ':' . $symbol;
         $client->resolve($tradesArray, $symbolSpecificMessageHash);
     }
 
-    public function parse_ws_trade(mixed $trade, ?array $market = null): array {
+    public function parse_ws_trade(?array $trade, ?array $market = null): array {
         //
         // watchTrades
         //     {
@@ -670,13 +677,12 @@ class hashkey extends \ccxt\async\hashkey {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#private-stream
          *
-         * watch all open $positions
-         * @param {string[]} [$symbols] list of unified market $symbols to watch $positions for
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
-         * @param {int} [$limit] the maximum number of $positions to retrieve
+         * watch all open positions
+         * @param {string[]} [$symbols] list of unified market symbols to watch positions for
+         * @param {int} [$since] the earliest time in ms to fetch positions for
+         * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
@@ -703,7 +709,7 @@ class hashkey extends \ccxt\async\hashkey {
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_position(Client $client, array $message) {
+    public function handle_position(Client $client, array $message): void {
         //
         //     {
         //         "e": "outboundContractPositionInfo",
@@ -733,7 +739,7 @@ class hashkey extends \ccxt\async\hashkey {
         $positions->append($parsed);
         $messageHash = 'positions';
         $client->resolve($parsed, $messageHash);
-        $symbol = $parsed['symbol'];
+        $symbol = $this->safe_string($parsed, 'symbol', '');
         $client->resolve($parsed, $messageHash . ':' . $symbol);
     }
 
@@ -761,7 +767,7 @@ class hashkey extends \ccxt\async\hashkey {
             'hedged' => true,
             'maintenanceMargin' => $this->safe_number($position, 'mm'),
             'maintenanceMarginPercentage' => null,
-            'initialMargin' => $this->safe_number($position, 'm'), // todo check
+            'initialMargin' => $this->safe_number($position, 'm'),
             'initialMarginPercentage' => null,
             'marginRatio' => null,
             'lastUpdateTimestamp' => null,
@@ -784,8 +790,8 @@ class hashkey extends \ccxt\async\hashkey {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#private-stream
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap' - the $type of the market to watch balance for (default 'spot')
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] 'spot' or 'swap' - the type of the market to watch balance for (default 'spot')
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $listenKey = Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -797,47 +803,54 @@ class hashkey extends \ccxt\async\hashkey {
         $url = $this->get_private_url($listenKey);
         $client = $this->client($url);
         $this->set_balance_cache($client, $typeMarketType, $messageHash);
-        $fetchBalanceSnapshot = $this->handle_option_bool_and_params($this->options, 'watchBalance', 'fetchBalanceSnapshot', true)[0];
-        $awaitBalanceSnapshot = $this->handle_option_bool_and_params($this->options, 'watchBalance', 'awaitBalanceSnapshot', false)[0];
+        list($fetchBalanceSnapshot) = $this->handle_option_bool_and_params($this->options, 'watchBalance', 'fetchBalanceSnapshot', true);
+        list($awaitBalanceSnapshot) = $this->handle_option_bool_and_params($this->options, 'watchBalance', 'awaitBalanceSnapshot', false);
         if ($fetchBalanceSnapshot && $awaitBalanceSnapshot) {
             Async\await($client->future($typeMarketType . ':fetchBalanceSnapshot'));
         }
         return Async\await($this->watch($url, $messageHash, null, $messageHash));
     }
 
-    public function set_balance_cache(Client $client, string $type, string $subscribeHash) {
+    public function set_balance_cache(Client $client, string $type, string $subscribeHash): void {
         if (is_array($client->subscriptions) && array_key_exists($subscribeHash ?? '', $client->subscriptions)) {
             return;
         }
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $snapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', true);
-        if ($snapshot === true) {
-            $messageHash = $type . ':' . 'fetchBalanceSnapshot';
+        if ($snapshot) {
+            $messageHash = $type . ':fetchBalanceSnapshot';
             if (!(is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures))) {
                 $client->future($messageHash);
                 $this->spawn(array($this, 'load_balance_snapshot'), $client, $messageHash, $type);
             }
         }
         $this->balance[$type] = array();
-        // without this comment, transpilation breaks for some reason...
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, string $type) {
+    public function load_balance_snapshot(Client $client, string $messageHash, string $type): PromiseInterface {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type);
     }
 
     private function do_load_balance_snapshot(Client $client, string $messageHash, string $type) {
-        $response = Async\await($this->fetch_balance(array( 'type' => $type )));
-        $this->balance[$type] = $this->extend($response, $this->safe_dict($this->balance, $type, array()));
-        // don't remove the future from the .futures cache
+        $response = Async\await($this->fetch_balance(array(
+            'type' => $type,
+        )));
+        $balance = $this->extend($response, $this->safe_dict($this->balance, $type, array()));
+        $this->balance[$type] = $balance;
         if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
-            $future = $client->futures[$messageHash];
-            $future->resolve();
-            $client->resolve($this->balance[$type], 'balance:' . $type);
+            // Rust stores a handle that must be settled by hash. Keep native futures cached after resolving them.
+            $handle = $this->safe_dict($client->futures, $messageHash);
+            if (($handle !== null) && !(is_array($handle) && array_key_exists('resolve', $handle))) {
+                $client->resolve(null, $messageHash);
+            } else {
+                $future = $client->reusableFuture($messageHash);
+                $future->resolve(null);
+            }
+            $client->resolve($balance, 'balance:' . $type);
         }
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "e": "outboundContractAccountInfo",        // event type
@@ -864,21 +877,20 @@ class hashkey extends \ccxt\async\hashkey {
         if ($isSpot) {
             $type = 'spot';
         }
-        if (!(is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
-            $this->balance[$type] = array();
-        }
-        $this->balance[$type]['info'] = $message;
+        $balance = $this->safe_dict($this->balance, $type, array());
+        $balance['info'] = $message;
         $currencyId = $this->safe_string($balanceUpdate, 'a');
         $code = $this->safe_currency_code($currencyId);
         $account = $this->account();
         $account['free'] = $this->safe_string($balanceUpdate, 'f');
         $account['used'] = $this->safe_string($balanceUpdate, 'l');
         if ($code !== null) {
-            $this->balance[$type][$code] = $account;
+            $balance[$code] = $account;
         }
-        $this->balance[$type] = $this->safe_balance($this->balance[$type]);
+        $updatedBalance = $this->safe_balance($balance);
+        $this->balance[$type] = $updatedBalance;
         $messageHash = 'balance:' . $type;
-        $client->resolve($this->balance[$type], $messageHash);
+        $client->resolve($updatedBalance, $messageHash);
     }
 
     public function authenticate($params = array()): PromiseInterface {
@@ -940,7 +952,7 @@ class hashkey extends \ccxt\async\hashkey {
         return $listenKey;
     }
 
-    public function keep_alive_listen_key(?string $listenKey, $params = array()) {
+    public function keep_alive_listen_key(?string $listenKey, $params = array()): PromiseInterface {
         return Async\async(self::do_keep_alive_listen_key(...))($listenKey, $params);
     }
 
@@ -960,32 +972,36 @@ class hashkey extends \ccxt\async\hashkey {
             $client = $this->client($url);
             $this->options['listenKey'] = null;
             $client->reject($error);
-            unset($this->clients[$url]);
+            unset($this->clients[$client->url]);
         }
     }
 
-    public function handle_message(Client $client, mixed $message) {
-        $messageInner = $message;
-        if ((gettype($message) === 'array' && array_keys($message) === array_keys(array_keys($message)))) {
-            $messageInner = $this->safe_dict($message, 0, array());
-        }
-        $topic = $this->safe_string_2($messageInner, 'topic', 'e');
+    public function handle_list_message(Client $client, array $message): void {
+        $this->handle_stream_message($client, $this->safe_dict($message, 0, array()));
+    }
+
+    public function handle_message(Client $client, array $message): void {
+        $this->handle_stream_message($client, $message);
+    }
+
+    public function handle_stream_message(Client $client, array $message): void {
+        $topic = $this->safe_string_2($message, 'topic', 'e');
         if ($topic === 'kline') {
-            $this->handle_ohlcv($client, $messageInner);
+            $this->handle_ohlcv($client, $message);
         } elseif ($topic === 'realtimes') {
-            $this->handle_ticker($client, $messageInner);
+            $this->handle_ticker($client, $message);
         } elseif ($topic === 'trade') {
-            $this->handle_trades($client, $messageInner);
+            $this->handle_trades($client, $message);
         } elseif ($topic === 'depth') {
-            $this->handle_order_book($client, $messageInner);
+            $this->handle_order_book($client, $message);
         } elseif (($topic === 'contractExecutionReport') || ($topic === 'executionReport')) {
-            $this->handle_order($client, $messageInner);
+            $this->handle_order($client, $message);
         } elseif ($topic === 'ticketInfo') {
-            $this->handle_my_trade($client, $messageInner);
+            $this->handle_my_trade($client, $message);
         } elseif ($topic === 'outboundContractPositionInfo') {
-            $this->handle_position($client, $messageInner);
+            $this->handle_position($client, $message);
         } elseif (($topic === 'outboundAccountInfo') || ($topic === 'outboundContractAccountInfo')) {
-            $this->handle_balance($client, $messageInner);
+            $this->handle_balance($client, $message);
         }
     }
 }

@@ -178,7 +178,7 @@ class binance extends binance$1["default"] {
         const flatMarkets = [];
         const rawTopicsLength = rawTopics.length;
         for (let i = 0; i < rawTopicsLength; i++) {
-            const parsedEvent = this.parseEvent(rawTopics[i]);
+            const parsedEvent = this.parseEvent(this.extend({}, rawTopics[i]));
             parsedEvents.push(parsedEvent);
             const eventMarkets = this.safeList(parsedEvent, 'markets', []);
             const eventMarketsLength = eventMarkets.length;
@@ -200,20 +200,22 @@ class binance extends binance$1["default"] {
      * @returns {object[]} raw market topic objects
      */
     async fetchRawTopics(maxTopics, rest = {}) {
-        const maxTopicsResolved = (maxTopics === undefined) ? this.safeInteger(this.options, 'maxFetchMarketsLimit', 200) : maxTopics;
-        let pageLimit = this.safeInteger(this.options, 'marketsPageLimit', 100);
-        if (pageLimit > 100) {
-            pageLimit = 100;
+        const maxTopicsOption = this.safeInteger(this.options, 'maxFetchMarketsLimit', 200);
+        let maxTopicsResolved = this.parseToInt(maxTopicsOption);
+        if (maxTopics !== undefined) {
+            maxTopicsResolved = this.parseToInt(maxTopics);
+        }
+        const pageLimitOption = this.safeInteger(this.options, 'marketsPageLimit', 100);
+        let pageLimit = 100;
+        if (pageLimitOption < 100) {
+            pageLimit = this.parseToInt(pageLimitOption);
         }
         const collected = [];
         let offset = 0;
         while (true) {
-            let reqLimit = pageLimit;
             const collectedLength = collected.length;
-            const remaining = maxTopicsResolved - collectedLength;
-            if (remaining < reqLimit) {
-                reqLimit = remaining;
-            }
+            const remaining = this.parseToInt(maxTopicsResolved - collectedLength);
+            const reqLimit = (remaining < pageLimit) ? remaining : pageLimit;
             if (reqLimit <= 0) {
                 break;
             }
@@ -260,7 +262,7 @@ class binance extends binance$1["default"] {
                 collected.push(pageTopics[i]);
             }
             const hasMore = this.safeBool(response, 'hasMore', false);
-            if ((hasMore !== true) || (pageTopicsLength < reqLimit)) {
+            if ((!hasMore) || (pageTopicsLength < reqLimit)) {
                 break;
             }
             offset = this.sum(offset, pageTopicsLength);
@@ -338,7 +340,7 @@ class binance extends binance$1["default"] {
      */
     async fetchEvents(params = {}) {
         const allowUnscopedFetchEvents = this.safeBool(this.options, 'allowUnscopedFetchEvents', false);
-        if (allowUnscopedFetchEvents !== true) {
+        if (!allowUnscopedFetchEvents) {
             this.requireEventQuery(params);
         }
         const queries = this.parseSearchQueries(params);
@@ -368,13 +370,16 @@ class binance extends binance$1["default"] {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary();
         }
-        let rawTopics = [];
+        const rawTopics = [];
         if (allQueriesLength > 0) {
-            rawTopics = await this.fetchEventsByQuery(allQueries, fetchCap, rest);
+            const matches = await this.fetchEventsByQuery(allQueries, fetchCap, rest);
+            for (let i = 0; i < matches.length; i++) {
+                rawTopics.push(matches[i]);
+            }
         }
         else if (eventId !== undefined) {
             const detail = await this.fetchRawTopicDetail(eventId, rest);
-            rawTopics = [detail];
+            rawTopics.push(detail);
         }
         else {
             const listingRequest = {};
@@ -403,12 +408,15 @@ class binance extends binance$1["default"] {
                 }
             }
             const listed = await this.fetchRawTopics(fetchCap, this.extend(listingRequest, rest));
-            rawTopics = await this.completeRawTopics(listed);
+            const topics = await this.completeRawTopics(listed);
+            for (let i = 0; i < topics.length; i++) {
+                rawTopics.push(topics[i]);
+            }
         }
         const rawTopicsLength = rawTopics.length;
         const result = [];
         for (let i = 0; i < rawTopicsLength; i++) {
-            const parsedEvent = this.parseEvent(rawTopics[i]);
+            const parsedEvent = this.parseEvent(this.extend({}, rawTopics[i]));
             result.push(parsedEvent);
             const parsedMarkets = this.safeList(parsedEvent, 'markets', []);
             const parsedMarketsLength = parsedMarkets.length;
@@ -443,16 +451,17 @@ class binance extends binance$1["default"] {
         const seen = {};
         const collected = [];
         const queriesLength = queries.length;
-        let limitResolved = limit;
-        if (limit === undefined) {
-            limitResolved = 20;
+        let limitValue = 20;
+        if (limit !== undefined) {
+            limitValue = this.parseToInt(limit);
         }
-        else if (limit > 50) {
+        let limitResolved = limitValue;
+        if (limitValue > 50) {
             limitResolved = 50;
         }
         for (let qi = 0; qi < queriesLength; qi++) {
             const request = {
-                'query': queries[qi],
+                'query': this.safeString(queries, qi),
             };
             request['topK'] = limitResolved;
             const response = await this.sapiPrivateGetMarketSearch(this.extend(request, rest));
@@ -483,7 +492,7 @@ class binance extends binance$1["default"] {
         }
         let capped = collected;
         const collectedLength = collected.length;
-        if ((limitResolved !== undefined) && (collectedLength > limitResolved)) {
+        if (collectedLength > limitResolved) {
             capped = this.arraySlice(collected, 0, limitResolved);
         }
         return await this.completeRawTopics(capped);
@@ -563,10 +572,11 @@ class binance extends binance$1["default"] {
         if (status !== undefined) {
             resolved = (status === 'RESOLVED') || (status === 'SETTLED');
         }
+        const eventSlug = (slug !== undefined) ? this.shortenSlug(slug) : undefined;
         return {
             'id': topicId,
             'slug': slug,
-            'event': (slug !== undefined) ? this.shortenSlug(slug) : undefined,
+            'event': eventSlug,
             'title': title,
             'description': this.safeString(rawTopic, 'description'),
             'markets': marketsList,
@@ -645,7 +655,8 @@ class binance extends binance$1["default"] {
             const rawOutcome = this.safeDict(rawOutcomes, oi);
             const label = this.safeStringUpper(rawOutcome, 'name');
             const tokenId = this.safeString(rawOutcome, 'tokenId');
-            const outcomeHandle = marketSymbol + ':' + label;
+            const labelStr = (label !== undefined) ? label : '';
+            const outcomeHandle = marketSymbol + ':' + labelStr;
             const price = this.safeString(rawOutcome, 'price');
             let winnerRaw = undefined;
             let settleFractionRaw = undefined;
@@ -778,8 +789,7 @@ class binance extends binance$1["default"] {
         //
         //     { "marketId": 5567895, "lastTradePrice": "0.52" }
         //
-        const marketAny = market;
-        const outcomeObj = this.safeOutcome(this.safeString(marketAny, 'outcome'), marketAny);
+        const outcomeObj = this.safeOutcome(this.safeString(market, 'outcome'), market);
         // the venue quotes the market's primary token (outcome index 0, e.g. YES or UP),
         // any other outcome of a binary market mirrors as 1 - price
         const outcomeInfo = this.safeDict(outcomeObj, 'info', {});
@@ -860,7 +870,7 @@ class binance extends binance$1["default"] {
                 response = await this.sapiPrivateGetOrderBookLastTradePrice(this.extend(request, params));
                 responsesByMarketId[marketId] = response;
             }
-            const ticker = this.parsePredictionTicker(response, outcomeObj);
+            const ticker = this.parsePredictionTicker(this.extend({}, response), outcomeObj);
             const symbolKey = this.safeString(ticker, 'outcome', outcomes[i]);
             result[symbolKey] = ticker;
         }
@@ -981,12 +991,11 @@ class binance extends binance$1["default"] {
             const marketId = this.safeString(order, 'marketId');
             const outcome = this.safeStringUpper(order, 'outcome');
             const market = this.safeMarket(marketId);
-            let outcomeName = this.safeString(market, 'market');
-            if (outcomeName === undefined) {
-                outcomeName = marketId;
+            const marketName = this.safeString(market, 'market', marketId);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome(outcomeKey);
             }
-            outcomeName += ':' + outcome;
-            outcomeObjResolved = this.safeOutcome(outcomeName);
         }
         const side = this.safeStringLower(order, 'side');
         const timestamp = this.safeInteger(order, 'createTime');
@@ -1070,14 +1079,14 @@ class binance extends binance$1["default"] {
         if (outcome !== undefined) {
             await this.loadOutcome(outcome);
             outcomeObj = this.outcome(outcome);
-            const market = this.market(outcomeObj['market']);
+            const market = this.market(this.safeString(outcomeObj, 'market'));
             request['marketId'] = market['id'];
         }
         if (limit !== undefined) {
             request['limit'] = limit;
         }
         const wallet = await this.fetchWallet('fetchOpenOrders', paramsMaxEntriesPerRequest);
-        request['walletAddress'] = wallet['walletAddress'];
+        request['walletAddress'] = this.safeString(wallet, 'walletAddress');
         const response = await this.sapiPrivateGetOrderList(this.extend(request, paramsMaxEntriesPerRequest));
         //
         // {
@@ -1165,7 +1174,7 @@ class binance extends binance$1["default"] {
             request['endDate'] = this.yyyymmdd(until);
         }
         const wallet = await this.fetchWallet('fetchOrders', paramsOmitted);
-        request['walletAddress'] = wallet['walletAddress'];
+        request['walletAddress'] = this.safeString(wallet, 'walletAddress');
         const response = await this.sapiPrivateGetOrderHistory(this.extend(request, paramsOmitted));
         //
         // {
@@ -1229,7 +1238,7 @@ class binance extends binance$1["default"] {
         }
         const wallet = await this.fetchWallet('fetchPositions', params);
         const request = {
-            'walletAddress': wallet['walletAddress'],
+            'walletAddress': this.safeString(wallet, 'walletAddress'),
         };
         const response = await this.sapiPrivateGetPositionList(this.extend(request, params));
         //
@@ -1282,10 +1291,10 @@ class binance extends binance$1["default"] {
         // }
         //
         const data = this.safeList(response, 'positions', []);
-        const positions = this.parsePredictionPositions(data);
         if (outcomes === undefined) {
-            return positions;
+            return this.parsePredictionPositions(data);
         }
+        const positions = this.parsePredictionPositions(data);
         const filtered = [];
         const positionsLength = positions.length;
         for (let i = 0; i < positionsLength; i++) {
@@ -1312,11 +1321,11 @@ class binance extends binance$1["default"] {
         if (outcome !== undefined) {
             await this.loadOutcome(outcome);
             outcomeObj = this.outcome(outcome);
-            const market = this.market(outcomeObj['market']);
-            request['marketTopicId'] = market['info']['marketTopicId'];
+            const market = this.market(this.safeString(outcomeObj, 'market'));
+            request['marketTopicId'] = this.safeString(market['info'], 'marketTopicId');
         }
         const wallet = await this.fetchWallet('fetchOrders', params);
-        request['walletAddress'] = wallet['walletAddress'];
+        request['walletAddress'] = this.safeString(wallet, 'walletAddress');
         const response = await this.sapiPrivateGetPositionFilter(this.extend(request, params));
         //
         //
@@ -1340,12 +1349,11 @@ class binance extends binance$1["default"] {
             const marketId = this.safeString(position, 'marketId');
             const outcome = this.safeStringUpper(position, 'outcomeName');
             const market = this.safeMarket(marketId);
-            let outcomeName = this.safeString(market, 'market');
-            if (outcomeName === undefined) {
-                outcomeName = marketId;
+            const marketName = this.safeString(market, 'market', marketId);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome(outcomeKey);
             }
-            outcomeName += ':' + outcome;
-            outcomeObjResolved = this.safeOutcome(outcomeName);
         }
         const timestamp = this.safeInteger(position, 'createdTime');
         const totalCost = this.parseNumber(this.safeString(position, 'totalCost'));
@@ -1429,7 +1437,7 @@ class binance extends binance$1["default"] {
             request['endDate'] = this.yyyymmdd(until);
         }
         const wallet = await this.fetchWallet('fetchMyTrades', paramsOmitted);
-        request['walletAddress'] = wallet['walletAddress'];
+        request['walletAddress'] = this.safeString(wallet, 'walletAddress');
         const response = await this.sapiPrivateGetOrderHistory(this.extend(request, paramsOmitted));
         //
         // {
@@ -1512,12 +1520,11 @@ class binance extends binance$1["default"] {
             const marketId = this.safeString(trade, 'marketId');
             const outcome = this.safeStringUpper(trade, 'outcome');
             const market = this.safeMarket(marketId);
-            let outcomeName = this.safeString(market, 'market');
-            if (outcomeName === undefined) {
-                outcomeName = marketId;
+            const marketName = this.safeString(market, 'market', marketId);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome(outcomeKey);
             }
-            outcomeName += ':' + outcome;
-            outcomeObjResolved = this.safeOutcome(outcomeName);
         }
         const timestamp = this.safeInteger(trade, 'createTime');
         const filled = this.safeString(trade, 'filledShareQty');
@@ -1563,7 +1570,7 @@ class binance extends binance$1["default"] {
      * @returns {object} a wallet
      */
     async fetchWallet(methodName, params = {}) {
-        let cachedWallet = this.safeDict(this.options, 'wallet');
+        const cachedWallet = this.safeDict(this.options, 'wallet');
         if (cachedWallet !== undefined) {
             return cachedWallet;
         }
@@ -1582,23 +1589,18 @@ class binance extends binance$1["default"] {
         //
         const wallets = this.safeList(response, 'wallets', []);
         if (walletAddress === undefined) {
-            cachedWallet = this.safeDict(wallets, 0);
-            this.options['wallet'] = cachedWallet;
-            return cachedWallet;
+            this.options['wallet'] = this.safeDict(wallets, 0);
+            return this.safeDict(this.options, 'wallet');
         }
         const walletLength = wallets.length;
         for (let i = 0; i < walletLength; i++) {
             const w = this.safeString(wallets[i], 'walletAddress', '');
             if (w === walletAddress) {
-                cachedWallet = wallets[i];
-                break;
+                this.options['wallet'] = wallets[i];
+                return this.safeDict(this.options, 'wallet');
             }
         }
-        if (cachedWallet === undefined) {
-            throw new errors.NotSupported(this.id + 'fetchWallet could\'n find wallet ' + walletAddress);
-        }
-        this.options['wallet'] = cachedWallet;
-        return cachedWallet;
+        throw new errors.NotSupported(this.id + 'fetchWallet could\'n find wallet ' + walletAddress);
     }
     /**
      * @method
@@ -1700,7 +1702,7 @@ class binance extends binance$1["default"] {
         const cost = this.safeString(params, 'cost');
         const slippageBps = this.parseToInt(Precise["default"].stringMul(slippage, '10000'));
         const commonRequest = {
-            'walletAddress': wallet['walletAddress'],
+            'walletAddress': this.safeString(wallet, 'walletAddress'),
             'orderType': typeUpper,
             'slippageBps': slippageBps,
         };
@@ -1749,7 +1751,7 @@ class binance extends binance$1["default"] {
         const quote = await this.fetchQuote(quoteRequest, paramsOmitted);
         const quoteId = this.safeString(quote, 'quoteId');
         const orderRequest = this.extend(commonRequest, {
-            'walletId': wallet['walletId'],
+            'walletId': this.safeString(wallet, 'walletId'),
             'quoteId': quoteId,
             'timeInForce': timeInForce,
             'accountType': accountType,
@@ -1827,8 +1829,8 @@ class binance extends binance$1["default"] {
         }
         const wallet = await this.fetchWallet('cancelOrders', params);
         const request = {
-            'walletAddress': wallet['walletAddress'],
-            'walletId': wallet['walletId'],
+            'walletAddress': this.safeString(wallet, 'walletAddress'),
+            'walletId': this.safeString(wallet, 'walletId'),
         };
         // flatten cancelInfoList to dot list, eg. cancelInfoList[o].orderId=1234
         for (let i = 0; i < ids.length; i++) {
@@ -1854,17 +1856,14 @@ class binance extends binance$1["default"] {
         const failedOrders = this.safeList(response, 'failed', []);
         const failedOrdersLength = failedOrders.length;
         if (failedOrdersLength > 0) {
-            let failedDetails = '';
+            const failedDetails = [];
             for (let i = 0; i < failedOrdersLength; i++) {
                 const failedOrder = this.safeDict(failedOrders, i);
-                const failedOrderId = this.safeString(failedOrder, 'orderId');
-                const failedReason = this.safeString(failedOrder, 'reason');
-                if (i > 0) {
-                    failedDetails = failedDetails + ', ';
-                }
-                failedDetails = failedDetails + failedOrderId + ': ' + failedReason;
+                const failedOrderId = this.safeString(failedOrder, 'orderId', '');
+                const failedReason = this.safeString(failedOrder, 'reason', '');
+                failedDetails.push(failedOrderId + ': ' + failedReason);
             }
-            throw new errors.OrderNotFound(this.id + ' cancelOrders() failed for ' + failedDetails);
+            throw new errors.OrderNotFound(this.id + ' cancelOrders() failed for ' + failedDetails.join(', '));
         }
         const orders = [];
         const canceledOrdersLength = canceledOrders.length;
@@ -1913,8 +1912,10 @@ class binance extends binance$1["default"] {
      */
     sign(path, api = ['sapi'], method = 'GET', params = {}) {
         const apiGroup = api[0];
-        const baseUrls = this.urls['api'];
-        const baseUrl = this.safeString(baseUrls, apiGroup, baseUrls['sapi']);
+        let baseUrl = this.safeString(this.urls['api'], apiGroup, '');
+        if (baseUrl === '') {
+            baseUrl = this.urls['api']['sapi'];
+        }
         let url = baseUrl + '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
         this.checkRequiredCredentials();
@@ -1925,11 +1926,11 @@ class binance extends binance$1["default"] {
         if (defaultRecvWindow !== undefined) {
             extendedParams['recvWindow'] = defaultRecvWindow;
         }
-        let querystring = this.urlencodeNested(extendedParams);
-        querystring = querystring.replaceAll('%5B', '[');
-        querystring = querystring.replaceAll('%5D', ']');
-        const signature = this.hmac(this.encode(querystring), this.encode(this.secret), sha2_js.sha256);
-        querystring = querystring + '&signature=' + signature;
+        const rawQuery = this.urlencodeNested(extendedParams);
+        const bracketedQuery = rawQuery.replaceAll('%5B', '[');
+        const cleanQuery = bracketedQuery.replaceAll('%5D', ']');
+        const signature = this.hmac(this.encode(cleanQuery), this.encode(this.secret), sha2_js.sha256);
+        const querystring = cleanQuery + '&signature=' + signature;
         const headersValue = {
             'X-MBX-APIKEY': this.apiKey,
         };

@@ -116,6 +116,13 @@ public partial class bitstamp : Exchange
         return await this.callAsync<Dictionary<string, object>> ("publicGetDerivativesMarketHoursMarketSymbol",parameters);
     }
 
+    /// <summary>Calls the publicGetMarginTiers endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> publicGetMarginTiers (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("publicGetMarginTiers",parameters);
+    }
+
     /// <summary>Calls the privateGetTravelRuleContacts endpoint.</summary>
     /// <returns>a JSON array</returns>
     public async Task<List<object>> privateGetTravelRuleContacts (object parameters = null)
@@ -149,6 +156,27 @@ public partial class bitstamp : Exchange
     public async Task<Dictionary<string, object>> privateGetTravelRuleAddressVerification (object parameters = null)
     {
         return await this.callAsync<Dictionary<string, object>> ("privateGetTravelRuleAddressVerification",parameters);
+    }
+
+    /// <summary>Calls the privateGetTravelRuleContactsContactUuid endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateGetTravelRuleContactsContactUuid (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateGetTravelRuleContactsContactUuid",parameters);
+    }
+
+    /// <summary>Calls the privateGetTravelRuleSatoshiTest endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetTravelRuleSatoshiTest (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetTravelRuleSatoshiTest",parameters);
+    }
+
+    /// <summary>Calls the privateGetTravelRuleSatoshiTestSatoshiTestUid endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateGetTravelRuleSatoshiTestSatoshiTestUid (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateGetTravelRuleSatoshiTestSatoshiTestUid",parameters);
     }
 
     /// <summary>Calls the privateGetCryptoTransactionsDeposits endpoint.</summary>
@@ -186,11 +214,88 @@ public partial class bitstamp : Exchange
         return await this.callAsync<List<object>> ("privateGetTradeHistoryPair",parameters);
     }
 
-    /// <summary>Calls the privatePostAccountBalances endpoint.</summary>
-    /// <returns>a JSON object</returns>
-    public async Task<Dictionary<string, object>> privatePostAccountBalances (object parameters = null)
+    /// <summary>Calls the privateGetMyMarkets endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetMyMarkets (object parameters = null)
     {
-        return await this.callAsync<Dictionary<string, object>> ("privatePostAccountBalances",parameters);
+        return await this.callAsync<List<object>> ("privateGetMyMarkets",parameters);
+    }
+
+    /// <summary>Calls the privateGetOpenPositions endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetOpenPositions (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetOpenPositions",parameters);
+    }
+
+    /// <summary>Calls the privateGetOpenPositionsMarketSymbol endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetOpenPositionsMarketSymbol (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetOpenPositionsMarketSymbol",parameters);
+    }
+
+    /// <summary>Calls the privateGetPositionStatusPositionId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateGetPositionStatusPositionId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateGetPositionStatusPositionId",parameters);
+    }
+
+    /// <summary>Calls the privateGetPositionHistory endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetPositionHistory (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetPositionHistory",parameters);
+    }
+
+    /// <summary>Calls the privateGetPositionHistoryMarketSymbol endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetPositionHistoryMarketSymbol (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetPositionHistoryMarketSymbol",parameters);
+    }
+
+    /// <summary>Calls the privateGetPositionSettlementTransactions endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetPositionSettlementTransactions (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetPositionSettlementTransactions",parameters);
+    }
+
+    /// <summary>Calls the privateGetPositionSettlementTransactionsTransactionId endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetPositionSettlementTransactionsTransactionId (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetPositionSettlementTransactionsTransactionId",parameters);
+    }
+
+    /// <summary>Calls the privateGetMarginInfo endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateGetMarginInfo (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateGetMarginInfo",parameters);
+    }
+
+    /// <summary>Calls the privateGetLeverageSettings endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetLeverageSettings (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetLeverageSettings",parameters);
+    }
+
+    /// <summary>Calls the privateGetCollateralCurrencies endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateGetCollateralCurrencies (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateGetCollateralCurrencies",parameters);
+    }
+
+    /// <summary>Calls the privatePostAccountBalances endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privatePostAccountBalances (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privatePostAccountBalances",parameters);
     }
 
     /// <summary>Calls the privatePostAccountBalancesCurrency endpoint.</summary>
@@ -249,6 +354,13 @@ public partial class bitstamp : Exchange
         return await this.callAsync<Dictionary<string, object>> ("privatePostCryptoTransactions",parameters);
     }
 
+    /// <summary>Calls the privatePostCryptoTransactionsDepositsDepositId endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privatePostCryptoTransactionsDepositsDepositId (object parameters = null)
+    {
+        return await this.callAsync<object> ("privatePostCryptoTransactionsDepositsDepositId",parameters);
+    }
+
     /// <summary>Calls the privatePostCryptoTransactionsDepositsDepositIdReject endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> privatePostCryptoTransactionsDepositsDepositIdReject (object parameters = null)
@@ -261,6 +373,13 @@ public partial class bitstamp : Exchange
     public async Task<Dictionary<string, object>> privatePostOpenOrder (object parameters = null)
     {
         return await this.callAsync<Dictionary<string, object>> ("privatePostOpenOrder",parameters);
+    }
+
+    /// <summary>Calls the privatePostOpenOrders endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privatePostOpenOrders (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privatePostOpenOrders",parameters);
     }
 
     /// <summary>Calls the privatePostOpenOrdersAll endpoint.</summary>
@@ -445,6 +564,62 @@ public partial class bitstamp : Exchange
         return await this.callAsync<Dictionary<string, object>> ("privatePostLiquidationAddressInfo",parameters);
     }
 
+    /// <summary>Calls the privatePostInstantConvertAddressNew endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostInstantConvertAddressNew (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostInstantConvertAddressNew",parameters);
+    }
+
+    /// <summary>Calls the privatePostInstantConvertAddressInfo endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostInstantConvertAddressInfo (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostInstantConvertAddressInfo",parameters);
+    }
+
+    /// <summary>Calls the privatePostClosePosition endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostClosePosition (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostClosePosition",parameters);
+    }
+
+    /// <summary>Calls the privatePostClosePositions endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostClosePositions (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostClosePositions",parameters);
+    }
+
+    /// <summary>Calls the privatePostAdjustPositionCollateral endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privatePostAdjustPositionCollateral (object parameters = null)
+    {
+        return await this.callAsync<object> ("privatePostAdjustPositionCollateral",parameters);
+    }
+
+    /// <summary>Calls the privatePostCollateralChangeImpact endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostCollateralChangeImpact (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostCollateralChangeImpact",parameters);
+    }
+
+    /// <summary>Calls the privatePostEstimatedOrderImpact endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostEstimatedOrderImpact (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostEstimatedOrderImpact",parameters);
+    }
+
+    /// <summary>Calls the privatePostLeverageSettings endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostLeverageSettings (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostLeverageSettings",parameters);
+    }
+
     /// <summary>Calls the privatePostBtcUnconfirmed endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> privatePostBtcUnconfirmed (object parameters = null)
@@ -485,6 +660,20 @@ public partial class bitstamp : Exchange
     public async Task<List<object>> privatePostAccountOrderData (object parameters = null)
     {
         return await this.callAsync<List<object>> ("privatePostAccountOrderData",parameters);
+    }
+
+    /// <summary>Calls the privatePostCurrencyWithdrawal endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostCurrencyWithdrawal (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostCurrencyWithdrawal",parameters);
+    }
+
+    /// <summary>Calls the privatePostCurrencyAddress endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostCurrencyAddress (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostCurrencyAddress",parameters);
     }
 
     /// <summary>Calls the privatePostBtcWithdrawal endpoint.</summary>
@@ -1626,6 +1815,20 @@ public partial class bitstamp : Exchange
     public async Task<Dictionary<string, object>> privatePostTravelRuleContacts (object parameters = null)
     {
         return await this.callAsync<Dictionary<string, object>> ("privatePostTravelRuleContacts",parameters);
+    }
+
+    /// <summary>Calls the privatePostTravelRuleAddresses endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostTravelRuleAddresses (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostTravelRuleAddresses",parameters);
+    }
+
+    /// <summary>Calls the privatePostTravelRuleSatoshiTest endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostTravelRuleSatoshiTest (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostTravelRuleSatoshiTest",parameters);
     }
 
     /// <summary>Calls the privatePostTravelRuleUtxoXpubRegistrations endpoint.</summary>

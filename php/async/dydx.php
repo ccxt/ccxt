@@ -18,11 +18,11 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class dydx extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'dydx',
             'name' => 'dYdX',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             'rateLimit' => 100,
             'version' => 'v4',
             'certified' => false,
@@ -143,90 +143,206 @@ class dydx extends Exchange {
                     'nodeRest' => 'https://test-dydx-rest.kingnodes.com',
                 ),
                 'www' => 'https://www.dydx.xyz',
-                'doc' => array(
-                    'https://docs.dydx.xyz',
-                ),
-                'fees' => array(
-                    'https://docs.dydx.exchange/introduction-trading_fees',
-                ),
+                'doc' => array('https://docs.dydx.xyz'),
+                'fees' => array('https://docs.dydx.exchange/introduction-trading_fees'),
                 'referral' => 'https://dydx.trade?ref=ccxt',
             ),
             'api' => array(
                 'indexer' => array(
                     'get' => array(
-                        'addresses/{address}' => array( 'cost' => 1 ),
-                        'addresses/{address}/parentSubaccountNumber/{number}' => array( 'cost' => 1 ),
-                        'addresses/{address}/subaccountNumber/{subaccountNumber}' => array( 'cost' => 1 ),
-                        'assetPositions' => array( 'cost' => 1 ),
-                        'assetPositions/parentSubaccountNumber' => array( 'cost' => 1 ),
-                        'candles/perpetualMarkets/{market}' => array( 'cost' => 1 ),
-                        'compliance/screen/{address}' => array( 'cost' => 1 ),
-                        'fills' => array( 'cost' => 1 ),
-                        'fills/parentSubaccountNumber' => array( 'cost' => 1 ),
-                        'fundingPayments' => array( 'cost' => 1 ),
-                        'fundingPayments/parentSubaccount' => array( 'cost' => 1 ),
-                        'height' => array( 'cost' => 0.1 ),
-                        'historical-pnl' => array( 'cost' => 1 ),
-                        'historical-pnl/parentSubaccountNumber' => array( 'cost' => 1 ),
-                        'historicalBlockTradingRewards/{address}' => array( 'cost' => 1 ),
-                        'historicalFunding/{market}' => array( 'cost' => 1 ),
-                        'historicalTradingRewardAggregations/{address}' => array( 'cost' => 1 ),
-                        'orderbooks/perpetualMarket/{market}' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/parentSubaccountNumber' => array( 'cost' => 1 ),
-                        'orders/{orderId}' => array( 'cost' => 1 ),
-                        'perpetualMarkets' => array( 'cost' => 1 ),
-                        'perpetualPositions' => array( 'cost' => 1 ),
-                        'perpetualPositions/parentSubaccountNumber' => array( 'cost' => 1 ),
-                        'screen' => array( 'cost' => 1 ),
-                        'sparklines' => array( 'cost' => 1 ),
-                        'time' => array( 'cost' => 1 ),
-                        'trades/perpetualMarket/{market}' => array( 'cost' => 1 ),
-                        'transfers' => array( 'cost' => 1 ),
-                        'transfers/between' => array( 'cost' => 1 ),
-                        'transfers/parentSubaccountNumber' => array( 'cost' => 1 ),
-                        'vault/v1/megavault/historicalPnl' => array( 'cost' => 1 ),
-                        'vault/v1/megavault/positions' => array( 'cost' => 1 ),
-                        'vault/v1/vaults/historicalPnl' => array( 'cost' => 1 ),
+                        'addresses/{address}' => array(
+                            'cost' => 1,
+                        ),
+                        'addresses/{address}/parentSubaccountNumber/{number}' => array(
+                            'cost' => 1,
+                        ),
+                        'addresses/{address}/subaccountNumber/{subaccountNumber}' => array(
+                            'cost' => 1,
+                        ),
+                        'assetPositions' => array(
+                            'cost' => 1,
+                        ),
+                        'assetPositions/parentSubaccountNumber' => array(
+                            'cost' => 1,
+                        ),
+                        'candles/perpetualMarkets/{market}' => array(
+                            'cost' => 1,
+                        ),
+                        'compliance/screen/{address}' => array(
+                            'cost' => 1,
+                        ),
+                        'fills' => array(
+                            'cost' => 1,
+                        ),
+                        'fills/parentSubaccountNumber' => array(
+                            'cost' => 1,
+                        ),
+                        'fundingPayments' => array(
+                            'cost' => 1,
+                        ),
+                        'fundingPayments/parentSubaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'height' => array(
+                            'cost' => 0.1,
+                        ),
+                        'historical-pnl' => array(
+                            'cost' => 1,
+                        ),
+                        'historical-pnl/parentSubaccountNumber' => array(
+                            'cost' => 1,
+                        ),
+                        'historicalBlockTradingRewards/{address}' => array(
+                            'cost' => 1,
+                        ),
+                        'historicalFunding/{market}' => array(
+                            'cost' => 1,
+                        ),
+                        'historicalTradingRewardAggregations/{address}' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbooks/perpetualMarket/{market}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/parentSubaccountNumber' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{orderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'perpetualMarkets' => array(
+                            'cost' => 1,
+                        ),
+                        'perpetualPositions' => array(
+                            'cost' => 1,
+                        ),
+                        'perpetualPositions/parentSubaccountNumber' => array(
+                            'cost' => 1,
+                        ),
+                        'screen' => array(
+                            'cost' => 1,
+                        ),
+                        'sparklines' => array(
+                            'cost' => 1,
+                        ),
+                        'time' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/perpetualMarket/{market}' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers/between' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers/parentSubaccountNumber' => array(
+                            'cost' => 1,
+                        ),
+                        'vault/v1/megavault/historicalPnl' => array(
+                            'cost' => 1,
+                        ),
+                        'vault/v1/megavault/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'vault/v1/vaults/historicalPnl' => array(
+                            'cost' => 1,
+                        ),
                         //
-                        'perpetualMarketSparklines' => array( 'cost' => 1 ),
-                        'perpetualMarkets/{ticker}' => array( 'cost' => 1 ),
-                        'perpetualMarkets/{ticker}/orderbook' => array( 'cost' => 1 ),
-                        'trades/perpetualMarket/{ticker}' => array( 'cost' => 1 ),
-                        'historicalFunding/{ticker}' => array( 'cost' => 1 ),
-                        'candles/{ticker}/{resolution}' => array( 'cost' => 1 ),
-                        'addresses/{address}/subaccounts' => array( 'cost' => 1 ),
-                        'addresses/{address}/subaccountNumber/{subaccountNumber}/assetPositions' => array( 'cost' => 1 ),
-                        'addresses/{address}/subaccountNumber/{subaccountNumber}/perpetualPositions' => array( 'cost' => 1 ),
-                        'addresses/{address}/subaccountNumber/{subaccountNumber}/orders' => array( 'cost' => 1 ),
-                        'fills/parentSubaccount' => array( 'cost' => 1 ),
-                        'historical-pnl/parentSubaccount' => array( 'cost' => 1 ),
-                        'pnl' => array( 'cost' => 1 ),
-                        'pnl/parentSubaccountNumber' => array( 'cost' => 1 ),
-                        'tradeHistory' => array( 'cost' => 1 ),
-                        'tradeHistory/parentSubaccountNumber' => array( 'cost' => 1 ),
+                        'perpetualMarketSparklines' => array(
+                            'cost' => 1,
+                        ),
+                        'perpetualMarkets/{ticker}' => array(
+                            'cost' => 1,
+                        ),
+                        'perpetualMarkets/{ticker}/orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/perpetualMarket/{ticker}' => array(
+                            'cost' => 1,
+                        ),
+                        'historicalFunding/{ticker}' => array(
+                            'cost' => 1,
+                        ),
+                        'candles/{ticker}/{resolution}' => array(
+                            'cost' => 1,
+                        ),
+                        'addresses/{address}/subaccounts' => array(
+                            'cost' => 1,
+                        ),
+                        'addresses/{address}/subaccountNumber/{subaccountNumber}/assetPositions' => array(
+                            'cost' => 1,
+                        ),
+                        'addresses/{address}/subaccountNumber/{subaccountNumber}/perpetualPositions' => array(
+                            'cost' => 1,
+                        ),
+                        'addresses/{address}/subaccountNumber/{subaccountNumber}/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'fills/parentSubaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'historical-pnl/parentSubaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'pnl' => array(
+                            'cost' => 1,
+                        ),
+                        'pnl/parentSubaccountNumber' => array(
+                            'cost' => 1,
+                        ),
+                        'tradeHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'tradeHistory/parentSubaccountNumber' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'turnkey/signin' => array( 'cost' => 1 ),
-                        'turnkey/uploadAddress' => array( 'cost' => 1 ),
+                        'turnkey/signin' => array(
+                            'cost' => 1,
+                        ),
+                        'turnkey/uploadAddress' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'nodeRpc' => array(
                     'get' => array(
-                        'abci_info' => array( 'cost' => 1 ),
-                        'block' => array( 'cost' => 1 ),
-                        'broadcast_tx_async' => array( 'cost' => 1 ),
-                        'broadcast_tx_sync' => array( 'cost' => 1 ),
-                        'tx' => array( 'cost' => 1 ),
+                        'abci_info' => array(
+                            'cost' => 1,
+                        ),
+                        'block' => array(
+                            'cost' => 1,
+                        ),
+                        'broadcast_tx_async' => array(
+                            'cost' => 1,
+                        ),
+                        'broadcast_tx_sync' => array(
+                            'cost' => 1,
+                        ),
+                        'tx' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'nodeRest' => array(
                     'get' => array(
-                        'cosmos/auth/v1beta1/account_info/{dydxAddress}' => array( 'cost' => 1 ),
+                        'cosmos/auth/v1beta1/account_info/{dydxAddress}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'cosmos/tx/v1beta1/encode' => array( 'cost' => 1 ),
-                        'cosmos/tx/v1beta1/simulate' => array( 'cost' => 1 ),
+                        'cosmos/tx/v1beta1/encode' => array(
+                            'cost' => 1,
+                        ),
+                        'cosmos/tx/v1beta1/simulate' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -244,7 +360,7 @@ class dydx extends Exchange {
                 'privateKey' => false,
             ),
             'options' => array(
-                'privateKey' => null, // specify a hex-encoded secp256k1 private key
+                'privateKey' => null,
                 'chainName' => 'dydx-mainnet-1',
                 'chainId' => 1,
                 'sandboxMode' => false,
@@ -272,8 +388,8 @@ class dydx extends Exchange {
                             'index' => false,
                         ),
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo by triggerPrice
-                        'takeProfitPrice' => false, // todo by triggerPrice
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -356,107 +472,107 @@ class dydx extends Exchange {
                     // error collision for clob and sending modules from 2 - 8
                     // https://github.com/dydxprotocol/v4-chain/blob/5f9f6c9b95cc87d732e23de764909703b81a6e8b/protocol/x/clob/types/errors.go#L320
                     // https://github.com/dydxprotocol/v4-chain/blob/5f9f6c9b95cc87d732e23de764909703b81a6e8b/protocol/x/sending/types/errors.go
-                    '9' => '\\ccxt\\InvalidOrder', // A cancel already exists in the memclob for this order with a greater than or equal GoodTilBlock
-                    '10' => '\\ccxt\\InvalidOrder', // The next block height is greater than the GoodTilBlock of the message
-                    '11' => '\\ccxt\\InvalidOrder', // The GoodTilBlock of the message is further than ShortBlockWindow blocks into the future
-                    '12' => '\\ccxt\\InvalidOrder', // MsgPlaceOrder is invalid
-                    '13' => '\\ccxt\\InvalidOrder', // MsgProposedMatchOrders is invalid
-                    '14' => '\\ccxt\\InvalidOrder', // State filled amount cannot be unchanged
-                    '15' => '\\ccxt\\InvalidOrder', // State filled amount cannot decrease
-                    '16' => '\\ccxt\\InvalidOrder', // Cannot prune state fill amount that does not exist
-                    '17' => '\\ccxt\\InvalidOrder', // Subaccount cannot open more than 20 orders on a given CLOB and side
-                    '18' => '\\ccxt\\InvalidOrder', // `FillAmount` is not divisible by `StepBaseQuantums` of the specified `ClobPairId`
-                    '19' => '\\ccxt\\InvalidOrder', // The provided perpetual ID does not have any associated CLOB pairs
-                    '20' => '\\ccxt\\InvalidOrder', // Replacing an existing order failed
-                    '21' => '\\ccxt\\InvalidOrder', // Clob pair and perpetual ids do not match
-                    '22' => '\\ccxt\\InvalidOrder', // Matched order has negative fee
-                    '23' => '\\ccxt\\InvalidOrder', // Subaccounts updated for a matched order, but fee transfer to fee-collector failed
-                    '24' => '\\ccxt\\InvalidOrder', // Order is fully filled
-                    '25' => '\\ccxt\\InvalidOrder', // Attempting to get price premium with a non-perpetual CLOB pair
-                    '26' => '\\ccxt\\InvalidOrder', // Index price is zero when calculating price premium
-                    '27' => '\\ccxt\\InvalidOrder', // Invalid ClobPair parameter
-                    '28' => '\\ccxt\\InvalidOrder', // Oracle price must be > 0.
-                    '29' => '\\ccxt\\InvalidOrder', // Invalid stateful order cancellation
-                    '30' => '\\ccxt\\InvalidOrder', // An order with the same `OrderId` and `OrderHash` has already been processed for this CLOB
-                    '31' => '\\ccxt\\InvalidOrder', // Missing mid price for ClobPair
-                    '32' => '\\ccxt\\InvalidOrder', // Existing stateful order cancellation has higher-or-equal priority than the new one
-                    '33' => '\\ccxt\\InvalidOrder', // ClobPair with id already exists
-                    '34' => '\\ccxt\\InvalidOrder', // Order conflicts with ClobPair status
-                    '35' => '\\ccxt\\InvalidOrder', // Invalid ClobPair status transition
-                    '36' => '\\ccxt\\InvalidOrder', // Operation conflicts with ClobPair status
-                    '37' => '\\ccxt\\InvalidOrder', // Perpetual does not exist in state
-                    '39' => '\\ccxt\\InvalidOrder', // ClobPair update is invalid
-                    '40' => '\\ccxt\\InvalidOrder', // Authority is invalid
-                    '41' => '\\ccxt\\InvalidOrder', // perpetual ID is already associated with an existing CLOB pair
-                    '42' => '\\ccxt\\InvalidOrder', // Unexpected time in force
-                    '43' => '\\ccxt\\InvalidOrder', // Order has remaining size
-                    '44' => '\\ccxt\\InvalidOrder', // invalid time in force
-                    '45' => '\\ccxt\\InvalidOrder', // Invalid batch cancel message
-                    '46' => '\\ccxt\\InvalidOrder', // Batch cancel has failed
-                    '47' => '\\ccxt\\InvalidOrder', // CLOB has not been initialized
-                    '48' => '\\ccxt\\InvalidOrder', // This field has been deprecated
-                    '49' => '\\ccxt\\InvalidOrder', // Invalid TWAP order placement
-                    '50' => '\\ccxt\\InvalidOrder', // Invalid builder code
-                    '1000' => '\\ccxt\\BadRequest', // Proposed LiquidationsConfig is invalid
-                    '1001' => '\\ccxt\\BadRequest', // Subaccount has no perpetual positions to liquidate
-                    '1002' => '\\ccxt\\BadRequest', // Subaccount is not liquidatable
-                    '1003' => '\\ccxt\\InvalidOrder', // Subaccount does not have an open position for perpetual
-                    '1004' => '\\ccxt\\InvalidOrder', // Liquidation order has invalid size
-                    '1005' => '\\ccxt\\InvalidOrder', // Liquidation order is on the wrong side
-                    '1006' => '\\ccxt\\InvalidOrder', // Total fills amount exceeds size of liquidation order
-                    '1007' => '\\ccxt\\InvalidOrder', // Liquidation order does not contain any fills
-                    '1008' => '\\ccxt\\InvalidOrder', // Subaccount has previously liquidated this perpetual in the current block
-                    '1009' => '\\ccxt\\InvalidOrder', // Liquidation order has size smaller than min position notional specified in the liquidation config
-                    '1010' => '\\ccxt\\InvalidOrder', // Liquidation order has size greater than max position notional specified in the liquidation config
-                    '1011' => '\\ccxt\\InvalidOrder', // Liquidation exceeds the maximum notional amount that a single subaccount can have liquidated per block
-                    '1012' => '\\ccxt\\InvalidOrder', // Liquidation exceeds the maximum insurance fund payout amount for a given subaccount per block
-                    '1013' => '\\ccxt\\InvalidOrder', // Insurance fund does not have sufficient funds to cover liquidation losses
-                    '1014' => '\\ccxt\\InvalidOrder', // Invalid perpetual position size delta
-                    '1015' => '\\ccxt\\InvalidOrder', // Invalid delta base and/or quote quantums for insurance fund delta calculation
-                    '1017' => '\\ccxt\\InvalidOrder', // Cannot deleverage subaccount against itself
-                    '1018' => '\\ccxt\\InvalidOrder', // Deleveraging match cannot have fills with same id
-                    '1019' => '\\ccxt\\InvalidOrder', // Deleveraging match cannot have fills with zero amount
-                    '1020' => '\\ccxt\\InvalidOrder', // Position cannot be fully offset
-                    '1021' => '\\ccxt\\InvalidOrder', // Deleveraging match has incorrect value for isFinalSettlement flag
-                    '1022' => '\\ccxt\\InvalidOrder', // Liquidation conflicts with ClobPair status
-                    '2000' => '\\ccxt\\InvalidOrder', // FillOrKill order could not be fully filled
-                    '2001' => '\\ccxt\\InvalidOrder', // Reduce-only orders cannot increase the position size
-                    '2002' => '\\ccxt\\InvalidOrder', // Reduce-only orders cannot change the position side
-                    '2003' => '\\ccxt\\InvalidOrder', // Post-only order would cross one or more maker orders
-                    '2004' => '\\ccxt\\InvalidOrder', // IOC order is already filled, remaining size is cancelled.
-                    '2005' => '\\ccxt\\InvalidOrder', // Order would violate isolated subaccount constraints.
-                    '3000' => '\\ccxt\\InvalidOrder', // Invalid order flags
-                    '3001' => '\\ccxt\\InvalidOrder', // Invalid order goodTilBlockTime
-                    '3002' => '\\ccxt\\InvalidOrder', // Stateful orders cannot require immediate execution
-                    '3003' => '\\ccxt\\InvalidOrder', // The block time is greater than the GoodTilBlockTime of the message
-                    '3004' => '\\ccxt\\InvalidOrder', // The GoodTilBlockTime of the message is further than StatefulOrderTimeWindow into the future
-                    '3005' => '\\ccxt\\InvalidOrder', // Existing stateful order has higher-or-equal priority than the new one
-                    '3006' => '\\ccxt\\InvalidOrder', // Stateful order does not exist
-                    '3007' => '\\ccxt\\InvalidOrder', // Stateful order collateralization check failed
-                    '3008' => '\\ccxt\\InvalidOrder', // Stateful order was previously cancelled and therefore cannot be placed
-                    '3009' => '\\ccxt\\InvalidOrder', // Stateful order was previously removed and therefore cannot be placed
-                    '3010' => '\\ccxt\\InvalidOrder', // Stateful order cancellation failed because the order was already removed from state
-                    '4000' => '\\ccxt\\InvalidOrder', // MsgProposedOperations is invalid
-                    '4001' => '\\ccxt\\InvalidOrder', // Match Order is invalid
-                    '4002' => '\\ccxt\\InvalidOrder', // Order was not previously placed in operations queue
-                    '4003' => '\\ccxt\\InvalidOrder', // Fill amount cannot be zero
-                    '4004' => '\\ccxt\\InvalidOrder', // Deleveraging fill is invalid
-                    '4005' => '\\ccxt\\InvalidOrder', // Deleveraged subaccount in proposed deleveraged operation failed deleveraging validation
-                    '4006' => '\\ccxt\\InvalidOrder', // Order Removal is invalid
-                    '4007' => '\\ccxt\\InvalidOrder', // Order Removal reason is invalid
-                    '4008' => '\\ccxt\\InvalidOrder', // Zero-fill deleveraging operation included in block for non-negative TNC subaccount
-                    '5000' => '\\ccxt\\InvalidOrder', // Proposed BlockRateLimitConfig is invalid
-                    '5001' => '\\ccxt\\InvalidOrder', // Block rate limit exceeded
-                    '6000' => '\\ccxt\\InvalidOrder', // Conditional type is invalid
-                    '6001' => '\\ccxt\\InvalidOrder', // Conditional order trigger subticks is invalid
-                    '6002' => '\\ccxt\\InvalidOrder', // Conditional order is untriggered
-                    '9000' => '\\ccxt\\InvalidOrder', // Asset orders are not implemented
-                    '9001' => '\\ccxt\\InvalidOrder', // Updates for assets other than USDC are not implemented
-                    '9002' => '\\ccxt\\InvalidOrder', // This function is not implemented
-                    '9003' => '\\ccxt\\InvalidOrder', // Reduce-only is currently disabled for non-IOC orders
-                    '10000' => '\\ccxt\\InvalidOrder', // Proposed EquityTierLimitConfig is invalid
-                    '10001' => '\\ccxt\\InvalidOrder', // Subaccount cannot open more orders due to equity tier limit.
-                    '11000' => '\\ccxt\\InvalidOrder', // Invalid order router address
+                    '9' => '\\ccxt\\InvalidOrder',
+                    '10' => '\\ccxt\\InvalidOrder',
+                    '11' => '\\ccxt\\InvalidOrder',
+                    '12' => '\\ccxt\\InvalidOrder',
+                    '13' => '\\ccxt\\InvalidOrder',
+                    '14' => '\\ccxt\\InvalidOrder',
+                    '15' => '\\ccxt\\InvalidOrder',
+                    '16' => '\\ccxt\\InvalidOrder',
+                    '17' => '\\ccxt\\InvalidOrder',
+                    '18' => '\\ccxt\\InvalidOrder',
+                    '19' => '\\ccxt\\InvalidOrder',
+                    '20' => '\\ccxt\\InvalidOrder',
+                    '21' => '\\ccxt\\InvalidOrder',
+                    '22' => '\\ccxt\\InvalidOrder',
+                    '23' => '\\ccxt\\InvalidOrder',
+                    '24' => '\\ccxt\\InvalidOrder',
+                    '25' => '\\ccxt\\InvalidOrder',
+                    '26' => '\\ccxt\\InvalidOrder',
+                    '27' => '\\ccxt\\InvalidOrder',
+                    '28' => '\\ccxt\\InvalidOrder',
+                    '29' => '\\ccxt\\InvalidOrder',
+                    '30' => '\\ccxt\\InvalidOrder',
+                    '31' => '\\ccxt\\InvalidOrder',
+                    '32' => '\\ccxt\\InvalidOrder',
+                    '33' => '\\ccxt\\InvalidOrder',
+                    '34' => '\\ccxt\\InvalidOrder',
+                    '35' => '\\ccxt\\InvalidOrder',
+                    '36' => '\\ccxt\\InvalidOrder',
+                    '37' => '\\ccxt\\InvalidOrder',
+                    '39' => '\\ccxt\\InvalidOrder',
+                    '40' => '\\ccxt\\InvalidOrder',
+                    '41' => '\\ccxt\\InvalidOrder',
+                    '42' => '\\ccxt\\InvalidOrder',
+                    '43' => '\\ccxt\\InvalidOrder',
+                    '44' => '\\ccxt\\InvalidOrder',
+                    '45' => '\\ccxt\\InvalidOrder',
+                    '46' => '\\ccxt\\InvalidOrder',
+                    '47' => '\\ccxt\\InvalidOrder',
+                    '48' => '\\ccxt\\InvalidOrder',
+                    '49' => '\\ccxt\\InvalidOrder',
+                    '50' => '\\ccxt\\InvalidOrder',
+                    '1000' => '\\ccxt\\BadRequest',
+                    '1001' => '\\ccxt\\BadRequest',
+                    '1002' => '\\ccxt\\BadRequest',
+                    '1003' => '\\ccxt\\InvalidOrder',
+                    '1004' => '\\ccxt\\InvalidOrder',
+                    '1005' => '\\ccxt\\InvalidOrder',
+                    '1006' => '\\ccxt\\InvalidOrder',
+                    '1007' => '\\ccxt\\InvalidOrder',
+                    '1008' => '\\ccxt\\InvalidOrder',
+                    '1009' => '\\ccxt\\InvalidOrder',
+                    '1010' => '\\ccxt\\InvalidOrder',
+                    '1011' => '\\ccxt\\InvalidOrder',
+                    '1012' => '\\ccxt\\InvalidOrder',
+                    '1013' => '\\ccxt\\InvalidOrder',
+                    '1014' => '\\ccxt\\InvalidOrder',
+                    '1015' => '\\ccxt\\InvalidOrder',
+                    '1017' => '\\ccxt\\InvalidOrder',
+                    '1018' => '\\ccxt\\InvalidOrder',
+                    '1019' => '\\ccxt\\InvalidOrder',
+                    '1020' => '\\ccxt\\InvalidOrder',
+                    '1021' => '\\ccxt\\InvalidOrder',
+                    '1022' => '\\ccxt\\InvalidOrder',
+                    '2000' => '\\ccxt\\InvalidOrder',
+                    '2001' => '\\ccxt\\InvalidOrder',
+                    '2002' => '\\ccxt\\InvalidOrder',
+                    '2003' => '\\ccxt\\InvalidOrder',
+                    '2004' => '\\ccxt\\InvalidOrder',
+                    '2005' => '\\ccxt\\InvalidOrder',
+                    '3000' => '\\ccxt\\InvalidOrder',
+                    '3001' => '\\ccxt\\InvalidOrder',
+                    '3002' => '\\ccxt\\InvalidOrder',
+                    '3003' => '\\ccxt\\InvalidOrder',
+                    '3004' => '\\ccxt\\InvalidOrder',
+                    '3005' => '\\ccxt\\InvalidOrder',
+                    '3006' => '\\ccxt\\InvalidOrder',
+                    '3007' => '\\ccxt\\InvalidOrder',
+                    '3008' => '\\ccxt\\InvalidOrder',
+                    '3009' => '\\ccxt\\InvalidOrder',
+                    '3010' => '\\ccxt\\InvalidOrder',
+                    '4000' => '\\ccxt\\InvalidOrder',
+                    '4001' => '\\ccxt\\InvalidOrder',
+                    '4002' => '\\ccxt\\InvalidOrder',
+                    '4003' => '\\ccxt\\InvalidOrder',
+                    '4004' => '\\ccxt\\InvalidOrder',
+                    '4005' => '\\ccxt\\InvalidOrder',
+                    '4006' => '\\ccxt\\InvalidOrder',
+                    '4007' => '\\ccxt\\InvalidOrder',
+                    '4008' => '\\ccxt\\InvalidOrder',
+                    '5000' => '\\ccxt\\InvalidOrder',
+                    '5001' => '\\ccxt\\InvalidOrder',
+                    '6000' => '\\ccxt\\InvalidOrder',
+                    '6001' => '\\ccxt\\InvalidOrder',
+                    '6002' => '\\ccxt\\InvalidOrder',
+                    '9000' => '\\ccxt\\InvalidOrder',
+                    '9001' => '\\ccxt\\InvalidOrder',
+                    '9002' => '\\ccxt\\InvalidOrder',
+                    '9003' => '\\ccxt\\InvalidOrder',
+                    '10000' => '\\ccxt\\InvalidOrder',
+                    '10001' => '\\ccxt\\InvalidOrder',
+                    '11000' => '\\ccxt\\InvalidOrder',
                 ),
                 'broad' => array(
                     'insufficient funds' => '\\ccxt\\InsufficientFunds',
@@ -489,7 +605,7 @@ class dydx extends Exchange {
         return $this->safe_integer($response, 'epoch');
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         // {
         //     "clobPairId": "0",
@@ -531,6 +647,9 @@ class dydx extends Exchange {
         }
         $settleId = 'USDC';
         $settle = $this->safe_currency_code($settleId);
+        if ($settle === null) {
+            return null;
+        }
         $symbol = $base . '/' . $quote . ':' . $settle;
         $contract = true;
         $swap = true;
@@ -559,7 +678,7 @@ class dydx extends Exchange {
             'option' => false,
             'active' => $active,
             'contract' => $contract,
-            'contractSize' => $this->parse_number('1'), // trades seem in absolute size
+            'contractSize' => $this->parse_number('1'),
             'linear' => true,
             'inverse' => false,
             'taker' => null,
@@ -601,16 +720,14 @@ class dydx extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves $data on all $markets for dydx
+         * retrieves data on all markets for dydx
          *
-         * @see https://docs.dydx.xyz/indexer-client/http#get-perpetual-$markets
+         * @see https://docs.dydx.xyz/indexer-client/http#get-perpetual-markets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
-        $request = array(
-            // 'limit': 1000,
-        );
+        $request = array();
         $response = Async\await($this->indexerGetPerpetualMarkets($this->extend($request, $params)));
         //
         // {
@@ -643,7 +760,7 @@ class dydx extends Exchange {
         // }
         //
         $data = $this->safe_dict($response, 'markets', array());
-        $markets = is_array($data) ? array_values($data) : array();
+        $markets = (is_array($data) ? array_values($data) : array());
         return $this->parse_markets($markets);
     }
 
@@ -688,15 +805,15 @@ class dydx extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.dydx.xyz/indexer-client/http#get-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -762,16 +879,15 @@ class dydx extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.dydx.xyz/indexer-client/http#get-candles
          *
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -786,12 +902,17 @@ class dydx extends Exchange {
             $request['limit'] = min($limit, 1000);
         }
         if ($since !== null) {
-            $request['fromIso'] = $this->iso8601($since);
+            $request['fromISO'] = $this->iso8601($since);
         }
         $until = $this->safe_integer($params, 'until');
         $paramsOmitted = $this->omit($params, 'until');
         if ($until !== null) {
-            $request['toIso'] = $this->iso8601($until);
+            $request['toISO'] = $this->iso8601($until);
+        } elseif ($since !== null) {
+            // the indexer returns the newest candles in the range, so the range ends where the limit does
+            $duration = $this->parse_timeframe($timeframe) * 1000;
+            $count = ($limit !== null) ? min($limit, 1000) : 1000;
+            $request['toISO'] = $this->iso8601(($since + ($duration * $count)));
         }
         $response = Async\await($this->indexerGetCandlesPerpetualMarketsMarket($this->extend($request, $paramsOmitted)));
         //
@@ -829,12 +950,12 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#get-historical-funding
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding rate
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -885,14 +1006,14 @@ class dydx extends Exchange {
         return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
     }
 
-    public function handle_public_address(?string $methodName, array $params): array {
+    public function handle_public_address(string $methodName, array $params): array {
         list($userAux, $paramsUser) = $this->handle_option_string_and_params($params, $methodName, 'user');
         list($user, $paramsAddress) = $this->handle_option_string_and_params($paramsUser, $methodName, 'address', $userAux);
         if (($user !== null) && ($user !== '')) {
-            return array( $user, $paramsAddress );
+            return array($user, $paramsAddress);
         }
         if (($this->walletAddress !== null) && ($this->walletAddress !== '')) {
-            return array( $this->walletAddress, $paramsAddress );
+            return array($this->walletAddress, $paramsAddress);
         }
         throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a user parameter inside \'params\' or the walletAddress set');
     }
@@ -960,7 +1081,7 @@ class dydx extends Exchange {
         ), $market);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'UNTRIGGERED' => 'open',
             'OPEN' => 'open',
@@ -971,7 +1092,7 @@ class dydx extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_type(?string $type) {
+    public function parse_order_type(?string $type): ?string {
         $types = array(
             'LIMIT' => 'LIMIT',
             'STOP_LIMIT' => 'LIMIT',
@@ -990,14 +1111,14 @@ class dydx extends Exchange {
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
-         * @see https://docs.dydx.xyz/indexer-client/http#get-$order
+         * @see https://docs.dydx.xyz/indexer-client/http#get-order
          *
-         * @param {string} $id the $order $id
-         * @param {string} $symbol unified $symbol of the market the $order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1019,13 +1140,13 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#list-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchOrders', $params);
         list($subAccountNumber, $paramsSubAccountNumber) = $this->handle_option_string_and_params($paramsPublicAddress, 'fetchOrders', 'subAccountNumber', '0');
@@ -1085,16 +1206,16 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#list-orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
-            'status' => 'OPEN', // ['OPEN', 'FILLED', 'CANCELED', 'BEST_EFFORT_CANCELED', 'UNTRIGGERED', 'BEST_EFFORT_OPENED']
+            'status' => 'OPEN',
         );
         return Async\await($this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params)));
     }
@@ -1109,16 +1230,16 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#list-orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
-            'status' => 'FILLED', // ['OPEN', 'FILLED', 'CANCELED', 'BEST_EFFORT_CANCELED', 'UNTRIGGERED', 'BEST_EFFORT_OPENED']
+            'status' => 'FILLED',
         );
         return Async\await($this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params)));
     }
@@ -1146,7 +1267,6 @@ class dydx extends Exchange {
         //
         $marketId = $this->safe_string($position, 'market');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
         $side = $this->safe_string_lower($position, 'side');
         $quantity = $this->safe_string($position, 'size');
         if ($side !== 'long') {
@@ -1156,7 +1276,7 @@ class dydx extends Exchange {
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
-            'symbol' => $symbol,
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
             'entryPrice' => $this->safe_number($position, 'entryPrice'),
             'markPrice' => null,
             'notional' => null,
@@ -1188,15 +1308,15 @@ class dydx extends Exchange {
         /**
          * fetch data on an open position
          *
-         * @see https://docs.dydx.xyz/indexer-client/http#list-$positions
+         * @see https://docs.dydx.xyz/indexer-client/http#list-positions
          *
-         * @param {string} $symbol unified market $symbol of the market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
-        $positions = Async\await($this->fetch_positions(array( $symbol ), $params));
+        $positions = Async\await($this->fetch_positions(array($symbol), $params));
         return $this->safe_dict($positions, 0, array());
     }
 
@@ -1210,11 +1330,11 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#list-positions
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchPositions', $params);
         list($subAccountNumber, $paramsSubAccountNumber) = $this->handle_option_string_and_params($paramsPublicAddress, 'fetchPositions', 'subAccountNumber', '0');
@@ -1224,7 +1344,7 @@ class dydx extends Exchange {
         $request = array(
             'address' => $userAddress,
             'subaccountNumber' => $subAccountNumber,
-            'status' => 'OPEN', // ['OPEN', 'CLOSED', 'LIQUIDATED']
+            'status' => 'OPEN',
         );
         $response = Async\await($this->indexerGetPerpetualPositions($this->extend($request, $paramsSubAccountNumber)));
         //
@@ -1255,27 +1375,29 @@ class dydx extends Exchange {
         return $this->parse_positions($rows, $symbols);
     }
 
-    public function hash_message(mixed $message) {
+    public function hash_message(mixed $message): string {
         return $this->hash($message, 'keccak', 'hex');
     }
 
-    public function sign_hash(mixed $hash, mixed $privateKey) {
+    public function sign_hash(string $hash, string $privateKey): array {
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-        $r = $signature['r'];
-        $s = $signature['s'];
+        $r = $this->safe_string($signature, 'r', '');
+        $s = $this->safe_string($signature, 's', '');
         return array(
             'r' => str_pad($r, 64, '0', STR_PAD_LEFT),
             's' => str_pad($s, 64, '0', STR_PAD_LEFT),
-            'v' => $this->sum(27, $signature['v']),
+            'v' => (27 + ($this->safe_integer($signature, 'v') ?? 0)),
         );
     }
 
-    public function sign_message(mixed $message, mixed $privateKey) {
+    public function sign_message(mixed $message, string $privateKey): array {
         return $this->sign_hash($this->hash_message($message), mb_substr($privateKey, -64));
     }
 
     public function sign_onboarding_action(): array {
-        $message = array( 'action' => 'dYdX Chain Onboarding' );
+        $message = array(
+            'action' => 'dYdX Chain Onboarding',
+        );
         $chainId = $this->safe_integer($this->options, 'chainId');
         $domain = array(
             'chainId' => $chainId,
@@ -1283,7 +1405,10 @@ class dydx extends Exchange {
         );
         $messageTypes = array(
             'dYdX' => array(
-                array( 'name' => 'action', 'type' => 'string' ),
+                array(
+                    'name' => 'action',
+                    'type' => 'string',
+                ),
             ),
         );
         $msg = $this->eth_encode_structured_data($domain, $messageTypes, $message);
@@ -1294,27 +1419,35 @@ class dydx extends Exchange {
         return $signature;
     }
 
-    public function sign_dydx_tx(?string $privateKey, mixed $message, ?string $memo, ?string $chainId, mixed $account, mixed $authenticators, mixed $fee = null): string {
+    public function sign_dydx_tx(string $privateKey, array $message, ?string $memo, ?string $chainId, array $account, ?array $authenticators, ?array $fee = null): string {
         list($encodedTx, $signDoc) = $this->encode_dydx_tx_for_signing($message, $memo, $chainId, $account, $authenticators, $fee);
         $signature = $this->sign_hash($encodedTx, $privateKey);
-        return $this->encode_dydx_tx_raw($signDoc, $signature['r'] . $signature['s']);
+        $signatureR = $this->safe_string($signature, 'r', '');
+        $signatureS = $this->safe_string($signature, 's', '');
+        return $this->encode_dydx_tx_raw($signDoc, $signatureR . $signatureS);
     }
 
-    public function retrieve_credentials(): mixed {
+    public function retrieve_credentials(): array {
         $credentials = $this->safe_dict($this->options, 'dydxCredentials');
         if ($credentials !== null) {
-            return $credentials;
+            return $this->safe_dict($this->options, 'dydxCredentials', array());
         }
-        $privateKey = $this->safe_string($this->options, 'privateKey');
-        if ($privateKey === null) {
+        $privateKeyOption = $this->safe_string($this->options, 'privateKey');
+        if ($privateKeyOption !== null) {
+            $credentials = $this->retrieve_dydx_credentials($privateKeyOption);
+        } else {
             $signature = $this->sign_onboarding_action();
-            $privateKey = $this->hash_message($this->base16_to_binary($signature['r'] . $signature['s']));
+            $credentials = $this->retrieve_dydx_credentials($this->hash_message($this->base16_to_binary($this->safe_string($signature, 'r', '') . $this->safe_string($signature, 's', ''))));
         }
-        $credentials = $this->retrieve_dydx_credentials($privateKey);
-        $credentials['privateKey'] = bin2hex($credentials['privateKey']);
-        $credentials['publicKey'] = bin2hex($credentials['publicKey']);
-        $this->options['dydxCredentials'] = $credentials;
-        return $credentials;
+        $derived = $this->extend(array(), $credentials);
+        $credentials = array(
+            'privateKey' => bin2hex($derived['privateKey']),
+            'publicKey' => bin2hex($derived['publicKey']),
+        );
+        $this->extend_exchange_options(array(
+            'dydxCredentials' => $credentials,
+        ));
+        return $this->safe_dict($this->options, 'dydxCredentials', array());
     }
 
     public function fetch_dydx_account(): PromiseInterface {
@@ -1326,10 +1459,10 @@ class dydx extends Exchange {
         Async\await($this->load_dydx_protos());
         $dydxAccount = $this->safe_dict($this->options, 'dydxAccount');
         if ($dydxAccount !== null) {
-            return $dydxAccount;
+            return $this->safe_dict($this->options, 'dydxAccount', array());
         }
         if ($this->walletAddress === null) {
-            throw new ArgumentsRequired($this->id . ' fetchDydxAccount() requires the walletAddress to be set using the dydx chain address eg => dydx1cpb4tedmwq304c2kc9pwzjwq0sc6z2a4tasxrz');
+            throw new ArgumentsRequired($this->id . ' fetchDydxAccount() requires the walletAddress to be set using the dydx chain address eg: dydx1cpb4tedmwq304c2kc9pwzjwq0sc6z2a4tasxrz');
         }
         if (!str_starts_with($this->walletAddress, 'dydx')) {
             throw new ArgumentsRequired($this->id . ' fetchDydxAccount() requires a valid dydx chain address, starting with dydx, not the l1 address.');
@@ -1351,16 +1484,21 @@ class dydx extends Exchange {
         // }
         //
         $response = Async\await($this->nodeRestGetCosmosAuthV1beta1AccountInfoDydxAddress($request));
-        $account = $this->safe_dict($response, 'info', array());
-        $account['pub_key'] = array(
-            // encode with binary key would fail in python
-            'key' => $account['pub_key']['key'],
-        );
-        $this->options['dydxAccount'] = $account;
-        return $account;
+        $rawAccount = $this->safe_dict($response, 'info', array());
+        $pubKey = $this->safe_dict($rawAccount, 'pub_key', array());
+        $account = $this->extend($rawAccount, array(
+            'pub_key' => array(
+                // encode with binary key would fail in python
+                'key' => $pubKey['key'],
+            ),
+        ));
+        $this->extend_exchange_options(array(
+            'dydxAccount' => $account,
+        ));
+        return $this->safe_dict($this->options, 'dydxAccount', array());
     }
 
-    public function pow(string $n, ?string $m) {
+    public function pow(string $n, ?string $m): ?string {
         $r = Precise::string_mul($n, '1');
         $c = $this->parse_to_int($m);
         // TODO: cap
@@ -1387,12 +1525,12 @@ class dydx extends Exchange {
         $subaccountId = 0;
         list($subaccountIdOption, $paramsSubAccountId) = $this->handle_option_integer_and_params($params, 'createOrder', 'subAccountId', $subaccountId);
         $triggerPrice = $this->safe_string_2($paramsSubAccountId, 'triggerPrice', 'stopPrice');
-        $stopLossPrice = $this->safe_value($paramsSubAccountId, 'stopLossPrice', $triggerPrice);
-        $takeProfitPrice = $this->safe_value($paramsSubAccountId, 'takeProfitPrice');
+        $stopLossPrice = $this->safe_string($paramsSubAccountId, 'stopLossPrice', $triggerPrice);
+        $takeProfitPrice = $this->safe_string($paramsSubAccountId, 'takeProfitPrice');
         $isConditional = $triggerPrice !== null || $stopLossPrice !== null || $takeProfitPrice !== null;
         $isMarket = $orderType === 'MARKET';
         $timeInForce = $this->safe_string_upper($paramsSubAccountId, 'timeInForce', 'GTT');
-        $postOnly = $this->is_post_only($isMarket, null, $paramsSubAccountId);
+        $postOnly = $this->is_post_only($isMarket, false, $paramsSubAccountId);
         $amountStr = $this->amount_to_precision($symbol, $amount);
         $priceStr = $this->price_to_precision($symbol, $price);
         $marketInfo = $this->safe_dict($market, 'info', array());
@@ -1406,6 +1544,7 @@ class dydx extends Exchange {
         $conditionalType = 0;
         $conditionalOrderTriggerSubticks = '0';
         $orderFlag = null;
+        $isShortTerm = false;
         $timeInForceNumber = null;
         if ($timeInForce === 'FOK') {
             throw new InvalidOrder($this->id . ' timeInForce fok has been deprecated');
@@ -1413,6 +1552,7 @@ class dydx extends Exchange {
         if ($orderType === 'MARKET') {
             // short-term
             $orderFlag = 0;
+            $isShortTerm = true;
             $clientMetadata = 1; // STOP_MARKET / TAKE_PROFIT_MARKET
             if ($timeInForce !== null) {
                 // default is ioc
@@ -1422,6 +1562,7 @@ class dydx extends Exchange {
             if ($timeInForce === 'GTT') {
                 // long-term
                 $orderFlag = 64;
+                $isShortTerm = false;
                 if ($postOnly) {
                     $timeInForceNumber = 2;
                 } else {
@@ -1429,16 +1570,18 @@ class dydx extends Exchange {
                 }
             } else {
                 $orderFlag = 0;
+                $isShortTerm = true;
                 if ($timeInForce === 'IOC') {
                     $timeInForceNumber = 1;
                 } else {
-                    throw new InvalidOrder('unexpected code path => timeInForce');
+                    throw new InvalidOrder('unexpected code path: timeInForce');
                 }
             }
         }
         if ($isConditional) {
             // conditional
             $orderFlag = 32;
+            $isShortTerm = false;
             if ($stopLossPrice !== null) {
                 $conditionalType = 1;
                 $conditionalOrderTriggerSubticks = $this->price_to_precision($symbol, $stopLossPrice);
@@ -1452,8 +1595,9 @@ class dydx extends Exchange {
         $goodTillBlock = $this->safe_integer($paramsSubAccountId, 'goodTillBlock');
         $goodTillBlockTime = null;
         $goodTillBlockTimeInSeconds = 2592000;
-        list($goodTillBlockTimeInSecondsOption, $paramsGoodTillBlockTimeInSeconds) = $this->handle_option_integer_and_params($paramsSubAccountId, 'createOrder', 'goodTillBlockTimeInSeconds', $goodTillBlockTimeInSeconds); // default is 30 days
-        if ($orderFlag === 0) {
+        // default is 30 days
+        list($goodTillBlockTimeInSecondsOption, $paramsGoodTillBlockTimeInSeconds) = $this->handle_option_integer_and_params($paramsSubAccountId, 'createOrder', 'goodTillBlockTimeInSeconds', $goodTillBlockTimeInSeconds);
+        if ($isShortTerm) {
             if ($goodTillBlock === null) {
                 // short term order
                 if ($latestBlockHeight === null) {
@@ -1465,7 +1609,7 @@ class dydx extends Exchange {
             if ($goodTillBlockTimeInSecondsOption === null) {
                 throw new ArgumentsRequired('goodTillBlockTimeInSeconds is required.');
             }
-            $goodTillBlockTime = $this->seconds() . $goodTillBlockTimeInSecondsOption;
+            $goodTillBlockTime = $this->seconds() + $goodTillBlockTimeInSecondsOption;
         }
         $sideNumber = ($orderSide === 'BUY') ? 1 : 2;
         $defaultClientOrderId = $this->rand_number(9); // 2**32 - 1 is 10 digits, but it may overflow with 10
@@ -1498,23 +1642,44 @@ class dydx extends Exchange {
             'typeUrl' => '/dydxprotocol.clob.MsgPlaceOrder',
             'value' => $orderPayload,
         );
-        $paramsOmitted = $this->omit($paramsGoodTillBlockTimeInSeconds, array( 'reduceOnly', 'reduce_only', 'clientOrderId', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'latestBlockHeight', 'goodTillBlock', 'goodTillBlockTimeInSeconds', 'subaccountId' ));
+        $paramsOmitted = $this->omit($paramsGoodTillBlockTimeInSeconds, array(
+            'reduceOnly',
+            'reduce_only',
+            'clientOrderId',
+            'postOnly',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLoss',
+            'takeProfit',
+            'latestBlockHeight',
+            'goodTillBlock',
+            'goodTillBlockTimeInSeconds',
+            'subaccountId',
+        ));
         $walletAddress = $this->get_wallet_address();
         $clobPairId = $this->safe_integer($marketInfo, 'clobPairId', 0);
-        $subaccountIdValue = ($subaccountIdOption === null) ? 0 : $subaccountIdOption;
+        $subaccountIdValue = 0;
+        if ($subaccountIdOption !== null) {
+            $subaccountIdValue = $subaccountIdOption;
+        }
         $clientOrderIdValue = ($clientOrderId === null) ? 0 : $clientOrderId;
-        $orderFlagValue = ($orderFlag === null) ? 0 : $orderFlag;
+        $orderFlagValue = 0;
+        if ($orderFlag !== null) {
+            $orderFlagValue = $orderFlag;
+        }
         $clobPairIdValue = ($clobPairId === null) ? 0 : $clobPairId;
         $orderId = $this->create_order_id_from_parts($walletAddress, $subaccountIdValue, $clientOrderIdValue, $orderFlagValue, $clobPairIdValue);
-        return array( $orderId, $this->extend($signingPayload, $paramsOmitted) );
+        return array($orderId, $this->extend($signingPayload, $paramsOmitted));
     }
 
     public function create_order_id_from_parts(string $address, float $subAccountNumber, float $clientOrderId, float $orderFlags, float $clobPairId): string {
         $nameSp = $this->safe_string($this->options, 'namespace', '0f9da948-a6fb-4c45-9edc-4685c3f3317d');
-        $prefixAddress = $address . '-' . (string) $subAccountNumber;
-        $prefix = $this->uuid5($nameSp, $prefixAddress);
-        $orderInfo = $prefix . '-' . $this->number_to_string($clientOrderId) . '-' . $this->number_to_string($clobPairId) . '-' . $this->number_to_string($orderFlags);
-        return $this->uuid5($nameSp, $orderInfo);
+        $clientOrderIdString = $this->number_to_string($clientOrderId);
+        $clobPairIdString = $this->number_to_string($clobPairId);
+        $orderFlagsString = $this->number_to_string($orderFlags);
+        $subAccountString = $this->number_to_string($subAccountNumber);
+        return $this->uuid5($nameSp, $this->uuid5($nameSp, $address . '-' . $subAccountString) . '-' . $clientOrderIdString . '-' . $clobPairIdString . '-' . $orderFlagsString);
     }
 
     public function fetch_latest_block_height($params = array()): PromiseInterface {
@@ -1552,26 +1717,25 @@ class dydx extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         *
          * @see https://docs.dydx.xyz/interaction/trading#place-an-order
          *
          * create a trade order
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] "GTT", "IOC", or "PO"
-         * @param {float} [$params->triggerPrice] The $price a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] $price for a stoploss order
-         * @param {float} [$params->takeProfitPrice] $price for a takeprofit order
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @param {bool} [$params->postOnly] true or false whether the order is post-only
-         * @param {bool} [$params->reduceOnly] true or false whether the order is reduce-only
-         * @param {float} [$params->goodTillBlock] expired block number for the order, required for market order and non limit GTT order, default value is latestBlockHeight + 20
-         * @param {int} [$params->goodTillBlockTimeInSeconds] expired time elapsed for the order, required for limit GTT order and conditional, default value is 30 days
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.timeInForce] "GTT", "IOC", or "PO"
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] price for a stoploss order
+         * @param {float} [$params.takeProfitPrice] price for a takeprofit order
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {bool} [$params.postOnly] true or false whether the order is post-only
+         * @param {bool} [$params.reduceOnly] true or false whether the order is reduce-only
+         * @param {float} [$params.goodTillBlock] expired block number for the order, required for market order and non limit GTT order, default value is latestBlockHeight + 20
+         * @param {int} [$params.goodTillBlockTimeInSeconds] expired time elapsed for the order, required for limit GTT order and conditional, default value is 30 days
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1580,12 +1744,13 @@ class dydx extends Exchange {
         $account = Async\await($this->fetch_dydx_account());
         $lastBlockHeight = Async\await($this->fetch_latest_block_height());
         // params['latestBlockHeight'] = lastBlockHeight;
-        $newParams = $this->extend($params, array( 'latestBlockHeight' => $lastBlockHeight ));
-        $orderRequestRes = $this->create_order_request($symbol, $type, $side, $amount, $price, $newParams);
-        $orderId = $orderRequestRes[0];
-        $orderRequest = $orderRequestRes[1];
+        $newParams = $this->extend($params, array(
+            'latestBlockHeight' => $lastBlockHeight,
+        ));
+        list($orderId, $orderRequest) = $this->create_order_request($symbol, $type, $side, $amount, $price, $newParams);
         $chainName = $this->safe_string($this->options, 'chainName');
-        $signedTx = $this->sign_dydx_tx($credentials['privateKey'], $orderRequest, '', $chainName, $account, null);
+        $privateKey = $this->safe_string($credentials, 'privateKey', '');
+        $signedTx = $this->sign_dydx_tx($privateKey, $orderRequest, '', $chainName, $account, null);
         $request = array(
             'tx' => $signedTx,
         );
@@ -1605,10 +1770,13 @@ class dydx extends Exchange {
         // }
         //
         $result = $this->safe_dict($response, 'result');
+        $requestValue = $this->safe_dict($orderRequest, 'value', array());
+        $requestOrder = $this->safe_dict($requestValue, 'order', array());
+        $requestOrderId = $this->safe_dict($requestOrder, 'orderId', array());
         return $this->safe_order(array(
             'info' => $result,
             'id' => $orderId,
-            'clientOrderId' => $orderRequest['value']['order']['orderId']['clientId'],
+            'clientOrderId' => $this->safe_string($requestOrderId, 'clientId'),
         ));
     }
 
@@ -1622,20 +1790,20 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/interaction/trading/#cancel-an-order
          *
-         * @param {string} $id it should be the property_exists($this, $clientOrderId) case
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id it should be the clientOrderId in this case
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client order $id used when creating the order
-         * @param {boolean} [$params->trigger] whether the order is a trigger/algo order
-         * @param {float} [$params->orderFlags] default is 64, $orderFlags for the order, $market order and non limit GTT order is 0, limit GTT order is 64 and conditional order is 32
-         * @param {float} [$params->goodTillBlock] expired block number for the order, required for $market order and non limit GTT order ($orderFlags = 0), default value is $latestBlockHeight + 20
-         * @param {int} [$params->goodTillBlockTimeInSeconds] expired time elapsed for the order, required for limit GTT order and conditional (orderFlagss > 0), default value is 30 days
-         * @param {int} [$params->subAccountId] sub $account $id, default is 0
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] client order id used when creating the order
+         * @param {boolean} [$params.trigger] whether the order is a trigger/algo order
+         * @param {float} [$params.orderFlags] default is 64, orderFlags for the order, market order and non limit GTT order is 0, limit GTT order is 64 and conditional order is 32
+         * @param {float} [$params.goodTillBlock] expired block number for the order, required for market order and non limit GTT order (orderFlags = 0), default value is latestBlockHeight + 20
+         * @param {int} [$params.goodTillBlockTimeInSeconds] expired time elapsed for the order, required for limit GTT order and conditional (orderFlagss > 0), default value is 30 days
+         * @param {int} [$params.subAccountId] sub account id, default is 0
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($params, array( 'trigger', 'stop' ));
-        if (($isTrigger !== true) && ($symbol === null)) {
+        $paramsOmitted = $this->omit($params, array('trigger', 'stop'));
+        if ((!$isTrigger) && ($symbol === null)) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
         }
         if ($this->markets === null) {
@@ -1646,37 +1814,37 @@ class dydx extends Exchange {
         if ($clientOrderId === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a clientOrderId parameter, cancelling using id is not currently supported.');
         }
-        $idString = (string) $id;
-        if (mb_strpos($idString, '-') > -1) {
+        $idString = $this->number_to_string($id);
+        if (mb_strpos($idString, '-') !== false) {
             throw new NotSupported($this->id . ' cancelOrder() cancelling using id is not currently supported, please use provide the clientOrderId parameter.');
         }
-        $goodTillBlock = $this->safe_integer($paramsOmitted, 'goodTillBlock');
+        $goodTillBlockOption = $this->safe_integer($paramsOmitted, 'goodTillBlock');
+        $goodTillBlock = $goodTillBlockOption;
         $goodTillBlockTimeInSeconds = 2592000;
-        list($goodTillBlockTimeInSecondsOption, $paramsGoodTillBlockTimeInSeconds) = $this->handle_option_integer_and_params($paramsOmitted, 'cancelOrder', 'goodTillBlockTimeInSeconds', $goodTillBlockTimeInSeconds); // default is 30 days
+        // default is 30 days
+        list($goodTillBlockTimeInSecondsOption, $paramsGoodTillBlockTimeInSeconds) = $this->handle_option_integer_and_params($paramsOmitted, 'cancelOrder', 'goodTillBlockTimeInSeconds', $goodTillBlockTimeInSeconds);
         $goodTillBlockTime = null;
-        $defaultOrderFlags = ($isTrigger === true) ? 32 : 64;
+        $defaultOrderFlags = ($isTrigger) ? 32 : 64;
         $orderFlags = $this->safe_integer($paramsGoodTillBlockTimeInSeconds, 'orderFlags', $defaultOrderFlags);
-        $subAccountId = 0;
-        $subAccountIdOption = $this->handle_option_integer_and_params($paramsGoodTillBlockTimeInSeconds, 'cancelOrder', 'subAccountId', $subAccountId)[0];
-        if ($orderFlags !== 0 && $orderFlags !== 64 && $orderFlags !== 32) {
+        list($subAccountIdOption) = $this->handle_option_integer_and_params($paramsGoodTillBlockTimeInSeconds, 'cancelOrder', 'subAccountId', 0);
+        if (!in_array($orderFlags, array(0, 0.0), true) && !in_array($orderFlags, array(64, 64.0), true) && !in_array($orderFlags, array(32, 32.0), true)) {
             throw new InvalidOrder($this->id . ' invalid orderFlags, allowed values are (0, 64, 32).');
         }
         if ($orderFlags > 0) {
             if ($goodTillBlockTimeInSecondsOption === null) {
                 throw new ArgumentsRequired($this->id . ' goodTillBlockTimeInSeconds is required in params for long term or conditional order.');
             }
-            if ($goodTillBlock !== null && $goodTillBlock > 0) {
+            if ($goodTillBlockOption !== null && $goodTillBlockOption > 0) {
                 throw new InvalidOrder($this->id . ' goodTillBlock should be 0 for long term or conditional order.');
             }
-            $goodTillBlockTime = $this->seconds() . $goodTillBlockTimeInSecondsOption;
-        } else {
-            if ($goodTillBlock === null) {
-                $latestBlockHeight = Async\await($this->fetch_latest_block_height());
-                $goodTillBlock = $latestBlockHeight + 20;
-            }
+            $goodTillBlockTime = $this->seconds() + $goodTillBlockTimeInSecondsOption;
+        } elseif ($goodTillBlock === null) {
+            $latestBlockHeight = Async\await($this->fetch_latest_block_height());
+            $goodTillBlock = $latestBlockHeight + 20;
         }
         $credentials = $this->retrieve_credentials();
         $account = Async\await($this->fetch_dydx_account());
+        $marketInfo = $this->safe_dict($market, 'info', array());
         $cancelPayload = array(
             'orderId' => array(
                 'subaccountId' => array(
@@ -1685,7 +1853,7 @@ class dydx extends Exchange {
                 ),
                 'clientId' => $clientOrderId,
                 'orderFlags' => $orderFlags,
-                'clobPairId' => $market['info']['clobPairId'],
+                'clobPairId' => $marketInfo['clobPairId'],
             ),
             'goodTilBlock' => $goodTillBlock,
             'goodTilBlockTime' => $goodTillBlockTime,
@@ -1695,7 +1863,8 @@ class dydx extends Exchange {
             'value' => $cancelPayload,
         );
         $chainName = $this->safe_string($this->options, 'chainName');
-        $signedTx = $this->sign_dydx_tx($credentials['privateKey'], $signingPayload, '', $chainName, $account, null);
+        $privateKey = $this->safe_string($credentials, 'privateKey', '');
+        $signedTx = $this->sign_dydx_tx($privateKey, $signingPayload, '', $chainName, $account, null);
         $request = array(
             'tx' => $signedTx,
         );
@@ -1727,12 +1896,12 @@ class dydx extends Exchange {
     private function do_cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
         /**
          * cancel multiple orders
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->clientOrderIds] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
-         * @param {int} [$params->subAccountId] sub $account id, default is 0
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.clientOrderIds] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
+         * @param {int} [$params.subAccountId] sub account id, default is 0
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1742,8 +1911,7 @@ class dydx extends Exchange {
         if ($clientOrderIds === null) {
             throw new NotSupported($this->id . ' cancelOrders only support clientOrderIds.');
         }
-        $subAccountId = 0;
-        list($subAccountIdOption, $paramsSubAccountId) = $this->handle_option_integer_and_params($params, 'cancelOrders', 'subAccountId', $subAccountId);
+        list($subAccountIdOption, $paramsSubAccountId) = $this->handle_option_integer_and_params($params, 'cancelOrders', 'subAccountId', 0);
         $goodTillBlock = $this->safe_integer($paramsSubAccountId, 'goodTillBlock');
         if ($goodTillBlock === null) {
             $latestBlockHeight = Async\await($this->fetch_latest_block_height());
@@ -1751,16 +1919,17 @@ class dydx extends Exchange {
         }
         $credentials = $this->retrieve_credentials();
         $account = Async\await($this->fetch_dydx_account());
+        $marketInfo = $this->safe_dict($market, 'info', array());
         $cancelOrders = array(
             'clientIds' => $clientOrderIds,
-            'clobPairId' => $market['info']['clobPairId'],
+            'clobPairId' => $marketInfo['clobPairId'],
         );
         $cancelPayload = array(
             'subaccountId' => array(
                 'owner' => $this->get_wallet_address(),
                 'number' => $subAccountIdOption,
             ),
-            'shortTermCancels' => array( $cancelOrders ),
+            'shortTermCancels' => array($cancelOrders),
             'goodTilBlock' => $goodTillBlock,
         );
         $signingPayload = array(
@@ -1768,7 +1937,8 @@ class dydx extends Exchange {
             'value' => $cancelPayload,
         );
         $chainName = $this->safe_string($this->options, 'chainName');
-        $signedTx = $this->sign_dydx_tx($credentials['privateKey'], $signingPayload, '', $chainName, $account, null);
+        $privateKey = $this->safe_string($credentials, 'privateKey', '');
+        $signedTx = $this->sign_dydx_tx($privateKey, $signingPayload, '', $chainName, $account, null);
         $request = array(
             'tx' => $signedTx,
         );
@@ -1788,9 +1958,11 @@ class dydx extends Exchange {
         // }
         //
         $result = $this->safe_dict($response, 'result');
-        return array( $this->safe_order(array(
-            'info' => $result,
-        )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $result,
+            )),
+        );
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1801,12 +1973,12 @@ class dydx extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.dydx.xyz/indexer-client/http#get-perpetual-$market-orderbook
+         * @see https://docs.dydx.xyz/indexer-client/http#get-perpetual-market-orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1897,7 +2069,7 @@ class dydx extends Exchange {
             'DEPOSIT' => 'deposit',
             'WITHDRAWAL' => 'withdrawal',
         );
-        return $this->safe_string($ledgerType, $type, $type);
+        return $this->safe_string($ledgerType, ($type), $type);
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1910,13 +2082,13 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#get-transfers
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1925,16 +2097,16 @@ class dydx extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $response = Async\await($this->fetch_transactions_helper($code, $since, $limit, $this->extend($params, array( 'methodName' => 'fetchLedger' ))));
-        return $this->parse_ledger($response, $currency, $since, $limit);
+        $rows = Async\await($this->fetch_transactions_helper('fetchLedger', $code, $since, $limit, $this->omit($params, 'methodName')));
+        return $this->parse_ledger($rows, $currency, $since, $limit);
     }
 
-    public function estimate_tx_fee(mixed $message, ?string $memo, mixed $account): PromiseInterface {
+    public function estimate_tx_fee(array $message, ?string $memo, array $account): PromiseInterface {
         return Async\async(self::do_estimate_tx_fee(...))($message, $memo, $account);
     }
 
-    private function do_estimate_tx_fee(mixed $message, ?string $memo, mixed $account) {
-        $txBytes = $this->encode_dydx_tx_for_simulation($message, $memo, $account['sequence'], $account['pub_key']);
+    private function do_estimate_tx_fee(array $message, ?string $memo, array $account) {
+        $txBytes = $this->encode_dydx_tx_for_simulation($message, $memo, $this->safe_string($account, 'sequence'), $this->safe_dict($account, 'pub_key', array()));
         $request = array(
             'txBytes' => $txBytes,
         );
@@ -1957,7 +2129,7 @@ class dydx extends Exchange {
         }
         $defaultFeeDenom = $this->safe_string($this->options, 'defaultFeeDenom');
         $defaultFeeMultiplier = $this->safe_string($this->options, 'defaultFeeMultiplier');
-        $feeDenom = $this->safe_dict($this->options, 'feeDenom', array());
+        $feeDenom = $this->options['feeDenom'];
         $gasPrice = null;
         $denom = null;
         if ($defaultFeeDenom === 'uusdc') {
@@ -1967,20 +2139,27 @@ class dydx extends Exchange {
             $gasPrice = $this->safe_string($feeDenom, 'CHAINTOKEN_GAS_PRICE');
             $denom = $this->safe_string($feeDenom, 'CHAINTOKEN_DENOM');
         }
-        $gasLimit = (int) ceil($this->parse_to_numeric(Precise::string_mul($gasUsed, $defaultFeeMultiplier)));
+        $gasLimitNum = $this->parse_number(Precise::string_mul($gasUsed, $defaultFeeMultiplier));
+        if ($gasLimitNum === null) {
+            throw new ExchangeError($this->id . ' estimateTxFee() missing gasLimit');
+        }
+        $gasLimit = ((int) ceil($gasLimitNum));
         $feeAmount = Precise::string_mul($this->number_to_string($gasLimit), $gasPrice);
         if ($feeAmount === null) {
             throw new ExchangeError($this->id . ' estimateTxFee() missing feeAmount');
         }
         if (mb_strpos($feeAmount, '.') !== false) {
-            $feeAmount = $this->number_to_string((int) ceil($this->parse_to_numeric($feeAmount)));
+            $feeAmountNum = $this->parse_number($feeAmount);
+            if ($feeAmountNum !== null) {
+                $feeAmount = $this->number_to_string(((int) ceil($feeAmountNum)));
+            }
         }
         $feeObj = array(
             'amount' => $feeAmount,
             'denom' => $denom,
         );
         return array(
-            'amount' => array( $feeObj ),
+            'amount' => array($feeObj),
             'gasLimit' => $gasLimit,
         );
     }
@@ -1991,14 +2170,14 @@ class dydx extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer currency internally between wallets on the same $account
-         * @param {string} $code unified currency $code
+         * transfer currency internally between wallets on the same account
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
-         * @param {string} $fromAccount $account to transfer from *main, subaccount*
-         * @param {string} $toAccount $account to transfer to *subaccount, address*
+         * @param {string} $fromAccount account to transfer from *main, subaccount*
+         * @param {string} $toAccount account to transfer to *subaccount, address*
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vaultAddress] the vault address for order
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @param {string} [$params.vaultAddress] the vault address for order
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($code !== 'USDC') {
             throw new NotSupported($this->id . ' transfer() only support USDC');
@@ -2021,7 +2200,7 @@ class dydx extends Exchange {
         $account = Async\await($this->fetch_dydx_account());
         $usd = $this->parse_to_int(Precise::string_mul($this->number_to_string($amount), '1000000'));
         $payload = null;
-        $signingPayload = null;
+        $signingPayload = array();
         if ($fromAccount === 'main') {
             // deposit to subaccount
             if ($toSubaccountId === null) {
@@ -2062,7 +2241,8 @@ class dydx extends Exchange {
         }
         $txFee = Async\await($this->estimate_tx_fee($signingPayload, '', $account));
         $chainName = $this->safe_string($this->options, 'chainName');
-        $signedTx = $this->sign_dydx_tx($credentials['privateKey'], $signingPayload, '', $chainName, $account, null, $txFee);
+        $privateKey = $this->safe_string($credentials, 'privateKey', '');
+        $signedTx = $this->sign_dydx_tx($privateKey, $signingPayload, '', $chainName, $account, null, $txFee);
         $request = array(
             'tx' => $signedTx,
         );
@@ -2136,13 +2316,13 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#get-transfers
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of transfers structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2151,10 +2331,10 @@ class dydx extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $response = Async\await($this->fetch_transactions_helper($code, $since, $limit, $this->extend($params, array( 'methodName' => 'fetchTransfers' ))));
+        $response = Async\await($this->fetch_transactions_helper('fetchTransfers', $code, $since, $limit, $this->omit($params, 'methodName')));
         $transferIn = $this->filter_by($response, 'type', 'TRANSFER_IN');
         $transferOut = $this->filter_by($response, 'type', 'TRANSFER_OUT');
-        $rows = $this->array_concat($transferIn, $transferOut);
+        $rows = array_merge($transferIn, $transferOut);
         return $this->parse_transfers($rows, $currency, $since, $limit);
     }
 
@@ -2201,7 +2381,7 @@ class dydx extends Exchange {
             'tag' => null,
             'tagTo' => null,
             'tagFrom' => null,
-            'type' => $this->safe_string_lower($transaction, 'type'), // 'deposit', 'withdrawal'
+            'type' => $this->safe_string_lower($transaction, 'type'),
             'amount' => $amount,
             'currency' => $code,
             'status' => null,
@@ -2219,14 +2399,15 @@ class dydx extends Exchange {
     private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination $tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
-        list($tag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
+        $tag = $this->safe_string($params, 'tag');
+        $paramsWithdrawTag = $this->omit($params, 'tag');
         if ($code !== 'USDC') {
             throw new NotSupported($this->id . ' withdraw() only support USDC');
         }
@@ -2257,7 +2438,8 @@ class dydx extends Exchange {
         );
         $txFee = Async\await($this->estimate_tx_fee($signingPayload, $tag, $account));
         $chainName = $this->safe_string($this->options, 'chainName');
-        $signedTx = $this->sign_dydx_tx($credentials['privateKey'], $signingPayload, $tag, $chainName, $account, null, $txFee);
+        $privateKey = $this->safe_string($credentials, 'privateKey', '');
+        $signedTx = $this->sign_dydx_tx($privateKey, $signingPayload, $tag, $chainName, $account, null, $txFee);
         $request = array(
             'tx' => $signedTx,
         );
@@ -2290,13 +2472,13 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#get-transfers
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2305,7 +2487,7 @@ class dydx extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $response = Async\await($this->fetch_transactions_helper($code, $since, $limit, $this->extend($params, array( 'methodName' => 'fetchWithdrawals' ))));
+        $response = Async\await($this->fetch_transactions_helper('fetchWithdrawals', $code, $since, $limit, $this->omit($params, 'methodName')));
         $rows = $this->filter_by($response, 'type', 'WITHDRAWAL');
         return $this->parse_transactions($rows, $currency, $since, $limit);
     }
@@ -2320,13 +2502,13 @@ class dydx extends Exchange {
          *
          * @see https://docs.dydx.xyz/indexer-client/http#get-transfers
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2335,7 +2517,7 @@ class dydx extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $response = Async\await($this->fetch_transactions_helper($code, $since, $limit, $this->extend($params, array( 'methodName' => 'fetchDeposits' ))));
+        $response = Async\await($this->fetch_transactions_helper('fetchDeposits', $code, $since, $limit, $this->omit($params, 'methodName')));
         $rows = $this->filter_by($response, 'type', 'DEPOSIT');
         return $this->parse_transactions($rows, $currency, $since, $limit);
     }
@@ -2346,17 +2528,17 @@ class dydx extends Exchange {
 
     private function do_fetch_deposits_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch history of $deposits and $withdrawals
+         * fetch history of deposits and withdrawals
          *
          * @see https://docs.dydx.xyz/indexer-client/http#get-transfers
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->subAccountNumber] sub account number
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.subAccountNumber] sub account number
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2365,21 +2547,19 @@ class dydx extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $response = Async\await($this->fetch_transactions_helper($code, $since, $limit, $this->extend($params, array( 'methodName' => 'fetchDepositsWithdrawals' ))));
+        $response = Async\await($this->fetch_transactions_helper('fetchDepositsWithdrawals', $code, $since, $limit, $this->omit($params, 'methodName')));
         $withdrawals = $this->filter_by($response, 'type', 'WITHDRAWAL');
         $deposits = $this->filter_by($response, 'type', 'DEPOSIT');
-        $rows = $this->array_concat($withdrawals, $deposits);
+        $rows = array_merge($withdrawals, $deposits);
         return $this->parse_transactions($rows, $currency, $since, $limit);
     }
 
-    public function fetch_transactions_helper(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_fetch_transactions_helper(...))($code, $since, $limit, $params);
+    public function fetch_transactions_helper(string $methodName, ?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_transactions_helper(...))($methodName, $code, $since, $limit, $params);
     }
 
-    private function do_fetch_transactions_helper(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
-        $methodName = $this->safe_string($params, 'methodName');
-        $paramsOmitted = $this->omit($params, 'methodName');
-        list($userAddress, $paramsPublicAddress) = $this->handle_public_address($methodName, $paramsOmitted);
+    private function do_fetch_transactions_helper(string $methodName, ?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        list($userAddress, $paramsPublicAddress) = $this->handle_public_address($methodName, $params);
         list($subAccountNumber, $paramsSubAccountNumber) = $this->handle_option_string_and_params($paramsPublicAddress, $methodName, 'subAccountNumber', '0');
         $request = array(
             'address' => $userAddress,
@@ -2409,7 +2589,8 @@ class dydx extends Exchange {
         //     ]
         // }
         //
-        return $this->safe_list($response, 'transfers', array());
+        $transfers = $this->safe_list($response, 'transfers', array());
+        return $transfers;
     }
 
     public function fetch_accounts($params = array()): PromiseInterface {
@@ -2423,8 +2604,8 @@ class dydx extends Exchange {
          * @see https://docs.dydx.xyz/indexer-client/http#get-subaccounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] wallet address that made trades
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$account-structure $account structures~ indexed by the $account type
+         * @param {string} [$params.address] wallet address that made trades
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchAccounts', $params);
         $request = array(
@@ -2502,7 +2683,7 @@ class dydx extends Exchange {
          * @see https://docs.dydx.xyz/indexer-client/http#get-subaccount
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2574,11 +2755,11 @@ class dydx extends Exchange {
         //     }
         // }
         //
-        $data = $this->safe_dict($response, 'subaccount');
+        $data = $this->safe_dict($response, 'subaccount', array());
         return $this->parse_balance($data);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $account = $this->account();
         $account['free'] = $this->safe_string($response, 'freeCollateral');
         $result = array(
@@ -2588,7 +2769,7 @@ class dydx extends Exchange {
         return $this->safe_balance($result);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         $timeDifference = $this->safe_integer($this->options, 'timeDifference');
         if ($timeDifference === null) {
             throw new ExchangeError($this->id . ' nonce() requires a numeric options["timeDifference"]');
@@ -2596,22 +2777,22 @@ class dydx extends Exchange {
         return $this->milliseconds() - $timeDifference;
     }
 
-    public function get_wallet_address() {
+    public function get_wallet_address(): string {
         if ($this->walletAddress !== null && $this->walletAddress !== '') {
             return $this->walletAddress;
         }
         $dydxAccount = $this->safe_dict($this->options, 'dydxAccount');
         if ($dydxAccount !== null) {
             // return dydxAccount;
-            $wallet = $this->safe_string($dydxAccount, 'address');
-            if ($wallet !== null) {
+            $wallet = $this->safe_string($dydxAccount, 'address', '');
+            if ($wallet !== '') {
                 return $wallet;
             }
         }
         throw new ArgumentsRequired($this->id . ' getWalletAddress() requires a wallet address. Set `walletAddress` or `dydxAccount` in exchange options.');
     }
 
-    public function sign(string $path, array $section = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $section = array('public'), string $method = 'GET', $params = array()): array {
         $requestHeaders = null;
         $requestBody = null;
         $pathWithParams = $this->implode_params($path, $params);
@@ -2619,13 +2800,12 @@ class dydx extends Exchange {
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $url = $apiUrl;
+        $url = $apiUrl . '/' . $pathWithParams;
         $paramsOmitted = $this->omit($params, $this->extract_params($path));
         $paramsSorted = $this->keysort($paramsOmitted);
-        $url .= '/' . $pathWithParams;
         if ($method === 'GET') {
             if (count($paramsSorted) > 0) {
-                $url .= '?' . $this->urlencode($paramsSorted);
+                $url = $apiUrl . '/' . $pathWithParams . '?' . $this->urlencode($paramsSorted);
             }
         } else {
             $requestBody = $this->json($paramsSorted);
@@ -2635,10 +2815,15 @@ class dydx extends Exchange {
         }
         $headersResult = $requestHeaders;
         $bodyResult = $requestBody;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersResult,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             return null; // fallback to default error handler
         }
@@ -2655,7 +2840,7 @@ class dydx extends Exchange {
             $errorCode = $this->safe_string($response, 'code');
         }
         if (($errorCode !== null) && ($errorCode !== '')) {
-            $errorCodeNum = $this->parse_to_numeric($errorCode);
+            $errorCodeNum = $this->parse_to_int($errorCode);
             if ($errorCodeNum > 0) {
                 $feedback = $this->id . ' ' . $this->json($response);
                 $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
@@ -2666,11 +2851,16 @@ class dydx extends Exchange {
         return null;
     }
 
-    public function set_sandbox_mode(bool $enable) {
+    public function set_sandbox_mode(bool $enable): void {
         parent::set_sandbox_mode($enable);
         // rewrite testnet parameters
-        $this->options['chainName'] = 'dydx-testnet-4';
-        $this->options['chainId'] = 11155111;
-        $this->options['feeDenom']['CHAINTOKEN_DENOM'] = 'adv4tnt';
+        $feeDenomDict = $this->extend($this->safe_dict($this->options, 'feeDenom', array()), array(
+            'CHAINTOKEN_DENOM' => 'adv4tnt',
+        ));
+        $this->extend_exchange_options(array(
+            'chainName' => 'dydx-testnet-4',
+            'chainId' => 11155111,
+            'feeDenom' => $feeDenomDict,
+        ));
     }
 }

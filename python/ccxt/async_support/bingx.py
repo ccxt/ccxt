@@ -7,33 +7,32 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bingx import ImplicitAPI
 import asyncio
 import hashlib
-import numbers
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Int, Leverage, LeverageTier, Liquidation, MarginMode, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFee, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, Leverage, LeverageTier, Liquidation, MarginMode, MarginModification, Market, Num, OpenInterest, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import OperationFailed
+from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import DuplicateOrderId
 from ccxt.base.errors import NotSupported
-from ccxt.base.errors import OperationFailed
-from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class bingx(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bingx, self).describe(), {
             'id': 'bingx',
             'name': 'BingX',
-            'countries': ['US'],  # North America, Canada, the EU, Hong Kong and Taiwan
+            'countries': ['US'],
             'rateLimit': 100,
             'version': 'v1',
             'certified': True,
@@ -155,6 +154,8 @@ class bingx(Exchange, ImplicitAPI):
                     'copyTrading': 'https://open-api.{hostname}/openApi',
                     'cswap': 'https://open-api.{hostname}/openApi',
                     'api': 'https://open-api.{hostname}/openApi',
+                    'agent': 'https://open-api.{hostname}/openApi',
+                    'wealth': 'https://open-api.{hostname}/openApi',
                 },
                 'test': {
                     'fund': 'https://open-api-vst.{hostname}/openApi',
@@ -168,6 +169,8 @@ class bingx(Exchange, ImplicitAPI):
                     'copyTrading': 'https://open-api-vst.{hostname}/openApi',
                     'cswap': 'https://open-api-vst.{hostname}/openApi',
                     'api': 'https://open-api-vst.{hostname}/openApi',
+                    'agent': 'https://open-api-vst.{hostname}/openApi',
+                    'wealth': 'https://open-api-vst.{hostname}/openApi',
                 },
                 'www': 'https://bingx.com/',
                 'doc': 'https://bingx-api.github.io/docs/',
@@ -195,7 +198,9 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'private': {
                             'get': {
-                                'account/balance': {'cost': 1},
+                                'account/balance': {
+                                    'cost': 1,
+                                },
                             },
                         },
                     },
@@ -204,68 +209,152 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'public': {
                             'get': {
-                                'server/time': {'cost': 1},
-                                'common/symbols': {'cost': 1},
-                                'market/trades': {'cost': 1},
-                                'market/depth': {'cost': 1},
-                                'market/kline': {'cost': 1},
-                                'ticker/24hr': {'cost': 1},
-                                'ticker/price': {'cost': 1},  # deprecated, still can be used
-                                'ticker/bookTicker': {'cost': 1},
+                                'server/time': {
+                                    'cost': 1,
+                                },
+                                'common/symbols': {
+                                    'cost': 1,
+                                },
+                                'market/trades': {
+                                    'cost': 1,
+                                },
+                                'market/depth': {
+                                    'cost': 1,
+                                },
+                                'market/kline': {
+                                    'cost': 1,
+                                },
+                                'ticker/24hr': {
+                                    'cost': 1,
+                                },
+                                'ticker/price': {
+                                    'cost': 1,
+                                },
+                                'ticker/bookTicker': {
+                                    'cost': 1,
+                                },
                             },
                         },
                         'private': {
                             'get': {
-                                'trade/query': {'cost': 1},
-                                'trade/openOrders': {'cost': 1},
-                                'trade/historyOrders': {'cost': 1},
-                                'trade/myTrades': {'cost': 2},
-                                'user/commissionRate': {'cost': 5},
-                                'account/balance': {'cost': 2},
-                                'oco/orderList': {'cost': 5},
-                                'oco/openOrderList': {'cost': 5},
-                                'oco/historyOrderList': {'cost': 5},
+                                'trade/query': {
+                                    'cost': 1,
+                                },
+                                'trade/openOrders': {
+                                    'cost': 1,
+                                },
+                                'trade/historyOrders': {
+                                    'cost': 1,
+                                },
+                                'trade/myTrades': {
+                                    'cost': 2,
+                                },
+                                'user/commissionRate': {
+                                    'cost': 5,
+                                },
+                                'account/balance': {
+                                    'cost': 2,
+                                },
+                                'oco/orderList': {
+                                    'cost': 5,
+                                },
+                                'oco/openOrderList': {
+                                    'cost': 5,
+                                },
+                                'oco/historyOrderList': {
+                                    'cost': 5,
+                                },
                             },
                             'post': {
-                                'trade/order': {'cost': 2},
-                                'trade/cancel': {'cost': 2},
-                                'trade/batchOrders': {'cost': 5},
-                                'trade/order/cancelReplace': {'cost': 5},
-                                'trade/cancelOrders': {'cost': 5},
-                                'trade/cancelOpenOrders': {'cost': 5},
-                                'trade/cancelAllAfter': {'cost': 5},
-                                'oco/order': {'cost': 5},
-                                'oco/cancel': {'cost': 5},
+                                'trade/order': {
+                                    'cost': 2,
+                                },
+                                'trade/cancel': {
+                                    'cost': 2,
+                                },
+                                'trade/batchOrders': {
+                                    'cost': 5,
+                                },
+                                'trade/order/cancelReplace': {
+                                    'cost': 5,
+                                },
+                                'trade/cancelOrders': {
+                                    'cost': 5,
+                                },
+                                'trade/cancelOpenOrders': {
+                                    'cost': 5,
+                                },
+                                'trade/cancelAllAfter': {
+                                    'cost': 5,
+                                },
+                                'oco/order': {
+                                    'cost': 5,
+                                },
+                                'oco/cancel': {
+                                    'cost': 5,
+                                },
                             },
                         },
                     },
                     'v2': {
                         'public': {
                             'get': {
-                                'market/depth': {'cost': 1},
-                                'market/kline': {'cost': 1},
-                                'ticker/price': {'cost': 1},
-                                'quote/bookTicker': {'cost': 1},
-                                'quote/depth': {'cost': 1},
-                                'quote/historicalKlines': {'cost': 1},
-                                'quote/historicalTrades': {'cost': 1},
-                                'quote/klines': {'cost': 1},
-                                'quote/price': {'cost': 1},
-                                'quote/ticker': {'cost': 1},
-                                'quote/trades': {'cost': 1},
+                                'market/depth': {
+                                    'cost': 1,
+                                },
+                                'market/kline': {
+                                    'cost': 1,
+                                },
+                                'ticker/price': {
+                                    'cost': 1,
+                                },
+                                'quote/bookTicker': {
+                                    'cost': 1,
+                                },
+                                'quote/depth': {
+                                    'cost': 1,
+                                },
+                                'quote/historicalKlines': {
+                                    'cost': 1,
+                                },
+                                'quote/historicalTrades': {
+                                    'cost': 1,
+                                },
+                                'quote/klines': {
+                                    'cost': 1,
+                                },
+                                'quote/price': {
+                                    'cost': 1,
+                                },
+                                'quote/ticker': {
+                                    'cost': 1,
+                                },
+                                'quote/trades': {
+                                    'cost': 1,
+                                },
                             },
                         },
                     },
                     'v3': {
                         'private': {
                             'get': {
-                                'get/asset/transfer': {'cost': 1},
-                                'asset/transfer': {'cost': 1},
-                                'capital/deposit/hisrec': {'cost': 1},
-                                'capital/withdraw/history': {'cost': 1},
+                                'get/asset/transfer': {
+                                    'cost': 1,
+                                },
+                                'asset/transfer': {
+                                    'cost': 1,
+                                },
+                                'capital/deposit/hisrec': {
+                                    'cost': 1,
+                                },
+                                'capital/withdraw/history': {
+                                    'cost': 1,
+                                },
                             },
                             'post': {
-                                'post/asset/transfer': {'cost': 5},
+                                'post/asset/transfer': {
+                                    'cost': 5,
+                                },
                             },
                         },
                     },
@@ -274,104 +363,240 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'public': {
                             'get': {
-                                'ticker/price': {'cost': 1},
-                                'market/historicalTrades': {'cost': 1},
-                                'market/markPriceKlines': {'cost': 1},
-                                'trade/multiAssetsRules': {'cost': 1},
-                                'tradingRules': {'cost': 1},
+                                'ticker/price': {
+                                    'cost': 1,
+                                },
+                                'market/historicalTrades': {
+                                    'cost': 1,
+                                },
+                                'market/markPriceKlines': {
+                                    'cost': 1,
+                                },
+                                'trade/multiAssetsRules': {
+                                    'cost': 1,
+                                },
+                                'tradingRules': {
+                                    'cost': 1,
+                                },
                             },
                         },
                         'private': {
                             'get': {
-                                'positionSide/dual': {'cost': 5},
-                                'trade/batchCancelReplace': {'cost': 5},
-                                'trade/fullOrder': {'cost': 2},
-                                'maintMarginRatio': {'cost': 2},
-                                'trade/positionHistory': {'cost': 2},
-                                'positionMargin/history': {'cost': 2},
-                                'twap/openOrders': {'cost': 5},
-                                'twap/historyOrders': {'cost': 5},
-                                'twap/orderDetail': {'cost': 5},
-                                'trade/assetMode': {'cost': 5},
-                                'user/marginAssets': {'cost': 5},
+                                'positionSide/dual': {
+                                    'cost': 5,
+                                },
+                                'trade/batchCancelReplace': {
+                                    'cost': 5,
+                                },
+                                'trade/fullOrder': {
+                                    'cost': 2,
+                                },
+                                'maintMarginRatio': {
+                                    'cost': 2,
+                                },
+                                'trade/positionHistory': {
+                                    'cost': 2,
+                                },
+                                'positionMargin/history': {
+                                    'cost': 2,
+                                },
+                                'twap/openOrders': {
+                                    'cost': 5,
+                                },
+                                'twap/historyOrders': {
+                                    'cost': 5,
+                                },
+                                'twap/orderDetail': {
+                                    'cost': 5,
+                                },
+                                'trade/assetMode': {
+                                    'cost': 5,
+                                },
+                                'user/marginAssets': {
+                                    'cost': 5,
+                                },
                             },
                             'post': {
-                                'trade/amend': {'cost': 2},
-                                'trade/cancelReplace': {'cost': 2},
-                                'positionSide/dual': {'cost': 5},
-                                'trade/batchCancelReplace': {'cost': 5},
-                                'trade/closePosition': {'cost': 2},
-                                'trade/getVst': {'cost': 5},  # deprecated
-                                'twap/order': {'cost': 5},
-                                'twap/cancelOrder': {'cost': 5},
-                                'trade/assetMode': {'cost': 5},
-                                'trade/reverse': {'cost': 5},
-                                'trade/autoAddMargin': {'cost': 5},
+                                'trade/amend': {
+                                    'cost': 2,
+                                },
+                                'trade/cancelReplace': {
+                                    'cost': 2,
+                                },
+                                'positionSide/dual': {
+                                    'cost': 5,
+                                },
+                                'trade/batchCancelReplace': {
+                                    'cost': 5,
+                                },
+                                'trade/closePosition': {
+                                    'cost': 2,
+                                },
+                                'trade/getVst': {
+                                    'cost': 5,
+                                },
+                                'twap/order': {
+                                    'cost': 5,
+                                },
+                                'twap/cancelOrder': {
+                                    'cost': 5,
+                                },
+                                'trade/assetMode': {
+                                    'cost': 5,
+                                },
+                                'trade/reverse': {
+                                    'cost': 5,
+                                },
+                                'trade/autoAddMargin': {
+                                    'cost': 5,
+                                },
                             },
                         },
                     },
                     'v2': {
                         'public': {
                             'get': {
-                                'server/time': {'cost': 1},
-                                'quote/contracts': {'cost': 1},
-                                'quote/price': {'cost': 1},
-                                'quote/depth': {'cost': 1},
-                                'quote/trades': {'cost': 1},
-                                'quote/premiumIndex': {'cost': 1},
-                                'quote/fundingRate': {'cost': 1},
-                                'quote/klines': {'cost': 1},
-                                'quote/openInterest': {'cost': 1},
-                                'quote/ticker': {'cost': 1},
-                                'quote/bookTicker': {'cost': 1},
+                                'server/time': {
+                                    'cost': 1,
+                                },
+                                'quote/contracts': {
+                                    'cost': 1,
+                                },
+                                'quote/price': {
+                                    'cost': 1,
+                                },
+                                'quote/depth': {
+                                    'cost': 1,
+                                },
+                                'quote/trades': {
+                                    'cost': 1,
+                                },
+                                'quote/premiumIndex': {
+                                    'cost': 1,
+                                },
+                                'quote/fundingRate': {
+                                    'cost': 1,
+                                },
+                                'quote/klines': {
+                                    'cost': 1,
+                                },
+                                'quote/openInterest': {
+                                    'cost': 1,
+                                },
+                                'quote/ticker': {
+                                    'cost': 1,
+                                },
+                                'quote/bookTicker': {
+                                    'cost': 1,
+                                },
                             },
                         },
                         'private': {
                             'get': {
-                                'user/balance': {'cost': 2},
-                                'user/positions': {'cost': 2},
-                                'user/income': {'cost': 2},
-                                'trade/openOrders': {'cost': 2},
-                                'trade/openOrder': {'cost': 2},
-                                'trade/order': {'cost': 2},
-                                'trade/marginType': {'cost': 5},
-                                'trade/leverage': {'cost': 2},
-                                'trade/forceOrders': {'cost': 1},
-                                'trade/allOrders': {'cost': 2},
-                                'trade/allFillOrders': {'cost': 2},
-                                'trade/fillHistory': {'cost': 2},
-                                'trade/positionHistory': {'cost': 2},
-                                'user/income/export': {'cost': 2},
-                                'user/commissionRate': {'cost': 2},
-                                'quote/bookTicker': {'cost': 1},
+                                'user/balance': {
+                                    'cost': 2,
+                                },
+                                'user/positions': {
+                                    'cost': 2,
+                                },
+                                'user/income': {
+                                    'cost': 2,
+                                },
+                                'trade/openOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/openOrder': {
+                                    'cost': 2,
+                                },
+                                'trade/order': {
+                                    'cost': 2,
+                                },
+                                'trade/marginType': {
+                                    'cost': 5,
+                                },
+                                'trade/leverage': {
+                                    'cost': 2,
+                                },
+                                'trade/forceOrders': {
+                                    'cost': 1,
+                                },
+                                'trade/allOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/allFillOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/fillHistory': {
+                                    'cost': 2,
+                                },
+                                'trade/positionHistory': {
+                                    'cost': 2,
+                                },
+                                'user/income/export': {
+                                    'cost': 2,
+                                },
+                                'user/commissionRate': {
+                                    'cost': 2,
+                                },
+                                'quote/bookTicker': {
+                                    'cost': 1,
+                                },
                             },
                             'post': {
-                                'trade/getVst': {'cost': 5},
-                                'trade/order': {'cost': 2},
-                                'trade/batchOrders': {'cost': 2},
-                                'trade/closeAllPositions': {'cost': 2},
-                                'trade/cancelAllAfter': {'cost': 5},
-                                'trade/marginType': {'cost': 5},
-                                'trade/leverage': {'cost': 5},
-                                'trade/positionMargin': {'cost': 5},
-                                'trade/order/test': {'cost': 2},
+                                'trade/getVst': {
+                                    'cost': 5,
+                                },
+                                'trade/order': {
+                                    'cost': 2,
+                                },
+                                'trade/batchOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/closeAllPositions': {
+                                    'cost': 2,
+                                },
+                                'trade/cancelAllAfter': {
+                                    'cost': 5,
+                                },
+                                'trade/marginType': {
+                                    'cost': 5,
+                                },
+                                'trade/leverage': {
+                                    'cost': 5,
+                                },
+                                'trade/positionMargin': {
+                                    'cost': 5,
+                                },
+                                'trade/order/test': {
+                                    'cost': 2,
+                                },
                             },
                             'delete': {
-                                'trade/order': {'cost': 2},
-                                'trade/batchOrders': {'cost': 2},
-                                'trade/allOpenOrders': {'cost': 2},
+                                'trade/order': {
+                                    'cost': 2,
+                                },
+                                'trade/batchOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/allOpenOrders': {
+                                    'cost': 2,
+                                },
                             },
                         },
                     },
                     'v3': {
                         'public': {
                             'get': {
-                                'quote/klines': {'cost': 1},
+                                'quote/klines': {
+                                    'cost': 1,
+                                },
                             },
                         },
                         'private': {
                             'get': {
-                                'user/balance': {'cost': 2},
+                                'user/balance': {
+                                    'cost': 2,
+                                },
                             },
                         },
                     },
@@ -380,45 +605,95 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'public': {
                             'get': {
-                                'market/contracts': {'cost': 1},
-                                'market/premiumIndex': {'cost': 1},
-                                'market/openInterest': {'cost': 1},
-                                'market/klines': {'cost': 1},
-                                'market/depth': {'cost': 1},
-                                'market/ticker': {'cost': 1},
+                                'market/contracts': {
+                                    'cost': 1,
+                                },
+                                'market/premiumIndex': {
+                                    'cost': 1,
+                                },
+                                'market/openInterest': {
+                                    'cost': 1,
+                                },
+                                'market/klines': {
+                                    'cost': 1,
+                                },
+                                'market/depth': {
+                                    'cost': 1,
+                                },
+                                'market/ticker': {
+                                    'cost': 1,
+                                },
                             },
                         },
                         'private': {
                             'get': {
-                                'trade/leverage': {'cost': 2},
-                                'trade/forceOrders': {'cost': 2},
-                                'trade/allFillOrders': {'cost': 2},
-                                'trade/openOrders': {'cost': 2},
-                                'trade/orderDetail': {'cost': 2},
-                                'trade/orderHistory': {'cost': 2},
-                                'trade/marginType': {'cost': 2},
-                                'user/commissionRate': {'cost': 2},
-                                'user/positions': {'cost': 2},
-                                'user/balance': {'cost': 2},
+                                'trade/leverage': {
+                                    'cost': 2,
+                                },
+                                'trade/forceOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/allFillOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/openOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/orderDetail': {
+                                    'cost': 2,
+                                },
+                                'trade/orderHistory': {
+                                    'cost': 2,
+                                },
+                                'trade/marginType': {
+                                    'cost': 2,
+                                },
+                                'user/commissionRate': {
+                                    'cost': 2,
+                                },
+                                'user/positions': {
+                                    'cost': 2,
+                                },
+                                'user/balance': {
+                                    'cost': 2,
+                                },
                             },
                             'post': {
-                                'trade/order': {'cost': 2},
-                                'trade/leverage': {'cost': 2},
-                                'trade/allOpenOrders': {'cost': 2},
-                                'trade/closeAllPositions': {'cost': 2},
-                                'trade/marginType': {'cost': 2},
-                                'trade/positionMargin': {'cost': 2},
+                                'trade/order': {
+                                    'cost': 2,
+                                },
+                                'trade/leverage': {
+                                    'cost': 2,
+                                },
+                                'trade/allOpenOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/closeAllPositions': {
+                                    'cost': 2,
+                                },
+                                'trade/marginType': {
+                                    'cost': 2,
+                                },
+                                'trade/positionMargin': {
+                                    'cost': 2,
+                                },
                             },
                             'delete': {
-                                'trade/allOpenOrders': {'cost': 2},  # post method in doc
-                                'trade/cancelOrder': {'cost': 2},
+                                'trade/allOpenOrders': {
+                                    'cost': 2,
+                                },
+                                'trade/cancelOrder': {
+                                    'cost': 2,
+                                },
                             },
                         },
                     },
                     'v2': {
                         'private': {
                             'post': {
-                                'trade/order': {'cost': 2},
+                                'trade/order': {
+                                    'cost': 2,
+                                },
                             },
                         },
                     },
@@ -427,9 +702,15 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'private': {
                             'get': {
-                                'allPosition': {'cost': 2},
-                                'allOrders': {'cost': 2},
-                                'balance': {'cost': 2},
+                                'allPosition': {
+                                    'cost': 2,
+                                },
+                                'allOrders': {
+                                    'cost': 2,
+                                },
+                                'balance': {
+                                    'cost': 2,
+                                },
                             },
                         },
                     },
@@ -438,19 +719,41 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'private': {
                             'get': {
-                                'capital/config/getall': {'cost': 5},
-                                'capital/deposit/address': {'cost': 5},
-                                'capital/innerTransfer/records': {'cost': 1},
-                                'capital/subAccount/deposit/address': {'cost': 5},
-                                'capital/deposit/subHisrec': {'cost': 2},
-                                'capital/subAccount/innerTransfer/records': {'cost': 1},
-                                'capital/deposit/riskRecords': {'cost': 5},
+                                'capital/config/getall': {
+                                    'cost': 5,
+                                },
+                                'capital/deposit/address': {
+                                    'cost': 5,
+                                },
+                                'capital/innerTransfer/records': {
+                                    'cost': 1,
+                                },
+                                'capital/subAccount/deposit/address': {
+                                    'cost': 5,
+                                },
+                                'capital/deposit/subHisrec': {
+                                    'cost': 2,
+                                },
+                                'capital/subAccount/innerTransfer/records': {
+                                    'cost': 1,
+                                },
+                                'capital/deposit/riskRecords': {
+                                    'cost': 5,
+                                },
                             },
                             'post': {
-                                'capital/withdraw/apply': {'cost': 5},
-                                'capital/innerTransfer/apply': {'cost': 5},
-                                'capital/subAccountInnerTransfer/apply': {'cost': 2},
-                                'capital/deposit/createSubAddress': {'cost': 2},
+                                'capital/withdraw/apply': {
+                                    'cost': 5,
+                                },
+                                'capital/innerTransfer/apply': {
+                                    'cost': 5,
+                                },
+                                'capital/subAccountInnerTransfer/apply': {
+                                    'cost': 2,
+                                },
+                                'capital/deposit/createSubAddress': {
+                                    'cost': 2,
+                                },
                             },
                         },
                     },
@@ -459,16 +762,32 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'private': {
                             'get': {
-                                'list': {'cost': 10},
-                                'assets': {'cost': 2},
-                                'allAccountBalance': {'cost': 2},
+                                'list': {
+                                    'cost': 10,
+                                },
+                                'assets': {
+                                    'cost': 2,
+                                },
+                                'allAccountBalance': {
+                                    'cost': 2,
+                                },
                             },
                             'post': {
-                                'create': {'cost': 10},
-                                'apiKey/create': {'cost': 2},
-                                'apiKey/edit': {'cost': 2},
-                                'apiKey/del': {'cost': 2},
-                                'updateStatus': {'cost': 10},
+                                'create': {
+                                    'cost': 10,
+                                },
+                                'apiKey/create': {
+                                    'cost': 2,
+                                },
+                                'apiKey/edit': {
+                                    'cost': 2,
+                                },
+                                'apiKey/del': {
+                                    'cost': 2,
+                                },
+                                'updateStatus': {
+                                    'cost': 10,
+                                },
                             },
                         },
                     },
@@ -477,14 +796,26 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'private': {
                             'get': {
-                                'uid': {'cost': 1},
-                                'apiKey/query': {'cost': 2},
-                                'account/apiPermissions': {'cost': 5},
-                                'account/apiRestrictions': {'cost': 5},
-                                'allAccountBalance': {'cost': 2},
+                                'uid': {
+                                    'cost': 1,
+                                },
+                                'apiKey/query': {
+                                    'cost': 2,
+                                },
+                                'account/apiPermissions': {
+                                    'cost': 5,
+                                },
+                                'account/apiRestrictions': {
+                                    'cost': 5,
+                                },
+                                'allAccountBalance': {
+                                    'cost': 2,
+                                },
                             },
                             'post': {
-                                'innerTransfer/authorizeSubAccount': {'cost': 1},
+                                'innerTransfer/authorizeSubAccount': {
+                                    'cost': 1,
+                                },
                             },
                         },
                     },
@@ -492,11 +823,17 @@ class bingx(Exchange, ImplicitAPI):
                         'v1': {
                             'private': {
                                 'get': {
-                                    'subAccount/asset/transferHistory': {'cost': 1},
+                                    'subAccount/asset/transferHistory': {
+                                        'cost': 1,
+                                    },
                                 },
                                 'post': {
-                                    'subAccount/transferAsset/supportCoins': {'cost': 1},
-                                    'subAccount/transferAsset': {'cost': 1},
+                                    'subAccount/transferAsset/supportCoins': {
+                                        'cost': 1,
+                                    },
+                                    'subAccount/transferAsset': {
+                                        'cost': 1,
+                                    },
                                 },
                             },
                         },
@@ -506,13 +843,19 @@ class bingx(Exchange, ImplicitAPI):
                     'auth': {
                         'private': {
                             'post': {
-                                'userDataStream': {'cost': 2},
+                                'userDataStream': {
+                                    'cost': 2,
+                                },
                             },
                             'put': {
-                                'userDataStream': {'cost': 2},
+                                'userDataStream': {
+                                    'cost': 2,
+                                },
                             },
                             'delete': {
-                                'userDataStream': {'cost': 2},
+                                'userDataStream': {
+                                    'cost': 2,
+                                },
                             },
                         },
                     },
@@ -521,19 +864,41 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'private': {
                             'get': {
-                                'PFutures/traderDetail': {'cost': 2},
-                                'PFutures/profitHistorySummarys': {'cost': 2},
-                                'PFutures/profitDetail': {'cost': 2},
-                                'PFutures/tradingPairs': {'cost': 2},
-                                'spot/traderDetail': {'cost': 2},
-                                'spot/profitHistorySummarys': {'cost': 2},
-                                'spot/profitDetail': {'cost': 2},
-                                'spot/historyOrder': {'cost': 2},
+                                'PFutures/traderDetail': {
+                                    'cost': 2,
+                                },
+                                'PFutures/profitHistorySummarys': {
+                                    'cost': 2,
+                                },
+                                'PFutures/profitDetail': {
+                                    'cost': 2,
+                                },
+                                'PFutures/tradingPairs': {
+                                    'cost': 2,
+                                },
+                                'spot/traderDetail': {
+                                    'cost': 2,
+                                },
+                                'spot/profitHistorySummarys': {
+                                    'cost': 2,
+                                },
+                                'spot/profitDetail': {
+                                    'cost': 2,
+                                },
+                                'spot/historyOrder': {
+                                    'cost': 2,
+                                },
                             },
                             'post': {
-                                'swap/trace/setTPSL': {'cost': 2},
-                                'PFutures/setCommission': {'cost': 2},
-                                'spot/trader/sellOrder': {'cost': 10},
+                                'swap/trace/setTPSL': {
+                                    'cost': 2,
+                                },
+                                'PFutures/setCommission': {
+                                    'cost': 2,
+                                },
+                                'spot/trader/sellOrder': {
+                                    'cost': 10,
+                                },
                             },
                         },
                     },
@@ -542,13 +907,23 @@ class bingx(Exchange, ImplicitAPI):
                     'v3': {
                         'private': {
                             'get': {
-                                'asset/transfer': {'cost': 1},
-                                'asset/transferRecord': {'cost': 5},
-                                'capital/deposit/hisrec': {'cost': 1},
-                                'capital/withdraw/history': {'cost': 1},
+                                'asset/transfer': {
+                                    'cost': 1,
+                                },
+                                'asset/transferRecord': {
+                                    'cost': 5,
+                                },
+                                'capital/deposit/hisrec': {
+                                    'cost': 1,
+                                },
+                                'capital/withdraw/history': {
+                                    'cost': 1,
+                                },
                             },
                             'post': {
-                                'post/asset/transfer': {'cost': 1},
+                                'post/asset/transfer': {
+                                    'cost': 1,
+                                },
                             },
                         },
                     },
@@ -556,10 +931,14 @@ class bingx(Exchange, ImplicitAPI):
                         'v1': {
                             'private': {
                                 'get': {
-                                    'transfer/supportCoins': {'cost': 5},
+                                    'transfer/supportCoins': {
+                                        'cost': 5,
+                                    },
                                 },
                                 'post': {
-                                    'transfer': {'cost': 5},
+                                    'transfer': {
+                                        'cost': 5,
+                                    },
                                 },
                             },
                         },
@@ -569,14 +948,30 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'private': {
                             'get': {
-                                'account/inviteAccountList': {'cost': 5},
-                                'reward/commissionDataList': {'cost': 5},
-                                'account/inviteRelationCheck': {'cost': 5},
-                                'asset/depositDetailList': {'cost': 5},
-                                'reward/third/commissionDataList': {'cost': 5},
-                                'asset/partnerData': {'cost': 5},
-                                'commissionDataList/referralCode': {'cost': 5},
-                                'account/superiorCheck': {'cost': 5},
+                                'account/inviteAccountList': {
+                                    'cost': 5,
+                                },
+                                'reward/commissionDataList': {
+                                    'cost': 5,
+                                },
+                                'account/inviteRelationCheck': {
+                                    'cost': 5,
+                                },
+                                'asset/depositDetailList': {
+                                    'cost': 5,
+                                },
+                                'reward/third/commissionDataList': {
+                                    'cost': 5,
+                                },
+                                'asset/partnerData': {
+                                    'cost': 5,
+                                },
+                                'commissionDataList/referralCode': {
+                                    'cost': 5,
+                                },
+                                'account/superiorCheck': {
+                                    'cost': 5,
+                                },
                             },
                         },
                     },
@@ -585,13 +980,23 @@ class bingx(Exchange, ImplicitAPI):
                     'v1': {
                         'private': {
                             'get': {
-                                'product/dual-currency/pre-order': {'cost': 2},
-                                'product/dual-currency/position': {'cost': 2},
-                                'product/dual-currency/order-records': {'cost': 2},
+                                'product/dual-currency/pre-order': {
+                                    'cost': 2,
+                                },
+                                'product/dual-currency/position': {
+                                    'cost': 2,
+                                },
+                                'product/dual-currency/order-records': {
+                                    'cost': 2,
+                                },
                             },
                             'post': {
-                                'product/dual-currency/invest-asset-list': {'cost': 2},
-                                'product/dual-currency/order': {'cost': 2},
+                                'product/dual-currency/invest-asset-list': {
+                                    'cost': 2,
+                                },
+                                'product/dual-currency/order': {
+                                    'cost': 2,
+                                },
                             },
                         },
                     },
@@ -625,54 +1030,55 @@ class bingx(Exchange, ImplicitAPI):
                     '500': ExchangeError,
                     '504': ExchangeError,
                     '100001': AuthenticationError,
-                    '100004': PermissionDenied,  # {"code":100004,"msg":"Permission denied, the API key was created without the permission ..."}
+                    '100004': PermissionDenied,
                     '100412': AuthenticationError,
-                    '100413': AuthenticationError,  # {"code":100413,"msg":"Incorrect apiKey, please check your valid api key ..."}
+                    '100413': AuthenticationError,
                     '100202': InsufficientFunds,
                     '100204': BadRequest,
                     '100400': BadRequest,
-                    '100410': OperationFailed,  # {"code":100410,"msg":"The current system is busy, please try again later"}
-                    '100421': BadSymbol,  # {"code":100421,"msg":"This pair is currently restricted from API trading","debugMsg":""}
+                    '100410': OperationFailed,
+                    '100421': BadSymbol,
                     '100440': ExchangeError,
-                    '100500': OperationFailed,  # {"code":100500,"msg":"The current system is busy, please try again later","debugMsg":""}
+                    '100500': OperationFailed,
                     '100503': ExchangeError,
                     '80001': BadRequest,
-                    '80012': InsufficientFunds,  # {"code":80012,"msg":"{\"Code\":101253,\"Msg\":\"margin is not enough\"}}
+                    '80012': InsufficientFunds,
                     '80014': BadRequest,
                     '80016': OrderNotFound,
                     '80017': OrderNotFound,
-                    '100414': AccountSuspended,  # {"code":100414,"msg":"Code: 100414, Msg: risk control check fail,code(1)","debugMsg":""}
-                    '100419': PermissionDenied,  # {"code":100419,"msg":"IP does not match IP whitelist","success":false,"timestamp":1705274099347}
-                    '100437': BadRequest,  # {"code":100437,"msg":"The withdrawal amount is lower than the minimum limit, please re-enter.","timestamp":1689258588845}
-                    '101204': InsufficientFunds,  # {"code":101204,"msg":"","data":{}}
-                    '101205': InvalidOrder,  # {"code":101205,"msg":"No position to close","data":{}}
-                    '101400': InvalidOrder,  # {"code":101400,"msg":"The minimum order amount is 0.0001 BTC.","data":{}}
-                    '110425': InvalidOrder,  # {"code":110425,"msg":"Please ensure that the minimum nominal value of the order placed must be greater than 2u","data":{}}
-                    '100490': BadSymbol,  # spot trading pair is offline
+                    '100414': AccountSuspended,
+                    '100419': PermissionDenied,
+                    '100437': BadRequest,
+                    '101204': InsufficientFunds,
+                    '101205': InvalidOrder,
+                    '101400': InvalidOrder,
+                    '110425': InvalidOrder,
+                    '100490': BadSymbol,
                     '101481': DuplicateOrderId,
                     '109201': DuplicateOrderId,
-                    '109400': BadRequest,  # {"code":109400,"msg":"Invalid parameters, err:startTs: ... field is required","data":{}}
-                    '109418': BadSymbol,  # trading pair is offline and cannot be ordered through the api
+                    '104414': BadRequest,
+                    '109400': BadRequest,
+                    '109418': BadSymbol,
                     '109421': OrderNotFound,
-                    '109425': BadSymbol,  # {"code":109425,"msg":"NOPE-USDT not exist, please verify it ...","data":{}}
-                    '109500': OperationFailed,  # {"code":109500,"msg":"The current system is busy, please try again later"}
-                    '110500': OperationFailed,  # order system busy
-                    'Insufficient assets': InsufficientFunds,  # {"transferErrorMsg":"Insufficient assets"}
-                    'illegal transferType': BadRequest,  # {"transferErrorMsg":"illegal transferType"}
+                    '109425': BadSymbol,
+                    '109500': OperationFailed,
+                    '110500': OperationFailed,
+                    'Insufficient assets': InsufficientFunds,
+                    'illegal transferType': BadRequest,
                 },
                 'broad': {},
             },
             'commonCurrencies': {
-                'SNOW': 'Snowman',  # Snowman vs SnowSwap conflict
+                'SNOW': 'Snowman',
                 'OMNI': 'OmniCat',
-                'NAP': '$NAP',  # NAP on SOL = SNAP
+                'NAP': '$NAP',
                 'TRUMP': 'TRUMPMAGA',
                 'TRUMPSOL': 'TRUMP',
             },
             'options': {
                 'defaultType': 'spot',
                 'fetchOHLCV': {
-                    'timeZone': 0,  # candle boundary offset in hours, 0 anchors daily candles to UTC midnight, set 8 for the bingx-native UTC+8 anchoring
+                    'timeZone': 0,
                 },
                 'accountsByType': {
                     'funding': 'fund',
@@ -689,7 +1095,7 @@ class bingx(Exchange, ImplicitAPI):
                     'USDTMPerp': 'linear',
                     'coinMPerp': 'inverse',
                 },
-                'recvWindow': 5 * 1000,  # 5 sec
+                'recvWindow': 5 * 1000,
                 'broker': 'CCXT',
                 'defaultNetworks': {
                     'ETH': 'ERC20',
@@ -715,7 +1121,7 @@ class bingx(Exchange, ImplicitAPI):
                         'triggerPriceType': {
                             'last': True,
                             'mark': True,
-                            'index': True,
+                            'index': False,
                         },
                         'triggerDirection': False,
                         'stopLossPrice': True,
@@ -724,7 +1130,7 @@ class bingx(Exchange, ImplicitAPI):
                             'triggerPriceType': {
                                 'last': True,
                                 'mark': True,
-                                'index': True,
+                                'index': False,
                             },
                             'price': True,
                         },
@@ -747,9 +1153,9 @@ class bingx(Exchange, ImplicitAPI):
                     },
                     'fetchMyTrades': {
                         'marginMode': False,
-                        'limit': 512,  # 512 days for 'allFillOrders', 1000 days for 'fillOrders'
-                        'daysBack': 30,  # 30 for 'allFillOrders', 7 for 'fillHistory'
-                        'untilDays': 30,  # 30 for 'allFillOrders', 7 for 'fillHistory'
+                        'limit': 512,
+                        'daysBack': 30,
+                        'untilDays': 30,
                         'symbolRequired': True,
                     },
                     'fetchOrder': {
@@ -768,7 +1174,7 @@ class bingx(Exchange, ImplicitAPI):
                     'fetchOrders': {
                         'marginMode': False,
                         'limit': 1000,
-                        'daysBack': 20000,  # since epoch
+                        'daysBack': 20000,
                         'untilDays': 7,
                         'trigger': False,
                         'trailing': False,
@@ -838,7 +1244,7 @@ class bingx(Exchange, ImplicitAPI):
                     },
                 },
             },
-            'rollingWindowSize': 2000.0,  # Some endpoints have a 10s window, some have a 5s window, a more complicated rate limiter is needed to accommodate for this
+            'rollingWindowSize': 2000,
         })
 
     async def fetch_time(self, params: dict = {}) -> Int:
@@ -875,7 +1281,7 @@ class bingx(Exchange, ImplicitAPI):
         if not self.check_required_credentials(False):
             return {}
         isSandbox = self.safe_bool(self.options, 'sandboxMode', False)
-        if isSandbox is True:
+        if isSandbox:
             return {}
         response = await self.walletsV1PrivateGetCapitalConfigGetall(params)
         #
@@ -973,10 +1379,10 @@ class bingx(Exchange, ImplicitAPI):
             'networks': networks,
             'fee': None,
             'limits': None,
-            'type': 'crypto',  # only cryptos now
+            'type': 'crypto',
         })
 
-    async def fetch_spot_markets(self, params: object) -> list[Market]:
+    async def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         response = await self.spotV1PublicGetCommonSymbols(params)
         #
         #    {
@@ -1009,7 +1415,7 @@ class bingx(Exchange, ImplicitAPI):
         markets = self.safe_list(data, 'symbols', [])
         return self.parse_markets(markets)
 
-    async def fetch_swap_markets(self, params: object) -> list[Market]:
+    async def fetch_swap_markets(self, params: dict = {}) -> list[Market]:
         response = await self.swapV2PublicGetQuoteContracts(params)
         #
         #    {
@@ -1045,7 +1451,7 @@ class bingx(Exchange, ImplicitAPI):
         markets = self.safe_list(response, 'data', [])
         return self.parse_markets(markets)
 
-    async def fetch_inverse_swap_markets(self, params: object) -> list[Market]:
+    async def fetch_inverse_swap_markets(self, params: dict = {}) -> list[Market]:
         response = await self.cswapV1PublicGetMarketContracts(params)
         #
         #     {
@@ -1071,8 +1477,8 @@ class bingx(Exchange, ImplicitAPI):
     def parse_market(self, market: dict) -> Market:
         id = self.safe_string(market, 'symbol')
         symbolParts = id.split('-')
-        baseId = symbolParts[0]
-        quoteId = symbolParts[1]
+        baseId = self.safe_string(symbolParts, 0)
+        quoteId = self.safe_string(symbolParts, 1)
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
         if (base is None) or (quote is None):
@@ -1186,15 +1592,15 @@ class bingx(Exchange, ImplicitAPI):
         """
         requests = [self.fetch_swap_markets(params)]
         isSandbox = self.safe_bool(self.options, 'sandboxMode', False)
-        if isSandbox is not True:
+        if not isSandbox:
             requests.append(self.fetch_inverse_swap_markets(params))
             requests.append(self.fetch_spot_markets(params))  # sandbox is swap only
         promises = await asyncio.gather(*requests)
         linearSwapMarkets = self.safe_list(promises, 0, [])
         inverseSwapMarkets = self.safe_list(promises, 1, [])
         spotMarkets = self.safe_list(promises, 2, [])
-        swapMarkets = self.array_concat(linearSwapMarkets, inverseSwapMarkets)
-        return self.array_concat(spotMarkets, swapMarkets)
+        swapMarkets = (linearSwapMarkets + inverseSwapMarkets)
+        return (spotMarkets + swapMarkets)
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -1208,24 +1614,28 @@ class bingx(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch(max 1000 for inverse swaps, 1440 otherwise)
+        :param int [limit]: the maximum amount of candles to fetch (max 1000 for inverse swaps, 1440 otherwise)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        maxLimit = 1000 if (market['inverse'] is True) else 1440
+        maxLimit = 1000 if (market['inverse']) else 1440
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
+            # klines return up to 1440 candles only for 1m, 1000 for 5m and above
+            paginationLimit = maxLimit if (timeframe == '1m') else 1000
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, paginationLimit)
         request = {
             'symbol': market['id'],
         }
         request['interval'] = self.safe_string(self.timeframes, timeframe, timeframe)
-        requestLimit = 500 if (limit is None) else min(limit, maxLimit)
+        requestLimit = 500
+        if limit is not None:
+            requestLimit = self.parse_to_int(min(limit, maxLimit))
         if since is not None:
             request['startTime'] = max(since - 1, 0)
         if limit is not None:
@@ -1233,28 +1643,16 @@ class bingx(Exchange, ImplicitAPI):
         until = self.safe_integer_2(paramsPaginate, 'until', 'endTime')
         paramsUntil = self.omit(paramsPaginate, ['until']) if (until is not None) else paramsPaginate
         if until is not None:
-            request['endTime'] = until
-        elif (market['inverse'] is True) and (since is not None):
-            duration = self.parse_timeframe(timeframe) * 1000
-            request['endTime'] = self.sum(since, duration * requestLimit)
-        response: dict
-        if market['spot'] is True:
-            # bingx spot klines are anchored to UTC+8 by default, unlike the swap klines and other exchanges
-            # the timeZone request parameter aligns the candle boundaries to UTC, live-verified for the spot endpoint
-            timeZone, paramsTimeZone = self.handle_option_integer_and_params(paramsUntil, 'fetchOHLCV', 'timeZone', 0)
-            if timeZone is not None:
-                request['timeZone'] = timeZone
-            response = await self.spotV1PublicGetMarketKline(self.extend(request, paramsTimeZone))
-        else:
-            if market['inverse'] is True:
-                response = await self.cswapV1PublicGetMarketKlines(self.extend(request, paramsUntil))
+            if since is not None:
+                # the exchange aligns the window to endTime, so keep it within limit candles of since
+                duration = self.parse_timeframe(timeframe) * 1000
+                request['endTime'] = min(until, (since + (duration * requestLimit)))
             else:
-                price = self.safe_string(paramsUntil, 'price')
-                paramsPrice = self.omit(paramsUntil, 'price')
-                if price == 'mark':
-                    response = await self.swapV1PublicGetMarketMarkPriceKlines(self.extend(request, paramsPrice))
-                else:
-                    response = await self.swapV3PublicGetQuoteKlines(self.extend(request, paramsPrice))
+                request['endTime'] = until
+        elif (market['inverse']) and (since is not None):
+            duration = self.parse_timeframe(timeframe) * 1000
+            request['endTime'] = (since + (duration * requestLimit))
+        response = await self.fetch_ohlcv_response(market, request, paramsUntil)
         #
         #    {
         #        "code": 0,
@@ -1290,12 +1688,27 @@ class bingx(Exchange, ImplicitAPI):
         #        ]
         #    }
         #
-        ohlcvs = self.safe_value(response, 'data', [])
-        if not isinstance(ohlcvs, list):
-            ohlcvs = [ohlcvs]
+        ohlcvs = self.safe_list(response, 'data', [])
+        if self.safe_list(response, 'data') is None and self.safe_dict(response, 'data') is not None:
+            ohlcvs = [self.safe_dict(response, 'data')]
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    async def fetch_ohlcv_response(self, market: Market, request: dict, params: dict) -> dict:
+        if self.safe_bool(market, 'spot', False):
+            # bingx spot klines are anchored to UTC+8 by default, unlike the swap klines and other exchanges
+            # the timeZone request parameter aligns the candle boundaries to UTC, live-verified for the spot endpoint
+            timeZone, paramsTimeZone = self.handle_option_integer_and_params(params, 'fetchOHLCV', 'timeZone', 0)
+            request['timeZone'] = timeZone
+            return await self.spotV1PublicGetMarketKline(self.extend(request, paramsTimeZone))
+        if self.safe_bool(market, 'inverse', False):
+            return await self.cswapV1PublicGetMarketKlines(self.extend(request, params))
+        price = self.safe_string(params, 'price')
+        paramsPrice = self.omit(params, 'price')
+        if price == 'mark':
+            return await self.swapV1PublicGetMarketMarkPriceKlines(self.extend(request, paramsPrice))
+        return await self.swapV3PublicGetQuoteKlines(self.extend(request, paramsPrice))
+
+    def parse_ohlcv(self, ohlcv: dict | list, market: Market = None) -> list:
         #
         #    {
         #        "open": "19394.4",
@@ -1363,20 +1776,17 @@ class bingx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['inverse'] is True:
+        if market['inverse']:
             raise NotSupported(self.id + ' fetchTrades() is not supported for inverse swap markets')
         request = {
             'symbol': market['id'],
         }
-        response: dict
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchTrades', market, params)
+        maxLimit = 500 if (marketType == 'spot') else 1000
         if limit is not None:
-            maxLimit = 500 if (marketType == 'spot') else 1000
             request['limit'] = min(limit, maxLimit)
-        if marketType == 'spot':
-            response = await self.spotV1PublicGetMarketTrades(self.extend(request, paramsMarketType))
-        else:
-            response = await self.swapV2PublicGetQuoteTrades(self.extend(request, paramsMarketType))
+        requestParams = self.extend(request, paramsMarketType)
+        response = await self.spotV1PublicGetMarketTrades(requestParams) if (marketType == 'spot') else await self.swapV2PublicGetQuoteTrades(requestParams)
         #
         # spot
         #
@@ -1527,7 +1937,9 @@ class bingx(Exchange, ImplicitAPI):
             time = self.parse8601(datetimeId)
         if time == 0:
             time = None
-        cost = self.safe_string(trade, 'quoteQty')
+        # Spot execution reports distinguish the last fill from the original order's p/q.
+        isSpotExecution = (self.safe_string(trade, 'e') == 'executionReport') and (self.safe_string(trade, 'x') == 'TRADE')
+        cost = self.safe_string(trade, 'Y') if isSpotExecution else self.safe_string(trade, 'quoteQty')
         # const type = (cost === undefined) ? 'spot' : 'swap'; this is not reliable
         currencyId = self.safe_string_n(trade, ['currency', 'N', 'commissionAsset'])
         currencyCode = self.safe_currency_code(currencyId)
@@ -1549,13 +1961,14 @@ class bingx(Exchange, ImplicitAPI):
         isMaker = self.safe_bool(trade, 'isMaker')
         if isMaker is not None:
             takeOrMaker = 'maker' if isMaker else 'taker'
-        amount = self.safe_string_n(trade, ['qty', 'amount', 'q'])
-        if (market is not None) and (market['swap'] is True) and ('volume' in trade):
+        amount = self.safe_string(trade, 'l') if isSpotExecution else self.safe_string_n(trade, ['qty', 'amount', 'q'])
+        volume = self.safe_string(trade, 'volume')
+        if (market is not None) and (market['swap']) and (volume is not None):
             # Linear volume is the base quantity (contractSize 1); inverse volume is the contract count.
             # safeTrade applies contractSize when calculating inverse cost.
-            amount = self.safe_string(trade, 'volume')
-        price = self.safe_string_n(trade, ['price', 'p', 'tradePrice'])
-        if (market is not None) and (market['linear'] is True) and (self.safe_string(trade, 'x') == 'TRADE'):
+            amount = volume
+        price = self.safe_string(trade, 'L') if isSpotExecution else self.safe_string_n(trade, ['price', 'p', 'tradePrice'])
+        if (market is not None) and (market['linear']) and (self.safe_string(trade, 'x') == 'TRADE'):
             lastAmount = self.safe_string(trade, 'l')
             lastPrice = self.safe_string(trade, 'L')
             if (lastAmount is not None) and (lastPrice is not None):
@@ -1583,14 +1996,14 @@ class bingx(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Order%20Book
         https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Order%20Book
         https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Query%20Depth%20Data
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return(max 1000)
+        :param int [limit]: the maximum amount of order book entries to return (max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
@@ -1600,20 +2013,21 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOrderBook', market, params)
         if limit is not None:
             if marketType == 'spot':
                 request['limit'] = min(limit, 1000)  # api maximum 1000
             else:
-                request['limit'] = self.find_nearest_ceiling([5, 10, 20, 50, 100, 500, 1000], limit)
-        if marketType == 'spot':
-            response = await self.spotV1PublicGetMarketDepth(self.extend(request, paramsMarketType))
-        else:
-            if market['inverse'] is True:
-                response = await self.cswapV1PublicGetMarketDepth(self.extend(request, paramsMarketType))
-            else:
-                response = await self.swapV2PublicGetQuoteDepth(self.extend(request, paramsMarketType))
+                request['limit'] = self.find_nearest_ceiling([
+                    5,
+                    10,
+                    20,
+                    50,
+                    100,
+                    500,
+                    1000,
+                ], limit)
+        response = await self.fetch_order_book_response(marketType, market, self.extend(request, paramsMarketType))
         #
         # spot
         #
@@ -1695,6 +2109,13 @@ class bingx(Exchange, ImplicitAPI):
         result['nonce'] = nonce
         return result
 
+    async def fetch_order_book_response(self, marketType: str, market: Market, request: dict) -> dict:
+        if marketType == 'spot':
+            return await self.spotV1PublicGetMarketDepth(request)
+        if self.safe_bool(market, 'inverse', False):
+            return await self.cswapV1PublicGetMarketDepth(request)
+        return await self.swapV2PublicGetQuoteDepth(request)
+
     async def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         fetch the current funding rate
@@ -1712,11 +2133,8 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if market['inverse'] is True:
-            response = await self.cswapV1PublicGetMarketPremiumIndex(self.extend(request, params))
-        else:
-            response = await self.swapV2PublicGetQuotePremiumIndex(self.extend(request, params))
+        inverse = self.safe_bool(market, 'inverse', False)
+        response = await self.fetch_premium_index_response(inverse, self.extend(request, params))
         #
         #    {
         #        "code":0,
@@ -1733,13 +2151,15 @@ class bingx(Exchange, ImplicitAPI):
         #        ]
         #    }
         #
-        data: dict
-        if market['inverse'] is True:
+        if inverse:
             dataList = self.safe_list(response, 'data', [])
-            data = self.safe_dict(dataList, 0, {})
-        else:
-            data = self.safe_dict(response, 'data', {})
-        return self.parse_funding_rate(data, market)
+            return self.parse_funding_rate(self.safe_dict(dataList, 0, {}), market)
+        return self.parse_funding_rate(self.safe_dict(response, 'data', {}), market)
+
+    async def fetch_premium_index_response(self, inverse: bool, request: dict) -> dict:
+        if inverse:
+            return await self.cswapV1PublicGetMarketPremiumIndex(request)
+        return await self.swapV2PublicGetQuotePremiumIndex(request)
 
     async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -1750,7 +2170,7 @@ class bingx(Exchange, ImplicitAPI):
 
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.subType]: "linear" or "inverse"(default is linear)
+        :param str [params.subType]: "linear" or "inverse" (default is linear)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
         if self.markets is None:
@@ -1759,15 +2179,11 @@ class bingx(Exchange, ImplicitAPI):
         firstMarket = self.get_market_from_symbols(symbolsNormalized)
         subType = 'linear'
         subTypeOption, paramsSubType = self.handle_sub_type_and_params('fetchFundingRates', firstMarket, params, subType)
-        response: dict
-        if subTypeOption == 'inverse':
-            response = await self.cswapV1PublicGetMarketPremiumIndex(paramsSubType)
-        else:
-            response = await self.swapV2PublicGetQuotePremiumIndex(paramsSubType)
+        response = await self.fetch_premium_index_response(subTypeOption == 'inverse', paramsSubType)
         data = self.safe_list(response, 'data', [])
         return self.parse_funding_rates(data, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "BTC-USDT",
@@ -1813,12 +2229,12 @@ class bingx(Exchange, ImplicitAPI):
 
         https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Get%20Funding%20Rate%20History
 
-        :param str symbol: unified symbol of the market to fetch the funding rate history for, inverse(Coin-M) markets are not supported
+        :param str symbol: unified symbol of the market to fetch the funding rate history for, inverse (Coin-M) markets are not supported
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
-        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch(max 1000)
+        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch (max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -1826,7 +2242,7 @@ class bingx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['inverse'] is True:
+        if market['inverse']:
             raise NotSupported(self.id + ' fetchFundingRateHistory() is not supported for inverse swap markets')
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
@@ -1857,7 +2273,7 @@ class bingx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_funding_rate_histories(data, market, since, limit)
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "symbol": "BTC-USDT",
@@ -1880,11 +2296,11 @@ class bingx(Exchange, ImplicitAPI):
 
         https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Get%20Account%20Profit%20and%20Loss%20Fund%20Flow
 
-        :param str symbol: unified symbol of the market to fetch the funding history for, inverse(Coin-M) markets are not supported
+        :param str symbol: unified symbol of the market to fetch the funding history for, inverse (Coin-M) markets are not supported
         :param int [since]: timestamp in ms of the earliest funding to fetch
         :param int [limit]: the maximum amount of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.subType]: 'linear' or 'inverse'(default is 'linear'), 'inverse' is not supported
+        :param str [params.subType]: 'linear' or 'inverse' (default is 'linear'), 'inverse' is not supported
         :param int [params.until]: timestamp in ms of the latest funding to fetch
         :returns dict[]: a list of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>`
         """
@@ -1967,7 +2383,7 @@ class bingx(Exchange, ImplicitAPI):
 
         :param str symbol: unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             await self.load_markets()
@@ -1975,11 +2391,9 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if market['inverse'] is True:
-            response = await self.cswapV1PublicGetMarketOpenInterest(self.extend(request, params))
-        else:
-            response = await self.swapV2PublicGetQuoteOpenInterest(self.extend(request, params))
+        inverse = self.safe_bool(market, 'inverse', False)
+        requestParams = self.extend(request, params)
+        response = await self.cswapV1PublicGetMarketOpenInterest(requestParams) if inverse else await self.swapV2PublicGetQuoteOpenInterest(requestParams)
         #
         # linear swap
         #
@@ -2008,15 +2422,12 @@ class bingx(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        result = {}
-        if market['inverse'] is True:
+        if inverse:
             data = self.safe_list(response, 'data', [])
-            result = self.safe_dict(data, 0, {})
-        else:
-            result = self.safe_dict(response, 'data', {})
-        return self.parse_open_interest(result, market)
+            return self.parse_open_interest(self.safe_dict(data, 0, {}), market)
+        return self.parse_open_interest(self.safe_dict(response, 'data', {}), market)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         # linear swap
         #
@@ -2039,13 +2450,13 @@ class bingx(Exchange, ImplicitAPI):
         symbol = self.safe_symbol(id, market, '-', 'swap')
         openInterest = self.safe_number(interest, 'openInterest')
         inverse = self.safe_bool(market, 'inverse', False)
-        isInverse = (inverse is True)
+        isInverse = (inverse)
         openInterestAmount = openInterest if isInverse else None
         openInterestValue = None if isInverse else openInterest
         return self.safe_open_interest({
             'symbol': symbol,
             'baseVolume': None,
-            'quoteVolume': None,  # deprecated
+            'quoteVolume': None,
             'openInterestAmount': openInterestAmount,
             'openInterestValue': openInterestValue,
             'timestamp': timestamp,
@@ -2071,14 +2482,7 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if market['spot'] is True:
-            response = await self.spotV1PublicGetTicker24hr(self.extend(request, params))
-        else:
-            if market['inverse'] is True:
-                response = await self.cswapV1PublicGetMarketTicker(self.extend(request, params))
-            else:
-                response = await self.swapV2PublicGetQuoteTicker(self.extend(request, params))
+        response = await self.fetch_ticker_response(market['spot'], self.safe_bool(market, 'inverse', False), self.extend(request, params))
         #
         # spot and swap
         #
@@ -2114,6 +2518,13 @@ class bingx(Exchange, ImplicitAPI):
         dataDict = self.safe_dict(response, 'data', {})
         return self.parse_ticker(dataDict, market)
 
+    async def fetch_ticker_response(self, spot: bool, inverse: bool, request: dict) -> dict:
+        if spot:
+            return await self.spotV2PublicGetQuoteTicker(request)
+        if inverse:
+            return await self.cswapV1PublicGetMarketTicker(request)
+        return await self.swapV2PublicGetQuoteTicker(request)
+
     async def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches the bid and ask price and volume for multiple markets
@@ -2135,13 +2546,13 @@ class bingx(Exchange, ImplicitAPI):
         symbolsLength = 0 if (symbolsNormalized is None) else len(symbolsNormalized)
         if type == 'spot':
             if (market is not None) and (symbolsLength == 1):
-                request['symbol'] = market['id']
+                request['symbol'] = self.safe_string(market, 'id')
             response = await self.spotV2PublicGetQuoteBookTicker(self.extend(request, paramsMarketType))
             rows = self.safe_list(response, 'data', [])
         else:
-            if (market is None) or (market['inverse'] is True) or (symbolsLength != 1):
+            if (market is None) or (self.safe_bool(market, 'inverse', False)) or (symbolsLength != 1):
                 raise ArgumentsRequired(self.id + ' fetchBidsAsks() requires exactly one linear swap symbol for contract markets')
-            request['symbol'] = market['id']
+            request['symbol'] = self.safe_string(market, 'id')
             response = await self.swapV2PublicGetQuoteBookTicker(self.extend(request, paramsMarketType))
             data = self.safe_dict(response, 'data', {})
             rows = [self.safe_dict(data, 'book_ticker', {})]
@@ -2149,7 +2560,7 @@ class bingx(Exchange, ImplicitAPI):
         rowMarket = market if (symbolsLength == 1) else None
         results = []
         for i in range(0, len(rows)):
-            results.append(self.parse_ticker(rows[i], rowMarket))
+            results.append(self.parse_ticker(self.safe_dict(rows, i, {}), rowMarket))
         return self.filter_by_array_tickers(results, 'symbol', symbolsNormalized)
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -2174,14 +2585,7 @@ class bingx(Exchange, ImplicitAPI):
                 market = self.market(firstSymbol)
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchTickers', market, paramsMarketType)
-        response: dict
-        if type == 'spot':
-            response = await self.spotV1PublicGetTicker24hr(paramsSubType)
-        else:
-            if subType == 'inverse':
-                response = await self.cswapV1PublicGetMarketTicker(paramsSubType)
-            else:
-                response = await self.swapV2PublicGetQuoteTicker(paramsSubType)
+        response = await self.fetch_ticker_response(type == 'spot', subType == 'inverse', paramsSubType)
         #
         # spot and swap
         #
@@ -2232,9 +2636,8 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
+        response = await self.fetch_premium_index_response(subType == 'inverse', self.extend(request, paramsSubType))
         if subType == 'inverse':
-            response = await self.cswapV1PublicGetMarketPremiumIndex(self.extend(request, paramsSubType))
             #
             # {
             #     "code": 0,
@@ -2251,8 +2654,9 @@ class bingx(Exchange, ImplicitAPI):
             #     ]
             # }
             #
+            rows = self.safe_list(response, 'data', [])
+            return self.parse_ticker(self.safe_dict(rows, 0, {}), market)
         else:
-            response = await self.swapV2PublicGetQuotePremiumIndex(self.extend(request, paramsSubType))
             #
             # {
             #     "code": 0,
@@ -2266,9 +2670,7 @@ class bingx(Exchange, ImplicitAPI):
             #     }
             # }
             #
-        if isinstance(response['data'], list):
-            return self.parse_ticker(self.safe_dict(response['data'], 0, {}), market)
-        return self.parse_ticker(response['data'], market)
+            return self.parse_ticker(self.safe_dict(response, 'data', {}), market)
 
     async def fetch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -2290,11 +2692,7 @@ class bingx(Exchange, ImplicitAPI):
             if firstSymbol is not None:
                 market = self.market(firstSymbol)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchMarkPrices', market, params, 'linear')
-        response: dict
-        if subType == 'inverse':
-            response = await self.cswapV1PublicGetMarketPremiumIndex(paramsSubType)
-        else:
-            response = await self.swapV2PublicGetQuotePremiumIndex(paramsSubType)
+        response = await self.fetch_premium_index_response(subType == 'inverse', paramsSubType)
         #
         # spot and swap
         #
@@ -2385,15 +2783,21 @@ class bingx(Exchange, ImplicitAPI):
         if lastQty is None:
             type = 'spot'
         if market is not None:
-            type = market['type']
+            type = self.safe_string(market, 'type', type)
         marketResolved = self.safe_market(marketId, market, None, type)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         open = self.safe_string(ticker, 'openPrice')
         high = self.safe_string(ticker, 'highPrice')
         low = self.safe_string(ticker, 'lowPrice')
         close = self.safe_string(ticker, 'lastPrice')
         quoteVolume = self.safe_string(ticker, 'quoteVolume')
         baseVolume = self.safe_string(ticker, 'volume')
+        if marketResolved['inverse']:
+            # Coin-M volume is in contracts; quoteVolume is in the base currency.
+            # read the resolved market: parseTickers and fetchTickers reach here with no market argument
+            contractSize = self.safe_string(marketResolved, 'contractSize')
+            baseVolume = quoteVolume
+            quoteVolume = Precise.string_mul(self.safe_string(ticker, 'volume'), contractSize)
         percentage = self.safe_string(ticker, 'priceChangePercent')
         if percentage is not None:
             percentage = percentage.replace('%', '')
@@ -2442,12 +2846,11 @@ class bingx(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.standard]: whether to fetch standard contract balances
-        :param str [params.type]: the type of balance to fetch(spot, swap, funding) default is `spot`
+        :param str [params.type]: the type of balance to fetch (spot, swap, funding) default is `spot`
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        response: dict
         standard, paramsStandard = self.handle_option_bool_and_params(params, 'fetchBalance', 'standard', False)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchBalance', None, paramsStandard)
         marketType, marketTypeQuery = self.handle_market_type_and_params('fetchBalance', None, paramsSubType)
@@ -2471,6 +2874,7 @@ class bingx(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
+            return self.parse_balance(response)
         elif (marketType == 'funding') or (marketType == 'fund'):
             response = await self.fundV1PrivateGetAccountBalance(marketTypeQuery)
             # {
@@ -2486,6 +2890,7 @@ class bingx(Exchange, ImplicitAPI):
             #         ]
             #     }
             # }
+            return self.parse_balance(response)
         elif marketType == 'spot':
             response = await self.spotV1PrivateGetAccountBalance(marketTypeQuery)
             #
@@ -2504,52 +2909,53 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_balance(response)
+        elif subType == 'inverse':
+            response = await self.cswapV1PrivateGetUserBalance(marketTypeQuery)
+            #
+            #     {
+            #         "code": 0,
+            #         "msg": "",
+            #         "timestamp": 1721191833813,
+            #         "data": [
+            #             {
+            #                 "asset": "SOL",
+            #                 "balance": "0.35707951",
+            #                 "equity": "0.35791051",
+            #                 "unrealizedProfit": "0.00083099",
+            #                 "availableMargin": "0.35160653",
+            #                 "usedMargin": "0.00630397",
+            #                 "freezedMargin": "0",
+            #                 "shortUid": "12851936"
+            #             }
+            #         ]
+            #     }
+            #
+            return self.parse_balance(response)
         else:
-            if subType == 'inverse':
-                response = await self.cswapV1PrivateGetUserBalance(marketTypeQuery)
-                #
-                #     {
-                #         "code": 0,
-                #         "msg": "",
-                #         "timestamp": 1721191833813,
-                #         "data": [
-                #             {
-                #                 "asset": "SOL",
-                #                 "balance": "0.35707951",
-                #                 "equity": "0.35791051",
-                #                 "unrealizedProfit": "0.00083099",
-                #                 "availableMargin": "0.35160653",
-                #                 "usedMargin": "0.00630397",
-                #                 "freezedMargin": "0",
-                #                 "shortUid": "12851936"
-                #             }
-                #         ]
-                #     }
-                #
-            else:
-                response = await self.swapV3PrivateGetUserBalance(marketTypeQuery)
-                #
-                #     {
-                #         "code": 0,
-                #         "msg": "",
-                #         "data": [
-                #             {
-                #                 "userId": "116***295",
-                #                 "asset": "USDT",
-                #                 "balance": "194.8212",
-                #                 "equity": "196.7431",
-                #                 "unrealizedProfit": "1.9219",
-                #                 "realisedProfit": "-109.2504",
-                #                 "availableMargin": "193.7609",
-                #                 "usedMargin": "1.0602",
-                #                 "freezedMargin": "0.0000",
-                #                 "shortUid": "12851936"
-                #             }
-                #         ]
-                #     }
-        return self.parse_balance(response)
+            response = await self.swapV3PrivateGetUserBalance(marketTypeQuery)
+            #
+            #     {
+            #         "code": 0,
+            #         "msg": "",
+            #         "data": [
+            #             {
+            #                 "userId": "116***295",
+            #                 "asset": "USDT",
+            #                 "balance": "194.8212",
+            #                 "equity": "196.7431",
+            #                 "unrealizedProfit": "1.9219",
+            #                 "realisedProfit": "-109.2504",
+            #                 "availableMargin": "193.7609",
+            #                 "usedMargin": "1.0602",
+            #                 "freezedMargin": "0.0000",
+            #                 "shortUid": "12851936"
+            #             }
+            #         ]
+            #     }
+            return self.parse_balance(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         #
         # standard
         #
@@ -2628,23 +3034,24 @@ class bingx(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        result = {'info': response}
-        contractBalances = self.safe_list(response, 'data')
+        result = {
+            'info': response,
+        }
+        contractBalances = self.safe_list(response, 'data', [])
         firstContractBalances = self.safe_dict(contractBalances, 0)
         isContract = firstContractBalances is not None
-        spotData = self.safe_dict(response, 'data', {})
-        spotBalances = self.safe_list_2(spotData, 'balances', 'assets', [])
+        spotBalances = self.safe_list_2(self.safe_dict(response, 'data', {}), 'balances', 'assets', [])
         if isContract:
             for i in range(0, len(contractBalances)):
                 balance = self.safe_dict(contractBalances, i)
                 currencyId = self.safe_string(balance, 'asset')
-                if currencyId is None:  # linear v3 returns empty asset
+                if currencyId is None:
                     break
                 code = self.safe_currency_code(currencyId)
                 account = self.account()
                 account['free'] = self.safe_string_2(balance, 'availableMargin', 'availableBalance')
                 account['used'] = self.safe_string(balance, 'usedMargin')
-                account['total'] = self.safe_string(balance, 'maxWithdrawAmount')
+                account['total'] = self.safe_string_2(balance, 'balance', 'maxWithdrawAmount')
                 if code is not None:
                     result[code] = account
         else:
@@ -2683,11 +3090,9 @@ class bingx(Exchange, ImplicitAPI):
         if since is not None:
             request['startTs'] = since
         requestUntil, paramsUntil = self.handle_until_option('endTs', request, params)
-        response: dict
-        if market['linear'] is True:
-            response = await self.swapV1PrivateGetTradePositionHistory(self.extend(requestUntil, paramsUntil))
-        else:
+        if not market['linear']:
             raise NotSupported(self.id + ' fetchPositionHistory() is not supported for inverse swap positions')
+        response = await self.swapV1PrivateGetTradePositionHistory(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "code": 0,
@@ -2738,9 +3143,9 @@ class bingx(Exchange, ImplicitAPI):
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
         standard, paramsStandard = self.handle_option_bool_and_params(params, 'fetchPositions', 'standard', False)
-        response: dict
         if standard:
             response = await self.contractV1PrivateGetAllPosition(paramsStandard)
+            return self.parse_positions(self.safe_list(response, 'data', []), symbolsNormalized)
         else:
             market = None
             if symbolsNormalized is not None:
@@ -2776,6 +3181,7 @@ class bingx(Exchange, ImplicitAPI):
                 #         ]
                 #     }
                 #
+                return self.parse_positions(self.safe_list(response, 'data', []), symbolsNormalized)
             else:
                 response = await self.swapV2PrivateGetUserPositions(paramsSubType)
                 #
@@ -2809,8 +3215,7 @@ class bingx(Exchange, ImplicitAPI):
                 #         ]
                 #     }
                 #
-        positions = self.safe_list(response, 'data', [])
-        return self.parse_positions(positions, symbolsNormalized)
+                return self.parse_positions(self.safe_list(response, 'data', []), symbolsNormalized)
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -2826,13 +3231,12 @@ class bingx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not market['swap']:
             raise BadRequest(self.id + ' fetchPosition() supports swap markets only')
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if market['inverse'] is True:
+        if market['inverse']:
             response = await self.cswapV1PrivateGetUserPositions(self.extend(request, params))
             #
             #     {
@@ -2860,6 +3264,8 @@ class bingx(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
+            data = self.safe_list(response, 'data', [])
+            return self.parse_position(self.safe_dict(data, 0, {}), market)
         else:
             response = await self.swapV2PrivateGetUserPositions(self.extend(request, params))
             #
@@ -2893,9 +3299,8 @@ class bingx(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-        data = self.safe_list(response, 'data', [])
-        first = self.safe_dict(data, 0, {})
-        return self.parse_position(first, market)
+            data = self.safe_list(response, 'data', [])
+            return self.parse_position(self.safe_dict(data, 0, {}), market)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -2993,7 +3398,12 @@ class bingx(Exchange, ImplicitAPI):
             collateralString = self.omit_zero(self.safe_string(position, 'margin'))
             if (collateralString is None) and (initialMarginString is not None):
                 collateralString = Precise.string_add(initialMarginString, unrealizedPnlString) if (unrealizedPnlString is not None) else initialMarginString
-        timestamp = self.safe_integer(position, 'openTime')
+        timestamp = self.safe_integer_2(position, 'openTime', 'createTime')
+        positionSide = self.safe_string(position, 'positionSide')
+        hedged = None
+        if positionSide is not None:
+            hedged = (positionSide != 'BOTH')
+        percentageString = self.safe_string(position, 'pnlRatio')
         return self.safe_position({
             'info': position,
             'id': self.safe_string(position, 'positionId'),
@@ -3004,13 +3414,13 @@ class bingx(Exchange, ImplicitAPI):
             'entryPrice': self.safe_number_2(position, 'avgPrice', 'entryPrice'),
             'unrealizedPnl': self.parse_number(unrealizedPnlString),
             'realizedPnl': self.safe_number(position, 'realisedProfit'),
-            'percentage': None,
+            'percentage': self.parse_number(Precise.string_mul(percentageString, '100')),
             'contracts': self.safe_number(position, 'positionAmt'),
             'contractSize': None,
             'markPrice': self.safe_number(position, 'markPrice'),
             'lastPrice': None,
             'side': self.safe_string_lower(position, 'positionSide'),
-            'hedged': None,
+            'hedged': hedged,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastUpdateTimestamp': self.safe_integer(position, 'updateTime'),
@@ -3064,27 +3474,29 @@ class bingx(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
-        """
- @ignore
-        helper function to build request
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much you want to trade in units of the base currency
-        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: request to be sent to the exchange
-        """
+        # *
+        # @method
+        # @ignore
+        # @name bingx#createOrderRequest
+        # @description helper function to build request
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much you want to trade in units of the base currency
+        # @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @returns {object} request to be sent to the exchange
+        #
         market = self.market(symbol)
         cost = self.safe_string_2(params, 'cost', 'quoteOrderQty')
-        if (market['inverse'] is True) and (cost is not None):
+        if (market['inverse']) and (cost is not None):
             raise NotSupported(self.id + ' createOrder() with cost or quoteOrderQty is not supported for inverse swap markets')
         marketType, paramsMarketType = self.handle_market_type_and_params('createOrder', market, params)
         typeValue = type.upper()
         request = {
             'symbol': market['id'],
             'type': typeValue,
-            'side': side.upper(),
+            'side': (side).upper(),
         }
         isMarketOrder = typeValue == 'MARKET'
         isSpot = marketType == 'spot'
@@ -3097,7 +3509,7 @@ class bingx(Exchange, ImplicitAPI):
         isTriggerOrder = triggerPrice is not None
         isStopLossPriceOrder = stopLossPrice is not None
         isTakeProfitPriceOrder = takeProfitPrice is not None
-        exchangeClientOrderId = 'clientOrderID'
+        exchangeClientOrderId = 'clientOrderId'
         if isSpot:
             exchangeClientOrderId = 'newClientOrderId'
         clientOrderId = self.safe_string_2(paramsMarketType, exchangeClientOrderId, 'clientOrderId')
@@ -3105,7 +3517,7 @@ class bingx(Exchange, ImplicitAPI):
             request[exchangeClientOrderId] = clientOrderId
         timeInForce = self.safe_string_upper(paramsMarketType, 'timeInForce')
         postOnly, paramsPostOnly = self.handle_post_only(isMarketOrder, timeInForce == 'PostOnly', paramsMarketType)
-        if (postOnly is True) or (timeInForce == 'PostOnly'):
+        if (postOnly) or (timeInForce == 'PostOnly'):
             request['timeInForce'] = 'PostOnly'
         elif timeInForce == 'IOC':
             request['timeInForce'] = 'IOC'
@@ -3116,13 +3528,12 @@ class bingx(Exchange, ImplicitAPI):
             paramsOrder = self.omit(paramsPostOnly, ['cost', 'quoteOrderQty'])
             if cost is not None:
                 request['quoteOrderQty'] = self.parse_to_numeric(self.cost_to_precision(symbol, cost))
+            elif isMarketOrder and (price is not None):
+                # keep the legacy behavior, to avoid  breaking the old spot-market-buying code
+                calculatedCost = Precise.string_mul(self.number_to_string(amount), self.number_to_string(price))
+                request['quoteOrderQty'] = self.parse_to_numeric(calculatedCost)
             else:
-                if isMarketOrder and (price is not None):
-                    # keep the legacy behavior, to avoid  breaking the old spot-market-buying code
-                    calculatedCost = Precise.string_mul(self.number_to_string(amount), self.number_to_string(price))
-                    request['quoteOrderQty'] = self.parse_to_numeric(calculatedCost)
-                else:
-                    request['quantity'] = self.parse_to_numeric(self.amount_to_precision(symbol, amount))
+                request['quantity'] = self.parse_to_numeric(self.amount_to_precision(symbol, amount))
             if not isMarketOrder:
                 request['price'] = self.parse_to_numeric(self.price_to_precision(symbol, price))
             if triggerPrice is not None:
@@ -3144,10 +3555,11 @@ class bingx(Exchange, ImplicitAPI):
                 request['stopPrice'] = self.parse_to_numeric(self.price_to_precision(symbol, stopTakePrice))
         else:
             if isTwapOrder:
+                positionSideValue = 'LONG' if (side == 'buy') else 'SHORT'
                 twapRequest = {
                     'symbol': request['symbol'],
                     'side': request['side'],
-                    'positionSide': 'LONG' if (side == 'buy') else 'SHORT',
+                    'positionSide': positionSideValue,
                     'triggerPrice': self.parse_to_numeric(self.price_to_precision(symbol, triggerPrice)),
                     'totalAmount': self.parse_to_numeric(self.amount_to_precision(symbol, amount)),
                 }
@@ -3185,7 +3597,12 @@ class bingx(Exchange, ImplicitAPI):
                 paramsTakeProfit = self.omit(paramsStopLoss, 'takeProfit')
             if ((typeValue == 'LIMIT') or (typeValue == 'TRIGGER_LIMIT') or (typeValue == 'STOP') or (typeValue == 'TAKE_PROFIT')) and not isTrailing:
                 request['price'] = self.parse_to_numeric(self.price_to_precision(symbol, price))
-            reduceOnly = self.safe_bool(paramsTakeProfit, 'reduceOnly', False)
+            reduceOnlyParam = self.safe_bool(paramsTakeProfit, 'reduceOnly', False)
+            # stop loss / take profit price orders are always reduce only
+            reduceOnly = reduceOnlyParam or (not isTriggerOrder and (isStopLossPriceOrder or isTakeProfitPriceOrder))
+            triggerPriceType = self.safe_string_2(paramsTakeProfit, 'triggerPriceType', 'workingType')
+            if triggerPriceType is not None:
+                request['workingType'] = self.encode_trigger_price_type(triggerPriceType)
             if isTriggerOrder:
                 request['stopPrice'] = self.parse_to_numeric(self.price_to_precision(symbol, triggerPrice))
                 if isMarketOrder or (typeValue == 'TRIGGER_MARKET'):
@@ -3194,7 +3611,6 @@ class bingx(Exchange, ImplicitAPI):
                     request['type'] = 'TRIGGER_LIMIT'
             elif isStopLossPriceOrder or isTakeProfitPriceOrder:
                 # This can be used to set the stop loss and take profit, but the position needs to be opened first
-                reduceOnly = True
                 if isStopLossPriceOrder:
                     request['stopPrice'] = self.parse_to_numeric(self.price_to_precision(symbol, stopLossPrice))
                     if isMarketOrder or (typeValue == 'STOP_MARKET'):
@@ -3222,45 +3638,47 @@ class bingx(Exchange, ImplicitAPI):
                 stringifiedAmount = self.number_to_string(amount)
                 if hasStopLoss:
                     slTriggerPrice = self.safe_string_2(stopLossDict, 'triggerPrice', 'stopPrice')
-                    slWorkingType = self.safe_string(stopLossDict, 'workingType', 'MARK_PRICE')
-                    slType = self.safe_string(stopLossDict, 'type', 'STOP_MARKET')
+                    slWorkingType = self.safe_string_2(stopLossDict, 'triggerPriceType', 'workingType', 'MARK_PRICE')
+                    slPrice = self.safe_string(stopLossDict, 'price')
+                    slDefaultType = 'STOP' if (slPrice is not None) else 'STOP_MARKET'
+                    slType = self.safe_string(stopLossDict, 'type', slDefaultType)
                     slRequest = {
                         'stopPrice': self.parse_to_numeric(self.price_to_precision(symbol, slTriggerPrice)),
-                        'workingType': slWorkingType,
+                        'workingType': self.encode_trigger_price_type(slWorkingType),
                         'type': slType,
                     }
-                    slPrice = self.safe_string(stopLossDict, 'price')
                     if slPrice is not None:
                         slRequest['price'] = self.parse_to_numeric(self.price_to_precision(symbol, slPrice))
                     slQuantity = self.safe_string(stopLossDict, 'quantity', stringifiedAmount)
                     slQuantityRequest = self.parse_to_numeric(slQuantity)
-                    if market['inverse'] is not True:
+                    if not market['inverse']:
                         slQuantityRequest = self.parse_to_numeric(self.amount_to_precision(symbol, slQuantity))
                     slRequest['quantity'] = slQuantityRequest
                     request['stopLoss'] = self.json(slRequest)
                 if hasTakeProfit:
                     tkTriggerPrice = self.safe_string_2(takeProfitDict, 'triggerPrice', 'stopPrice')
-                    tkWorkingType = self.safe_string(takeProfitDict, 'workingType', 'MARK_PRICE')
-                    tpType = self.safe_string(takeProfitDict, 'type', 'TAKE_PROFIT_MARKET')
+                    tkWorkingType = self.safe_string_2(takeProfitDict, 'triggerPriceType', 'workingType', 'MARK_PRICE')
+                    tpPrice = self.safe_string(takeProfitDict, 'price')
+                    tpDefaultType = 'TAKE_PROFIT' if (tpPrice is not None) else 'TAKE_PROFIT_MARKET'
+                    tpType = self.safe_string(takeProfitDict, 'type', tpDefaultType)
                     tpRequest = {
                         'stopPrice': self.parse_to_numeric(self.price_to_precision(symbol, tkTriggerPrice)),
-                        'workingType': tkWorkingType,
+                        'workingType': self.encode_trigger_price_type(tkWorkingType),
                         'type': tpType,
                     }
-                    slPrice = self.safe_string(takeProfitDict, 'price')
-                    if slPrice is not None:
-                        tpRequest['price'] = self.parse_to_numeric(self.price_to_precision(symbol, slPrice))
+                    if tpPrice is not None:
+                        tpRequest['price'] = self.parse_to_numeric(self.price_to_precision(symbol, tpPrice))
                     tkQuantity = self.safe_string(takeProfitDict, 'quantity', stringifiedAmount)
                     tkQuantityRequest = self.parse_to_numeric(tkQuantity)
-                    if market['inverse'] is not True:
+                    if not market['inverse']:
                         tkQuantityRequest = self.parse_to_numeric(self.amount_to_precision(symbol, tkQuantity))
                     tpRequest['quantity'] = tkQuantityRequest
                     request['takeProfit'] = self.json(tpRequest)
             positionSide = None
             hedged = self.safe_bool(paramsTakeProfit, 'hedged', False)
-            paramsOrder = self.omit(paramsTakeProfit, 'reduceOnly') if (hedged is True) else paramsTakeProfit
-            if hedged is True:
-                if reduceOnly is True:
+            paramsOrder = self.omit(paramsTakeProfit, 'reduceOnly') if (hedged) else paramsTakeProfit
+            if hedged:
+                if reduceOnly:
                     positionSide = 'SHORT' if (side == 'buy') else 'LONG'
                 else:
                     positionSide = 'LONG' if (side == 'buy') else 'SHORT'
@@ -3270,13 +3688,35 @@ class bingx(Exchange, ImplicitAPI):
             closePosition = self.safe_bool(paramsOrder, 'closePosition', False)
             if cost is not None:
                 request['quoteOrderQty'] = self.parse_to_numeric(self.cost_to_precision(symbol, cost))
-            elif closePosition is not True:
+            elif not closePosition:
                 amountReq = amount
-                if market['inverse'] is not True:
+                if not market['inverse']:
                     amountReq = self.parse_to_numeric(self.amount_to_precision(symbol, amount))
                 request['quantity'] = amountReq  # precision not available for inverse contracts
-        paramsRequest = self.omit(paramsOrder, ['hedged', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingType', 'trailingTriggerPrice', 'activationPrice', 'clientOrderId', 'cost', 'quoteOrderQty'])
+        paramsRequest = self.omit(paramsOrder, [
+            'hedged',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'trailingType',
+            'trailingTriggerPrice',
+            'activationPrice',
+            'clientOrderId',
+            'cost',
+            'quoteOrderQty',
+            'triggerPriceType',
+            'workingType',
+        ])
         return self.extend(request, paramsRequest)
+
+    def encode_trigger_price_type(self, triggerPriceType: Str) -> Str:
+        types = {
+            'last': 'CONTRACT_PRICE',
+            'mark': 'MARK_PRICE',
+        }
+        return self.safe_string(types, triggerPriceType, triggerPriceType)
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -3298,8 +3738,8 @@ class bingx(Exchange, ImplicitAPI):
         :param str [params.timeInForce]: spot supports 'PO', 'GTC' and 'IOC', swap supports 'PO', 'GTC', 'IOC' and 'FOK'
         :param bool [params.reduceOnly]: *swap only* True or False whether the order is reduce only
         :param float [params.triggerPrice]: triggerPrice at which the attached take profit / stop loss order will be triggered
-        :param float [params.stopLossPrice]: stop loss trigger price, a spot order is placed and parsed back with triggerPrice
-        :param float [params.takeProfitPrice]: take profit trigger price, a spot order is placed and parsed back with triggerPrice
+        :param float [params.stopLossPrice]: stop loss trigger price, a spot order is placed as TAKE_STOP and parsed back with triggerPrice
+        :param float [params.takeProfitPrice]: take profit trigger price, a spot order is placed as TAKE_STOP and parsed back with triggerPrice
         :param float [params.cost]: *spot and linear swap only* the quote quantity that can be used as an alternative for the amount
         :param float [params.quoteOrderQty]: *spot and linear swap only* the quote quantity, an alternative to params.cost
         :param float [params.trailingAmount]: *swap only* the quote amount to trail away from the current market price
@@ -3307,8 +3747,13 @@ class bingx(Exchange, ImplicitAPI):
         :param float [params.trailingTriggerPrice]: *swap only* the price to activate a trailing order at
         :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
+        :param float [params.takeProfit.price]: *swap only* limit price of the attached take profit order, omit for a market take profit
+        :param str [params.takeProfit.triggerPriceType]: *swap only* 'mark' or 'last'
         :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
+        :param float [params.stopLoss.price]: *swap only* limit price of the attached stop loss order, omit for a market stop loss
+        :param str [params.stopLoss.triggerPriceType]: *swap only* 'mark' or 'last'
+        :param str [params.triggerPriceType]: *swap only* 'mark' or 'last', the price that trigger, stop loss and take profit prices are compared against
         :param boolean [params.test]: *linear swap only* whether to use the test endpoint or not, default is False
         :param str [params.positionSide]: *contracts only* "BOTH" for one way mode, "LONG" for buy side of hedged mode, "SHORT" for sell side of hedged mode
         :param boolean [params.hedged]: *swap only* whether the order is in hedged mode or one way mode
@@ -3319,22 +3764,11 @@ class bingx(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         test = self.safe_bool(params, 'test', False)
-        if test and ((market['swap'] is not True) or (market['inverse'] is True)):
+        if test and ((not market['swap']) or (market['inverse'])):
             raise NotSupported(self.id + ' createOrder() only supports test orders for linear swap markets')
         paramsOmitted = self.omit(params, 'test')
         request = self.create_order_request(symbol, type, side, amount, price, paramsOmitted)
-        response: dict | string
-        if market['swap'] is True:
-            if test is True:
-                response = await self.swapV2PrivatePostTradeOrderTest(request)
-            elif market['inverse'] is True:
-                response = await self.cswapV1PrivatePostTradeOrder(request)
-            elif type == 'twap':
-                response = await self.swapV1PrivatePostTwapOrder(request)
-            else:
-                response = await self.swapV2PrivatePostTradeOrder(request)
-        else:
-            response = await self.spotV1PrivatePostTradeOrder(request)
+        response = await self.submit_order(market, type, test, request)
         #
         # spot
         #
@@ -3399,33 +3833,52 @@ class bingx(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        if isinstance(response, str):
-            # broken api engine : order-ids are too long numbers (i.e. 1742930526912864656)
-            # and JSON.parse can not handle them in JS, so we have to use .parseJson
-            # however, when order has an attached SL/TP, their value types need extra parsing
-            response = self.fix_stringified_json_members(response)
-            parsedResponse = self.parse_json(response)
-            response = parsedResponse
         data = self.safe_dict(response, 'data', {})
         result = {}
-        if market['swap'] is True:
-            if market['inverse'] is True:
+        if market['swap']:
+            if market['inverse']:
                 result = response
             else:
                 result = self.safe_dict(data, 'order', data)
         else:
             result = data
         # when the response arrives as an already-parsed dict, the attached SL/TP members are still stringified json
+        fixedMembers = {}
         stopLossDict = self.safe_dict(result, 'stopLoss')
         stopLoss = self.safe_string(result, 'stopLoss')
         # for py fix, the SL is already parsed as object (instead of stringified, as it's provided)
         # so we need trick to check if it's non-parsed string yet
         if (stopLossDict is None) and (stopLoss is not None) and (stopLoss.find('{') == 0):
-            result['stopLoss'] = self.parse_json(stopLoss)
+            fixedMembers['stopLoss'] = self.parse_json(stopLoss)
         takeProfit = self.safe_string(result, 'takeProfit')
         if (takeProfit is not None) and (takeProfit.find('{') == 0):
-            result['takeProfit'] = self.parse_json(takeProfit)
-        return self.parse_order(result, market)
+            fixedMembers['takeProfit'] = self.parse_json(takeProfit)
+        return self.parse_order(self.extend(result, fixedMembers), market)
+
+    async def submit_order(self, market: Market, type: OrderType, test: bool, request: dict) -> dict:
+        # BingX may return raw JSON even though these endpoints declare dictionary responses.
+        swap = self.safe_bool(market, 'swap', False)
+        if not swap or self.safe_bool(market, 'inverse', False):
+            response = (await self.cswapV1PrivatePostTradeOrder(request) if swap else await self.spotV1PrivatePostTradeOrder(request))
+            if isinstance(response, str):
+                return self.decode_order_response(response)
+            return response
+        if test:
+            testResponse = await self.swapV2PrivatePostTradeOrderTest(request)
+            if self.is_dictionary(testResponse):
+                return testResponse
+            return self.decode_order_response(testResponse)
+        linearResponse = (await self.swapV1PrivatePostTwapOrder(request) if (type == 'twap') else await self.swapV2PrivatePostTradeOrder(request))
+        if isinstance(linearResponse, str):
+            return self.decode_order_response(linearResponse)
+        return linearResponse
+
+    def decode_order_response(self, response: dict | str) -> dict:
+        if isinstance(response, str):
+            # Preserve large order ids and repair stringified stop loss and take profit members.
+            fixedResponse = self.fix_stringified_json_members(response)
+            return self.parse_json(fixedResponse)
+        return response
 
     async def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -3457,21 +3910,20 @@ class bingx(Exchange, ImplicitAPI):
         symbols = self.market_symbols(marketIds, None, False, True, True)
         symbolsLength = len(symbols)
         market = self.market(symbols[0])
-        if market['inverse'] is True:
+        if market['inverse']:
             raise NotSupported(self.id + ' createOrders() is not supported for inverse swap markets')
         request = {}
-        response: dict | string
-        if market['swap'] is True:
+        swap = market['swap']
+        if swap:
             if symbolsLength > 5:
                 raise InvalidOrder(self.id + ' createOrders() can not create more than 5 orders at once for swap markets')
             request['batchOrders'] = self.json(ordersRequests)
-            response = await self.swapV2PrivatePostTradeBatchOrders(request)
         else:
             sync = self.safe_bool(params, 'sync', False)
-            if sync is True:
+            if sync:
                 request['sync'] = True
             request['data'] = self.json(ordersRequests)
-            response = await self.spotV1PrivatePostTradeBatchOrders(request)
+        rawResponse = (await self.swapV2PrivatePostTradeBatchOrders(request) if swap else await self.spotV1PrivatePostTradeBatchOrders(request))
         #
         # spot
         #
@@ -3517,13 +3969,7 @@ class bingx(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        if isinstance(response, str):
-            # broken api engine : order-ids are too long numbers (i.e. 1742930526912864656)
-            # and JSON.parse can not handle them in JS, so we have to use .parseJson
-            # however, when order has an attached SL/TP, their value types need extra parsing
-            response = self.fix_stringified_json_members(response)
-            parsedResponse = self.parse_json(response)
-            response = parsedResponse
+        response = self.decode_order_response(rawResponse) if (isinstance(rawResponse, str)) else rawResponse
         data = self.safe_dict(response, 'data', {})
         result = self.safe_list(data, 'orders', [])
         return self.parse_orders(result, market)
@@ -3539,7 +3985,7 @@ class bingx(Exchange, ImplicitAPI):
         }
         return self.safe_string(sides, side, side)
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             'trigger_market': 'market',
             'trigger_limit': 'limit',
@@ -3553,7 +3999,7 @@ class bingx(Exchange, ImplicitAPI):
             'trailing_stop_market': 'market',
             'trailing_tp_sl': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -3838,7 +4284,6 @@ class bingx(Exchange, ImplicitAPI):
         #         "workingType": ""
         #     }
         #
-        info = order
         newOrder = self.safe_dict_2(order, 'newOrderResponse', 'orderOpenResponse')
         orderData = newOrder if (newOrder is not None) else order
         positionSide = self.safe_string_2(orderData, 'positionSide', 'ps')
@@ -3846,7 +4291,10 @@ class bingx(Exchange, ImplicitAPI):
         if positionSide is None:
             marketType = 'spot'
         marketId = self.safe_string_2(orderData, 'symbol', 's')
-        marketResolved = self.safe_market(marketId if (market is None) else None, market, None, marketType)
+        marketIdOrUndefined = None
+        if market is None:
+            marketIdOrUndefined = marketId
+        marketResolved = self.safe_market(marketIdOrUndefined, market, None, marketType)
         side = self.safe_string_lower_2(orderData, 'side', 'S')
         timestamp = self.safe_integer_n(orderData, ['time', 'transactTime', 'E', 'createdTime'])
         transactTime = self.safe_string(orderData, 'transactTime', '')
@@ -3858,31 +4306,26 @@ class bingx(Exchange, ImplicitAPI):
         feeCurrencyCode = self.safe_string_2(orderData, 'feeAsset', 'N')
         feeCost = self.safe_string_n(orderData, ['fee', 'commission', 'n'])
         if (feeCurrencyCode is None):
-            if marketResolved['spot'] is True:
+            if marketResolved['spot']:
                 if side == 'buy':
-                    feeCurrencyCode = marketResolved['base']
+                    feeCurrencyCode = self.safe_string(marketResolved, 'base')
                 else:
-                    feeCurrencyCode = marketResolved['quote']
+                    feeCurrencyCode = self.safe_string(marketResolved, 'quote')
             else:
-                feeCurrencyCode = marketResolved['settle'] if (marketResolved['inverse'] is True) else marketResolved['quote']
-        stopLoss = self.safe_value(orderData, 'stopLoss')
-        stopLossPrice = None
-        if (stopLoss is not None) and (stopLoss != ''):
-            stopLossPrice = self.omit_zero(self.safe_string(stopLoss, 'stopLoss'))
-        if (stopLoss is not None) and ((not isinstance(stopLoss, numbers.Real))) and (stopLoss != ''):
-            #  stopLoss: '{"stopPrice":50,"workingType":"MARK_PRICE","type":"STOP_MARKET","quantity":1}',
-            if isinstance(stopLoss, str):
-                stopLoss = self.parse_json(stopLoss)
-            stopLossPrice = self.omit_zero(self.safe_string(stopLoss, 'stopPrice'))
-        takeProfit = self.safe_value(orderData, 'takeProfit')
-        takeProfitPrice = None
-        if takeProfit is not None and (takeProfit != ''):
-            takeProfitPrice = self.omit_zero(self.safe_string(takeProfit, 'takeProfit'))
-        if (takeProfit is not None) and ((not isinstance(takeProfit, numbers.Real))) and (takeProfit != ''):
-            #  takeProfit: '{"stopPrice":150,"workingType":"MARK_PRICE","type":"TAKE_PROFIT_MARKET","quantity":1}',
-            if isinstance(takeProfit, str):
-                takeProfit = self.parse_json(takeProfit)
-            takeProfitPrice = self.omit_zero(self.safe_string(takeProfit, 'stopPrice'))
+                feeKey = 'settle' if (marketResolved['inverse']) else 'quote'
+                feeCurrencyCode = self.safe_string(marketResolved, feeKey)
+        # the venue sends stopLoss as a dict, as stringified json or as a number (no price)
+        stopLossString = self.safe_string(orderData, 'stopLoss')
+        stopLossIsDict = self.safe_dict(orderData, 'stopLoss') is not None
+        stopLossPrice = self.omit_zero(self.safe_string(self.safe_dict(orderData, 'stopLoss', {}), 'stopPrice'))
+        if not stopLossIsDict and (stopLossString is not None) and (stopLossString.find('{') == 0):
+            stopLossPrice = self.omit_zero(self.safe_string(self.parse_json(stopLossString), 'stopPrice'))
+        # the venue sends takeProfit as a dict, as stringified json or as a number (no price)
+        takeProfitString = self.safe_string(orderData, 'takeProfit')
+        takeProfitIsDict = self.safe_dict(orderData, 'takeProfit') is not None
+        takeProfitPrice = self.omit_zero(self.safe_string(self.safe_dict(orderData, 'takeProfit', {}), 'stopPrice'))
+        if not takeProfitIsDict and (takeProfitString is not None) and (takeProfitString.find('{') == 0):
+            takeProfitPrice = self.omit_zero(self.safe_string(self.parse_json(takeProfitString), 'stopPrice'))
         rawType = self.safe_string_lower_2(orderData, 'type', 'o')
         stopPrice = self.omit_zero(self.safe_string_2(orderData, 'StopPrice', 'stopPrice'))
         triggerPrice = stopPrice
@@ -3896,7 +4339,7 @@ class bingx(Exchange, ImplicitAPI):
                 takeProfitPrice = stopPrice
                 triggerPrice = None
         return self.safe_order({
-            'info': info,
+            'info': order,
             'id': self.safe_string_n(orderData, ['orderId', 'i', 'mainOrderId']),
             'clientOrderId': self.safe_string_n(orderData, ['clientOrderID', 'clientOrderId', 'origClientOrderId', 'c']),
             'symbol': self.safe_symbol(marketId, marketResolved, '-', marketType),
@@ -3927,7 +4370,7 @@ class bingx(Exchange, ImplicitAPI):
             'reduceOnly': self.safe_bool_2(orderData, 'reduceOnly', 'ro'),
         }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'NEW': 'open',
             'PENDING': 'open',
@@ -3959,9 +4402,7 @@ class bingx(Exchange, ImplicitAPI):
             await self.load_markets()
         isTwapOrder = self.safe_bool(params, 'twap', False)
         paramsOmitted = self.omit(params, 'twap')
-        response: dict
-        market = None
-        if isTwapOrder is True:
+        if isTwapOrder:
             twapRequest = {
                 'mainOrderId': id,
             }
@@ -3990,6 +4431,7 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_order_response(response)
         else:
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
@@ -3998,20 +4440,24 @@ class bingx(Exchange, ImplicitAPI):
                 'symbol': market['id'],
             }
             clientOrderId = self.safe_string_2(paramsOmitted, 'clientOrderId', 'clientOrderID')
-            paramsOmitted2 = self.omit(paramsOmitted, ['clientOrderId'])
-            if clientOrderId is not None:
-                request['clientOrderID'] = clientOrderId
-            else:
-                request['orderId'] = id
+            paramsOmitted2 = self.omit(paramsOmitted, ['clientOrderId', 'clientOrderID'])
             type, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, paramsOmitted2)
             subType, paramsSubType = self.handle_sub_type_and_params('cancelOrder', market, paramsMarketType)
+            if clientOrderId is not None:
+                clientOrderIdRequest = 'clientOrderId'
+                if type == 'spot':
+                    clientOrderIdRequest = 'clientOrderID'
+                request[clientOrderIdRequest] = clientOrderId
+            else:
+                request['orderId'] = id
             if type == 'spot':
                 response = await self.spotV1PrivatePostTradeCancel(self.extend(request, paramsSubType))
-            else:
-                if subType == 'inverse':
-                    response = await self.cswapV1PrivateDeleteTradeCancelOrder(self.extend(request, paramsSubType))
-                else:
-                    response = await self.swapV2PrivateDeleteTradeOrder(self.extend(request, paramsSubType))
+                return self.parse_order_response(response, market)
+            requestParams = self.extend(request, paramsSubType)
+            swapResponse = await self.cswapV1PrivateDeleteTradeCancelOrder(requestParams) if (subType == 'inverse') else await self.swapV2PrivateDeleteTradeOrder(requestParams)
+            return self.parse_order_response(swapResponse, market)
+
+    def parse_order_response(self, response: dict, market: Market = None) -> Order:
         #
         # spot
         #
@@ -4112,7 +4558,7 @@ class bingx(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         order = self.safe_dict(data, 'order', data)
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -4122,10 +4568,10 @@ class bingx(Exchange, ImplicitAPI):
         https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20All%20Open%20Orders
         https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Cancel%20all%20orders
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap'(default is 'spot' if symbol is not provided)
-        :param str [params.subType]: 'linear' or 'inverse' for swap markets(default is 'linear' if symbol is not provided)
+        :param str [params.type]: 'spot' or 'swap' (default is 'spot' if symbol is not provided)
+        :param str [params.subType]: 'linear' or 'inverse' for swap markets (default is 'linear' if symbol is not provided)
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -4137,7 +4583,6 @@ class bingx(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('cancelAllOrders', market, paramsMarketType)
-        response: dict
         if marketType == 'spot':
             response = await self.spotV1PrivatePostTradeCancelOpenOrders(self.extend(request, paramsSubType))
             #
@@ -4162,6 +4607,7 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_canceled_orders(response)
         elif marketType == 'swap':
             if subType == 'inverse':
                 response = await self.cswapV1PrivateDeleteTradeAllOpenOrders(self.extend(request, paramsSubType))
@@ -4220,6 +4666,7 @@ class bingx(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                return self.parse_canceled_orders(response)
             else:
                 response = await self.swapV2PrivateDeleteTradeAllOpenOrders(self.extend(request, paramsSubType))
                 #
@@ -4251,8 +4698,10 @@ class bingx(Exchange, ImplicitAPI):
                 #        }
                 #    }
                 #
-        else:
-            raise BadRequest(self.id + ' cancelAllOrders is only supported for spot and swap markets.')
+                return self.parse_canceled_orders(response)
+        raise BadRequest(self.id + ' cancelAllOrders is only supported for spot and swap markets.')
+
+    def parse_canceled_orders(self, response: dict) -> list[Order]:
         data = self.safe_dict(response, 'data', {})
         orders = self.safe_list_2(data, 'success', 'orders', [])
         return self.parse_orders(orders)
@@ -4265,7 +4714,7 @@ class bingx(Exchange, ImplicitAPI):
         https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20multiple%20orders
 
         :param str[] ids: order ids
-        :param str symbol: unified market symbol, inverse(Coin-M) markets are not supported
+        :param str symbol: unified market symbol, inverse (Coin-M) markets are not supported
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str[] [params.clientOrderIds]: client order ids
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -4275,24 +4724,28 @@ class bingx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['inverse'] is True:
+        if market['inverse']:
             raise NotSupported(self.id + ' cancelOrders() is not supported for inverse swap markets')
         request = {
             'symbol': market['id'],
         }
         clientOrderIds = self.safe_list(params, 'clientOrderIds')
         paramsOmitted = self.omit(params, 'clientOrderIds')
+        idsCount = len(ids)
         idsToParse = ids
         areClientOrderIds = (clientOrderIds is not None)
         if areClientOrderIds:
+            idsCount = len(clientOrderIds)
             idsToParse = clientOrderIds
         parsedIds = []
-        for i in range(0, len(idsToParse)):
-            id = idsToParse[i]
+        orderIdList = []
+        for i in range(0, idsCount):
+            id = self.safe_string(idsToParse, i, '')
             stringId = str(id)
             parsedIds.append(stringId)
-        response: dict
-        if market['spot'] is True:
+            listId = self.safe_string(idsToParse, i, '')
+            orderIdList.append(listId)
+        if market['spot']:
             spotReqKey = 'orderIds'
             if areClientOrderIds:
                 spotReqKey = 'clientOrderIDs'
@@ -4324,11 +4777,12 @@ class bingx(Exchange, ImplicitAPI):
             #        }
             #    }
             #
+            return self.parse_canceled_orders(response)
         else:
             if areClientOrderIds:
                 request['clientOrderIDList'] = self.json(parsedIds)
             else:
-                request['orderIdList'] = parsedIds
+                request['orderIdList'] = orderIdList
             response = await self.swapV2PrivateDeleteTradeBatchOrders(self.extend(request, paramsOmitted))
             #
             #    {
@@ -4359,11 +4813,9 @@ class bingx(Exchange, ImplicitAPI):
             #        }
             #    }
             #
-        data = self.safe_dict(response, 'data', {})
-        success = self.safe_list_2(data, 'success', 'orders', [])
-        return self.parse_orders(success)
+            return self.parse_canceled_orders(response)
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         dead man's switch, cancel all orders after the given timeout
 
@@ -4373,27 +4825,22 @@ class bingx(Exchange, ImplicitAPI):
         :param number timeout: time in milliseconds, 0 represents cancel the timer
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: spot or swap market
-        :param str [params.subType]: 'linear' or 'inverse'(default is 'linear'), 'inverse' is not supported
+        :param str [params.subType]: 'linear' or 'inverse' (default is 'linear'), 'inverse' is not supported
         :returns dict: the api result
         """
         if self.markets is None:
             await self.load_markets()
-        isActive = (timeout > 0)
+        isActive = ((timeout) > 0)
+        requestType = 'ACTIVATE' if (isActive) else 'CLOSE'
+        timeoutSeconds = (self.parse_to_int((timeout) / 1000)) if (isActive) else 0
         request = {
-            'type': 'ACTIVATE' if (isActive) else 'CLOSE',
-            'timeOut': (self.parse_to_int(timeout / 1000)) if (isActive) else 0,
+            'type': requestType,
+            'timeOut': timeoutSeconds,
         }
-        response: dict
         type, paramsMarketType = self.handle_market_type_and_params('cancelAllOrdersAfter', None, params)
         subType, paramsSubType = self.handle_sub_type_and_params('cancelAllOrdersAfter', None, paramsMarketType)
         if (type == 'swap') and (subType == 'inverse'):
             raise NotSupported(self.id + ' cancelAllOrdersAfter() is not supported for inverse swap markets')
-        if type == 'spot':
-            response = await self.spotV1PrivatePostTradeCancelAllAfter(self.extend(request, paramsSubType))
-        elif type == 'swap':
-            response = await self.swapV2PrivatePostTradeCancelAllAfter(self.extend(request, paramsSubType))
-        else:
-            raise NotSupported(self.id + ' cancelAllOrdersAfter() is not supported for ' + type + ' markets')
         #
         #     {
         #         code: '0',
@@ -4405,7 +4852,11 @@ class bingx(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        return response
+        if type == 'spot':
+            return await self.spotV1PrivatePostTradeCancelAllAfter(self.extend(request, paramsSubType))
+        if type == 'swap':
+            return await self.swapV2PrivatePostTradeCancelAllAfter(self.extend(request, paramsSubType))
+        raise NotSupported(self.id + ' cancelAllOrdersAfter() is not supported for ' + type + ' markets')
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -4426,9 +4877,7 @@ class bingx(Exchange, ImplicitAPI):
             await self.load_markets()
         isTwapOrder = self.safe_bool(params, 'twap', False)
         paramsOmitted = self.omit(params, 'twap')
-        response = None
-        market = None
-        if isTwapOrder is True:
+        if isTwapOrder:
             twapRequest = {
                 'mainOrderId': id,
             }
@@ -4458,16 +4907,25 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_order_response(response)
         else:
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol argument')
             market = self.market(symbol)
             request = {
                 'symbol': market['id'],
-                'orderId': id,
             }
-            type, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, paramsOmitted)
+            clientOrderId = self.safe_string_2(paramsOmitted, 'clientOrderId', 'clientOrderID')
+            paramsOmitted2 = self.omit(paramsOmitted, ['clientOrderId', 'clientOrderID'])
+            type, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, paramsOmitted2)
             subType, paramsSubType = self.handle_sub_type_and_params('fetchOrder', market, paramsMarketType)
+            if clientOrderId is not None:
+                clientOrderIdRequest = 'clientOrderId'
+                if type == 'spot':
+                    clientOrderIdRequest = 'clientOrderID'
+                request[clientOrderIdRequest] = clientOrderId
+            else:
+                request['orderId'] = id
             if type == 'spot':
                 response = await self.spotV1PrivateGetTradeQuery(self.extend(request, paramsSubType))
                 #
@@ -4492,98 +4950,97 @@ class bingx(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                return self.parse_order_response(response, market)
+            elif subType == 'inverse':
+                response = await self.cswapV1PrivateGetTradeOrderDetail(self.extend(request, paramsSubType))
+                #
+                #     {
+                #         "code": 0,
+                #         "msg": "",
+                #         "data": {
+                #             "order": {
+                #                 "symbol": "SOL-USD",
+                #                 "orderId": "1816342420721254400",
+                #                 "side": "BUY",
+                #                 "positionSide": "Long",
+                #                 "type": "LIMIT",
+                #                 "quantity": 1,
+                #                 "origQty": "",
+                #                 "price": "150",
+                #                 "executedQty": "0",
+                #                 "avgPrice": "0.000",
+                #                 "cumQuote": "",
+                #                 "stopPrice": "",
+                #                 "profit": "0.0000",
+                #                 "commission": "0.0000",
+                #                 "status": "Pending",
+                #                 "time": 1721884753767,
+                #                 "updateTime": 1721884753786,
+                #                 "clientOrderId": "",
+                #                 "leverage": "",
+                #                 "takeProfit": {
+                #                     "type": "TAKE_PROFIT",
+                #                     "quantity": 0,
+                #                     "stopPrice": 0,
+                #                     "price": 0,
+                #                     "workingType": "MARK_PRICE",
+                #                     "stopGuaranteed": ""
+                #                 },
+                #                 "stopLoss": {
+                #                     "type": "STOP",
+                #                     "quantity": 0,
+                #                     "stopPrice": 0,
+                #                     "price": 0,
+                #                     "workingType": "MARK_PRICE",
+                #                     "stopGuaranteed": ""
+                #                 },
+                #                 "advanceAttr": 0,
+                #                 "positionID": 0,
+                #                 "takeProfitEntrustPrice": 0,
+                #                 "stopLossEntrustPrice": 0,
+                #                 "orderType": "",
+                #                 "workingType": "MARK_PRICE"
+                #             }
+                #         }
+                #     }
+                #
+                return self.parse_order_response(response, market)
             else:
-                if subType == 'inverse':
-                    response = await self.cswapV1PrivateGetTradeOrderDetail(self.extend(request, paramsSubType))
-                    #
-                    #     {
-                    #         "code": 0,
-                    #         "msg": "",
-                    #         "data": {
-                    #             "order": {
-                    #                 "symbol": "SOL-USD",
-                    #                 "orderId": "1816342420721254400",
-                    #                 "side": "BUY",
-                    #                 "positionSide": "Long",
-                    #                 "type": "LIMIT",
-                    #                 "quantity": 1,
-                    #                 "origQty": "",
-                    #                 "price": "150",
-                    #                 "executedQty": "0",
-                    #                 "avgPrice": "0.000",
-                    #                 "cumQuote": "",
-                    #                 "stopPrice": "",
-                    #                 "profit": "0.0000",
-                    #                 "commission": "0.0000",
-                    #                 "status": "Pending",
-                    #                 "time": 1721884753767,
-                    #                 "updateTime": 1721884753786,
-                    #                 "clientOrderId": "",
-                    #                 "leverage": "",
-                    #                 "takeProfit": {
-                    #                     "type": "TAKE_PROFIT",
-                    #                     "quantity": 0,
-                    #                     "stopPrice": 0,
-                    #                     "price": 0,
-                    #                     "workingType": "MARK_PRICE",
-                    #                     "stopGuaranteed": ""
-                    #                 },
-                    #                 "stopLoss": {
-                    #                     "type": "STOP",
-                    #                     "quantity": 0,
-                    #                     "stopPrice": 0,
-                    #                     "price": 0,
-                    #                     "workingType": "MARK_PRICE",
-                    #                     "stopGuaranteed": ""
-                    #                 },
-                    #                 "advanceAttr": 0,
-                    #                 "positionID": 0,
-                    #                 "takeProfitEntrustPrice": 0,
-                    #                 "stopLossEntrustPrice": 0,
-                    #                 "orderType": "",
-                    #                 "workingType": "MARK_PRICE"
-                    #             }
-                    #         }
-                    #     }
-                    #
-                else:
-                    response = await self.swapV2PrivateGetTradeOrder(self.extend(request, paramsSubType))
-                    #
-                    #     {
-                    #         "code": 0,
-                    #         "msg": "",
-                    #         "data": {
-                    #             "order": {
-                    #                 "symbol": "BTC-USDT",
-                    #                 "orderId": 1597597642269917184,
-                    #                 "side": "SELL",
-                    #                 "positionSide": "LONG",
-                    #                 "type": "TAKE_PROFIT_MARKET",
-                    #                 "origQty": "1.0000",
-                    #                 "price": "0.0",
-                    #                 "executedQty": "0.0000",
-                    #                 "avgPrice": "0.0",
-                    #                 "cumQuote": "",
-                    #                 "stopPrice": "16494.0",
-                    #                 "profit": "",
-                    #                 "commission": "",
-                    #                 "status": "FILLED",
-                    #                 "time": 1669731935000,
-                    #                 "updateTime": 1669752524000
-                    #             }
-                    #         }
-                    #     }
-                    #
-        data = self.safe_dict(response, 'data', {})
-        order = self.safe_dict(data, 'order', data)
-        return self.parse_order(order, market)
+                response = await self.swapV2PrivateGetTradeOrder(self.extend(request, paramsSubType))
+                #
+                #     {
+                #         "code": 0,
+                #         "msg": "",
+                #         "data": {
+                #             "order": {
+                #                 "symbol": "BTC-USDT",
+                #                 "orderId": 1597597642269917184,
+                #                 "side": "SELL",
+                #                 "positionSide": "LONG",
+                #                 "type": "TAKE_PROFIT_MARKET",
+                #                 "origQty": "1.0000",
+                #                 "price": "0.0",
+                #                 "executedQty": "0.0000",
+                #                 "avgPrice": "0.0",
+                #                 "cumQuote": "",
+                #                 "stopPrice": "16494.0",
+                #                 "profit": "",
+                #                 "commission": "",
+                #                 "status": "FILLED",
+                #                 "time": 1669731935000,
+                #                 "updateTime": 1669752524000
+                #             }
+                #         }
+                #     }
+                #
+                return self.parse_order_response(response, market)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple orders made by the user
 
         https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/All%20Orders
-        https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history(returns less fields than above)
+        https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history (returns less fields than above)
 
         :param str [symbol]: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -4601,13 +5058,16 @@ class bingx(Exchange, ImplicitAPI):
             market = self.market(symbol)
             request['symbol'] = market['id']
         type, paramsMarketType = self.handle_market_type_and_params('fetchOrders', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchOrders', market, paramsMarketType)
         if type != 'swap':
             raise NotSupported(self.id + ' fetchOrders() is only supported for swap markets')
+        if (subType == 'inverse') or ((market is not None) and (market['inverse'])):
+            raise NotSupported(self.id + ' fetchOrders() is not supported for inverse swap markets')
         if limit is not None:
             request['limit'] = limit
         if since is not None:
             request['startTime'] = since
-        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsMarketType)
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsSubType)
         response = await self.swapV1PrivateGetTradeFullOrder(self.extend(requestUntil, paramsUntil))
         #
         #     {
@@ -4688,20 +5148,21 @@ class bingx(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        response: dict
         type, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchOpenOrders', market, paramsMarketType)
         if type == 'spot':
             response = await self.spotV1PrivateGetTradeOpenOrders(self.extend(request, paramsSubType))
-        else:
-            isTwapOrder = self.safe_bool(paramsSubType, 'twap', False)
-            paramsOmitted = self.omit(paramsSubType, 'twap')
-            if isTwapOrder is True:
-                response = await self.swapV1PrivateGetTwapOpenOrders(self.extend(request, paramsOmitted))
-            elif subType == 'inverse':
-                response = await self.cswapV1PrivateGetTradeOpenOrders(self.extend(request, paramsOmitted))
-            else:
-                response = await self.swapV2PrivateGetTradeOpenOrders(self.extend(request, paramsOmitted))
+            return self.parse_orders_response(response, market, since, limit)
+        isTwapOrder = self.safe_bool(paramsSubType, 'twap', False)
+        paramsOmitted = self.omit(paramsSubType, 'twap')
+        requestParams = self.extend(request, paramsOmitted)
+        if isTwapOrder:
+            response = await self.swapV1PrivateGetTwapOpenOrders(requestParams)
+            return self.parse_orders_response(response, market, since, limit)
+        swapResponse = await self.cswapV1PrivateGetTradeOpenOrders(requestParams) if (subType == 'inverse') else await self.swapV2PrivateGetTradeOpenOrders(requestParams)
+        return self.parse_orders_response(swapResponse, market, since, limit)
+
+    def parse_orders_response(self, response: dict, market: Market, since: Int, limit: Int) -> list[Order]:
         #
         #  spot
         #
@@ -4915,12 +5376,12 @@ class bingx(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        response: dict
         type, paramsMarketType = self.handle_market_type_and_params('fetchCanceledAndClosedOrders', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchCanceledAndClosedOrders', market, paramsMarketType)
         standard, paramsStandard = self.handle_option_bool_and_params(paramsSubType, 'fetchCanceledAndClosedOrders', 'standard', False)
         if standard:
             response = await self.contractV1PrivateGetAllOrders(self.extend(request, paramsStandard))
+            return self.parse_orders_response(response, market, since, limit)
         elif type == 'spot':
             if since is not None:
                 request['startTime'] = since
@@ -4955,10 +5416,20 @@ class bingx(Exchange, ImplicitAPI):
             #        }
             #    }
             #
+            return self.parse_orders_response(response, market, since, limit)
         else:
             isTwapOrder = self.safe_bool(paramsStandard, 'twap', False)
             paramsOmitted = self.omit(paramsStandard, 'twap')
-            if isTwapOrder is True:
+            if not isTwapOrder:
+                if limit is not None:
+                    request['limit'] = min(limit, 1000)
+                if since is not None:
+                    request['startTime'] = since
+                until = self.safe_integer(paramsOmitted, 'until')
+                if until is not None:
+                    request['endTime'] = until
+                    paramsOmitted = self.omit(paramsOmitted, 'until')
+            if isTwapOrder:
                 request['pageIndex'] = 1
                 request['pageSize'] = 100 if (limit is None) else limit
                 request['startTime'] = 1 if (since is None) else since
@@ -4995,6 +5466,7 @@ class bingx(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                return self.parse_orders_response(response, market, since, limit)
             elif subType == 'inverse':
                 response = await self.cswapV1PrivateGetTradeOrderHistory(self.extend(request, paramsOmitted))
                 #
@@ -5050,6 +5522,7 @@ class bingx(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                return self.parse_orders_response(response, market, since, limit)
             else:
                 response = await self.swapV2PrivateGetTradeAllOrders(self.extend(request, paramsOmitted))
                 #
@@ -5080,9 +5553,7 @@ class bingx(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
-        data = self.safe_dict(response, 'data', {})
-        orders = self.safe_list_2(data, 'orders', 'list', [])
-        return self.parse_orders(orders, market, since, limit)
+                return self.parse_orders_response(response, market, since, limit)
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -5092,31 +5563,24 @@ class bingx(Exchange, ImplicitAPI):
 
         :param str code: unified currency code
         :param float amount: amount to transfer
-        :param str fromAccount: account to transfer from(spot, swap, futures, or funding)
-        :param str toAccount: account to transfer to(spot, swap(linear or inverse), future, or funding)
+        :param str fromAccount: account to transfer from (spot, swap, futures, or funding)
+        :param str toAccount: account to transfer to (spot, swap (linear or inverse), future, or funding)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         subType, paramsSubType = self.handle_sub_type_and_params('transfer', None, params)
-        fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
-        toId = self.safe_string(accountsByType, toAccount, toAccount)
-        if fromAccount == 'swap':
-            if subType == 'inverse':
-                fromId = 'coinMPerp'
-            else:
-                fromId = 'USDTMPerp'
-        if toAccount == 'swap':
-            if subType == 'inverse':
-                toId = 'coinMPerp'
-            else:
-                toId = 'USDTMPerp'
+        fromIdMapped = self.safe_string(accountsByType, fromAccount, fromAccount)
+        toIdMapped = self.safe_string(accountsByType, toAccount, toAccount)
+        swapId = 'coinMPerp' if (subType == 'inverse') else 'USDTMPerp'
+        fromAccountValue = swapId if (fromAccount == 'swap') else fromIdMapped
+        toAccountValue = swapId if (toAccount == 'swap') else toIdMapped
         request = {
-            'fromAccount': fromId,
-            'toAccount': toId,
+            'fromAccount': fromAccountValue,
+            'toAccount': toAccountValue,
             'asset': currency['id'],
             'amount': self.currency_to_precision(code, amount),
         }
@@ -5153,13 +5617,13 @@ class bingx(Exchange, ImplicitAPI):
 
         :param str [code]: unified currency code of the currency transferred
         :param int [since]: the earliest time in ms to fetch transfers for
-        :param int [limit]: the maximum number of transfers structures to retrieve(default 10, max 100)
+        :param int [limit]: the maximum number of transfers structures to retrieve (default 10, max 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.fromAccount]: transfer from(spot, swap(linear or inverse), future, or funding), required unless transferId is provided
-        :param str [params.toAccount]: transfer to(spot, swap(linear or inverse), future, or funding), required unless transferId is provided
+        :param str [params.fromAccount]: transfer from (spot, swap (linear or inverse), future, or funding), required unless transferId is provided
+        :param str [params.toAccount]: transfer to (spot, swap(linear or inverse), future, or funding), required unless transferId is provided
         :param str [params.transferId]: the transfer ID, either transferId or both fromAccount and toAccount are required
         :param int [params.until]: the latest time in ms to fetch transfers for
-        :param boolean [params.paginate]: whether to paginate the results(default False)
+        :param boolean [params.paginate]: whether to paginate the results (default False)
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
         if self.markets is None:
@@ -5168,7 +5632,7 @@ class bingx(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromAccount = self.safe_string(params, 'fromAccount')
         toAccount = self.safe_string(params, 'toAccount')
         transferId = self.safe_string(params, 'transferId')
@@ -5216,7 +5680,7 @@ class bingx(Exchange, ImplicitAPI):
         currencyId = self.safe_string(transfer, 'asset')
         currencyCode = self.safe_currency_code(currencyId, currency)
         status = self.safe_string(transfer, 'status')
-        accountsById = self.safe_dict(self.options, 'accountsById', {})
+        accountsById = self.options['accountsById']
         fromId = self.safe_string(transfer, 'fromAccount')
         toId = self.safe_string(transfer, 'toAccount')
         fromAccount = self.safe_string(accountsById, fromId, fromId)
@@ -5241,7 +5705,7 @@ class bingx(Exchange, ImplicitAPI):
 
     async def fetch_deposit_addresses_by_network(self, code: str, params: dict = {}) -> DepositAddresses:
         """
-        fetch the deposit addresses for a currency associated with self account
+        fetch the deposit addresses for a currency associated with this account
 
         https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Main%20Account%20Deposit%20Address
 
@@ -5279,13 +5743,13 @@ class bingx(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_list(self.safe_dict(response, 'data'), 'data')
+        data = self.safe_list(self.safe_dict(response, 'data'), 'data', [])
         parsed = self.parse_deposit_addresses(data, [currency['code']], False)
         return self.index_by(parsed, 'network')
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Main%20Account%20Deposit%20Address
 
@@ -5300,14 +5764,13 @@ class bingx(Exchange, ImplicitAPI):
         if network is not None:
             return self.safe_dict(addressStructures, network)
         else:
-            options = self.safe_dict(self.options, 'defaultNetworks')
+            options = self.options['defaultNetworks']
             defaultNetworkForCurrency = self.safe_string(options, code)
             if defaultNetworkForCurrency is not None:
                 return self.safe_dict(addressStructures, defaultNetworkForCurrency)
             else:
                 keys = list(addressStructures.keys())
-                key = self.safe_string(keys, 0)
-                return self.safe_dict(addressStructures, key)
+                return self.safe_dict(addressStructures, self.safe_string(keys, 0))
 
     def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
@@ -5322,17 +5785,32 @@ class bingx(Exchange, ImplicitAPI):
         tag = self.safe_string(depositAddress, 'tag')
         currencyId = self.safe_string(depositAddress, 'coin')
         currencyResolved = self.safe_currency(currencyId, currency)
-        code = currencyResolved['code']
-        address = self.safe_string_2(depositAddress, 'addressWithPrefix', 'address')
+        code = self.safe_string(currencyResolved, 'code')
+        rawAddress = self.safe_string_2(depositAddress, 'addressWithPrefix', 'address')
         networkId = self.safe_string(depositAddress, 'network')
         networkCode = self.network_id_to_code(networkId, code)
         # despite its name the addressWithPrefix field sometimes arrives without
         # the 0x prefix on the evm networks, see https://github.com/ccxt/ccxt/issues/24331
-        if address is not None:
-            isPrefixed = address.startswith('0x') or address.startswith('0X')
-            evmNetworks = ['BEP20', 'ERC20', 'HECO', 'MATIC', 'POLYGON', 'ARBITRUM', 'OPTIMISM', 'AVAXC', 'BASE', 'FTM', 'LINEA', 'ZKSYNC', 'OPBNB']
-            if not isPrefixed and self.in_array(networkCode, evmNetworks):
-                address = '0x' + address
+        address = rawAddress
+        if rawAddress is not None:
+            isPrefixed = rawAddress.startswith('0x') or rawAddress.startswith('0X')
+            evmNetworks = [
+                'BEP20',
+                'ERC20',
+                'HECO',
+                'MATIC',
+                'POLYGON',
+                'ARBITRUM',
+                'OPTIMISM',
+                'AVAXC',
+                'BASE',
+                'FTM',
+                'LINEA',
+                'ZKSYNC',
+                'OPBNB',
+            ]
+            if not isPrefixed and (networkCode in evmNetworks):
+                address = '0x' + rawAddress
         self.check_address(address)
         return {
             'info': depositAddress,
@@ -5357,8 +5835,7 @@ class bingx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -5403,8 +5880,7 @@ class bingx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -5503,7 +5979,7 @@ class bingx(Exchange, ImplicitAPI):
         # deposit records carry insertTime and no transferType, withdrawal records say 1 (on-chain) or 2 (internal)
         rawType = self.safe_string(transaction, 'transferType')
         type = 'withdrawal'
-        if (rawType == '0') or ('insertTime' in transaction):
+        if (rawType == '0') or (self.safe_integer(transaction, 'insertTime') is not None):
             type = 'deposit'
         internal = None
         if rawType is not None:
@@ -5535,15 +6011,15 @@ class bingx(Exchange, ImplicitAPI):
             'internal': internal,
         }
 
-    def parse_transaction_status(self, status: Str, type: Str = None):
+    def parse_transaction_status(self, status: Str, type: Str = None) -> Str:
         statusesByType = {
             'deposit': {
                 '0': 'pending',
-                '6': 'pending',  # chain uploaded, not yet credited
+                '6': 'pending',
                 '1': 'ok',
             },
             'withdrawal': {
-                '4': 'pending',  # under review
+                '4': 'pending',
                 '5': 'failed',
                 '6': 'ok',
             },
@@ -5568,7 +6044,7 @@ class bingx(Exchange, ImplicitAPI):
         fallback = self.safe_string(statuses, status, status)
         return self.safe_string(directional, status, fallback)
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -5602,12 +6078,36 @@ class bingx(Exchange, ImplicitAPI):
             return await self.swapV2PrivatePostTradeMarginType(self.extend(request, paramsSubType))
 
     async def add_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
+        """
+        add margin
+
+        https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
+        https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
+
+        :param str symbol: unified market symbol
+        :param float amount: amount of margin to add
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.positionSide]: "LONG" or "SHORT", required for Coin-M
+        :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
+        """
         request = {
             'type': 1,
         }
         return await self.set_margin(symbol, amount, self.extend(request, params))
 
     async def reduce_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
+        """
+        remove margin from a position
+
+        https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
+        https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
+
+        :param str symbol: unified market symbol
+        :param float amount: the amount of margin to remove
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.positionSide]: "LONG" or "SHORT", required for Coin-M
+        :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
+        """
         request = {
             'type': 2,
         }
@@ -5618,26 +6118,38 @@ class bingx(Exchange, ImplicitAPI):
         Either adds or reduces margin in an isolated position in order to set the margin to a specific value
 
         https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
+        https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
 
         :param str symbol: unified market symbol of the market to set margin in
         :param float amount: the amount to set the margin to
         :param dict [params]: parameters specific to the exchange API endpoint
+        :param str [params.positionSide]: "LONG" or "SHORT", required for Coin-M
         :returns dict: A `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         type = self.safe_integer(params, 'type')  # 1 increase margin 2 decrease margin
         if type is None:
             raise ArgumentsRequired(self.id + ' setMargin() requires a type parameter either 1 (increase margin) or 2 (decrease margin)')
-        if not self.in_array(type, [1, 2]):
+        if (type not in [1, 2]):
             raise ArgumentsRequired(self.id + ' setMargin() requires a type parameter either 1 (increase margin) or 2 (decrease margin)')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        precisionSymbol = market['symbol']
+        positionSide = self.safe_string(params, 'positionSide')
+        if (market['inverse'] is True) and (positionSide is None):
+            raise ArgumentsRequired(self.id + ' setMargin() requires a positionSide parameter for Coin-M markets')
+        amountString = None
+        if market['inverse'] is True:
+            amountString = self.currency_to_precision(self.safe_string(market, 'settle'), amount)
+        else:
+            amountString = self.amount_to_precision(precisionSymbol, amount)
         request = {
             'symbol': market['id'],
-            'amount': self.amount_to_precision(market['symbol'], amount),
+            'amount': amountString,
             'type': type,
         }
-        response = await self.swapV2PrivatePostTradePositionMargin(self.extend(request, params))
+        requestParams = self.extend(request, params)
+        response = await self.cswapV1PrivatePostTradePositionMargin(requestParams) if (market['inverse'] is True) else await self.swapV2PrivatePostTradePositionMargin(requestParams)
         #
         #    {
         #        "code": 0,
@@ -5646,7 +6158,17 @@ class bingx(Exchange, ImplicitAPI):
         #        "type": 1
         #    }
         #
-        return self.parse_margin_modification(response, market)
+        if market['inverse'] is True:
+            inverseResult = self.parse_margin_modification(self.extend({
+                'amount': amountString,
+                'type': type,
+            }, self.safe_dict(response, 'data', {})), market)
+            return self.extend(inverseResult, {
+                'info': response,
+            })
+        result = self.parse_margin_modification(response, market)
+        result['info'] = response
+        return result
 
     def parse_margin_modification(self, data: dict, market: Market = None) -> MarginModification:
         #
@@ -5658,10 +6180,11 @@ class bingx(Exchange, ImplicitAPI):
         #    }
         #
         type = self.safe_string(data, 'type')
+        changeType = 'add' if (type == '1') else 'reduce'
         return {
             'info': data,
             'symbol': self.safe_string(market, 'symbol'),
-            'type': 'add' if (type == '1') else 'reduce',
+            'type': changeType,
             'marginMode': 'isolated',
             'amount': self.safe_number(data, 'amount'),
             'total': self.safe_number(data, 'margin'),
@@ -5688,8 +6211,7 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if market['inverse'] is True:
+        if market['inverse']:
             response = await self.cswapV1PrivateGetTradeLeverage(self.extend(request, params))
             #
             #     {
@@ -5707,6 +6229,7 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_leverage(self.safe_dict(response, 'data', {}), market)
         else:
             response = await self.swapV2PrivateGetTradeLeverage(self.extend(request, params))
             #
@@ -5727,8 +6250,7 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_leverage(data, market)
+            return self.parse_leverage(self.safe_dict(response, 'data', {}), market)
 
     def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
         #
@@ -5768,7 +6290,7 @@ class bingx(Exchange, ImplicitAPI):
             'shortLeverage': self.safe_integer(leverage, 'shortLeverage'),
         }
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -5794,42 +6316,10 @@ class bingx(Exchange, ImplicitAPI):
             'side': side,
             'leverage': leverage,
         }
-        if market['inverse'] is True:
+        if market['inverse']:
             return await self.cswapV1PrivatePostTradeLeverage(self.extend(request, paramsOmitted))
-            #
-            #     {
-            #         "code": 0,
-            #         "msg": "",
-            #         "timestamp": 1720725058059,
-            #         "data": {
-            #             "symbol": "SOL-USD",
-            #             "longLeverage": 10,
-            #             "shortLeverage": 5,
-            #             "maxLongLeverage": 50,
-            #             "maxShortLeverage": 50,
-            #             "availableLongVol": "4000000",
-            #             "availableShortVol": "4000000"
-            #         }
-            #     }
-            #
         else:
             return await self.swapV2PrivatePostTradeLeverage(self.extend(request, paramsOmitted))
-            #
-            #     {
-            #         "code": 0,
-            #         "msg": "",
-            #         "data": {
-            #             "leverage": 10,
-            #             "symbol": "BTC-USDT",
-            #             "availableLongVol": "0.0000",
-            #             "availableShortVol": "0.0000",
-            #             "availableLongVal": "0.0",
-            #             "availableShortVal": "0.0",
-            #             "maxPositionLongVal": "0.0",
-            #             "maxPositionShortVal": "0.0"
-            #         }
-            #     }
-            #
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -5844,7 +6334,7 @@ class bingx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms for the ending date filter, default is None
-        :param str params['trandingUnit']: COIN(directly represent assets such and ETH) or CONT(represents the number of contract sheets)
+        :param str [params.tradingUnit]: COIN (default, base currency amount) or CONT (number of contract sheets)
         :param str params['orderId']: the order id required for inverse swap
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
@@ -5854,15 +6344,14 @@ class bingx(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         request = {}
-        fills: list[Trade]
-        response: dict
-        paramsTrades = None
         subType, paramsSubType = self.handle_sub_type_and_params('fetchMyTrades', market, params)
         if subType == 'inverse':
             paramsTrades = self.omit(paramsSubType, 'orderId')
             orderId = self.safe_string(paramsSubType, 'orderId')
             if orderId is None:
                 raise ArgumentsRequired(self.id + ' fetchMyTrades() requires an orderId argument for inverse swap trades')
+            if limit is not None:
+                request['pageSize'] = min(limit, 1000)  # api maximum 1000
             response = await self.cswapV1PrivateGetTradeAllFillOrders(self.extend(request, paramsSubType))
             fills = self.safe_list(response, 'data', [])
             #
@@ -5891,29 +6380,29 @@ class bingx(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
+            return self.parse_trades(fills, market, since, limit, paramsTrades)
         else:
             request['symbol'] = market['id']
             now = self.milliseconds()
             if since is not None:
                 startTimeReq = 'startTs'
-                if market['spot'] is True:
+                if market['spot']:
                     startTimeReq = 'startTime'
                 request[startTimeReq] = since
-            elif market['swap'] is True:
+            elif market['swap']:
                 request['startTs'] = now - 30 * 24 * 60 * 60 * 1000  # 30 days for swap
             until = self.safe_integer(paramsSubType, 'until')
             paramsUntil = self.omit(paramsSubType, 'until')
             if until is not None:
                 endTimeReq = 'endTs'
-                if market['spot'] is True:
+                if market['spot']:
                     endTimeReq = 'endTime'
                 request[endTimeReq] = until
-            elif market['swap'] is True:
+            elif market['swap']:
                 request['endTs'] = now
-            if market['spot'] is True:
+            if market['spot']:
                 if limit is not None:
                     request['limit'] = limit  # default 500, maximum 1000
-                paramsTrades = paramsUntil
                 response = await self.spotV1PrivateGetTradeMyTrades(self.extend(request, paramsUntil))
                 data = self.safe_dict(response, 'data', {})
                 fills = self.safe_list(data, 'fills', [])
@@ -5941,8 +6430,9 @@ class bingx(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                return self.parse_trades(fills, market, since, limit, paramsUntil)
             else:
-                tradingUnit = self.safe_string_upper(paramsUntil, 'tradingUnit', 'CONT')
+                tradingUnit = self.safe_string_upper(paramsUntil, 'tradingUnit', 'COIN')
                 paramsTrades = self.omit(paramsUntil, 'tradingUnit')
                 request['tradingUnit'] = tradingUnit
                 response = await self.swapV2PrivateGetTradeAllFillOrders(self.extend(request, paramsTrades))
@@ -5968,9 +6458,9 @@ class bingx(Exchange, ImplicitAPI):
                 #      }
                 #    }
                 #
-        return self.parse_trades(fills, market, since, limit, paramsTrades)
+                return self.parse_trades(fills, market, since, limit, paramsTrades)
 
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> DepositWithdrawFee:
         #
         # currencie structure
         #
@@ -5989,17 +6479,27 @@ class bingx(Exchange, ImplicitAPI):
             },
             'networks': {},
         }
+        networkFees = {}
         if networksLength != 0:
             for i in range(0, networksLength):
-                networkCode = networkCodes[i]
+                networkCode = self.safe_string(networkCodes, i, '')
                 network = self.safe_dict(networks, networkCode)
-                result['networks'][networkCode] = {
-                    'deposit': {'fee': None, 'percentage': None},
-                    'withdraw': {'fee': self.safe_number(network, 'fee'), 'percentage': False},
+                networkFees[networkCode] = {
+                    'deposit': {
+                        'fee': None,
+                        'percentage': None,
+                    },
+                    'withdraw': {
+                        'fee': self.safe_number(network, 'fee'),
+                        'percentage': False,
+                    },
                 }
                 if networksLength == 1:
-                    result['withdraw']['fee'] = self.safe_number(network, 'withdrawFee')
-                    result['withdraw']['percentage'] = False
+                    result['withdraw'] = {
+                        'fee': self.safe_number(network, 'fee'),
+                        'percentage': False,
+                    }
+        result['networks'] = networkFees
         return result
 
     async def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
@@ -6019,7 +6519,7 @@ class bingx(Exchange, ImplicitAPI):
         responseCodes = list(response.keys())
         for i in range(0, len(responseCodes)):
             code = responseCodes[i]
-            if (codes is None) or (self.in_array(code, codes)):
+            if (codes is None) or ((code in codes)):
                 entry = self.safe_dict(response, code)
                 depositWithdrawFees[code] = self.parse_deposit_withdraw_fee(entry)
         return depositWithdrawFees
@@ -6035,7 +6535,7 @@ class bingx(Exchange, ImplicitAPI):
         :param str address: the address to withdraw to
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-        :param int [params.walletType]: 1 fund(funding) account, 2 standard account, 3 perpetual account, 15 spot account
+        :param int [params.walletType]: 1 fund (funding) account, 2 standard account, 3 perpetual account, 15 spot account
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
@@ -6061,7 +6561,7 @@ class bingx(Exchange, ImplicitAPI):
         }
         network = self.safe_string_upper(paramsWalletType, 'network')
         if network is not None:
-            request['network'] = self.network_code_to_id(network, self.safe_string(currency, 'code'))
+            request['network'] = self.network_code_to_id(network, currency['code'])
         if tagWithdrawTag is not None:
             request['addressTag'] = tagWithdrawTag
         paramsOmitted = self.omit(paramsWalletType, ['walletType', 'network'])
@@ -6077,20 +6577,20 @@ class bingx(Exchange, ImplicitAPI):
         return self.parse_transaction(data)
 
     def parse_params(self, params: dict) -> dict:
-        # const sortedParams = this.keysort (params);
-        copied = self.clone(params)
-        rawKeys = list(params.keys())
-        keys = self.sort(rawKeys)
-        for i in range(0, len(keys)):
-            key = keys[i]
-            value = params[key]
-            if isinstance(value, list):
+        copied = self.extend({}, params)
+        sortedParams = self.keysort(params)
+        rawKeys = list(sortedParams.keys())
+        rawKeysLength = len(rawKeys)
+        for i in range(0, rawKeysLength):
+            key = rawKeys[i]
+            value = self.safe_list(sortedParams, key)
+            if value is not None:
                 arrStr = '['
                 for j in range(0, len(value)):
-                    arrayElement = value[j]
+                    elementStr = self.safe_string(value, j, '')
                     if j > 0:
                         arrStr += ','
-                    arrStr += str(arrayElement)
+                    arrStr += elementStr
                 arrStr += ']'
                 copied[key] = arrStr
         return copied
@@ -6104,7 +6604,7 @@ class bingx(Exchange, ImplicitAPI):
 
         :param str [symbol]: unified CCXT market symbol
         :param int [since]: the earliest time in ms to fetch liquidations for
-        :param int [limit]: the maximum number of liquidation structures to retrieve(max 100)
+        :param int [limit]: the maximum number of liquidation structures to retrieve (max 100)
         :param dict [params]: exchange specific parameters for the bingx api endpoint
         :param int [params.until]: timestamp in ms of the latest liquidation
         :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
@@ -6124,8 +6624,6 @@ class bingx(Exchange, ImplicitAPI):
         if limit is not None:
             requestUntil['limit'] = min(limit, 100)  # api maximum 100
         subType, paramsSubType = self.handle_sub_type_and_params('fetchMyLiquidations', market, paramsUntil)
-        response: dict
-        liquidations = None
         if subType == 'inverse':
             response = await self.cswapV1PrivateGetTradeForceOrders(self.extend(requestUntil, paramsSubType))
             #
@@ -6156,6 +6654,7 @@ class bingx(Exchange, ImplicitAPI):
             #     }
             #
             liquidations = self.safe_list(response, 'data', [])
+            return self.parse_liquidations(liquidations, market, since, limit)
         else:
             response = await self.swapV2PrivateGetTradeForceOrders(self.extend(requestUntil, paramsSubType))
             #
@@ -6189,7 +6688,7 @@ class bingx(Exchange, ImplicitAPI):
             #
             data = self.safe_dict(response, 'data', {})
             liquidations = self.safe_list(data, 'orders', [])
-        return self.parse_liquidations(liquidations, market, since, limit)
+            return self.parse_liquidations(liquidations, market, since, limit)
 
     def parse_liquidation(self, liquidation: object, market: Market = None) -> Liquidation:
         #
@@ -6251,9 +6750,8 @@ class bingx(Exchange, ImplicitAPI):
         market = self.market(symbol)
         positionId = self.safe_string(params, 'positionId')
         request = {}
-        response: dict
         if positionId is not None:
-            if (market['swap'] is not True) or (market['inverse'] is True):
+            if (not market['swap']) or (market['inverse']):
                 raise NotSupported(self.id + ' closePosition() with a positionId is only supported for linear swap markets')
             response = await self.swapV1PrivatePostTradeClosePosition(self.extend(request, params))
             #
@@ -6272,9 +6770,10 @@ class bingx(Exchange, ImplicitAPI):
             #        }
             #    }
             #
+            return self.parse_order(self.safe_dict(response, 'data', {}), market)
         else:
             request['symbol'] = market['id']
-            if market['inverse'] is True:
+            if market['inverse']:
                 response = await self.cswapV1PrivatePostTradeCloseAllPositions(self.extend(request, params))
                 #
                 #     {
@@ -6287,6 +6786,7 @@ class bingx(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                return self.parse_order(self.safe_dict(response, 'data', {}), market)
             else:
                 response = await self.swapV2PrivatePostTradeCloseAllPositions(self.extend(request, params))
                 #
@@ -6301,8 +6801,7 @@ class bingx(Exchange, ImplicitAPI):
                 #        }
                 #    }
                 #
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+                return self.parse_order(self.safe_dict(response, 'data', {}), market)
 
     async def close_all_positions(self, params: dict = {}) -> list[Position]:
         """
@@ -6326,7 +6825,6 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'recvWindow': recvWindow,
         }
-        response: dict
         if subType == 'inverse':
             response = await self.cswapV1PrivatePostTradeCloseAllPositions(self.extend(request, paramsSubType))
             #
@@ -6340,6 +6838,7 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_closed_positions(response)
         else:
             response = await self.swapV2PrivatePostTradeCloseAllPositions(self.extend(request, paramsSubType))
             #
@@ -6355,11 +6854,16 @@ class bingx(Exchange, ImplicitAPI):
             #        }
             #    }
             #
+            return self.parse_closed_positions(response)
+
+    def parse_closed_positions(self, response: dict) -> list[Position]:
         data = self.safe_dict(response, 'data', {})
         success = self.safe_list(data, 'success', [])
         positions = []
         for i in range(0, len(success)):
-            position = self.parse_position({'positionId': success[i]})
+            position = self.parse_position({
+                'positionId': success[i],
+            })
             positions.append(position)
         return positions
 
@@ -6369,7 +6873,7 @@ class bingx(Exchange, ImplicitAPI):
 
         https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20position%20mode
 
-        :param str symbol: unified market symbol, inverse(Coin-M) markets are not supported
+        :param str symbol: unified market symbol, inverse (Coin-M) markets are not supported
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an object detailing whether the market is in hedged or one-way mode
         """
@@ -6378,7 +6882,7 @@ class bingx(Exchange, ImplicitAPI):
             await self.load_markets()
             market = self.market(symbol)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchPositionMode', market, params)
-        if (subType == 'inverse') or ((market is not None) and (market['inverse'] is True)):
+        if (subType == 'inverse') or ((market is not None) and (market['inverse'])):
             raise NotSupported(self.id + ' fetchPositionMode() is not supported for inverse swap markets')
         response = await self.swapV1PrivateGetPositionSideDual(paramsSubType)
         #
@@ -6398,14 +6902,14 @@ class bingx(Exchange, ImplicitAPI):
             'hedged': (dualSidePosition == 'true'),
         }
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
         https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Set%20Position%20Mode
 
         :param bool hedged: set to True to use dualSidePosition
-        :param str symbol: unified market symbol, inverse(Coin-M) markets are not supported
+        :param str symbol: unified market symbol, inverse (Coin-M) markets are not supported
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: response from the exchange
         """
@@ -6414,7 +6918,7 @@ class bingx(Exchange, ImplicitAPI):
             await self.load_markets()
             market = self.market(symbol)
         subType, paramsSubType = self.handle_sub_type_and_params('setPositionMode', market, params)
-        if (subType == 'inverse') or ((market is not None) and (market['inverse'] is True)):
+        if (subType == 'inverse') or ((market is not None) and (market['inverse'])):
             raise NotSupported(self.id + ' setPositionMode() is not supported for inverse swap markets')
         dualSidePosition = None
         if hedged:
@@ -6438,11 +6942,11 @@ class bingx(Exchange, ImplicitAPI):
         """
         cancels an order and places a new order
 
-        https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20an%20Existing%20Order%20and%20Send%20a%20New%20Order  # spot
-        https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20an%20Existing%20Order%20and%20Send%20a%20New%20Orde  # swap
+        https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20an%20Existing%20Order%20and%20Send%20a%20New%20Order  // spot
+        https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20an%20Existing%20Order%20and%20Send%20a%20New%20Orde  // swap
 
         :param str id: order id
-        :param str symbol: unified symbol of the market to create an order in, inverse(Coin-M) markets are not supported
+        :param str symbol: unified symbol of the market to create an order in, inverse (Coin-M) markets are not supported
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of the currency you want to trade in units of the base currency
@@ -6454,28 +6958,36 @@ class bingx(Exchange, ImplicitAPI):
         :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param str [params.cancelClientOrderID]: the user-defined id of the order to be canceled, 1-40 characters, different orders cannot use the same clientOrderID, only supports a query range of 2 hours
+        :param str [params.cancelClientOrderId]: the client order id of the order to cancel
         :param str [params.cancelRestrictions]: cancel orders with specified status, NEW: New order, PENDING: Pending order, PARTIALLY_FILLED: Partially filled
         :param str [params.cancelReplaceMode]: STOP_ON_FAILURE - if the cancel order fails, it will not continue to place a new order, ALLOW_FAILURE - regardless of whether the cancel order succeeds or fails, it will continue to place a new order
         :param float [params.quoteOrderQty]: order amount
         :param str [params.newClientOrderId]: custom order id consisting of letters, numbers, and _, 1-40 characters, different orders cannot use the same newClientOrderId.
-        :param str [params.positionSide]: *contract only* position direction, required for single position, for both long and short positions only LONG or SHORT can be chosen, defaults to LONG if empty
-        :param str [params.reduceOnly]: *contract only* True or False, default=false for single position mode. self parameter is not accepted for both long and short positions mode
+        :param str [params.positionSide]: *contract only* position direction, required for single position as BOTH, for both long and short positions only LONG or SHORT can be chosen, defaults to LONG if empty
+        :param str [params.reduceOnly]: *contract only* True or False, default=False for single position mode. this parameter is not accepted for both long and short positions mode
         :param float [params.priceRate]: *contract only* for type TRAILING_STOP_Market or TRAILING_TP_SL, Max = 1
-        :param str [params.workingType]: *contract only* StopPrice trigger price types, MARK_PRICE(default), CONTRACT_PRICE, or INDEX_PRICE
+        :param str [params.workingType]: *contract only* StopPrice trigger price types, MARK_PRICE (default) or CONTRACT_PRICE
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['inverse'] is True:
+        if market['inverse']:
             raise NotSupported(self.id + ' editOrder() is not supported for inverse swap markets')
-        request = self.create_order_request(symbol, type, side, amount, price, params)
-        request['cancelOrderId'] = id
-        request['cancelReplaceMode'] = self.safe_string(params, 'cancelReplaceMode', 'STOP_ON_FAILURE')
-        response: dict
-        if market['swap'] is True:
+        cancelClientOrderId = self.safe_string_2(params, 'cancelClientOrderId', 'cancelClientOrderID')
+        paramsOmitted = self.omit(params, ['cancelClientOrderId', 'cancelClientOrderID'])
+        request = self.create_order_request(symbol, type, side, amount, price, paramsOmitted)
+        if cancelClientOrderId is not None:
+            cancelClientOrderIdRequest = 'cancelClientOrderId'
+            if market['spot']:
+                cancelClientOrderIdRequest = 'cancelClientOrderID'
+            request[cancelClientOrderIdRequest] = cancelClientOrderId
+        else:
+            request['cancelOrderId'] = id
+        request['cancelReplaceMode'] = self.safe_string(paramsOmitted, 'cancelReplaceMode', 'STOP_ON_FAILURE')
+        if market['swap']:
             response = await self.swapV1PrivatePostTradeCancelReplace(request)
             #
             #    {
@@ -6531,6 +7043,7 @@ class bingx(Exchange, ImplicitAPI):
             #        }
             #    }
             #
+            return self.parse_order(self.safe_dict(response, 'data', {}), market)
         else:
             response = await self.spotV1PrivatePostTradeOrderCancelReplace(request)
             #
@@ -6570,8 +7083,7 @@ class bingx(Exchange, ImplicitAPI):
             #        }
             #    }
             #
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+            return self.parse_order(self.safe_dict(response, 'data', {}), market)
 
     async def fetch_margin_mode(self, symbol: str, params: dict = {}) -> MarginMode:
         """
@@ -6590,7 +7102,6 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
         subType, paramsSubType = self.handle_sub_type_and_params('fetchMarginMode', market, params)
         if subType == 'inverse':
             response = await self.cswapV1PrivateGetTradeMarginType(self.extend(request, paramsSubType))
@@ -6605,6 +7116,7 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_margin_mode(self.safe_dict(response, 'data', {}), market)
         else:
             response = await self.swapV2PrivateGetTradeMarginType(self.extend(request, paramsSubType))
             #
@@ -6616,8 +7128,7 @@ class bingx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_margin_mode(data, market)
+            return self.parse_margin_mode(self.safe_dict(response, 'data', {}), market)
 
     def parse_margin_mode(self, marginMode: dict, market: Market = None) -> MarginMode:
         marketId = self.safe_string(marginMode, 'symbol')
@@ -6648,9 +7159,7 @@ class bingx(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        commission = {}
-        if market['spot'] is True:
+        if market['spot']:
             response = await self.spotV1PrivateGetUserCommissionRate(self.extend(request, params))
             #
             #     {
@@ -6664,38 +7173,39 @@ class bingx(Exchange, ImplicitAPI):
             #     }
             #
             commission = self.safe_dict(response, 'data', {})
+            return self.parse_trading_fee(self.extend({}, commission), market)
+        elif market['inverse']:
+            response = await self.cswapV1PrivateGetUserCommissionRate(params)
+            #
+            #     {
+            #         "code": 0,
+            #         "msg": "",
+            #         "timestamp": 1721365261438,
+            #         "data": {
+            #             "takerCommissionRate": "0.0005",
+            #             "makerCommissionRate": "0.0002"
+            #         }
+            #     }
+            #
+            commission = self.safe_dict(response, 'data', {})
+            return self.parse_trading_fee(self.extend({}, commission), market)
         else:
-            if market['inverse'] is True:
-                response = await self.cswapV1PrivateGetUserCommissionRate(params)
-                #
-                #     {
-                #         "code": 0,
-                #         "msg": "",
-                #         "timestamp": 1721365261438,
-                #         "data": {
-                #             "takerCommissionRate": "0.0005",
-                #             "makerCommissionRate": "0.0002"
-                #         }
-                #     }
-                #
-                commission = self.safe_dict(response, 'data', {})
-            else:
-                response = await self.swapV2PrivateGetUserCommissionRate(params)
-                #
-                #     {
-                #         "code": 0,
-                #         "msg": "",
-                #         "data": {
-                #             "commission": {
-                #                 "takerCommissionRate": 0.0005,
-                #                 "makerCommissionRate": 0.0002
-                #             }
-                #         }
-                #     }
-                #
-                data = self.safe_dict(response, 'data', {})
-                commission = self.safe_dict(data, 'commission', {})
-        return self.parse_trading_fee(commission, market)
+            response = await self.swapV2PrivateGetUserCommissionRate(params)
+            #
+            #     {
+            #         "code": 0,
+            #         "msg": "",
+            #         "data": {
+            #             "commission": {
+            #                 "takerCommissionRate": 0.0005,
+            #                 "makerCommissionRate": 0.0002
+            #             }
+            #         }
+            #     }
+            #
+            data = self.safe_dict(response, 'data', {})
+            commission = self.safe_dict(data, 'commission', {})
+            return self.parse_trading_fee(self.extend({}, commission), market)
 
     def parse_trading_fee(self, fee: dict, market: Market = None) -> TradingFeeInterface:
         #
@@ -6710,40 +7220,38 @@ class bingx(Exchange, ImplicitAPI):
             'symbol': symbol,
             'maker': self.safe_number(fee, 'makerCommissionRate'),
             'taker': self.safe_number(fee, 'takerCommissionRate'),
-            'percentage': False,
+            'percentage': True,
             'tierBased': False,
         }
 
-    def custom_encode(self, params: dict) -> Str:
-        # const sortedParams = this.keysort (params);
-        rawKeys = list(params.keys())
-        keys = self.sort(rawKeys)
-        adjustedValue = None
-        result = None
-        for i in range(0, len(keys)):
-            key = keys[i]
-            value = params[key]
-            if isinstance(value, list):
-                arrStr = None
+    def custom_encode(self, params: dict) -> str:
+        sortedParams = self.keysort(params)
+        rawKeys = list(sortedParams.keys())
+        rawKeysLength = len(rawKeys)
+        result = ''
+        for i in range(0, rawKeysLength):
+            key = rawKeys[i]
+            value = self.safe_list(sortedParams, key)
+            pair = self.safe_string(sortedParams, key, '')
+            flag = self.safe_bool(sortedParams, key)
+            if flag is not None:
+                pair = 'true' if flag else 'false'
+            if value is not None:
+                arrStr = ''
                 for j in range(0, len(value)):
-                    arrayElement = value[j]
-                    isString = (isinstance(arrayElement, str))
+                    isString = (isinstance(value[j], str))
+                    piece = self.safe_string(value, j, '')
                     if isString:
-                        if j > 0:
-                            arrStr += ',' + '"' + str(arrayElement) + '"'
-                        else:
-                            arrStr = '"' + str(arrayElement) + '"'
+                        piece = '"' + piece + '"'
+                    if j > 0:
+                        arrStr += ',' + piece
                     else:
-                        if j > 0:
-                            arrStr += ',' + str(arrayElement)
-                        else:
-                            arrStr = str(arrayElement)
-                adjustedValue = '[' + arrStr + ']'
-                value = adjustedValue
+                        arrStr = '' + piece
+                pair = '[' + arrStr + ']'
             if i == 0:
-                result = key + '=' + value
+                result = key + '=' + pair
             else:
-                result += '&' + key + '=' + value
+                result += '&' + key + '=' + pair
         return result
 
     async def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}) -> list[LeverageTier]:
@@ -6752,16 +7260,16 @@ class bingx(Exchange, ImplicitAPI):
 
         https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Position%20and%20Maintenance%20Margin%20Ratio
 
-        :param str symbol: unified market symbol, inverse(Coin-M) markets are not supported
+        :param str symbol: unified market symbol, inverse (Coin-M) markets are not supported
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `leverage tiers structure <https://docs.ccxt.com/?id=leverage-tiers-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not market['swap']:
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() supports swap markets only')
-        if market['inverse'] is True:
+        if market['inverse']:
             raise NotSupported(self.id + ' fetchMarketLeverageTiers() is not supported for inverse swap markets')
         request = {
             'symbol': market['id'],
@@ -6787,7 +7295,7 @@ class bingx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_market_leverage_tiers(data, market)
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: list, market: Market = None) -> list[LeverageTier]:
         #
         #     [
         #         {
@@ -6819,13 +7327,14 @@ class bingx(Exchange, ImplicitAPI):
             })
         return tiers
 
-    def sign(self, path: str, section: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, section: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         type = section[0]
         version = section[1]
         access = section[2]
         isSandbox = self.safe_bool(self.options, 'sandboxMode', False)
-        url = self.implode_hostname(self.urls['api'][type])
-        if (isSandbox is True) and url is None:
+        apiUrls = self.urls['api']
+        url = self.implode_hostname(apiUrls[type])
+        if (isSandbox) and url is None:
             raise NotSupported(self.id + ' does not have a testnet/sandbox URL for ' + type + ' endpoints')
         pathValue = self.implode_params(path, params)
         versionIsTransfer = (version == 'transfer')
@@ -6838,7 +7347,7 @@ class bingx(Exchange, ImplicitAPI):
             version = section[2]
             access = section[3]
         flatAccountPaths = ['account/apiPermissions', 'account/apiRestrictions']
-        if not self.in_array(pathValue, flatAccountPaths):
+        if (pathValue not in flatAccountPaths):
             if type == 'spot' and version == 'v3':
                 url += '/api'
             else:
@@ -6846,9 +7355,9 @@ class bingx(Exchange, ImplicitAPI):
         url += '/' + version + '/' + pathValue
         requestHeaders = None
         requestBody = None
-        paramsOmitted = self.omit(params, self.extract_params(pathValue))
-        paramsOmitted['timestamp'] = self.nonce()
-        paramsSorted = self.keysort(paramsOmitted)
+        paramsSorted = self.keysort(self.extend(self.omit(params, self.extract_params(pathValue)), {
+            'timestamp': self.nonce(),
+        }))
         if access == 'public':
             if len(paramsSorted) > 0:
                 url += '?' + self.urlencode(paramsSorted)
@@ -6869,24 +7378,29 @@ class bingx(Exchange, ImplicitAPI):
                 'X-SOURCE-KEY': self.safe_string(self.options, 'broker', 'CCXT'),
             }
             if isJsonContentType:
-                requestHeaders['Content-Type'] = 'application/json'
+                requestHeaders = self.extend(requestHeaders, {
+                    'Content-Type': 'application/json',
+                })
                 paramsSorted['signature'] = signature
                 requestBody = self.json(paramsSorted)
             else:
                 query = self.urlencode(parsedParams, True)
                 url += '?' + query + '&' + 'signature=' + signature
-        bodyResult = requestBody
-        headersResult = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
     def set_sandbox_mode(self, enable: bool):
         super(bingx, self).set_sandbox_mode(enable)
         self.options['sandboxMode'] = enable
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -6897,15 +7411,15 @@ class bingx(Exchange, ImplicitAPI):
         #        }
         #    }
         #
-        code = self.safe_string(response, 'code')
+        codeError = self.safe_string(response, 'code')
         message = self.safe_string(response, 'msg')
         transferErrorMsg = self.safe_string(response, 'transferErrorMsg')  # handling with errors from transfer endpoint
-        if (transferErrorMsg is not None) or (code is not None and code != '0'):
+        if (transferErrorMsg is not None) or (codeError is not None and codeError != '0'):
             if transferErrorMsg is not None:
                 message = transferErrorMsg
             feedback = self.id + ' ' + body
             self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
-            self.throw_exactly_matched_exception(self.exceptions['exact'], code, feedback)
+            self.throw_exactly_matched_exception(self.exceptions['exact'], codeError, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
             raise ExchangeError(feedback)  # unknown message
         return None

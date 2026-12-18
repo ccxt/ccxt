@@ -876,7 +876,7 @@ export default class cex extends Exchange {
             if (useKeyAsId) {
                 market = this.safeMarket(key);
             }
-            const parsed = this.parseTradingFee(response[key], market);
+            const parsed = this.parseTradingFee(this.safeDict(response, key, {}), market);
             const parsedSymbol = this.safeString(parsed, 'symbol');
             if (parsedSymbol !== undefined) {
                 result[parsedSymbol] = parsed;
@@ -1138,10 +1138,11 @@ export default class cex extends Exchange {
             await this.loadMarkets();
         }
         const request = {
-            'orderId': parseInt(id),
+            'orderId': this.parseToInt(id),
         };
         const result = await this.fetchOpenOrders(symbol, undefined, undefined, this.extend(request, params));
-        return result[0];
+        const order = this.safeDict(result, 0);
+        return order;
     }
     /**
      * @method
@@ -1158,10 +1159,11 @@ export default class cex extends Exchange {
             await this.loadMarkets();
         }
         const request = {
-            'orderId': parseInt(id),
+            'orderId': this.parseToInt(id),
         };
         const result = await this.fetchClosedOrders(symbol, undefined, undefined, this.extend(request, params));
-        return result[0];
+        const order = this.safeDict(result, 0);
+        return order;
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -1216,7 +1218,7 @@ export default class cex extends Exchange {
             marketId = currency1 + '-' + currency2;
         }
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const status = this.parseOrderStatus(this.safeString(order, 'status'));
         const fee = {};
         const feeAmount = this.safeNumber(order, 'feeAmount');
@@ -1368,7 +1370,7 @@ export default class cex extends Exchange {
             await this.loadMarkets();
         }
         const request = {
-            'orderId': parseInt(id),
+            'orderId': this.parseToInt(id),
             'cancelRequestId': 'c_' + (this.milliseconds()).toString(),
             'timestamp': this.milliseconds(),
         };
@@ -1614,20 +1616,14 @@ export default class cex extends Exchange {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     async transfer(code, amount, fromAccount, toAccount, params = {}) {
-        let transfer = undefined;
-        if (toAccount !== '' && fromAccount !== '') {
-            transfer = await this.transferBetweenSubAccounts(code, amount, fromAccount, toAccount, params);
-        }
-        else {
-            transfer = await this.transferBetweenMainAndSubAccount(code, amount, fromAccount, toAccount, params);
-        }
+        const betweenSubAccounts = (toAccount !== '') && (fromAccount !== '');
+        const transfer = betweenSubAccounts ? await this.transferBetweenSubAccounts(code, amount, fromAccount, toAccount, params) : await this.transferBetweenMainAndSubAccount(code, amount, fromAccount, toAccount, params);
         const fillResponseFromRequest = this.handleOption('transfer', 'fillResponseFromRequest', true);
-        const filled = {};
         if (fillResponseFromRequest === true) {
-            filled['fromAccount'] = fromAccount;
-            filled['toAccount'] = toAccount;
+            transfer['fromAccount'] = fromAccount;
+            transfer['toAccount'] = toAccount;
         }
-        return this.extend(transfer, filled);
+        return transfer;
     }
     async transferBetweenMainAndSubAccount(code, amount, fromAccount, toAccount, params = {}) {
         if (this.markets === undefined) {
@@ -1635,10 +1631,7 @@ export default class cex extends Exchange {
         }
         const currency = this.currency(code);
         const fromMain = (fromAccount === '');
-        let targetAccount = fromAccount;
-        if (fromMain) {
-            targetAccount = toAccount;
-        }
+        const targetAccount = (fromMain) ? toAccount : fromAccount;
         const guid = this.safeString(params, 'guid', this.uuid());
         const request = {
             'currency': currency['id'],
@@ -1646,13 +1639,8 @@ export default class cex extends Exchange {
             'accountId': targetAccount,
             'clientTxId': guid,
         };
-        let response = undefined;
-        if (fromMain) {
-            response = await this.privatePostDoDepositFundsFromWallet(this.extend(request, params));
-        }
-        else {
-            response = await this.privatePostDoWithdrawalFundsToWallet(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = fromMain ? await this.privatePostDoDepositFundsFromWallet(query) : await this.privatePostDoWithdrawalFundsToWallet(query);
         // both endpoints return the same structure, the only difference is that
         // the "accountId" is filled with the "subAccount"
         //
@@ -1752,7 +1740,7 @@ export default class cex extends Exchange {
         const request = {
             'accountId': accountId,
             'currency': currency['id'], // documentation is wrong about this param
-            'blockchain': this.networkCodeToId(networkCode, this.safeString(currency, 'code')),
+            'blockchain': this.networkCodeToId(networkCode, currency['code']),
         };
         const response = await this.privatePostGetDepositAddress(this.extend(request, paramsNetworkCode));
         //
@@ -1829,7 +1817,7 @@ export default class cex extends Exchange {
             if (body === undefined) {
                 throw new NullResponse(this.id + ' returned empty response');
             }
-            else if (body[0] === '{') {
+            else if (body.startsWith('{')) {
                 const fixed = this.fixStringifiedJsonMembers(body);
                 responseFixed = this.parseJson(fixed);
             }

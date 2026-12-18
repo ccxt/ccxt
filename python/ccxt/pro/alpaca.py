@@ -4,8 +4,9 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Bool, Int, Market, Order, OrderBook, Str, Ticker, Trade
+from ccxt.base.types import Int, Market, Order, OrderBook, Str, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -13,7 +14,7 @@ from ccxt.base.errors import AuthenticationError
 
 class alpaca(ccxt.async_support.alpaca):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(alpaca, self).describe(), {
             'has': {
                 'ws': True,
@@ -40,7 +41,7 @@ class alpaca(ccxt.async_support.alpaca):
                 'watchPosition': False,
                 'watchPositions': False,
                 'watchTicker': True,
-                'watchTickers': False,  # for now
+                'watchTickers': False,
                 'watchTrades': True,
             },
             'urls': {
@@ -57,13 +58,11 @@ class alpaca(ccxt.async_support.alpaca):
                     },
                 },
             },
-            'options': {
-            },
+            'options': {},
             'streaming': {},
             'exceptions': {
                 'ws': {
-                    'exact': {
-                    },
+                    'exact': {},
                 },
             },
         })
@@ -104,7 +103,8 @@ class alpaca(ccxt.async_support.alpaca):
         #
         ticker = self.parse_ticker(message)
         symbol = ticker['symbol']
-        messageHash = 'ticker:' + symbol
+        tickerSymbol = self.safe_string(ticker, 'symbol', '')
+        messageHash = 'ticker:' + tickerSymbol
         if symbol is not None:
             self.tickers[symbol] = ticker
         client.resolve(ticker, messageHash)
@@ -193,11 +193,12 @@ class alpaca(ccxt.async_support.alpaca):
         #
         marketId = self.safe_string(message, 'S')
         symbol = self.safe_symbol(marketId)
-        stored = self.safe_value(self.ohlcvs, symbol)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not ('1m' in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol]['1m'] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol]['1m']
         parsed = self.parse_ohlcv(message)
         stored.append(parsed)
         messageHash = 'ohlcv:' + symbol
@@ -205,7 +206,7 @@ class alpaca(ccxt.async_support.alpaca):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#orderbooks
 
@@ -258,9 +259,9 @@ class alpaca(ccxt.async_support.alpaca):
         if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book()
         orderbook = self.orderbooks[symbol]
-        if isSnapshot is True:
+        if isSnapshot:
             snapshot = self.parse_order_book(message, symbol, timestamp, 'b', 'a', 'p', 's')
-            orderbook.reset(snapshot)
+            (orderbook).reset(snapshot)
         else:
             asks = self.safe_list(message, 'a', [])
             bids = self.safe_list(message, 'b', [])
@@ -269,16 +270,11 @@ class alpaca(ccxt.async_support.alpaca):
             orderbook['timestamp'] = timestamp
             orderbook['datetime'] = datetime
         messageHash = 'orderbook' + ':' + symbol
-        self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: dict):
         bidAsk = self.parse_order_book_bid_ask(delta, 'p', 's')
         bookside.storeArray(bidAsk)
-
-    def handle_deltas(self, bookside: object, deltas: object):
-        for i in range(0, len(deltas)):
-            self.handle_delta(bookside, deltas[i])
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -323,11 +319,10 @@ class alpaca(ccxt.async_support.alpaca):
         #
         marketId = self.safe_string(message, 'S')
         symbol = self.safe_symbol(marketId)
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         parsed = self.parse_trade(message)
         stored.append(parsed)
         messageHash = 'trade' + ':' + symbol
@@ -351,9 +346,12 @@ class alpaca(ccxt.async_support.alpaca):
         messageHash = 'myTrades'
         if self.markets is None:
             await self.load_markets()
-        symbolResolved = self.symbol(symbol) if (symbol is not None) else None
-        if symbolResolved is not None:
-            messageHash += ':' + symbolResolved
+        symbolResolved = None
+        if symbol is not None:
+            market = self.market(symbol)
+            marketSymbol = market['symbol']
+            symbolResolved = marketSymbol
+            messageHash = 'myTrades:' + marketSymbol
         request = {
             'action': 'listen',
             'data': {
@@ -383,8 +381,9 @@ class alpaca(ccxt.async_support.alpaca):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash = 'orders:' + symbolResolved
+            marketSymbol = market['symbol']
+            symbolResolved = marketSymbol
+            messageHash = 'orders:' + marketSymbol
         request = {
             'action': 'listen',
             'data': {
@@ -457,7 +456,8 @@ class alpaca(ccxt.async_support.alpaca):
         orders.append(order)
         messageHash = 'orders'
         client.resolve(orders, messageHash)
-        messageHash = 'orders:' + order['symbol']
+        orderSymbol = self.safe_string(order, 'symbol', '')
+        messageHash = 'orders:' + orderSymbol
         client.resolve(orders, messageHash)
 
     def handle_my_trade(self, client: Client, message: dict):
@@ -519,12 +519,13 @@ class alpaca(ccxt.async_support.alpaca):
         if trade is None:
             return
         myTrades.append(trade)
-        messageHash = 'myTrades:' + trade['symbol']
+        tradeSymbol = self.safe_string(trade, 'symbol', '')
+        messageHash = 'myTrades:' + tradeSymbol
         client.resolve(myTrades, messageHash)
         messageHash = 'myTrades'
         client.resolve(myTrades, messageHash)
 
-    def parse_my_trade(self, trade: dict, market: Market = None):
+    def parse_my_trade(self, trade: dict, market: Market = None) -> Optional[Trade]:
         #
         #    {
         #        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
@@ -570,6 +571,7 @@ class alpaca(ccxt.async_support.alpaca):
         if type.find('limit') >= 0:
             # might be limit or stop-limit
             type = 'limit'
+        takerOrMaker = 'taker' if (type == 'market') else 'maker'
         return self.safe_trade({
             'id': self.safe_string(trade, 'i'),
             'info': trade,
@@ -579,26 +581,26 @@ class alpaca(ccxt.async_support.alpaca):
             'order': self.safe_string(trade, 'id'),
             'type': type,
             'side': self.safe_string(trade, 'side'),
-            'takerOrMaker': 'taker' if (type == 'market') else 'maker',
+            'takerOrMaker': takerOrMaker,
             'price': self.safe_string(trade, 'filled_avg_price'),
             'amount': self.safe_string(trade, 'filled_qty'),
             'cost': None,
             'fee': None,
         }, market)
 
-    async def authenticate(self, url: str, params: dict = {}):
+    async def authenticate(self, url: Str, params: dict = {}) -> dict:
         self.check_required_credentials()
         messageHash = 'authenticated'
         client = self.client(url)
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
-        if authenticated is None:
+        if not (messageHash in client.subscriptions):
             request = {
                 'action': 'auth',
                 'key': self.apiKey,
                 'secret': self.secret,
             }
-            if url == self.safe_string(self.urls['api']['ws'], 'trading'):
+            tradingUrl = self.urls['api']['ws']['trading']
+            if url == tradingUrl:
                 # this auth request is being deprecated in test environment
                 request = {
                     'action': 'authenticate',
@@ -610,7 +612,7 @@ class alpaca(ccxt.async_support.alpaca):
             self.watch(url, messageHash, request, messageHash, future)
         return await future
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "T": "error",
@@ -618,11 +620,12 @@ class alpaca(ccxt.async_support.alpaca):
         #        "msg": "invalid syntax"
         #    }
         #
-        code = self.safe_string(message, 'code')
+        code = self.safe_string(message, 'code', '')
         msg = self.safe_string(message, 'msg')
-        errorMessage = self.id + ' code: ' + code
+        header = self.id + ' code: ' + code
+        errorMessage = header
         if msg is not None:
-            errorMessage = errorMessage + ' message: ' + msg
+            errorMessage = header + ' message: ' + msg
         raise ExchangeError(errorMessage)
 
     def handle_connected(self, client: Client, message: dict) -> dict:
@@ -634,9 +637,9 @@ class alpaca(ccxt.async_support.alpaca):
         #
         return message
 
-    def handle_crypto_message(self, client: Client, message: list[object]):
+    def handle_crypto_message(self, client: Client, message: list[dict]):
         for i in range(0, len(message)):
-            data = message[i]
+            data = self.safe_dict(message, i, {})
             T = self.safe_string(data, 'T')
             msg = self.safe_string(data, 'msg')
             if T == 'subscription':
@@ -648,16 +651,16 @@ class alpaca(ccxt.async_support.alpaca):
             if T == 'success' and msg == 'authenticated':
                 self.handle_authenticate(client, data)
                 return
-            methods = {
-                'error': self.handle_error_message,
-                'b': self.handle_ohlcv,
-                'q': self.handle_ticker,
-                't': self.handle_trades,
-                'o': self.handle_order_book,
-            }
-            method = self.safe_value(methods, T)
-            if method is not None:
-                method(client, data)
+            if T == 'error':
+                self.handle_error_message(client, data)
+            elif T == 'b':
+                self.handle_ohlcv(client, data)
+            elif T == 'q':
+                self.handle_ticker(client, data)
+            elif T == 't':
+                self.handle_trades(client, data)
+            elif T == 'o':
+                self.handle_order_book(client, data)
 
     def handle_trading_message(self, client: Client, message: dict):
         stream = self.safe_string(message, 'stream')
@@ -666,15 +669,15 @@ class alpaca(ccxt.async_support.alpaca):
             'listening': self.handle_subscription,
             'trade_updates': self.handle_trade_update,
         }
-        method = self.safe_value(methods, stream)
-        if method is not None:
+        if (stream is not None) and (stream in methods):
+            method = methods[stream]
             method(client, message)
 
-    def handle_message(self, client: Client, message: object):
-        if isinstance(message, list):
-            self.handle_crypto_message(client, message)
-            return
+    def handle_message(self, client: Client, message: dict):
         self.handle_trading_message(client, message)
+
+    def handle_list_message(self, client: Client, message: list):
+        self.handle_crypto_message(client, message)
 
     def handle_authenticate(self, client: Client, message: dict):
         #
@@ -706,8 +709,7 @@ class alpaca(ccxt.async_support.alpaca):
         data = self.safe_dict(message, 'data', {})
         status = self.safe_string(data, 'status')
         if T == 'success' or status == 'authorized':
-            promise = client.futures['authenticated']
-            promise.resolve(message)
+            client.reusableFuture('authenticated').resolve(message)
             return
         raise AuthenticationError(self.id + ' failed to authenticate.')
 

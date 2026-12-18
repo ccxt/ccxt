@@ -7,33 +7,34 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.woo import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Account, ADL, Balances, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, LedgerEntry, Leverage, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
+from typing import Optional
+from ccxt.base.types import ADL, Account, Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, MarginLoan, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
+from ccxt.base.errors import OperationFailed
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import OperationFailed
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import OnMaintenance
 from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class woo(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(woo, self).describe(), {
             'id': 'woo',
             'name': 'WOO X',
-            'countries': ['KY'],  # Cayman Islands
+            'countries': ['KY'],
             'rateLimit': 100,
             'version': 'v1',
             'certified': False,
@@ -50,7 +51,7 @@ class woo(Exchange, ImplicitAPI):
                 'cancelAllOrders': True,
                 'cancelAllOrdersAfter': True,
                 'cancelOrder': True,
-                'cancelWithdraw': False,  # exchange have that endpoint disabled atm, but was once implemented in ccxt per old docs: https://docx.woo.io/wootrade-documents/#cancel-withdraw-request
+                'cancelWithdraw': False,
                 'closeAllPositions': False,
                 'closePosition': False,
                 'createConvertTrade': True,
@@ -132,7 +133,7 @@ class woo(Exchange, ImplicitAPI):
                 'setMargin': False,
                 'setPositionMode': True,
                 'transfer': True,
-                'withdraw': True,  # exchange have that endpoint disabled atm, but was once implemented in ccxt per old docs: https://docx.woo.io/wootrade-documents/#token-withdraw
+                'withdraw': True,
             },
             'timeframes': {
                 '1m': '1m',
@@ -160,13 +161,8 @@ class woo(Exchange, ImplicitAPI):
                     'private': 'https://api.staging.woox.io',
                 },
                 'www': 'https://woox.io/',
-                'doc': [
-                    'https://developer.woox.io/',
-                    'https://docs.woox.io/',  # legacy v1 api reference
-                ],
-                'fees': [
-                    'https://support.woox.io/hc/en-001/articles/4404611795353--Trading-Fees',
-                ],
+                'doc': ['https://developer.woox.io/', 'https://docs.woox.io/'],
+                'fees': ['https://support.woox.io/hc/en-001/articles/4404611795353--Trading-Fees'],
                 'referral': {
                     'url': 'https://woox.io/register?ref=DIJT0CNL',
                     'discount': 0.35,
@@ -176,172 +172,448 @@ class woo(Exchange, ImplicitAPI):
                 'v1': {
                     'pub': {
                         'get': {
-                            'hist/kline': {'cost': 10},
-                            'hist/trades': {'cost': 10},
+                            'hist/kline': {
+                                'cost': 10,
+                            },
+                            'hist/trades': {
+                                'cost': 10,
+                            },
                         },
                     },
                     'public': {
                         'get': {
-                            'info': {'cost': 1},
-                            'info/{symbol}': {'cost': 1},
-                            'system_info': {'cost': 1},
-                            'market_trades': {'cost': 1},
-                            'token': {'cost': 1},
-                            'token_network': {'cost': 1},
-                            'funding_rates': {'cost': 1},
-                            'funding_rate/{symbol}': {'cost': 1},
-                            'funding_rate_history': {'cost': 1},
-                            'futures': {'cost': 1},
-                            'futures/{symbol}': {'cost': 1},
-                            'orderbook/{symbol}': {'cost': 1},
-                            'kline': {'cost': 1},
+                            'info': {
+                                'cost': 1,
+                            },
+                            'info/{symbol}': {
+                                'cost': 1,
+                            },
+                            'system_info': {
+                                'cost': 1,
+                            },
+                            'market_trades': {
+                                'cost': 1,
+                            },
+                            'token': {
+                                'cost': 1,
+                            },
+                            'token_network': {
+                                'cost': 1,
+                            },
+                            'funding_rates': {
+                                'cost': 1,
+                            },
+                            'funding_rate/{symbol}': {
+                                'cost': 1,
+                            },
+                            'funding_rate_history': {
+                                'cost': 1,
+                            },
+                            'futures': {
+                                'cost': 1,
+                            },
+                            'futures/{symbol}': {
+                                'cost': 1,
+                            },
+                            'orderbook/{symbol}': {
+                                'cost': 1,
+                            },
+                            'kline': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'client/token': {'cost': 1},
-                            'order/{oid}': {'cost': 1},
-                            'client/order/{client_order_id}': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'client/trade/{tid}': {'cost': 1},
-                            'order/{oid}/trades': {'cost': 1},
-                            'client/trades': {'cost': 1},
-                            'client/hist_trades': {'cost': 1},
-                            'staking/yield_history': {'cost': 1},
-                            'client/holding': {'cost': 1},
-                            'asset/deposit': {'cost': 10},
-                            'asset/history': {'cost': 60},
-                            'sub_account/all': {'cost': 60},
-                            'sub_account/assets': {'cost': 60},
-                            'sub_account/asset_detail': {'cost': 60},
-                            'sub_account/ip_restriction': {'cost': 10},
-                            'asset/main_sub_transfer_history': {'cost': 30},
-                            'token_interest': {'cost': 60},
-                            'token_interest/{token}': {'cost': 60},
-                            'interest/history': {'cost': 60},
-                            'interest/repay': {'cost': 60},
-                            'funding_fee/history': {'cost': 30},
-                            'positions': {'cost': 3.33},  # 30 requests per 10 seconds
-                            'position/{symbol}': {'cost': 3.33},
-                            'client/transaction_history': {'cost': 60},
-                            'client/futures_leverage': {'cost': 60},
+                            'client/token': {
+                                'cost': 1,
+                            },
+                            'order/{oid}': {
+                                'cost': 1,
+                            },
+                            'client/order/{client_order_id}': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'client/trade/{tid}': {
+                                'cost': 1,
+                            },
+                            'order/{oid}/trades': {
+                                'cost': 1,
+                            },
+                            'client/trades': {
+                                'cost': 1,
+                            },
+                            'client/hist_trades': {
+                                'cost': 1,
+                            },
+                            'staking/yield_history': {
+                                'cost': 1,
+                            },
+                            'client/holding': {
+                                'cost': 1,
+                            },
+                            'asset/deposit': {
+                                'cost': 10,
+                            },
+                            'asset/history': {
+                                'cost': 60,
+                            },
+                            'sub_account/all': {
+                                'cost': 60,
+                            },
+                            'sub_account/assets': {
+                                'cost': 60,
+                            },
+                            'sub_account/asset_detail': {
+                                'cost': 60,
+                            },
+                            'sub_account/ip_restriction': {
+                                'cost': 10,
+                            },
+                            'asset/main_sub_transfer_history': {
+                                'cost': 30,
+                            },
+                            'token_interest': {
+                                'cost': 60,
+                            },
+                            'token_interest/{token}': {
+                                'cost': 60,
+                            },
+                            'interest/history': {
+                                'cost': 60,
+                            },
+                            'interest/repay': {
+                                'cost': 60,
+                            },
+                            'funding_fee/history': {
+                                'cost': 30,
+                            },
+                            'positions': {
+                                'cost': 3.33,
+                            },
+                            'position/{symbol}': {
+                                'cost': 3.33,
+                            },
+                            'client/transaction_history': {
+                                'cost': 60,
+                            },
+                            'client/futures_leverage': {
+                                'cost': 60,
+                            },
                         },
                         'post': {
-                            'order': {'cost': 1},  # 10 requests per 1 second per symbol
-                            'order/cancel_all_after': {'cost': 1},
-                            'asset/ltv': {'cost': 30},
-                            'asset/internal_withdraw': {'cost': 30},
-                            'interest/repay': {'cost': 60},
-                            'client/account_mode': {'cost': 120},
-                            'client/position_mode': {'cost': 5},
-                            'client/leverage': {'cost': 120},
-                            'client/futures_leverage': {'cost': 30},
-                            'client/isolated_margin': {'cost': 30},
+                            'order': {
+                                'cost': 1,
+                            },
+                            'order/cancel_all_after': {
+                                'cost': 1,
+                            },
+                            'asset/ltv': {
+                                'cost': 30,
+                            },
+                            'asset/internal_withdraw': {
+                                'cost': 30,
+                            },
+                            'interest/repay': {
+                                'cost': 60,
+                            },
+                            'client/account_mode': {
+                                'cost': 120,
+                            },
+                            'client/position_mode': {
+                                'cost': 5,
+                            },
+                            'client/leverage': {
+                                'cost': 120,
+                            },
+                            'client/futures_leverage': {
+                                'cost': 30,
+                            },
+                            'client/isolated_margin': {
+                                'cost': 30,
+                            },
                         },
                         'delete': {
-                            'order': {'cost': 1},
-                            'client/order': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'asset/withdraw': {'cost': 120},  # cancel a pending withdrawal, undocumented but alive as of 2026-08
+                            'order': {
+                                'cost': 1,
+                            },
+                            'client/order': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'asset/withdraw': {
+                                'cost': 120,
+                            },
                         },
                     },
                 },
                 'v3': {
                     'public': {
                         'get': {
-                            'systemInfo': {'cost': 1},  # 10/1s
-                            'instruments': {'cost': 1},  # 10/1s
-                            'token': {'cost': 1},  # 10/1s
-                            'tokenNetwork': {'cost': 1},  # 10/1s
-                            'tokenInfo': {'cost': 1},  # 10/1s
-                            'marketTrades': {'cost': 1},  # 10/1s
-                            'marketTradesHistory': {'cost': 1},  # 10/1s
-                            'orderbook': {'cost': 1},  # 10/1s
-                            'kline': {'cost': 1},  # 10/1s
-                            'klineHistory': {'cost': 1},  # 10/1s
-                            'futures': {'cost': 1},  # 10/1s
-                            'fundingRate': {'cost': 1},  # 10/1s
-                            'fundingRateHistory': {'cost': 1},  # 10/1s
-                            'insuranceFund': {'cost': 1},  # 10/1s
+                            'systemInfo': {
+                                'cost': 1,
+                            },
+                            'instruments': {
+                                'cost': 1,
+                            },
+                            'token': {
+                                'cost': 1,
+                            },
+                            'tokenNetwork': {
+                                'cost': 1,
+                            },
+                            'tokenInfo': {
+                                'cost': 1,
+                            },
+                            'marketTrades': {
+                                'cost': 1,
+                            },
+                            'marketTradesHistory': {
+                                'cost': 1,
+                            },
+                            'orderbook': {
+                                'cost': 1,
+                            },
+                            'kline': {
+                                'cost': 1,
+                            },
+                            'klineHistory': {
+                                'cost': 1,
+                            },
+                            'futures': {
+                                'cost': 1,
+                            },
+                            'fundingRate': {
+                                'cost': 1,
+                            },
+                            'fundingRateHistory': {
+                                'cost': 1,
+                            },
+                            'insuranceFund': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'trade/order': {'cost': 2},  # 5/1s
-                            'trade/orders': {'cost': 1},  # 10/1s
-                            'trade/algoOrder': {'cost': 1},  # 10/1s
-                            'trade/algoOrders': {'cost': 1},  # 10/1s
-                            'trade/transaction': {'cost': 1},  # 10/1s
-                            'trade/transactionHistory': {'cost': 5},  # 2/1s
-                            'trade/tradingFee': {'cost': 5},  # 2/1s
-                            'account/info': {'cost': 60},  # 10/60s
-                            'account/tokenConfig': {'cost': 1},  # 10/1s
-                            'account/symbolConfig': {'cost': 1},  # 10/1s
-                            'account/subAccounts/all': {'cost': 60},  # 10/60s
-                            'account/referral/summary': {'cost': 60},  # 10/60s
-                            'account/referral/rewardHistory': {'cost': 60},  # 10/60s
-                            'account/credentials': {'cost': 60},  # 10/60s
-                            'asset/balances': {'cost': 1},  # 10/1s
-                            'asset/token/history': {'cost': 60},  # 10/60s
-                            'asset/transfer/history': {'cost': 30},  # 20/60s
-                            'asset/wallet/history': {'cost': 60},  # 10/60s
-                            'asset/wallet/deposit': {'cost': 60},  # 10/60s
-                            'asset/staking/yieldHistory': {'cost': 60},  # 10/60s
-                            'futures/positions': {'cost': 3.33},  # 30/10s
-                            'futures/leverage': {'cost': 60},  # 10/60s
-                            'futures/defaultMarginMode': {'cost': 60},  # 10/60s
-                            'futures/fundingFee/history': {'cost': 30},  # 20/60s
-                            'spotMargin/interestRate': {'cost': 60},  # 10/60s
-                            'spotMargin/interestHistory': {'cost': 60},  # 10/60s
-                            'spotMargin/maxMargin': {'cost': 60},  # 10/60s
-                            'algo/order/{oid}': {'cost': 1},
-                            'algo/orders': {'cost': 1},
-                            'positions': {'cost': 3.33},
-                            'buypower': {'cost': 1},
-                            'convert/exchangeInfo': {'cost': 1},
-                            'convert/assetInfo': {'cost': 1},
-                            'convert/rfq': {'cost': 60},
-                            'convert/trade': {'cost': 1},
-                            'convert/trades': {'cost': 1},
+                            'trade/order': {
+                                'cost': 2,
+                            },
+                            'trade/orders': {
+                                'cost': 1,
+                            },
+                            'trade/algoOrder': {
+                                'cost': 1,
+                            },
+                            'trade/algoOrders': {
+                                'cost': 1,
+                            },
+                            'trade/transaction': {
+                                'cost': 1,
+                            },
+                            'trade/transactionHistory': {
+                                'cost': 5,
+                            },
+                            'trade/tradingFee': {
+                                'cost': 5,
+                            },
+                            'account/info': {
+                                'cost': 60,
+                            },
+                            'account/tokenConfig': {
+                                'cost': 1,
+                            },
+                            'account/symbolConfig': {
+                                'cost': 1,
+                            },
+                            'account/subAccounts/all': {
+                                'cost': 60,
+                            },
+                            'account/referral/summary': {
+                                'cost': 60,
+                            },
+                            'account/referral/rewardHistory': {
+                                'cost': 60,
+                            },
+                            'account/credentials': {
+                                'cost': 60,
+                            },
+                            'asset/balances': {
+                                'cost': 1,
+                            },
+                            'asset/token/history': {
+                                'cost': 60,
+                            },
+                            'asset/transfer/history': {
+                                'cost': 30,
+                            },
+                            'asset/wallet/history': {
+                                'cost': 60,
+                            },
+                            'asset/wallet/deposit': {
+                                'cost': 60,
+                            },
+                            'asset/staking/yieldHistory': {
+                                'cost': 60,
+                            },
+                            'futures/positions': {
+                                'cost': 3.33,
+                            },
+                            'futures/leverage': {
+                                'cost': 60,
+                            },
+                            'futures/defaultMarginMode': {
+                                'cost': 60,
+                            },
+                            'futures/fundingFee/history': {
+                                'cost': 30,
+                            },
+                            'spotMargin/interestRate': {
+                                'cost': 60,
+                            },
+                            'spotMargin/interestHistory': {
+                                'cost': 60,
+                            },
+                            'spotMargin/maxMargin': {
+                                'cost': 60,
+                            },
+                            'algo/order/{oid}': {
+                                'cost': 1,
+                            },
+                            'algo/orders': {
+                                'cost': 1,
+                            },
+                            'positions': {
+                                'cost': 3.33,
+                            },
+                            'buypower': {
+                                'cost': 1,
+                            },
+                            'convert/exchangeInfo': {
+                                'cost': 1,
+                            },
+                            'convert/assetInfo': {
+                                'cost': 1,
+                            },
+                            'convert/rfq': {
+                                'cost': 60,
+                            },
+                            'convert/trade': {
+                                'cost': 1,
+                            },
+                            'convert/trades': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'trade/order': {'cost': 2},  # 5/1s
-                            'trade/algoOrder': {'cost': 5},  # 2/1s
-                            'trade/cancelAllAfter': {'cost': 1},  # 10/1s
-                            'account/tradingMode': {'cost': 120},  # 5/60s
-                            'account/listenKey': {'cost': 20},  # 5/10s
-                            'asset/transfer': {'cost': 30},  # 20/60s
-                            'asset/wallet/withdraw': {'cost': 60},  # 10/60s
-                            'spotMargin/leverage': {'cost': 120},  # 5/60s
-                            'spotMargin/interestRepay': {'cost': 60},  # 10/60s
-                            'futures/defaultMarginMode/reset': {'cost': 60},
-                            'isolatedMargin/margin': {'cost': 60},
-                            'algo/order': {'cost': 5},
-                            'convert/rft': {'cost': 60},
+                            'trade/order': {
+                                'cost': 2,
+                            },
+                            'trade/algoOrder': {
+                                'cost': 5,
+                            },
+                            'trade/cancelAllAfter': {
+                                'cost': 1,
+                            },
+                            'account/tradingMode': {
+                                'cost': 120,
+                            },
+                            'account/listenKey': {
+                                'cost': 20,
+                            },
+                            'asset/transfer': {
+                                'cost': 30,
+                            },
+                            'asset/wallet/withdraw': {
+                                'cost': 60,
+                            },
+                            'spotMargin/leverage': {
+                                'cost': 120,
+                            },
+                            'spotMargin/interestRepay': {
+                                'cost': 60,
+                            },
+                            'futures/defaultMarginMode/reset': {
+                                'cost': 60,
+                            },
+                            'isolatedMargin/margin': {
+                                'cost': 60,
+                            },
+                            'algo/order': {
+                                'cost': 5,
+                            },
+                            'convert/rft': {
+                                'cost': 60,
+                            },
                         },
                         'put': {
-                            'trade/order': {'cost': 2},  # 5/1s
-                            'trade/algoOrder': {'cost': 2},  # 5/1s
-                            'futures/leverage': {'cost': 60},  # 10/60s
-                            'futures/positionMode': {'cost': 120},  # 5/60s
-                            'futures/defaultMarginMode': {'cost': 60},
-                            'futures/defaultMarginMode/{symbol}': {'cost': 60},
-                            'order/{oid}': {'cost': 2},
-                            'order/client/{client_order_id}': {'cost': 2},
-                            'algo/order/{oid}': {'cost': 2},
-                            'algo/order/client/{client_order_id}': {'cost': 2},
+                            'trade/order': {
+                                'cost': 2,
+                            },
+                            'trade/algoOrder': {
+                                'cost': 2,
+                            },
+                            'futures/leverage': {
+                                'cost': 60,
+                            },
+                            'futures/positionMode': {
+                                'cost': 120,
+                            },
+                            'futures/defaultMarginMode': {
+                                'cost': 60,
+                            },
+                            'futures/defaultMarginMode/{symbol}': {
+                                'cost': 60,
+                            },
+                            'order/{oid}': {
+                                'cost': 2,
+                            },
+                            'order/client/{client_order_id}': {
+                                'cost': 2,
+                            },
+                            'algo/order/{oid}': {
+                                'cost': 2,
+                            },
+                            'algo/order/client/{client_order_id}': {
+                                'cost': 2,
+                            },
                         },
                         'delete': {
-                            'trade/order': {'cost': 1},  # 10/1s
-                            'trade/orders': {'cost': 1},  # 10/1s
-                            'trade/algoOrder': {'cost': 1},  # 10/1s
-                            'trade/algoOrders': {'cost': 1},  # 10/1s
-                            'trade/allOrders': {'cost': 1},  # 10/1s
-                            'algo/order/{order_id}': {'cost': 1},
-                            'algo/orders/pending': {'cost': 1},
-                            'algo/orders/pending/{symbol}': {'cost': 1},
-                            'orders/pending': {'cost': 1},
-                            'asset/wallet/withdraw/{withdrawId}': {'cost': 60},
+                            'trade/order': {
+                                'cost': 1,
+                            },
+                            'trade/orders': {
+                                'cost': 1,
+                            },
+                            'trade/algoOrder': {
+                                'cost': 1,
+                            },
+                            'trade/algoOrders': {
+                                'cost': 1,
+                            },
+                            'trade/allOrders': {
+                                'cost': 1,
+                            },
+                            'algo/order/{order_id}': {
+                                'cost': 1,
+                            },
+                            'algo/orders/pending': {
+                                'cost': 1,
+                            },
+                            'algo/orders/pending/{symbol}': {
+                                'cost': 1,
+                            },
+                            'orders/pending': {
+                                'cost': 1,
+                            },
+                            'asset/wallet/withdraw/{withdrawId}': {
+                                'cost': 60,
+                            },
                         },
                     },
                 },
@@ -355,8 +627,8 @@ class woo(Exchange, ImplicitAPI):
                 },
             },
             'options': {
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'sandboxMode': False,
                 'createMarketBuyOrderRequiresPrice': True,
                 'networks': {
@@ -378,10 +650,7 @@ class woo(Exchange, ImplicitAPI):
                     'OP': 'OP',
                 },
                 # override defaultNetworkCodePriorities for a specific currency
-                'defaultNetworkCodeForCurrencies': {
-                    # 'USDT': 'TRC20',
-                    # 'BTC': 'BTC',
-                },
+                'defaultNetworkCodeForCurrencies': {},
                 'transfer': {
                     'fillResponseFromRequest': True,
                 },
@@ -399,8 +668,8 @@ class woo(Exchange, ImplicitAPI):
                             'index': False,
                         },
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo by triggerPrice
-                        'takeProfitPrice': False,  # todo by triggerPrice
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -414,7 +683,7 @@ class woo(Exchange, ImplicitAPI):
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
                         'selfTradePrevention': False,
-                        'iceberg': True,  # todo implement
+                        'iceberg': True,
                     },
                     'createOrders': None,
                     'fetchMyTrades': {
@@ -483,175 +752,175 @@ class woo(Exchange, ImplicitAPI):
             'commonCurrencies': {},
             'exceptions': {
                 'exact': {
-                    '-1000': OperationFailed,  # { "code": -1000,  "message": "An unknown error occurred while processing the request" } ||  {"success":false,"code":"-1000","message":"An internal error has occurred. We are unable to process your request. Please try again later."}
-                    '-1001': AuthenticationError,  # { "code": -1001,  "message": "The api key or secret is in wrong format" }
-                    '-1002': AuthenticationError,  # { "code": -1002,  "message": "API key or secret is invalid, it may because key have insufficient permission or the key is expired/revoked." }
-                    '-1003': RateLimitExceeded,  # { "code": -1003,  "message": "Rate limit exceed." }
-                    '-1004': BadRequest,  # { "code": -1004,  "message": "An unknown parameter was sent." }
-                    '-1005': BadRequest,  # { "code": -1005,  "message": "Some parameters are in wrong format for api." }
-                    '-1006': BadRequest,  # { "code": -1006,  "message": "The data is not found in server." }
-                    '-1007': BadRequest,  # { "code": -1007,  "message": "The data is already exists or your request is duplicated." }
-                    '-1008': InvalidOrder,  # { "code": -1008,  "message": "The quantity of settlement is too high than you can request." }
-                    '-1009': BadRequest,  # { "code": -1009,  "message": "Can not request withdrawal settlement, you need to deposit other arrears first." }
-                    '-1012': BadRequest,  # { "code": -1012,  "message": "Amount is required for buy market orders when margin disabled."}  The place/cancel order request is rejected by internal module, it may because the account is in liquidation or other internal errors. Please try again in a few seconds." }
-                    '-1101': InvalidOrder,  # { "code": -1101,  "message": "The risk exposure for client is too high, it may cause by sending too big order or the leverage is too low. please refer to client info to check the current exposure." }
-                    '-1102': InvalidOrder,  # { "code": -1102,  "message": "The order value (price * size) is too small." }
-                    '-1103': InvalidOrder,  # { "code": -1103,  "message": "The order price is not following the tick size rule for the symbol." }
-                    '-1104': InvalidOrder,  # { "code": -1104,  "message": "The order quantity is not following the step size rule for the symbol." }
-                    '-1105': InvalidOrder,  # { "code": -1105,  "message": "Price is X% too high or X% too low from the mid price." }
-                    '317136': InvalidOrder,  # Edit tpsl quantity is not allowed for quantity bracket
-                    '317137': InvalidOrder,  # Edit quantity should edit both legs
-                    '317138': InvalidOrder,  # Edit quantity should be same for both legs
-                    '317139': InvalidOrder,  # Trigger price of 1st leg should not be empty for STOP_BRACKET
-                    '317140': InvalidOrder,  # The quantity of a quantity TP/SL order should not be empty.
-                    '317141': InvalidOrder,  # The algo quantity TP/SL limit order should have field price
-                    '317142': InvalidOrder,  # The algo trigger type of quantity TP/SL should not be CLOSE_POSITION
-                    '317143': InvalidOrder,  # The side of TP/SL legs should be the same
-                    '317144': InvalidOrder,  # IndexPrice is not supported for non spot symbol `${symbol}`
-                    '317145': InvalidOrder,  # same as INVALID_PRICE_QUOTE_MIN but different ‘code’
-                    '317146': InvalidOrder,  # same as INVALID_PRICE_QUOTE_MAX but different ‘code’
-                    '317147': InvalidOrder,  # same as INVALID_PRICE_TICKER_SIZE but different ‘code’
-                    '317148': BadRequest,  # symbol can’t be empty.
-                    '317149': OrderNotFound,  # same with TRADE_NOT_FOUND with different ErrorCodes
-                    '317150': InvalidOrder,  # trigger price must be greater than `${price}`
-                    '317151': InvalidOrder,  # trigger price must be less than `${price}`
-                    '317152': OrderNotFound,  # The order not found for the order id : `${orderId}`
-                    '317153': OrderNotFound,  # child order not found for the order id : `${orderId}`
-                    '317154': OperationFailed,  # RPC failed: error: `${msg}`
-                    '317155': BadSymbol,  # unsupported symbol: `${symbol}`
-                    '317156': BadSymbol,  # unsupported symbol: `${symbol}`
-                    '317157': InvalidOrder,  # Trading with `${symbol1}`/`${symbol2}` is temporarily suspended. Please try again later.
-                    '317158': InvalidOrder,  # Trading with `${token}`-PERP is temporarily suspended. Please try again later.
-                    '317159': BadSymbol,  # This pair is currently not supported.
-                    '317160': InvalidOrder,  # The order id and symbol are not matched
-                    '317161': InvalidOrder,  # The order is completed
-                    '317162': BadRequest,  # The params should not be null or 0
-                    '317163': InvalidOrder,  # cannot edit TP/SL quantity under bracket order
-                    '317164': InvalidOrder,  # Invalid client order id
-                    '317165': InvalidOrder,  # invalid order id list
-                    '317166': InvalidOrder,  # invalid client order id list
-                    '317167': InvalidOrder,  # unsupported algo type: `${algoType}`
-                    '317168': OperationFailed,  # Order failed due to internal service error. Please contact customer service.
-                    '317169': InvalidOrder,  # Trading with `${left}`/`${right}` is temporarily suspended. Please try again later.
-                    '317170': InvalidOrder,  # The order quantity must bigger than the executed quantity.
-                    '317171': BadRequest,  # error path format
-                    '317172': BadRequest,  # The userId should not be null or 0
-                    '317173': BadRequest,  # The orderId should not be null or 0
-                    '317174': InvalidOrder,  # The order is processing
-                    '317176': InvalidOrder,  # The trigger after should from 0 to `${maxTriggerAfter}`
-                    '317177': InvalidOrder,  # Order has terminated
-                    '317178': BadRequest,  # The receive window is invalid.
-                    '317179': BadRequest,  # Request has failed as the receive window: `${recv_window}` millisecond is exceeded from `${api_timestamp}`
-                    '317184': OrderNotFound,  # The order cannot be found, or it is already completed.
-                    '317206': InvalidOrder,  # Spot trading is disabled while futures credits are active. Please remove or fully utilize your futures credits to enable spot trading.
-                    '317207': InsufficientFunds,  # Request failed. Please ensure you have sufficient USDT to cover the futures credits currently in use.
-                    '302001': ExchangeError,  # data status is not expected
-                    '302002': ExchangeError,  # The data doesn’t exist.
-                    '302003': BadRequest,  # The param number is invalid.
-                    '302004': BadRequest,  # invalid params
-                    '302005': ExchangeError,  # An error has occurred due to other pending requests. Please try again later.
-                    '302101': BadSymbol,  # symbol is not exists
-                    '302102': InsufficientFunds,  # Your margin is insufficient! Please liquidate assets.
-                    '302103': InsufficientFunds,  # Your margin will be insufficient after withdrawal.
-                    '302104': InsufficientFunds,  # Your margin will be insufficient after this action.
-                    '302109': OperationFailed,  # create order engine error
-                    '302110': ExchangeError,  # application is lock now
-                    '302111': InvalidOrder,  # Your account position is being liquidated. Trading has been suspended at the moment. Please try again later.
-                    '302112': InvalidOrder,  # Remaining order quantity is smaller than transaction quantity
-                    '302113': InvalidOrder,  # Order side is not same as transaction side
-                    '302114': InvalidOrder,  # Order price too small
-                    '302115': InvalidOrder,  # Order quantity too small
-                    '302117': DuplicateOrderId,  # The client_order_id is repeated.
-                    '302118': InsufficientFunds,  # no enough balance to close
-                    '302119': InsufficientFunds,  # Insufficient funds. Please enable margin trading. Note that certain coins do not allow for leverage trading.
-                    '302120': InvalidOrder,  # Please lower the leverage ratio below 1.0 and close your short positions.
-                    '302121': InvalidOrder,  # Please repay your interest.
-                    '302122': InvalidOrder,  # Remaining order amount is smaller than transaction quantity
-                    '302123': ExchangeError,  # user group data not found
-                    '302125': InvalidOrder,  # Quantity should be less than your position.
-                    '302126': InvalidOrder,  # Attempt failed. Please close your futures positions, cancel open orders and try again.
-                    '302127': InvalidOrder,  # Your order is terminated.
-                    '302128': InsufficientFunds,  # Insufficient `${token}`. Note that `${baseToken}` do not allow for margin trading.
-                    '302129': OrderNotFound,  # The order doesn’t exist.
-                    '302130': InvalidOrder,  # The order didn’t update.
-                    '302131': InvalidOrder,  # Please enable futures trading in Margin & Futures tab. You can create subaccounts to separate margin and futures positions.
-                    '302132': InvalidOrder,  # Attempt failed. Please close your negative positions and try again.
-                    '302133': InvalidOrder,  # Please repay your interest.
-                    '302134': BadRequest,  # The details are empty.
-                    '302135': BadRequest,  # The amount must be positive.
-                    '302136': BadRequest,  # Your balance must be positive.
-                    '302137': InvalidOrder,  # You don’t have enough position for MKT close. Please check your open orders.
-                    '302138': InvalidOrder,  # Insufficient position for reduce only order.
-                    '302140': InvalidOrder,  # The order price is too small.
-                    '302141': InvalidOrder,  # The order quantity is too small.
-                    '302142': InvalidOrder,  # The order quantity must bigger than the executed quantity.
-                    '302143': ExchangeError,  # Application not found.
-                    '302144': InvalidOrder,  # There isn’t a positive amount to repay the interest balance.
-                    '302145': InsufficientFunds,  # Your margin will be insufficient after disabling this token as collateral.
-                    '302147': InvalidOrder,  # Amount is required for buy market orders when margin disabled.
-                    '302148': InvalidOrder,  # Amount is required for ASK buy order when margin disabled.
-                    '302149': InvalidOrder,  # Amount is required for BID buy order when margin disabled.
-                    '302150': InvalidOrder,  # Quantity is required for sell market orders when margin disabled.
-                    '302151': InvalidOrder,  # Quantity is required for ASK sell order when margin disabled.
-                    '302152': InvalidOrder,  # Quantity is required for BID sell order when margin disabled.
-                    '302154': InsufficientFunds,  # Insufficient `${stableToken}`.
-                    '302155': InsufficientFunds,  # Insufficient `${token}`. Please enable margin trading for leverage trading.
-                    '302156': InvalidOrder,  # Short selling `${token}` is not available now.
-                    '302157': InsufficientFunds,  # Insufficient `${token}`. Please enable margin trading in Margin & Futures tab for spot leverage trading.
-                    '302159': RequestTimeout,  # Your request has timed out. Please try again later.
-                    '302160': InvalidOrder,  # Reduce only orders are only supported under spot pairs quoted by your account currency `${AccountCurrency}`.
-                    '302162': InvalidOrder,  # You are not able to place this order under Reduce Only trading mode.
-                    '302163': InvalidOrder,  # Reduce only orders are not allowed.
-                    '302164': InvalidOrder,  # The order value should be greater or equal to `${minNotional}`.
-                    '302165': ExchangeError,  # The token has no price.
-                    '302166': InvalidOrder,  # Token balance cannot be negative under Spot Only.
-                    '302167': InvalidOrder,  # Token balance cannot be negative under Spot & Futures.
-                    '302168': InvalidOrder,  # The token is not enabled for margin.
-                    '302169': InsufficientFunds,  # Collateral is not sufficient to cover initial margin requirements under Spot & Margin.
-                    '302170': InsufficientFunds,  # Collateral is not sufficient to cover initial margin requirements under Spot & Futures.
-                    '302171': InvalidOrder,  # Buy or sell orders by amount are not supported under Reduce Only trading mode.
-                    '302172': InvalidOrder,  # `${token}` max position size of `${maxPosition}` is exceeded.
-                    '302177': InvalidOrder,  # Pending new orders cannot be edited.
-                    '302178': InvalidOrder,  # Order is rejected as you have an existing market close order.
-                    '302185': InvalidOrder,  # Your order request cannot be processed at this moment because the position mode is currently being switched.
-                    '302186': InvalidOrder,  # The position side you’ve used is not compatible with your current position mode.
-                    '302188': InvalidOrder,  # exceed max open notional
-                    '302189': InvalidOrder,  # Changing isolated position leverage is not allowed when there is a pending order.
-                    '302190': InvalidOrder,  # Unable to adjust isolated margin while there are pending orders. Please cancel them to proceed.
-                    '302191': InvalidOrder,  # Only adjustments to futures isolated margin are allowed.
-                    '302192': InvalidOrder,  # The amount exceeds the withdrawable margin limit.
-                    '302193': InsufficientFunds,  # The amount exceeds the available USDT balance.
-                    '302194': InvalidOrder,  # Maximum number of isolated pending orders for `${symbol}` reached.
-                    '302195': InvalidOrder,  # The position side you’ve used is invalid
-                    '302196': InvalidOrder,  # Please use up all of your active futures credits before adding more.
-                    '302197': InvalidOrder,  # Futures credits cannot be reduced while there are open positions.
-                    '302198': InvalidOrder,  # Futures credits cannot be reduced while there are still pending orders.
-                    '302199': InvalidOrder,  # Please switch to futures trading mode to adjust futures credits.
-                    '302301': InsufficientFunds,  # The balance isn’t enough.
-                    '302303': InvalidOrder,  # Too many pending orders on reduce only order
-                    '302305': InsufficientFunds,  # Failed to update cross margin leverages due to insufficient margin. Please top up or close your cross positions to proceed.
-                    '302306': BadRequest,  # Invalid leverage, please provide positive integer leverage
-                    '302307': AccountSuspended,  # The account has been suspended
-                    '302308': InvalidOrder,  # Attempt failed. Please close your futures positions, cancel open orders and try again.
-                    '302309': InvalidOrder,  # Spot trading is disabled while futures credits are active. Please remove or fully utilize your futures credits to enable spot trading
-                    '302310': InsufficientFunds,  # Request failed. Please ensure you have sufficient USDT to cover the futures credits currently in use.
-                    '302311': ExchangeError,  # This request is currently being processed.
-                    '302312': ExchangeError,  # This request is currently being processed.
-                    '302313': ExchangeError,  # This request is currently being processed.
-                    '302314': InvalidOrder,  # Quantity should be less than your position.
-                    '302999': ExchangeError,  # An unknown error has occurred.
-                    '311001': ExchangeError,  # The data status is invalid.
-                    '311002': ExchangeError,  # The data does not exist.
-                    '311004': ExchangeError,  # The parameters are invalid.
-                    '311999': OperationFailed,  # There is a system error.
+                    '-1000': OperationFailed,
+                    '-1001': AuthenticationError,
+                    '-1002': AuthenticationError,
+                    '-1003': RateLimitExceeded,
+                    '-1004': BadRequest,
+                    '-1005': BadRequest,
+                    '-1006': BadRequest,
+                    '-1007': BadRequest,
+                    '-1008': InvalidOrder,
+                    '-1009': BadRequest,
+                    '-1012': BadRequest,
+                    '-1101': InvalidOrder,
+                    '-1102': InvalidOrder,
+                    '-1103': InvalidOrder,
+                    '-1104': InvalidOrder,
+                    '-1105': InvalidOrder,
+                    '317136': InvalidOrder,
+                    '317137': InvalidOrder,
+                    '317138': InvalidOrder,
+                    '317139': InvalidOrder,
+                    '317140': InvalidOrder,
+                    '317141': InvalidOrder,
+                    '317142': InvalidOrder,
+                    '317143': InvalidOrder,
+                    '317144': InvalidOrder,
+                    '317145': InvalidOrder,
+                    '317146': InvalidOrder,
+                    '317147': InvalidOrder,
+                    '317148': BadRequest,
+                    '317149': OrderNotFound,
+                    '317150': InvalidOrder,
+                    '317151': InvalidOrder,
+                    '317152': OrderNotFound,
+                    '317153': OrderNotFound,
+                    '317154': OperationFailed,
+                    '317155': BadSymbol,
+                    '317156': BadSymbol,
+                    '317157': InvalidOrder,
+                    '317158': InvalidOrder,
+                    '317159': BadSymbol,
+                    '317160': InvalidOrder,
+                    '317161': InvalidOrder,
+                    '317162': BadRequest,
+                    '317163': InvalidOrder,
+                    '317164': InvalidOrder,
+                    '317165': InvalidOrder,
+                    '317166': InvalidOrder,
+                    '317167': InvalidOrder,
+                    '317168': OperationFailed,
+                    '317169': InvalidOrder,
+                    '317170': InvalidOrder,
+                    '317171': BadRequest,
+                    '317172': BadRequest,
+                    '317173': BadRequest,
+                    '317174': InvalidOrder,
+                    '317176': InvalidOrder,
+                    '317177': InvalidOrder,
+                    '317178': BadRequest,
+                    '317179': BadRequest,
+                    '317184': OrderNotFound,
+                    '317206': InvalidOrder,
+                    '317207': InsufficientFunds,
+                    '302001': ExchangeError,
+                    '302002': ExchangeError,
+                    '302003': BadRequest,
+                    '302004': BadRequest,
+                    '302005': ExchangeError,
+                    '302101': BadSymbol,
+                    '302102': InsufficientFunds,
+                    '302103': InsufficientFunds,
+                    '302104': InsufficientFunds,
+                    '302109': OperationFailed,
+                    '302110': ExchangeError,
+                    '302111': InvalidOrder,
+                    '302112': InvalidOrder,
+                    '302113': InvalidOrder,
+                    '302114': InvalidOrder,
+                    '302115': InvalidOrder,
+                    '302117': DuplicateOrderId,
+                    '302118': InsufficientFunds,
+                    '302119': InsufficientFunds,
+                    '302120': InvalidOrder,
+                    '302121': InvalidOrder,
+                    '302122': InvalidOrder,
+                    '302123': ExchangeError,
+                    '302125': InvalidOrder,
+                    '302126': InvalidOrder,
+                    '302127': InvalidOrder,
+                    '302128': InsufficientFunds,
+                    '302129': OrderNotFound,
+                    '302130': InvalidOrder,
+                    '302131': InvalidOrder,
+                    '302132': InvalidOrder,
+                    '302133': InvalidOrder,
+                    '302134': BadRequest,
+                    '302135': BadRequest,
+                    '302136': BadRequest,
+                    '302137': InvalidOrder,
+                    '302138': InvalidOrder,
+                    '302140': InvalidOrder,
+                    '302141': InvalidOrder,
+                    '302142': InvalidOrder,
+                    '302143': ExchangeError,
+                    '302144': InvalidOrder,
+                    '302145': InsufficientFunds,
+                    '302147': InvalidOrder,
+                    '302148': InvalidOrder,
+                    '302149': InvalidOrder,
+                    '302150': InvalidOrder,
+                    '302151': InvalidOrder,
+                    '302152': InvalidOrder,
+                    '302154': InsufficientFunds,
+                    '302155': InsufficientFunds,
+                    '302156': InvalidOrder,
+                    '302157': InsufficientFunds,
+                    '302159': RequestTimeout,
+                    '302160': InvalidOrder,
+                    '302162': InvalidOrder,
+                    '302163': InvalidOrder,
+                    '302164': InvalidOrder,
+                    '302165': ExchangeError,
+                    '302166': InvalidOrder,
+                    '302167': InvalidOrder,
+                    '302168': InvalidOrder,
+                    '302169': InsufficientFunds,
+                    '302170': InsufficientFunds,
+                    '302171': InvalidOrder,
+                    '302172': InvalidOrder,
+                    '302177': InvalidOrder,
+                    '302178': InvalidOrder,
+                    '302185': InvalidOrder,
+                    '302186': InvalidOrder,
+                    '302188': InvalidOrder,
+                    '302189': InvalidOrder,
+                    '302190': InvalidOrder,
+                    '302191': InvalidOrder,
+                    '302192': InvalidOrder,
+                    '302193': InsufficientFunds,
+                    '302194': InvalidOrder,
+                    '302195': InvalidOrder,
+                    '302196': InvalidOrder,
+                    '302197': InvalidOrder,
+                    '302198': InvalidOrder,
+                    '302199': InvalidOrder,
+                    '302301': InsufficientFunds,
+                    '302303': InvalidOrder,
+                    '302305': InsufficientFunds,
+                    '302306': BadRequest,
+                    '302307': AccountSuspended,
+                    '302308': InvalidOrder,
+                    '302309': InvalidOrder,
+                    '302310': InsufficientFunds,
+                    '302311': ExchangeError,
+                    '302312': ExchangeError,
+                    '302313': ExchangeError,
+                    '302314': InvalidOrder,
+                    '302999': ExchangeError,
+                    '311001': ExchangeError,
+                    '311002': ExchangeError,
+                    '311004': ExchangeError,
+                    '311999': OperationFailed,
                 },
                 'broad': {
-                    'Can not place': ExchangeError,  # { "code": -1011,  "message": "Can not place/cancel orders, it may because internal network error. Please try again in a few seconds." }
-                    'maintenance': OnMaintenance,  # {"code":"-1011","message":"The system is under maintenance.","success":false}
-                    'symbol must not be blank': BadRequest,  # when sending 'cancelOrder' without symbol [-1005]
-                    'The token is not supported': BadRequest,  # when getting incorrect token's deposit address [-1005]
-                    'Your order and symbol are not valid or already canceled': BadRequest,  # actual response whensending 'cancelOrder' for already canceled id [-1006]
-                    'Insufficient WOO. Please enable margin trading for leverage trading': BadRequest,  # when selling insufficient token [-1012]
+                    'Can not place': ExchangeError,
+                    'maintenance': OnMaintenance,
+                    'symbol must not be blank': BadRequest,
+                    'The token is not supported': BadRequest,
+                    'Your order and symbol are not valid or already canceled': BadRequest,
+                    'Insufficient WOO. Please enable margin trading for leverage trading': BadRequest,
                 },
             },
             'precisionMode': TICK_SIZE,
@@ -679,13 +948,12 @@ class woo(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        status = self.safe_string(data, 'status')
-        if status is None:
+        statusCode = self.safe_string(data, 'status')
+        status = 'maintenance'
+        if statusCode is None:
             status = 'error'
-        elif status == '0':
+        elif statusCode == '0':
             status = 'ok'
-        else:
-            status = 'maintenance'
         return {
             'status': status,
             'updated': None,
@@ -796,7 +1064,8 @@ class woo(Exchange, ImplicitAPI):
             margin = False
             settleId = self.safe_string(parts, 2)
             settle = self.safe_currency_code(settleId)
-            symbol = base + '/' + quote + ':' + settle
+            if settle is not None:
+                symbol = base + '/' + quote + ':' + settle
             contractSize = self.parse_number('1')
             linear = True
             inverse = False
@@ -810,7 +1079,7 @@ class woo(Exchange, ImplicitAPI):
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': marketType,
+            'type': (marketType),
             'spot': spot,
             'margin': margin,
             'swap': swap,
@@ -924,7 +1193,7 @@ class woo(Exchange, ImplicitAPI):
         #         "isMaker": 0
         #     }
         #
-        isFromFetchOrder = ('id' in trade)
+        isFromFetchOrder = (self.safe_string(trade, 'id') is not None)
         timestampString = self.safe_string_2(trade, 'executed_timestamp', 'executedTimestamp')
         timestamp = None
         if timestampString is not None:
@@ -934,14 +1203,11 @@ class woo(Exchange, ImplicitAPI):
                 timestamp = self.safe_integer(trade, 'executedTimestamp')
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string_2(trade, 'executed_price', 'executedPrice')
         amount = self.safe_string_2(trade, 'executed_quantity', 'executedQuantity')
         order_id = self.safe_string_2(trade, 'order_id', 'orderId')
-        fee = self.parse_token_and_fee_temp(trade, ['fee_asset', 'feeAsset'], ['fee'])
-        feeCost = self.safe_string(fee, 'cost')
-        if (fee is not None) and (feeCost is not None):
-            fee['cost'] = feeCost
+        fee = self.parse_token_and_fee_temp(self.extend({}, trade), ['fee_asset', 'feeAsset'], ['fee'])
         cost = Precise.string_mul(price, amount)
         side = self.safe_string_lower(trade, 'side')
         id = self.safe_string(trade, 'id')
@@ -965,7 +1231,7 @@ class woo(Exchange, ImplicitAPI):
             'info': trade,
         }, marketResolved)
 
-    def parse_token_and_fee_temp(self, item: dict, feeTokenKeys: list[str], feeAmountKeys: list[str]):
+    def parse_token_and_fee_temp(self, item: dict, feeTokenKeys: list[str], feeAmountKeys: list[str]) -> Optional[dict]:
         feeCost = self.safe_string_n(item, feeAmountKeys)
         fee = None
         if feeCost is not None:
@@ -1191,8 +1457,8 @@ class woo(Exchange, ImplicitAPI):
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
         currencyId = self.safe_string(rawCurrency, '_coin_id')
         code = self.safe_currency_code(currencyId)
-        tokensByNetworkId = self.index_by(rawCurrency['_tokens_by_id'], 'network')
-        chainsByNetworkId = self.index_by(rawCurrency['_networks_by_id'], 'network')
+        tokensByNetworkId = self.index_by(self.safe_list(rawCurrency, '_tokens_by_id', []), 'network')
+        chainsByNetworkId = self.index_by(self.safe_list(rawCurrency, '_networks_by_id', []), 'network')
         keys = list(chainsByNetworkId.keys())
         resultingNetworks = {}
         for j in range(0, len(keys)):
@@ -1204,7 +1470,7 @@ class woo(Exchange, ImplicitAPI):
             if networkCode is not None:
                 resultingNetworks[networkCode] = {
                     'id': networkId,
-                    'currencyNetworkId': specialNetworkId,  # exchange uses special currency-ids (coin + network junction)
+                    'currencyNetworkId': specialNetworkId,
                     'network': networkCode,
                     'active': None,
                     'deposit': self.safe_string(networkEntry, 'allow_deposit') == '1',
@@ -1221,7 +1487,10 @@ class woo(Exchange, ImplicitAPI):
                             'max': None,
                         },
                     },
-                    'info': {'network': networkEntry, 'token': tokenEntry},
+                    'info': {
+                        'network': networkEntry,
+                        'token': tokenEntry,
+                    },
                 }
         return self.safe_currency_structure({
             'id': currencyId,
@@ -1261,7 +1530,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         return await self.create_order(symbol, 'market', 'buy', cost, 1, params)
 
@@ -1279,7 +1548,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports spot orders only')
         return await self.create_order(symbol, 'market', 'sell', cost, 1, params)
 
@@ -1346,16 +1615,16 @@ class woo(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: *for swap markets only* 'cross' or 'isolated', default 'cross'
         :param float [params.triggerPrice]: The price a trigger order is triggered at
-        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
-        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
         :param float [params.algoType]: 'STOP' or 'TRAILING_STOP' or 'OCO' or 'CLOSE_POSITION'
         :param float [params.cost]: *spot market buy only* the quote quantity that can be used as an alternative for the amount
         :param str [params.trailingAmount]: the quote amount to trail away from the current market price
         :param str [params.trailingPercent]: the percent to trail away from the current market price
         :param str [params.trailingTriggerPrice]: the price to trigger a trailing order, default uses the price argument
-        :param str [params.position_side]: 'SHORT' or 'LONG' - if position mode is HEDGE_MODE and the trading involves futures, then is required, otherwise self parameter is not required
+        :param str [params.position_side]: 'SHORT' or 'LONG' - if position mode is HEDGE_MODE and the trading involves futures, then is required, otherwise this parameter is not required
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only')
@@ -1364,7 +1633,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        orderSide = side.upper()
+        orderSide = (side).upper()
         request = {
             'symbol': market['id'],
             'side': orderSide,
@@ -1373,10 +1642,12 @@ class woo(Exchange, ImplicitAPI):
         if marginMode is not None:
             request['marginMode'] = self.encode_margin_mode(marginMode)
         triggerPrice = self.safe_string_2(paramsMarginMode, 'triggerPrice', 'stopPrice')
-        stopLoss = self.safe_value(paramsMarginMode, 'stopLoss')
-        takeProfit = self.safe_value(paramsMarginMode, 'takeProfit')
-        hasStopLoss = (stopLoss is not None)
-        hasTakeProfit = (takeProfit is not None)
+        stopLoss = self.safe_dict(paramsMarginMode, 'stopLoss')
+        takeProfit = self.safe_dict(paramsMarginMode, 'takeProfit')
+        stopLossValue = self.safe_string(paramsMarginMode, 'stopLoss')
+        takeProfitValue = self.safe_string(paramsMarginMode, 'takeProfit')
+        hasStopLoss = (stopLoss is not None) or (stopLossValue is not None)
+        hasTakeProfit = (takeProfit is not None) or (takeProfitValue is not None)
         algoType = self.safe_string(paramsMarginMode, 'algoType')
         trailingTriggerPrice = self.safe_string_2(paramsMarginMode, 'trailingTriggerPrice', 'activatedPrice', self.number_to_string(price))
         trailingAmount = self.safe_string_2(paramsMarginMode, 'trailingAmount', 'callbackValue')
@@ -1384,10 +1655,10 @@ class woo(Exchange, ImplicitAPI):
         isTrailingAmountOrder = trailingAmount is not None
         isTrailingPercentOrder = trailingPercent is not None
         isTrailing = isTrailingAmountOrder or isTrailingPercentOrder
-        isConditional = isTrailing or triggerPrice is not None or hasStopLoss or hasTakeProfit or (self.safe_value(paramsMarginMode, 'childOrders') is not None)
+        isConditional = isTrailing or triggerPrice is not None or hasStopLoss or hasTakeProfit or (self.safe_list(paramsMarginMode, 'childOrders') is not None)
         isMarket = orderType == 'MARKET'
         timeInForce = self.safe_string_lower(paramsMarginMode, 'timeInForce')
-        postOnly = self.is_post_only(isMarket, None, paramsMarginMode)
+        postOnly = self.is_post_only(isMarket, False, paramsMarginMode)
         clientOrderIdKey = 'clientOrderId'
         if isConditional:
             clientOrderIdKey = 'clientAlgoOrderId'
@@ -1411,7 +1682,7 @@ class woo(Exchange, ImplicitAPI):
             # for market buy it requires the amount of quote currency to spend
             cost = self.safe_string_n(paramsMarginMode, ['cost', 'order_amount', 'orderAmount'])
             isPriceProvided = price is not None
-            if (market['spot'] is True) and (isPriceProvided or (cost is not None)):
+            if (market['spot']) and (isPriceProvided or (cost is not None)):
                 quoteAmount = None
                 if cost is not None:
                     quoteAmount = self.cost_to_precision(symbol, cost)
@@ -1444,18 +1715,12 @@ class woo(Exchange, ImplicitAPI):
                 request['algoType'] = 'STOP'
         elif hasStopLoss or hasTakeProfit:
             request['algoType'] = 'BRACKET'
-            outterOrder = {
-                'symbol': market['id'],
-                'reduceOnly': False,
-                'algoType': 'POSITIONAL_TP_SL',
-                'childOrders': [],
-            }
-            childOrders = outterOrder['childOrders']
+            childOrders = []
             closeSide = 'BUY'
             if orderSide == 'BUY':
                 closeSide = 'SELL'
             if hasStopLoss:
-                stopLossPrice = self.safe_string(stopLoss, 'triggerPrice', stopLoss)
+                stopLossPrice = self.safe_string(stopLoss, 'triggerPrice', stopLossValue)
                 stopLossOrder = {
                     'side': closeSide,
                     'algoType': 'STOP_LOSS',
@@ -1465,7 +1730,7 @@ class woo(Exchange, ImplicitAPI):
                 }
                 childOrders.append(stopLossOrder)
             if hasTakeProfit:
-                takeProfitPrice = self.safe_string(takeProfit, 'triggerPrice', takeProfit)
+                takeProfitPrice = self.safe_string(takeProfit, 'triggerPrice', takeProfitValue)
                 takeProfitOrder = {
                     'side': closeSide,
                     'algoType': 'TAKE_PROFIT',
@@ -1474,48 +1739,67 @@ class woo(Exchange, ImplicitAPI):
                     'reduceOnly': True,
                 }
                 childOrders.append(takeProfitOrder)
+            outterOrder = {
+                'symbol': market['id'],
+                'reduceOnly': False,
+                'algoType': 'POSITIONAL_TP_SL',
+                'childOrders': childOrders,
+            }
             request['childOrders'] = [outterOrder]
-        paramsRequest = self.omit(paramsCost, ['clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'trailingPercent', 'trailingAmount', 'trailingTriggerPrice'])
-        response = None
-        if isConditional:
-            response = await self.v3PrivatePostTradeAlgoOrder(self.extend(request, paramsRequest))
-            #
-            # {
-            #     "success": true,
-            #     "data": {
-            #       "rows": [
-            #         {
-            #           "orderId": "1578938",
-            #           "clientOrderId": "0",
-            #           "algoType": "STOP_LOSS",
-            #           "quantity": "0.1"
-            #         }
-            #       ]
-            #     },
-            #     "timestamp": "1686149372216"
-            # }
-            #
-        else:
-            response = await self.v3PrivatePostTradeOrder(self.extend(request, paramsRequest))
-            #
-            #     {
-            #         "success": true,
-            #         "data": {
-            #             "orderId": 60667653330,
-            #             "clientOrderId": 0,
-            #             "type": "LIMIT",
-            #             "price": 60,
-            #             "quantity": 0.1,
-            #             "amount": null,
-            #             "bidAskLevel": null
-            #         },
-            #         "timestamp": 1751871779855
-            #     }
-            #
+        paramsRequest = self.omit(paramsCost, [
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLoss',
+            'takeProfit',
+            'trailingPercent',
+            'trailingAmount',
+            'trailingTriggerPrice',
+        ])
+        requestParams = self.extend(request, paramsRequest)
+        response = await self.v3PrivatePostTradeAlgoOrder(requestParams) if (isConditional) else await self.v3PrivatePostTradeOrder(requestParams)
+        # Algo orders
+        #
+        # {
+        #     "success": true,
+        #     "data": {
+        #       "rows": [
+        #         {
+        #           "orderId": "1578938",
+        #           "clientOrderId": "0",
+        #           "algoType": "STOP_LOSS",
+        #           "quantity": "0.1"
+        #         }
+        #       ]
+        #     },
+        #     "timestamp": "1686149372216"
+        # }
+        #
+        # Regular orders
+        #
+        #     {
+        #         "success": true,
+        #         "data": {
+        #             "orderId": 60667653330,
+        #             "clientOrderId": 0,
+        #             "type": "LIMIT",
+        #             "price": 60,
+        #             "quantity": 0.1,
+        #             "amount": null,
+        #             "bidAskLevel": null
+        #         },
+        #         "timestamp": 1751871779855
+        #     }
+        #
         data = self.safe_dict(response, 'data', {})
         data = self.safe_dict(self.safe_list(data, 'rows'), 0, data)
-        data['timestamp'] = self.safe_string(response, 'timestamp')
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend(data, {
+            'timestamp': self.safe_string(response, 'timestamp'),
+        }), market)
 
     def encode_margin_mode(self, mode: Str) -> Str:
         modes = {
@@ -1551,10 +1835,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {
-            # 'quantity': this.amountToPrecision (symbol, amount),
-            # 'price': this.priceToPrecision (symbol, price),
-        }
+        request = {}
         if price is not None:
             request['price'] = self.price_to_precision(symbol, price)
         if amount is not None:
@@ -1580,21 +1861,32 @@ class woo(Exchange, ImplicitAPI):
                 convertedTrailingPercent = Precise.string_div(trailingPercent, '100')
                 request['callbackRate'] = convertedTrailingPercent
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
-        paramsOmitted = self.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id', 'stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent', 'trigger', 'stop'])
-        isConditional = (isTrigger is True) or isTrailing or (triggerPrice is not None) or (self.safe_value(paramsOmitted, 'childOrders') is not None)
-        response = None
+        paramsOmitted = self.omit(params, [
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'stopPrice',
+            'triggerPrice',
+            'takeProfitPrice',
+            'stopLossPrice',
+            'trailingTriggerPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'trigger',
+            'stop',
+        ])
+        isConditional = (isTrigger) or isTrailing or (triggerPrice is not None) or (self.safe_list(paramsOmitted, 'childOrders') is not None)
         if isConditional:
             if isByClientOrder:
                 request['clientAlgoOrderId'] = clientOrderIdExchangeSpecific
             else:
                 request['algoOrderId'] = id
-            response = await self.v3PrivatePutTradeAlgoOrder(self.extend(request, paramsOmitted))
+        elif isByClientOrder:
+            request['clientOrderId'] = clientOrderIdExchangeSpecific
         else:
-            if isByClientOrder:
-                request['clientOrderId'] = clientOrderIdExchangeSpecific
-            else:
-                request['orderId'] = id
-            response = await self.v3PrivatePutTradeOrder(self.extend(request, paramsOmitted))
+            request['orderId'] = id
+        requestParams = self.extend(request, paramsOmitted)
+        response = await self.v3PrivatePutTradeAlgoOrder(requestParams) if (isConditional) else await self.v3PrivatePutTradeOrder(requestParams)
         #
         #     {
         #         "success": true,
@@ -1614,7 +1906,6 @@ class woo(Exchange, ImplicitAPI):
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://developer.woox.io/api-reference/endpoint/trading/cancel_order
         https://developer.woox.io/api-reference/endpoint/trading/cancel_algo_order
 
@@ -1627,7 +1918,7 @@ class woo(Exchange, ImplicitAPI):
         """
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
         paramsOmitted = self.omit(params, ['trigger', 'stop'])
-        if (isTrigger is not True) and (symbol is None):
+        if (not isTrigger) and (symbol is None):
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
@@ -1639,20 +1930,19 @@ class woo(Exchange, ImplicitAPI):
         clientOrderIdExchangeSpecific = self.safe_string(paramsOmitted, 'client_order_id', clientOrderIdUnified)
         paramsOmitted2 = self.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id'])
         isByClientOrder = clientOrderIdExchangeSpecific is not None
-        response = None
-        if isTrigger is True:
+        if isTrigger:
             if isByClientOrder:
                 request['clientAlgoOrderId'] = clientOrderIdExchangeSpecific
             else:
                 request['algoOrderId'] = id
-            response = await self.v3PrivateDeleteTradeAlgoOrder(self.extend(request, paramsOmitted2))
         else:
             request['symbol'] = self.safe_string(market, 'id')
             if isByClientOrder:
                 request['clientOrderId'] = clientOrderIdExchangeSpecific
             else:
                 request['orderId'] = id
-            response = await self.v3PrivateDeleteTradeOrder(self.extend(request, paramsOmitted2))
+        requestParams = self.extend(request, paramsOmitted2)
+        response = await self.v3PrivateDeleteTradeAlgoOrder(requestParams) if (isTrigger) else await self.v3PrivateDeleteTradeOrder(requestParams)
         #
         #     {
         #         "success": true,
@@ -1672,7 +1962,6 @@ class woo(Exchange, ImplicitAPI):
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://developer.woox.io/api-reference/endpoint/trading/cancel_orders_by_symbol
         https://developer.woox.io/api-reference/endpoint/trading/cancel_algo_orders
 
@@ -1690,12 +1979,8 @@ class woo(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        response = None
-        if trigger is True:
-            response = await self.v3PrivateDeleteTradeAlgoOrders(paramsOmitted)
-        else:
-            # cancels both regular and algo orders
-            response = await self.v3PrivateDeleteTradeAllOrders(self.extend(request, paramsOmitted))
+        # The non-trigger endpoint cancels both regular and algo orders.
+        response = await self.v3PrivateDeleteTradeAlgoOrders(paramsOmitted) if (trigger is True) else await self.v3PrivateDeleteTradeAllOrders(self.extend(request, paramsOmitted))
         #
         #     {
         #         "success": true,
@@ -1706,9 +1991,13 @@ class woo(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return [self.safe_order({'info': data})]
+        return [
+            self.safe_order({
+                'info': data,
+            }),
+        ]
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         dead man's switch, cancel all orders after the given timeout
 
@@ -1720,8 +2009,11 @@ class woo(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
+        triggerAfter = 0
+        if (timeout is not None) and (timeout > 0):
+            triggerAfter = 900000 if (timeout > 900000) else timeout
         request = {
-            'triggerAfter': min(timeout, 900000) if (timeout > 0) else 0,
+            'triggerAfter': triggerAfter,
         }
         response = await self.v3PrivatePostTradeCancelAllAfter(self.extend(request, params))
         #
@@ -1737,7 +2029,6 @@ class woo(Exchange, ImplicitAPI):
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://developer.woox.io/api-reference/endpoint/trading/get_order
         https://developer.woox.io/api-reference/endpoint/trading/get_algo_order
 
@@ -1757,7 +2048,6 @@ class woo(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         request = {}
         clientOrderId = self.safe_string_2(paramsOmitted, 'clOrdID', 'clientOrderId')
-        response = None
         if trigger is True:
             if clientOrderId is not None:
                 request['clientAlgoOrderId'] = id
@@ -1801,6 +2091,8 @@ class woo(Exchange, ImplicitAPI):
             #         "timestamp": 1752049767550
             #     }
             #
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(data, market)
         else:
             if clientOrderId is not None:
                 request['clientOrderId'] = clientOrderId
@@ -1837,8 +2129,8 @@ class woo(Exchange, ImplicitAPI):
             #         "timestamp": 1752049393466
             #     }
             #
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(data, market)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1852,7 +2144,7 @@ class woo(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a trigger/algo order
-        :param boolean [params.isTriggered]: whether the order has been triggered(False by default)
+        :param boolean [params.isTriggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -1877,96 +2169,95 @@ class woo(Exchange, ImplicitAPI):
             request['endTime'] = until
         if limit is not None:
             request['size'] = min(limit, 500)
-        response = None
-        if trigger is True:
-            response = await self.v3PrivateGetTradeAlgoOrders(self.extend(request, paramsOmitted2))
-            #
-            #     {
-            #         "success": true,
-            #         "data": {
-            #             "rows": [
-            #                 {
-            #                     "algoOrderId": 10399260,
-            #                     "clientAlgoOrderId": 0,
-            #                     "rootAlgoOrderId": 10399260,
-            #                     "parentAlgoOrderId": 0,
-            #                     "symbol": "SPOT_LTC_USDT",
-            #                     "algoOrderTag": "default",
-            #                     "algoType": "TAKE_PROFIT",
-            #                     "side": "BUY",
-            #                     "quantity": 0.1,
-            #                     "isTriggered": false,
-            #                     "triggerPrice": 65,
-            #                     "triggerStatus": "USELESS",
-            #                     "type": "LIMIT",
-            #                     "rootAlgoStatus": "NEW",
-            #                     "algoStatus": "NEW",
-            #                     "triggerPriceType": "MARKET_PRICE",
-            #                     "price": 60,
-            #                     "triggerTime": "0",
-            #                     "totalExecutedQuantity": 0,
-            #                     "visibleQuantity": 0.1,
-            #                     "averageExecutedPrice": 0,
-            #                     "totalFee": 0,
-            #                     "feeAsset": "",
-            #                     "totalRebate": 0,
-            #                     "rebateAsset": "",
-            #                     "reduceOnly": false,
-            #                     "createdTime": "1752049747.730",
-            #                     "updatedTime": "1752049747.730",
-            #                     "positionSide": "BOTH"
-            #                 }
-            #             ],
-            #             "meta": {
-            #                 "total": 7,
-            #                 "recordsPerPage": 1,
-            #                 "currentPage": 1
-            #             }
-            #         },
-            #         "timestamp": 1752053127448
-            #     }
-            #
-        else:
-            response = await self.v3PrivateGetTradeOrders(self.extend(request, paramsOmitted2))
-            #
-            #     {
-            #         "success": true,
-            #         "data": {
-            #             "rows": [
-            #                 {
-            #                     "orderId": 60780315704,
-            #                     "clientOrderId": 0,
-            #                     "symbol": "SPOT_LTC_USDT",
-            #                     "orderTag": "default",
-            #                     "side": "BUY",
-            #                     "quantity": 0.1,
-            #                     "amount": null,
-            #                     "type": "LIMIT",
-            #                     "status": "NEW",
-            #                     "price": 60,
-            #                     "executed": 0,
-            #                     "visible": 0.1,
-            #                     "averageExecutedPrice": 0,
-            #                     "totalFee": 0,
-            #                     "feeAsset": "LTC",
-            #                     "totalRebate": 0,
-            #                     "rebateAsset": "USDT",
-            #                     "reduceOnly": false,
-            #                     "createdTime": "1752049062.496",
-            #                     "realizedPnl": null,
-            #                     "positionSide": "BOTH",
-            #                     "bidAskLevel": null
-            #                 }
-            #             ],
-            #             "meta": {
-            #                 "total": 11,
-            #                 "recordsPerPage": 1,
-            #                 "currentPage": 1
-            #             }
-            #         },
-            #         "timestamp": 1752053061236
-            #     }
-            #
+        requestParams = self.extend(request, paramsOmitted2)
+        response = await self.v3PrivateGetTradeAlgoOrders(requestParams) if (trigger is True) else await self.v3PrivateGetTradeOrders(requestParams)
+        # Algo orders
+        #
+        #     {
+        #         "success": true,
+        #         "data": {
+        #             "rows": [
+        #                 {
+        #                     "algoOrderId": 10399260,
+        #                     "clientAlgoOrderId": 0,
+        #                     "rootAlgoOrderId": 10399260,
+        #                     "parentAlgoOrderId": 0,
+        #                     "symbol": "SPOT_LTC_USDT",
+        #                     "algoOrderTag": "default",
+        #                     "algoType": "TAKE_PROFIT",
+        #                     "side": "BUY",
+        #                     "quantity": 0.1,
+        #                     "isTriggered": false,
+        #                     "triggerPrice": 65,
+        #                     "triggerStatus": "USELESS",
+        #                     "type": "LIMIT",
+        #                     "rootAlgoStatus": "NEW",
+        #                     "algoStatus": "NEW",
+        #                     "triggerPriceType": "MARKET_PRICE",
+        #                     "price": 60,
+        #                     "triggerTime": "0",
+        #                     "totalExecutedQuantity": 0,
+        #                     "visibleQuantity": 0.1,
+        #                     "averageExecutedPrice": 0,
+        #                     "totalFee": 0,
+        #                     "feeAsset": "",
+        #                     "totalRebate": 0,
+        #                     "rebateAsset": "",
+        #                     "reduceOnly": false,
+        #                     "createdTime": "1752049747.730",
+        #                     "updatedTime": "1752049747.730",
+        #                     "positionSide": "BOTH"
+        #                 }
+        #             ],
+        #             "meta": {
+        #                 "total": 7,
+        #                 "recordsPerPage": 1,
+        #                 "currentPage": 1
+        #             }
+        #         },
+        #         "timestamp": 1752053127448
+        #     }
+        #
+        # Regular orders
+        #
+        #     {
+        #         "success": true,
+        #         "data": {
+        #             "rows": [
+        #                 {
+        #                     "orderId": 60780315704,
+        #                     "clientOrderId": 0,
+        #                     "symbol": "SPOT_LTC_USDT",
+        #                     "orderTag": "default",
+        #                     "side": "BUY",
+        #                     "quantity": 0.1,
+        #                     "amount": null,
+        #                     "type": "LIMIT",
+        #                     "status": "NEW",
+        #                     "price": 60,
+        #                     "executed": 0,
+        #                     "visible": 0.1,
+        #                     "averageExecutedPrice": 0,
+        #                     "totalFee": 0,
+        #                     "feeAsset": "LTC",
+        #                     "totalRebate": 0,
+        #                     "rebateAsset": "USDT",
+        #                     "reduceOnly": false,
+        #                     "createdTime": "1752049062.496",
+        #                     "realizedPnl": null,
+        #                     "positionSide": "BOTH",
+        #                     "bidAskLevel": null
+        #                 }
+        #             ],
+        #             "meta": {
+        #                 "total": 11,
+        #                 "recordsPerPage": 1,
+        #                 "currentPage": 1
+        #             }
+        #         },
+        #         "timestamp": 1752053061236
+        #     }
+        #
         data = self.safe_dict(response, 'data', {})
         orders = self.safe_list(data, 'rows', [])
         return self.parse_orders(orders, market, since, limit)
@@ -1983,7 +2274,7 @@ class woo(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a trigger/algo order
-        :param boolean [params.isTriggered]: whether the order has been triggered(False by default)
+        :param boolean [params.isTriggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
@@ -1991,7 +2282,9 @@ class woo(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        extendedParams = self.extend(params, {'status': 'INCOMPLETE'})
+        extendedParams = self.extend(params, {
+            'status': 'INCOMPLETE',
+        })
         return await self.fetch_orders(symbol, since, limit, extendedParams)
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -2006,7 +2299,7 @@ class woo(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a trigger/algo order
-        :param boolean [params.isTriggered]: whether the order has been triggered(False by default)
+        :param boolean [params.isTriggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
@@ -2014,16 +2307,18 @@ class woo(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        extendedParams = self.extend(params, {'status': 'COMPLETED'})
+        extendedParams = self.extend(params, {
+            'status': 'COMPLETED',
+        })
         return await self.fetch_orders(symbol, since, limit, extendedParams)
 
-    def parse_time_in_force(self, timeInForce: Str):
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
             'ioc': 'IOC',
             'fok': 'FOK',
             'post_only': 'PO',
         }
-        return self.safe_string(timeInForces, timeInForce)
+        return self.safe_string(timeInForces, (timeInForce))
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -2120,7 +2415,7 @@ class woo(Exchange, ImplicitAPI):
         clientOrderId = self.omit_zero(self.safe_string_2(order, 'clientOrderId', 'clientAlgoOrderId'))  # Somehow, this always returns 0 for limit order
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string(order, 'price')
         amount = self.safe_string(order, 'quantity')  # This is base amount
         orderType = self.safe_string_lower(order, 'type')
@@ -2163,7 +2458,7 @@ class woo(Exchange, ImplicitAPI):
             'average': average,
             'amount': amount,
             'filled': filled,
-            'remaining': None,  # computed by safeOrder from amount minus filled
+            'remaining': None,
             # safeOrder derives the cost from filled and average; `amount` is the quote the order reserved
             'cost': None,
             'trades': None,
@@ -2174,7 +2469,7 @@ class woo(Exchange, ImplicitAPI):
             'info': order,
         }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         if status is not None:
             statuses = {
                 'NEW': 'open',
@@ -2193,7 +2488,7 @@ class woo(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://developer.woox.io/api-reference/endpoint/public_data/orderbook
 
@@ -2295,7 +2590,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not market['swap']:
             raise NotSupported(self.id + ' fetchTicker() supports swap markets only, there is no spot ticker endpoint')
         request = {
             'symbol': market['id'],
@@ -2328,10 +2623,13 @@ class woo(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         rows = self.safe_list(data, 'rows', [])
-        first = self.safe_dict(rows, 0)
-        if first is None:
+        first = self.safe_dict(rows, 0, {})
+        numRows = len(rows)
+        if numRows == 0:
             raise BadSymbol(self.id + ' fetchTicker() could not find ticker data for ' + symbol)
-        ticker = self.extend({'timestamp': self.safe_integer(response, 'timestamp')}, first)
+        ticker = self.extend({
+            'timestamp': self.safe_integer(response, 'timestamp'),
+        }, first)
         return self.parse_ticker(ticker, market)
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -2355,7 +2653,7 @@ class woo(Exchange, ImplicitAPI):
                 # type" apart from a malformed request, marketSymbols still enforces that the
                 # rest of the list matches
                 firstMarket = self.market(symbols[0])
-                if firstMarket['swap'] is not True:
+                if not firstMarket['swap']:
                     raise NotSupported(self.id + ' fetchTickers() supports swap markets only')
         symbolsNormalized = self.market_symbols(symbols, 'swap', True, True)
         paramsRequest = params
@@ -2379,20 +2677,21 @@ class woo(Exchange, ImplicitAPI):
                 continue
             if (self.markets_by_id is None) or not (marketId in self.markets_by_id):
                 continue  # the endpoint can return newly listed contracts before they appear in the instruments
-            ticker = self.extend({'timestamp': timestamp}, row)
+            ticker = self.extend({
+                'timestamp': timestamp,
+            }, row)
             result.append(self.parse_ticker(ticker))
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://developer.woox.io/api-reference/endpoint/public_data/klineHistory
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: max=1000, max=100 when since is defined and is less than(now - (999 * (timeframe in ms)))
+        :param int [limit]: max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
@@ -2439,7 +2738,7 @@ class woo(Exchange, ImplicitAPI):
         rows = self.safe_list(data, 'rows', [])
         return self.parse_ohlcvs(rows, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 'startTimestamp'),
             self.safe_number(ohlcv, 'open'),
@@ -2618,10 +2917,10 @@ class woo(Exchange, ImplicitAPI):
         mainRows = [mainData]
         subData = self.safe_dict(subAccountResponse, 'data', {})
         subRows = self.safe_list(subData, 'rows', [])
-        rows = self.array_concat(mainRows, subRows)
+        rows = (mainRows + subRows)
         return self.parse_accounts(rows, params)
 
-    def parse_account(self, account: dict):
+    def parse_account(self, account: dict) -> Account:
         #
         #     {
         #         "applicationId": "251bf5c4-f3c8-4544-bb8b-80001007c3c0",
@@ -2696,10 +2995,10 @@ class woo(Exchange, ImplicitAPI):
         #         "timestamp": 1673323746259
         #     }
         #
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_balance(data)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {
             'info': response,
         }
@@ -2716,7 +3015,7 @@ class woo(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://developer.woox.io/api-reference/endpoint/assets/get_wallet_deposit
 
@@ -2731,7 +3030,7 @@ class woo(Exchange, ImplicitAPI):
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         request = {
             'token': currency['id'],
-            'network': self.network_code_to_id(networkCode, self.safe_string(currency, 'code')),
+            'network': self.network_code_to_id(networkCode, currency['code']),
         }
         response = await self.v3PrivateGetAssetWalletDeposit(self.extend(request, paramsNetworkCode))
         #
@@ -2745,14 +3044,18 @@ class woo(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_deposit_address(self.extend(data, {'network': self.safe_string(request, 'network')}), currency)
+        return self.parse_deposit_address(self.extend(data, {
+            'network': self.safe_string(request, 'network'),
+        }), currency)
 
-    def get_dedicated_network_id(self, currency: object, params: dict) -> object:
+    def get_dedicated_network_id(self, currency: Currency, params: dict) -> list:
         networkCodeRaw, paramsNetworkCode = self.handle_network_code_and_params(params)
-        networkCode = self.network_id_to_code(networkCodeRaw, currency['code'])
-        networkEntry = None if (networkCode is None) else self.safe_dict(currency['networks'], networkCode)
+        networks = self.safe_dict(currency, 'networks', {})
+        currencyCode = self.safe_string(currency, 'code', '')
+        networkCode = self.network_id_to_code(networkCodeRaw, currencyCode)
+        networkEntry = None if (networkCode is None) else self.safe_dict(networks, networkCode)
         if networkEntry is None:
-            supportedNetworks = list(currency['networks'].keys())
+            supportedNetworks = list(networks.keys())
             raise BadRequest(self.id + '  can not determine a network code, please provide unified "network" param, one from the following: ' + self.json(supportedNetworks))
         currentyNetworkId = self.safe_string(networkEntry, 'currencyNetworkId')
         return [currentyNetworkId, paramsNetworkCode]
@@ -2769,7 +3072,7 @@ class woo(Exchange, ImplicitAPI):
             'tag': self.safe_string(depositEntry, 'extra'),
         }
 
-    async def get_asset_history_rows(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> object:
+    async def get_asset_history_rows(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
         if self.markets is None:
             await self.load_markets()
         request = {}
@@ -2825,7 +3128,8 @@ class woo(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return [currency, self.safe_list(data, 'rows', [])]
+        rows = self.safe_list(data, 'rows', [])
+        return rows
 
     async def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -2839,9 +3143,10 @@ class woo(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
-        currencyRows = await self.get_asset_history_rows(code, since, limit, params)
-        currency = self.safe_value(currencyRows, 0)
-        rows = self.safe_list(currencyRows, 1)
+        rows = await self.get_asset_history_rows(code, since, limit, params)
+        currency = None
+        if code is not None:
+            currency = self.currency(code)
         return self.parse_ledger(rows, currency, since, limit, params)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
@@ -2897,12 +3202,12 @@ class woo(Exchange, ImplicitAPI):
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
-            'BALANCE': 'transaction',  # Funds moved in/out wallet
-            'COLLATERAL': 'transfer',  # Funds moved between portfolios
+            'BALANCE': 'transaction',
+            'COLLATERAL': 'transfer',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
-    def get_currency_from_chaincode(self, networkizedCode: object, currency: object):
+    def get_currency_from_chaincode(self, networkizedCode: str, currency: Currency = None) -> CurrencyInterface:
         if currency is not None:
             return currency
         else:
@@ -2911,7 +3216,7 @@ class woo(Exchange, ImplicitAPI):
             firstPart = self.safe_string(parts, 0)
             currencyId = self.safe_string(parts, 1, firstPart)
             if partsLength > 2:
-                currencyId += '_' + self.safe_string(parts, 2)
+                currencyId = self.safe_string(parts, 1, '') + '_' + self.safe_string(parts, 2, '')
             return self.safe_currency(currencyId)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -2963,9 +3268,10 @@ class woo(Exchange, ImplicitAPI):
         request = {
             'type': 'BALANCE',
         }
-        currencyRows = await self.get_asset_history_rows(code, since, limit, self.extend(request, params))
-        currency = self.safe_value(currencyRows, 0)
-        rows = self.safe_list(currencyRows, 1, [])
+        rows = await self.get_asset_history_rows(code, since, limit, self.extend(request, params))
+        currency = None
+        if code is not None:
+            currency = self.currency(code)
         return self.parse_transactions(rows, currency, since, limit, self.omit(params, 'tokenSide'))
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
@@ -2991,9 +3297,9 @@ class woo(Exchange, ImplicitAPI):
         #         "confirmedNumber": null
         #     }
         #
-        networkizedCode = self.safe_string(transaction, 'token')
+        networkizedCode = self.safe_string(transaction, 'token', '')
         currencyDefined = self.get_currency_from_chaincode(networkizedCode, currency)
-        code = currencyDefined['code']
+        code = self.safe_string(currencyDefined, 'code')
         movementDirection = self.safe_string_lower_n(transaction, ['token_side', 'tokenSide', 'type'])
         if movementDirection == 'withdraw':
             movementDirection = 'withdrawal'
@@ -3032,7 +3338,7 @@ class woo(Exchange, ImplicitAPI):
             'COMPLETED': 'ok',
             'CANCELED': 'canceled',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -3072,9 +3378,9 @@ class woo(Exchange, ImplicitAPI):
         data['token'] = currency['id']
         data['status'] = 'ok'
         transfer = self.parse_transfer(data, currency)
-        transferOptions = self.safe_dict(self.options, 'transfer', {})
+        transferOptions = self.options['transfer']
         fillResponseFromRequest = self.safe_bool(transferOptions, 'fillResponseFromRequest', True)
-        if fillResponseFromRequest is True:
+        if fillResponseFromRequest:
             transfer['amount'] = amount
             transfer['fromAccount'] = fromAccount
             transfer['toAccount'] = toAccount
@@ -3228,7 +3534,7 @@ class woo(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' withdraw() requires a network parameter for ' + code)
         paramsOmitted = self.omit(paramsWithdrawTag, 'network')
         request['token'] = currency['id']
-        request['network'] = self.network_code_to_id(network, self.safe_string(currency, 'code'))
+        request['network'] = self.network_code_to_id(network, currency['code'])
         response = await self.v3PrivatePostAssetWalletWithdraw(self.extend(request, paramsOmitted))
         #
         #     {
@@ -3258,16 +3564,16 @@ class woo(Exchange, ImplicitAPI):
 
         :param str code: unified currency code of the currency to repay
         :param float amount: the amount to repay
-        :param str symbol: not used by woo.repayMargin()
+        :param str symbol: not used by woo.repayMargin ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `margin loan structure <https://docs.ccxt.com/?id=margin-loan-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        symbolResolved = self.market(symbol)['symbol'] if (symbol is not None) else None
+        symbolResolved = self.safe_string(self.market(symbol), 'symbol') if (symbol is not None) else None
         currency = self.currency(code)
         request = {
-            'token': currency['id'],  # interest token that you want to repay
+            'token': currency['id'],
             'amount': self.currency_to_precision(code, amount),
         }
         response = await self.v1PrivatePostInterestRepay(self.extend(request, params))
@@ -3298,34 +3604,35 @@ class woo(Exchange, ImplicitAPI):
             'info': info,
         }
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
-    def sign(self, path: str, section: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, section: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         requestHeaders = None
         requestBody = None
-        version = self.safe_string(section, 0)
-        access = self.safe_string(section, 1)
+        version = section[0]
+        access = section[1]
         pathWithParams = self.implode_params(path, params)
         baseApiUrl = self.safe_string(self.urls['api'], access)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        url = self.implode_hostname(baseApiUrl)
-        url += '/' + version + '/'
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+        urlPrefix = self.implode_hostname(baseApiUrl) + '/' + version + '/'
         paramsSorted = self.keysort(self.omit(params, self.extract_params(path)))
+        url = urlPrefix
         if access == 'public':
-            url += 'public/' + pathWithParams
+            publicUrl = urlPrefix + 'public/' + pathWithParams
+            url = publicUrl
             if len(paramsSorted) > 0:
-                url += '?' + self.urlencode(paramsSorted)
+                url = publicUrl + '?' + self.urlencode(paramsSorted)
         elif access == 'pub':
-            url += pathWithParams
+            url = urlPrefix + pathWithParams
             if len(paramsSorted) > 0:
-                url += '?' + self.urlencode(paramsSorted)
+                url = urlPrefix + pathWithParams + '?' + self.urlencode(paramsSorted)
         else:
             self.check_required_credentials()
             if method == 'POST' and (path == 'trade/algoOrder' or path == 'trade/order'):
                 isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-                if isSandboxMode is not True:
+                if not isSandboxMode:
                     applicationId = 'bc830de7-50f3-460b-9ee0-f430f83f9dad'
                     brokerId = self.safe_string(self.options, 'brokerId', applicationId)
                     isTrigger = path.find('algo') > -1
@@ -3336,46 +3643,51 @@ class woo(Exchange, ImplicitAPI):
             paramsSigned = self.keysort(paramsSorted)
             auth = ''
             ts = str(self.nonce())
-            url += pathWithParams
-            requestHeaders = {
+            authBase = ts + method + '/' + version + '/' + pathWithParams
+            url = urlPrefix + pathWithParams
+            signedHeaders = {
                 'x-api-key': self.apiKey,
                 'x-api-timestamp': ts,
             }
             if version == 'v3':
-                auth = ts + method + '/' + version + '/' + pathWithParams
+                auth = authBase
                 if method == 'POST' or method == 'PUT':
-                    requestBody = self.json(paramsSigned)
-                    auth += requestBody
-                    requestHeaders['content-type'] = 'application/json'
-                else:
-                    if len(paramsSigned) > 0:
-                        query = self.urlencode(paramsSigned)
-                        url += '?' + query
-                        auth += '?' + query
+                    jsonBody = self.json(paramsSigned)
+                    requestBody = jsonBody
+                    auth = authBase + jsonBody
+                    signedHeaders['content-type'] = 'application/json'
+                elif len(paramsSigned) > 0:
+                    query = self.urlencode(paramsSigned)
+                    url = urlPrefix + pathWithParams + '?' + query
+                    auth = authBase + '?' + query
             else:
-                auth = self.urlencode(paramsSigned)
+                encodedParams = self.urlencode(paramsSigned)
+                auth = encodedParams
                 if method == 'POST' or method == 'PUT' or method == 'DELETE':
-                    requestBody = auth
-                else:
-                    if len(paramsSigned) > 0:
-                        url += '?' + auth
-                auth += '|' + ts
-                requestHeaders['content-type'] = 'application/x-www-form-urlencoded'
-            requestHeaders['x-api-signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
-        headersResult = requestHeaders
-        bodyResult = requestBody
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+                    requestBody = encodedParams
+                elif len(paramsSigned) > 0:
+                    url = urlPrefix + pathWithParams + '?' + encodedParams
+                auth = encodedParams + '|' + ts
+                signedHeaders['content-type'] = 'application/x-www-form-urlencoded'
+            signedHeaders['x-api-signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
+            requestHeaders = signedHeaders
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
         #     400 Bad Request {"success":false,"code":-1012,"message":"Amount is required for buy market orders when margin disabled."}
         #                     {"code":"-1011","message":"The system is under maintenance.","success":false}
         #
-        success = self.safe_bool(response, 'success')
+        success = self.safe_bool(response, 'success', False)
         errorCode = self.safe_string(response, 'code')
-        if success is not True:
+        if not success:
             feedback = self.id + ' ' + self.json(response)
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
@@ -3418,7 +3730,7 @@ class woo(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://developer.woox.io/api-reference/endpoint/futures/get_fundingFee_history
 
@@ -3426,7 +3738,7 @@ class woo(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch funding history for
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -3479,7 +3791,7 @@ class woo(Exchange, ImplicitAPI):
         rows = self.safe_list(data, 'rows', [])
         return self.parse_incomes(rows, market, since, limit)
 
-    def parse_funding_rate(self, fundingRate: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, fundingRate: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "PERP_BTC_USDT",
@@ -3633,7 +3945,7 @@ class woo(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if self.markets is None:
@@ -3691,7 +4003,7 @@ class woo(Exchange, ImplicitAPI):
         sorted = self.sort_by(rates, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbolValue, since, limit)
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
@@ -3735,8 +4047,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        response = None
-        if market['spot'] is True:
+        if market['spot']:
             response = await self.v3PrivateGetAccountInfo(params)
             #
             #     {
@@ -3767,7 +4078,9 @@ class woo(Exchange, ImplicitAPI):
             #         "timestamp": 1752645129054
             #     }
             #
-        elif market['swap'] is True:
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_leverage(data, market)
+        elif market['swap']:
             request = {
                 'symbol': market['id'],
             }
@@ -3814,10 +4127,11 @@ class woo(Exchange, ImplicitAPI):
             #         "timestamp": 1720886810317
             #     }
             #
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_leverage(data, market)
         else:
-            raise NotSupported(self.id + ' fetchLeverage() is not supported for ' + market['type'] + ' markets')
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_leverage(data, market)
+            marketType = market['type']
+            raise NotSupported(self.id + ' fetchLeverage() is not supported for ' + marketType + ' markets')
 
     def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
         marketId = self.safe_string(leverage, 'symbol')
@@ -3848,15 +4162,15 @@ class woo(Exchange, ImplicitAPI):
             'shortLeverage': shortLeverage,
         }
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
         https://developer.woox.io/api-reference/endpoint/spot_margin/set_leverage
         https://developer.woox.io/api-reference/endpoint/futures/set_leverage
 
-        :param float leverage: the rate of leverage(1, 2, 3, 4 or 5 for spot markets, 1, 2, 3, 4, 5, 10, 15, 20 for swap markets)
-        :param str [symbol]: unified market symbol(is mandatory for swap markets)
+        :param float leverage: the rate of leverage (1, 2, 3, 4 or 5 for spot markets, 1, 2, 3, 4, 5, 10, 15, 20 for swap markets)
+        :param str [symbol]: unified market symbol (is mandatory for swap markets)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: *for swap markets only* 'cross' or 'isolated'
         :param str [params.positionMode]: *for swap markets only* 'ONE_WAY' or 'HEDGE_MODE'
@@ -3878,7 +4192,8 @@ class woo(Exchange, ImplicitAPI):
             request['marginMode'] = self.encode_margin_mode(marginMode)
             return await self.v3PrivatePutFuturesLeverage(self.extend(request, paramsMarginMode))
         else:
-            raise NotSupported(self.id + ' fetchLeverage() is not supported for ' + self.safe_string(market, 'type') + ' markets')
+            marketType = self.safe_string(market, 'type', '')
+            raise NotSupported(self.id + ' setLeverage() is not supported for ' + marketType + ' markets')
 
     async def add_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
         """
@@ -3914,7 +4229,7 @@ class woo(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            'adjust_token': 'USDT',  # todo check
+            'adjust_token': 'USDT',
             'adjust_amount': amount,
             'action': type,
         }
@@ -4268,11 +4583,11 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {}
-        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         if since is not None:
-            requestUntil['startTime'] = since
+            request['startTime'] = since
         if limit is not None:
-            requestUntil['size'] = limit
+            request['size'] = limit
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         response = await self.v3PrivateGetConvertTrades(self.extend(requestUntil, paramsUntil))
         #
         #     {

@@ -6,25 +6,25 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.coinmate import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class coinmate(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinmate, self).describe(), {
             'id': 'coinmate',
             'name': 'CoinMate',
-            'countries': ['GB', 'CZ', 'EU'],  # UK, Czech Republic
+            'countries': ['GB', 'CZ', 'EU'],
             'rateLimit': 600,
             'has': {
                 'CORS': True,
@@ -126,10 +126,7 @@ class coinmate(Exchange, ImplicitAPI):
                 },
                 'www': 'https://coinmate.io',
                 'fees': 'https://coinmate.io/fees',
-                'doc': [
-                    'https://coinmate.docs.apiary.io',
-                    'https://coinmate.io/developers',
-                ],
+                'doc': ['https://coinmate.docs.apiary.io', 'https://coinmate.io/developers'],
                 'referral': 'https://coinmate.io?referral=YTFkM1RsOWFObVpmY1ZjMGREQmpTRnBsWjJJNVp3PT0',
             },
             'requiredCredentials': {
@@ -140,76 +137,208 @@ class coinmate(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'orderBook': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'tickerAll': {'cost': 1},
-                        'products': {'cost': 1},
-                        'transactions': {'cost': 1},
-                        'tradingPairs': {'cost': 1},
-                        'system/time': {'cost': 1},
+                        'orderBook': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'tickerAll': {
+                            'cost': 1,
+                        },
+                        'products': {
+                            'cost': 1,
+                        },
+                        'transactions': {
+                            'cost': 1,
+                        },
+                        'tradingPairs': {
+                            'cost': 1,
+                        },
+                        'system/time': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'currencies': {'cost': 1},
-                        'balances': {'cost': 1},
-                        'bitcoinCashWithdrawal': {'cost': 1},
-                        'bitcoinCashDepositAddresses': {'cost': 1},
-                        'bitcoinDepositAddresses': {'cost': 1},
-                        'bitcoinWithdrawal': {'cost': 1},
-                        'bitcoinWithdrawalFees': {'cost': 1},
-                        'buyInstant': {'cost': 1},
-                        'buyLimit': {'cost': 1},
-                        'cancelOrder': {'cost': 1},
-                        'cancelOrderWithInfo': {'cost': 1},
-                        'createVoucher': {'cost': 1},
-                        'dashDepositAddresses': {'cost': 1},
-                        'dashWithdrawal': {'cost': 1},
-                        'ethereumWithdrawal': {'cost': 1},
-                        'ethereumDepositAddresses': {'cost': 1},
-                        'litecoinWithdrawal': {'cost': 1},
-                        'litecoinDepositAddresses': {'cost': 1},
-                        'openOrders': {'cost': 1},
-                        'order': {'cost': 1},
-                        'orderHistory': {'cost': 1},
-                        'orderById': {'cost': 1},
-                        'pusherAuth': {'cost': 1},
-                        'redeemVoucher': {'cost': 1},
-                        'replaceByBuyLimit': {'cost': 1},
-                        'replaceByBuyInstant': {'cost': 1},
-                        'replaceBySellLimit': {'cost': 1},
-                        'replaceBySellInstant': {'cost': 1},
-                        'rippleDepositAddresses': {'cost': 1},
-                        'rippleWithdrawal': {'cost': 1},
-                        'sellInstant': {'cost': 1},
-                        'sellLimit': {'cost': 1},
-                        'transactionHistory': {'cost': 1},
-                        'traderFees': {'cost': 1},
-                        'tradeHistory': {'cost': 1},
-                        'transfer': {'cost': 1},
-                        'transferHistory': {'cost': 1},
-                        'unconfirmedBitcoinDeposits': {'cost': 1},
-                        'unconfirmedBitcoinCashDeposits': {'cost': 1},
-                        'unconfirmedDashDeposits': {'cost': 1},
-                        'unconfirmedEthereumDeposits': {'cost': 1},
-                        'unconfirmedLitecoinDeposits': {'cost': 1},
-                        'unconfirmedRippleDeposits': {'cost': 1},
-                        'cancelAllOpenOrders': {'cost': 1},
-                        'withdrawVirtualCurrency': {'cost': 1},
-                        'virtualCurrencyDepositAddresses': {'cost': 1},
-                        'unconfirmedVirtualCurrencyDeposits': {'cost': 1},
-                        'adaWithdrawal': {'cost': 1},
-                        'adaDepositAddresses': {'cost': 1},
-                        'unconfirmedAdaDeposits': {'cost': 1},
-                        'daiWithdrawal': {'cost': 1},
-                        'daiDepositAddresses': {'cost': 1},
-                        'unconfirmedDaiDeposits': {'cost': 1},
-                        'solWithdrawal': {'cost': 1},
-                        'solDepositAddresses': {'cost': 1},
-                        'unconfirmedSolDeposits': {'cost': 1},
-                        'bankWireWithdrawal': {'cost': 1},
-                        'lightningDeposit': {'cost': 1},
-                        'lightningWithdraw': {'cost': 1},
+                        'currencies': {
+                            'cost': 1,
+                        },
+                        'balances': {
+                            'cost': 1,
+                        },
+                        'bitcoinCashWithdrawal': {
+                            'cost': 1,
+                        },
+                        'bitcoinCashDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'bitcoinDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'bitcoinWithdrawal': {
+                            'cost': 1,
+                        },
+                        'bitcoinWithdrawalFees': {
+                            'cost': 1,
+                        },
+                        'buyInstant': {
+                            'cost': 1,
+                        },
+                        'buyLimit': {
+                            'cost': 1,
+                        },
+                        'cancelOrder': {
+                            'cost': 1,
+                        },
+                        'cancelOrderWithInfo': {
+                            'cost': 1,
+                        },
+                        'createVoucher': {
+                            'cost': 1,
+                        },
+                        'dashDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'dashWithdrawal': {
+                            'cost': 1,
+                        },
+                        'ethereumWithdrawal': {
+                            'cost': 1,
+                        },
+                        'ethereumDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'litecoinWithdrawal': {
+                            'cost': 1,
+                        },
+                        'litecoinDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'openOrders': {
+                            'cost': 1,
+                        },
+                        'order': {
+                            'cost': 1,
+                        },
+                        'orderHistory': {
+                            'cost': 1,
+                        },
+                        'orderById': {
+                            'cost': 1,
+                        },
+                        'pusherAuth': {
+                            'cost': 1,
+                        },
+                        'redeemVoucher': {
+                            'cost': 1,
+                        },
+                        'replaceByBuyLimit': {
+                            'cost': 1,
+                        },
+                        'replaceByBuyInstant': {
+                            'cost': 1,
+                        },
+                        'replaceBySellLimit': {
+                            'cost': 1,
+                        },
+                        'replaceBySellInstant': {
+                            'cost': 1,
+                        },
+                        'rippleDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'rippleWithdrawal': {
+                            'cost': 1,
+                        },
+                        'sellInstant': {
+                            'cost': 1,
+                        },
+                        'sellLimit': {
+                            'cost': 1,
+                        },
+                        'transactionHistory': {
+                            'cost': 1,
+                        },
+                        'traderFees': {
+                            'cost': 1,
+                        },
+                        'tradeHistory': {
+                            'cost': 1,
+                        },
+                        'transfer': {
+                            'cost': 1,
+                        },
+                        'transferHistory': {
+                            'cost': 1,
+                        },
+                        'unconfirmedBitcoinDeposits': {
+                            'cost': 1,
+                        },
+                        'unconfirmedBitcoinCashDeposits': {
+                            'cost': 1,
+                        },
+                        'unconfirmedDashDeposits': {
+                            'cost': 1,
+                        },
+                        'unconfirmedEthereumDeposits': {
+                            'cost': 1,
+                        },
+                        'unconfirmedLitecoinDeposits': {
+                            'cost': 1,
+                        },
+                        'unconfirmedRippleDeposits': {
+                            'cost': 1,
+                        },
+                        'cancelAllOpenOrders': {
+                            'cost': 1,
+                        },
+                        'withdrawVirtualCurrency': {
+                            'cost': 1,
+                        },
+                        'virtualCurrencyDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'unconfirmedVirtualCurrencyDeposits': {
+                            'cost': 1,
+                        },
+                        'adaWithdrawal': {
+                            'cost': 1,
+                        },
+                        'adaDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'unconfirmedAdaDeposits': {
+                            'cost': 1,
+                        },
+                        'daiWithdrawal': {
+                            'cost': 1,
+                        },
+                        'daiDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'unconfirmedDaiDeposits': {
+                            'cost': 1,
+                        },
+                        'solWithdrawal': {
+                            'cost': 1,
+                        },
+                        'solDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'unconfirmedSolDeposits': {
+                            'cost': 1,
+                        },
+                        'bankWireWithdrawal': {
+                            'cost': 1,
+                        },
+                        'lightningDeposit': {
+                            'cost': 1,
+                        },
+                        'lightningWithdraw': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -264,11 +393,11 @@ class coinmate(Exchange, ImplicitAPI):
                     'sandbox': False,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': True,  # todo implement
+                        'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -277,19 +406,19 @@ class coinmate(Exchange, ImplicitAPI):
                             'GTD': False,
                         },
                         'hedged': False,
-                        'trailing': True,  # todo implement
+                        'trailing': True,
                         'leverage': False,
                         'marketBuyByCost': False,
                         'marketBuyRequiresPrice': False,
                         'selfTradePrevention': False,
-                        'iceberg': True,  # todo
+                        'iceberg': True,
                     },
                     'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 1000,
                         'daysBack': 100000,
-                        'untilDays': 100000,  # todo implement
+                        'untilDays': 100000,
                         'symbolRequired': False,
                     },
                     'fetchOrder': {
@@ -334,9 +463,9 @@ class coinmate(Exchange, ImplicitAPI):
                     'Not enough account balance available': InsufficientFunds,
                     'Incorrect order ID': InvalidOrder,
                     'Minimum Order Size ': InvalidOrder,
-                    'max allowed precision': InvalidOrder,  # {"error":true,"errorMessage":"USDT_EUR - max allowed precision is 4 decimal places","data":null}
+                    'max allowed precision': InvalidOrder,
                     'TOO MANY REQUESTS': RateLimitExceeded,
-                    'Access denied.': AuthenticationError,  # {"error":true,"errorMessage":"Access denied.","data":null}
+                    'Access denied.': AuthenticationError,
                 },
             },
             'precisionMode': TICK_SIZE,
@@ -451,14 +580,16 @@ class coinmate(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_dict(response, 'data', {})
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         currencyIds = list(balances.keys())
         for i in range(0, len(currencyIds)):
             currencyId = currencyIds[i]
             code = self.safe_currency_code(currencyId)
-            balance = self.safe_dict(balances, currencyId)
+            balance = self.safe_dict(balances, currencyId, {})
             account = self.account()
             account['free'] = self.safe_string(balance, 'available')
             account['used'] = self.safe_string(balance, 'reserved')
@@ -482,7 +613,7 @@ class coinmate(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://coinmate.docs.apiary.io/#reference/order-book/get-order-book/get
 
@@ -537,7 +668,7 @@ class coinmate(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_ticker(data, market)
 
     def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -578,8 +709,10 @@ class coinmate(Exchange, ImplicitAPI):
         result = {}
         for i in range(0, len(keys)):
             market = self.market(keys[i])
-            ticker = self.parse_ticker(self.safe_value(data, keys[i]), market)
-            result[market['symbol']] = ticker
+            ticker = self.parse_ticker(self.safe_dict(data, keys[i], {}), market)
+            symbol = market['symbol']
+            if symbol is not None:
+                result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
@@ -609,12 +742,12 @@ class coinmate(Exchange, ImplicitAPI):
             'ask': self.safe_number(ticker, 'ask'),
             'vwap': None,
             'askVolume': None,
-            'open': None,
+            'open': self.safe_number(ticker, 'open'),
             'close': last,
             'last': last,
             'previousClose': None,
             'change': None,
-            'percentage': None,
+            'percentage': self.safe_number(ticker, 'change'),
             'average': None,
             'baseVolume': self.safe_number(ticker, 'amount'),
             'quoteVolume': None,
@@ -649,7 +782,7 @@ class coinmate(Exchange, ImplicitAPI):
         items = self.safe_list(response, 'data', [])
         return self.parse_transactions(items, None, since, limit)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'COMPLETED': 'ok',
             'WAITING': 'pending',
@@ -755,7 +888,7 @@ class coinmate(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        withdrawOptions = self.safe_dict(self.options, 'withdraw', {})
+        withdrawOptions = self.options['withdraw']
         methods = self.safe_dict(withdrawOptions, 'methods', {})
         method = self.safe_string(methods, code)
         if method is None:
@@ -767,28 +900,7 @@ class coinmate(Exchange, ImplicitAPI):
         }
         if tagWithdrawTag is not None:
             request['destinationTag'] = tagWithdrawTag
-        requestParams = self.extend(request, paramsWithdrawTag)
-        response = None
-        if method == 'privatePostBitcoinWithdrawal':
-            response = self.privatePostBitcoinWithdrawal(requestParams)
-        elif method == 'privatePostLitecoinWithdrawal':
-            response = self.privatePostLitecoinWithdrawal(requestParams)
-        elif method == 'privatePostBitcoinCashWithdrawal':
-            response = self.privatePostBitcoinCashWithdrawal(requestParams)
-        elif method == 'privatePostEthereumWithdrawal':
-            response = self.privatePostEthereumWithdrawal(requestParams)
-        elif method == 'privatePostRippleWithdrawal':
-            response = self.privatePostRippleWithdrawal(requestParams)
-        elif method == 'privatePostDashWithdrawal':
-            response = self.privatePostDashWithdrawal(requestParams)
-        elif method == 'privatePostDaiWithdrawal':
-            response = self.privatePostDaiWithdrawal(requestParams)
-        elif method == 'privatePostAdaWithdrawal':
-            response = self.privatePostAdaWithdrawal(requestParams)
-        elif method == 'privatePostSolWithdrawal':
-            response = self.privatePostSolWithdrawal(requestParams)
-        else:
-            raise ExchangeError(self.id + ' withdraw() does not support the ' + method + ' method')
+        response = self.withdraw_by_method(method, self.extend(request, paramsWithdrawTag))
         #
         #     {
         #         "error": false,
@@ -801,7 +913,7 @@ class coinmate(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         transaction = self.parse_transaction(data, currency)
         fillResponseFromRequest = self.safe_bool(withdrawOptions, 'fillResponseFromRequest', True)
-        if fillResponseFromRequest is True:
+        if fillResponseFromRequest:
             transaction['amount'] = amount
             transaction['currency'] = code
             transaction['address'] = address
@@ -809,6 +921,27 @@ class coinmate(Exchange, ImplicitAPI):
             transaction['type'] = 'withdrawal'
             transaction['status'] = 'pending'
         return transaction
+
+    def withdraw_by_method(self, method: str, request: dict) -> dict:
+        if method == 'privatePostBitcoinWithdrawal':
+            return self.privatePostBitcoinWithdrawal(request)
+        elif method == 'privatePostLitecoinWithdrawal':
+            return self.privatePostLitecoinWithdrawal(request)
+        elif method == 'privatePostBitcoinCashWithdrawal':
+            return self.privatePostBitcoinCashWithdrawal(request)
+        elif method == 'privatePostEthereumWithdrawal':
+            return self.privatePostEthereumWithdrawal(request)
+        elif method == 'privatePostRippleWithdrawal':
+            return self.privatePostRippleWithdrawal(request)
+        elif method == 'privatePostDashWithdrawal':
+            return self.privatePostDashWithdrawal(request)
+        elif method == 'privatePostDaiWithdrawal':
+            return self.privatePostDaiWithdrawal(request)
+        elif method == 'privatePostAdaWithdrawal':
+            return self.privatePostAdaWithdrawal(request)
+        elif method == 'privatePostSolWithdrawal':
+            return self.privatePostSolWithdrawal(request)
+        raise ExchangeError(self.id + ' withdraw() does not support the ' + method + ' method')
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -989,7 +1122,9 @@ class coinmate(Exchange, ImplicitAPI):
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         response = self.privatePostOpenOrders(self.extend({}, params))
-        extension = {'status': 'open'}
+        extension = {
+            'status': 'open',
+        }
         data = self.safe_list(response, 'data', [])
         return self.parse_orders(data, None, since, limit, extension)
 
@@ -1020,7 +1155,7 @@ class coinmate(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_orders(data, market, since, limit)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'FILLED': 'closed',
             'CANCELLED': 'canceled',
@@ -1029,7 +1164,7 @@ class coinmate(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             'LIMIT': 'limit',
             'MARKET': 'market',
@@ -1156,23 +1291,23 @@ class coinmate(Exchange, ImplicitAPI):
             request['amount'] = self.amount_to_precision(symbol, amount)  # amount in crypto
             request['price'] = self.price_to_precision(symbol, price)
             method += self.capitalize(type)
-        requestParams = self.extend(request, params)
-        response = None
-        if method == 'privatePostBuyInstant':
-            response = self.privatePostBuyInstant(requestParams)
-        elif method == 'privatePostSellInstant':
-            response = self.privatePostSellInstant(requestParams)
-        elif method == 'privatePostBuyLimit':
-            response = self.privatePostBuyLimit(requestParams)
-        elif method == 'privatePostSellLimit':
-            response = self.privatePostSellLimit(requestParams)
-        else:
-            raise InvalidOrder(self.id + ' createOrder() does not support order type ' + type)
+        response = self.create_order_by_method(method, type, self.extend(request, params))
         id = self.safe_string(response, 'data')
         return self.safe_order({
             'info': response,
             'id': id,
         }, market)
+
+    def create_order_by_method(self, method: str, type: OrderType, request: dict) -> dict:
+        if method == 'privatePostBuyInstant':
+            return self.privatePostBuyInstant(request)
+        elif method == 'privatePostSellInstant':
+            return self.privatePostSellInstant(request)
+        elif method == 'privatePostBuyLimit':
+            return self.privatePostBuyLimit(request)
+        elif method == 'privatePostSellLimit':
+            return self.privatePostSellLimit(request)
+        raise InvalidOrder(self.id + ' createOrder() does not support order type ' + type)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1195,7 +1330,7 @@ class coinmate(Exchange, ImplicitAPI):
         if (symbol is not None) and (symbol != ''):
             market = self.market(symbol)
         response = self.privatePostOrderById(self.extend(request, params))
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_order(data, market)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -1205,12 +1340,14 @@ class coinmate(Exchange, ImplicitAPI):
         https://coinmate.docs.apiary.io/#reference/order/cancel-order/post
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         #   {"error":false,"errorMessage":null,"data":{"success":true,"remainingAmount":0.01}}
-        request = {'orderId': id}
+        request = {
+            'orderId': id,
+        }
         response = self.privatePostCancelOrderWithInfo(self.extend(request, params))
         #
         #    {
@@ -1222,23 +1359,24 @@ class coinmate(Exchange, ImplicitAPI):
         #        }
         #    }
         #
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_order(data)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         bodySigned = None
         headersSigned = None
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + path
         if apiName == 'public':
-            if len(params) > 0:
-                url += '?' + self.urlencode(params)
+            publicQuery = self.extend({}, params)
+            if len(publicQuery) > 0:
+                url += '?' + self.urlencode(publicQuery)
         else:
             self.check_required_credentials()
             # coinmate requires each nonce to be greater than the previous one for the key
@@ -1256,9 +1394,14 @@ class coinmate(Exchange, ImplicitAPI):
             }
         headersResolved = headersSigned
         bodyResolved = bodySigned
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

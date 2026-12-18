@@ -4,7 +4,7 @@
 import Exchange from './abstract/mudrex.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, InsufficientFunds, OrderNotFound, RateLimitExceeded, NullResponse } from './base/errors.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Dict, Int, NullableDict, Leverage, MarginModification, Market, Num, OHLCV, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, FeeString, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Dict, Int, List, NullableDict, Leverage, MarginModification, Market, Num, OHLCV, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, FeeString, Endpoint, Bool } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -13,7 +13,7 @@ import type { Balances, Dict, Int, NullableDict, Leverage, MarginModification, M
  * @augments Exchange
  */
 export default class mudrex extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'mudrex',
             'name': 'Mudrex',
@@ -179,10 +179,9 @@ export default class mudrex extends Exchange {
         });
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const base = this.safeString (apiUrls, apiName);
+        const base = this.safeString (this.urls['api'], apiName);
         if (base === undefined) {
             throw new ExchangeError (this.id + ' unknown API namespace: ' + apiName);
         }
@@ -212,18 +211,18 @@ export default class mudrex extends Exchange {
                 return { 'url': url, 'method': methodUpper, 'body': bodyStr, 'headers': requestHeaders };
             }
         }
-        if (Object.keys (query).length > 0) {
+        if (!this.isEmpty (query)) {
             url += '?' + this.urlencode (query);
         }
         return { 'url': url, 'method': methodUpper, 'body': undefined, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
-        if (response === undefined || typeof response !== 'object') {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
+        if (response === undefined) {
             return undefined;
         }
         const success = this.safeBool (response, 'success', true);
-        if (success !== true) {
+        if (!success) {
             const errors = this.safeList (response, 'errors', []);
             const first = this.safeDict (errors, 0, {});
             const text = this.safeString (first, 'text', this.json (response));
@@ -250,7 +249,7 @@ export default class mudrex extends Exchange {
         return undefined;
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [ 1782984660, 60681, 60797.6, 60671.8, 60693.3, 275.741 ]
         //     [ timestampInSeconds, open, high, low, close, volume ]
@@ -286,43 +285,35 @@ export default class mudrex extends Exchange {
         const market = this.market (symbol);
         const priceType = this.safeString (params, 'price');
         // the endpoint expects the pair in "BASE/QUOTE" format (comma-separated for multiple)
-        const assetPair = market['baseId'] + '/' + market['quoteId'];
+        const baseIdString = this.safeString (market, 'baseId', '');
+        const quoteIdString = this.safeString (market, 'quoteId', '');
+        const assetPair = baseIdString + '/' + quoteIdString;
         const request: Dict = {
             'assets': assetPair,
             'aggregation': this.safeString (this.timeframes, timeframe, timeframe),
         };
         // the endpoint requires an explicit time window (in seconds)
         const duration = this.parseTimeframe (timeframe);
-        let requestLimit = limit;
-        if (requestLimit === undefined) {
-            requestLimit = 500;
-        }
+        const requestLimit = (limit === undefined) ? 500 : limit;
         const now = this.seconds ();
-        let startTime: Int = undefined;
+        const windowLength = duration * requestLimit;
+        const defaultStart = now - windowLength;
+        let startTime = this.parseToInt (defaultStart);
         if (since !== undefined) {
             startTime = this.parseToInt (since / 1000);
-        } else {
-            startTime = now - duration * requestLimit;
         }
-        if (startTime === undefined) {
-            throw new ExchangeError (this.id + ' fetchOHLCV() missing startTime');
-        }
-        let endTime = startTime + duration * requestLimit;
+        const windowEnd = this.parseToInt (startTime + duration * requestLimit);
         const until = this.safeInteger (params, 'until');
         const paramsOmitted: Dict = this.omit (params, [ 'price', 'until' ]);
+        const cappedEnd = (windowEnd > now) ? now : windowEnd;
+        let endTime = this.parseToInt (cappedEnd);
         if (until !== undefined) {
             endTime = this.parseToInt (until / 1000);
-        } else if (endTime > now) {
-            endTime = now;
         }
         request['start_time'] = startTime;
         request['end_time'] = endTime;
-        let response: Dict;
-        if (priceType === 'mark') {
-            response = await this.marketGetPriceMarkKline (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.marketGetPriceKline (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (priceType === 'mark') ? await this.marketGetPriceMarkKline (requestParams) : await this.marketGetPriceKline (requestParams);
         //
         //     {
         //         "success": true,
@@ -393,8 +384,12 @@ export default class mudrex extends Exchange {
         }
         const request: Dict = {};
         const response = await this.privateGetFutures (this.extend (request, params));
-        const data = this.safeValue (response, 'data', []);
-        const rows = Array.isArray (data) ? data : this.safeList (data, 'items', []);
+        let rows: Dict[] = [];
+        rows = this.safeList (response, 'data', []);
+        const rowsLength = rows.length;
+        if (rowsLength === 0) {
+            rows = this.safeList (this.safeDict (response, 'data', {}), 'items', []);
+        }
         const resultTickers: Dict = {};
         for (let i = 0; i < rows.length; i++) {
             const t = rows[i];
@@ -403,11 +398,11 @@ export default class mudrex extends Exchange {
                 continue;
             }
             const m = this.safeMarket (sym);
-            const symbol = m['symbol'];
+            const symbol: string = this.safeString (m, 'symbol', '');
             if (symbols !== undefined && !this.inArray (symbol, symbols)) {
                 continue;
             }
-            resultTickers[symbol] = this.parseTicker (t, m);
+            resultTickers[symbol] = this.parseTicker (this.safeDict (rows, i, {}), m);
         }
         return this.filterByArrayTickers (resultTickers, 'symbol', symbols);
     }
@@ -415,7 +410,7 @@ export default class mudrex extends Exchange {
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
         const ms = this.safeString (ticker, 'symbol');
         const marketResolved: Market = this.safeMarket (ms, market);
-        const symbol = marketResolved['symbol'];
+        const symbol: string = this.safeString (marketResolved, 'symbol', '');
         const pct = this.safeNumber (ticker, 'change_perc');
         return this.safeTicker ({
             'symbol': symbol,
@@ -454,24 +449,24 @@ export default class mudrex extends Exchange {
         let offset = 0;
         const pageLimit = 100;
         let paging = true;
-        while (paging === true) {
+        while (paging) {
             const q = this.extend ({ 'limit': pageLimit, 'offset': offset }, params);
             const response = await this.privateGetFutures (q);
-            const data = this.safeValue (response, 'data', []);
+            const dataDict = this.safeDict (response, 'data');
             let items: Dict[] = [];
-            if (typeof data === 'object' && !Array.isArray (data)) {
-                items = this.safeList (data, 'items', []);
+            if (dataDict !== undefined) {
+                items = this.safeList (dataDict, 'items', []);
                 // hoisted - inline length reads within conditionals become strlen for php, fatal on arrays
                 let itemsLength = items.length;
                 if (itemsLength === 0) {
-                    items = this.safeList (data, 'results', []);
+                    items = this.safeList (dataDict, 'results', []);
                     itemsLength = items.length;
                 }
-                if ((itemsLength === 0) && ('symbol' in data)) {
-                    items = [ data ];
+                if ((itemsLength === 0) && ('symbol' in dataDict)) {
+                    items = [ dataDict ];
                 }
             } else {
-                items = this.toArray (data);
+                items = this.safeList (response, 'data', []);
             }
             const numItems = items.length;
             if (numItems === 0) {
@@ -529,8 +524,8 @@ export default class mudrex extends Exchange {
             'contract': true,
             'linear': true,
             'inverse': false,
-            'taker': this.safeNumber (this.fees['trading'], 'taker'),
-            'maker': this.safeNumber (this.fees['trading'], 'maker'),
+            'taker': this.fees['trading']['taker'],
+            'maker': this.fees['trading']['maker'],
             'contractSize': this.safeNumber (asset, 'contract_size', 1),
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -577,18 +572,17 @@ export default class mudrex extends Exchange {
         const requested = this.safeStringN (paramsMarketType, [ 'trade_currency', 'tradeCurrency', 'currency' ]);
         const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trade_currency', 'tradeCurrency', 'currency' ]);
         const request: Dict = {};
-        let response: NullableDict = undefined;
         if (type === 'spot') {
             if (requested !== undefined) {
                 request['currency'] = requested;
             }
-            response = await this.privateGetWalletFunds (this.extend (request, paramsOmitted));
         } else {
             if (requested !== undefined) {
                 request['trade_currency'] = requested;
             }
-            response = await this.privateGetFuturesFunds (this.extend (request, paramsOmitted));
         }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: NullableDict = (type === 'spot') ? await this.privateGetWalletFunds (requestParams) : await this.privateGetFuturesFunds (requestParams);
         let currency = requested;
         if (currency === undefined) {
             currency = 'USDT';
@@ -596,17 +590,16 @@ export default class mudrex extends Exchange {
         if (response === undefined) {
             throw new NullResponse (this.id + ' fetchBalance() returned empty response');
         }
-        response['currency'] = currency;
-        return this.parseBalance (response);
+        return this.parseBalance (this.extend (response, { 'currency': currency }));
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const data = this.safeDict (response, 'data', {});
         const currency = this.safeString (response, 'currency', 'USDT');
         const result: Dict = {
             'info': response,
         };
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         const futuresBalance = this.safeString (data, 'balance');
         if (futuresBalance !== undefined) {
             // futures wallet: balance is the free/available margin, locked_amount is used, safeBalance derives total
@@ -661,7 +654,7 @@ export default class mudrex extends Exchange {
      * @param {string} [params.marginType] 'ISOLATED' (default) or 'CROSSED'
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol');
         }
@@ -732,20 +725,22 @@ export default class mudrex extends Exchange {
             }
             const riskResponse = await this.privatePostFuturesPositionsPositionIdRiskorder (this.extend (riskRequest, paramsOmitted));
             const riskData = this.safeDict (riskResponse, 'data', riskResponse);
-            return this.parseOrder (riskData, market);
+            return this.parseOrder (this.extend ({}, riskData), market);
         }
         const lev = this.safeInteger (params, 'leverage', 1);
         if ((type === 'market') && (price === undefined)) {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for market orders');
         }
+        const orderType = (side === 'buy') ? 'LONG' : 'SHORT';
+        const triggerType = (type === 'market') ? 'MARKET' : 'LIMIT';
         const request: Dict = {
             'asset_id': market['id'],
             'is_symbol': 1,
             'leverage': this.numberToString (lev),
             'quantity': this.amountToPrecision (symbol, amount),
             'order_price': this.priceToPrecision (symbol, price),
-            'order_type': (side === 'buy') ? 'LONG' : 'SHORT',
-            'trigger_type': (type === 'market') ? 'MARKET' : 'LIMIT',
+            'order_type': orderType,
+            'trigger_type': triggerType,
             'reduce_only': this.safeBool (params, 'reduceOnly', false),
         };
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order
@@ -802,7 +797,7 @@ export default class mudrex extends Exchange {
         }
         const response = await this.privatePatchFuturesOrdersOrderId (this.extend (request, params));
         const data = this.safeDict (response, 'data', response);
-        return this.parseOrder (data, market);
+        return this.parseOrder (this.extend ({}, data), market);
     }
 
     parseOrderStatus (status: Str): Str {
@@ -858,7 +853,7 @@ export default class mudrex extends Exchange {
         }
         const ts = this.parse8601 (this.safeString (order, 'created_at'));
         const status = this.parseOrderStatus (this.safeStringLower (order, 'status'));
-        const sym = marketResolved['symbol'];
+        const sym: string = this.safeString (marketResolved, 'symbol', '');
         return this.safeOrder ({
             'info': order,
             'id': oid,
@@ -912,7 +907,7 @@ export default class mudrex extends Exchange {
         };
         const response = await this.privateDeleteFuturesOrdersOrderId (this.extend (request, params));
         const data = this.safeDict (response, 'data', response);
-        return this.parseOrder (data, market);
+        return this.parseOrder (this.extend ({}, data), market);
     }
 
     /**
@@ -938,7 +933,7 @@ export default class mudrex extends Exchange {
         };
         const response = await this.privateGetFuturesOrdersOrderId (this.extend (request, params));
         const data = this.safeDict (response, 'data', response);
-        return this.parseOrder (data, market);
+        return this.parseOrder (this.extend ({}, data), market);
     }
 
     /**
@@ -962,21 +957,15 @@ export default class mudrex extends Exchange {
             q['limit'] = limit;
         }
         const request = this.extend (q, params);
-        let response: Dict;
-        if (state === 'closed') {
-            response = await this.privateGetFuturesOrdersHistory (request);
-        } else {
-            response = await this.privateGetFuturesOrders (request);
-        }
-        const data = this.safeValue (response, 'data', []);
-        const rows = this.toArray (data);
+        const response: Dict = (state === 'closed') ? await this.privateGetFuturesOrdersHistory (request) : await this.privateGetFuturesOrders (request);
+        const rows: Dict[] = this.safeList (response, 'data', []);
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
         const orders: Order[] = [];
         for (let i = 0; i < rows.length; i++) {
-            orders.push (this.parseOrder (rows[i], market));
+            orders.push (this.parseOrder (this.safeDict (rows, i, {}), market));
         }
         return this.filterBySymbolSinceLimit (orders, symbol, since, limit) as Order[];
     }
@@ -1042,17 +1031,12 @@ export default class mudrex extends Exchange {
         }
         const q: Dict = {};
         const response = await this.privateGetFuturesPositions (this.extend (q, params));
-        const data = this.safeValue (response, 'data', []);
-        if (data === undefined) {
-            return [];
-        }
-        const rows = this.toArray (data);
+        const rows: Dict[] = this.safeList (response, 'data', []);
         const outPos: Position[] = [];
         for (let i = 0; i < rows.length; i++) {
-            const p = rows[i];
-            const symRaw = this.safeString (p, 'symbol');
+            const symRaw = this.safeString (rows[i], 'symbol');
             const m = this.safeMarket (symRaw);
-            const pos = this.parsePosition (p, m);
+            const pos = this.parsePosition (this.safeDict (rows, i, {}), m);
             outPos.push (pos);
         }
         return this.filterByArrayPositions (outPos, 'symbol', symbols);
@@ -1176,20 +1160,19 @@ export default class mudrex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const market = this.market (symbol);
         let positionId = this.safeString (params, 'position_id');
-        const amount = this.safeValue (params, 'amount');
+        const amount = this.safeString (params, 'amount');
         if (positionId === undefined) {
-            const market = this.market (symbol);
             const positions = await this.fetchPositions ([ symbol ], params);
-            for (let i = 0; i < positions.length; i++) {
-                const p = positions[i];
-                if (side !== undefined && p['side'] !== side) {
-                    continue;
-                }
-                if (p['symbol'] === market['symbol']) {
-                    positionId = this.safeString (p, 'id');
-                    break;
-                }
+            let candidates: Dict[] = this.filterBy (positions, 'symbol', market['symbol']);
+            if (side !== undefined) {
+                candidates = this.filterBy (candidates, 'side', side);
+            }
+            const numCandidates = candidates.length;
+            if (numCandidates > 0) {
+                const found = candidates[0];
+                positionId = this.safeString (found, 'id');
             }
         }
         if (positionId === undefined) {
@@ -1208,11 +1191,13 @@ export default class mudrex extends Exchange {
             }
             const partialParams: Dict = this.omit (params, [ 'order_type', 'limit_price', 'amount', 'position_id' ]);
             const partialResponse: Dict = await this.privatePostFuturesPositionsPositionIdClosePartial (this.extend (request, partialParams));
-            return partialResponse as Order;
+            const partialData = this.safeDict (partialResponse, 'data', partialResponse);
+            return this.parseOrder (this.extend ({}, partialData), market);
         }
         const closeParams: Dict = this.omit (params, [ 'position_id' ]);
         const response: Dict = await this.privatePostFuturesPositionsPositionIdClose (this.extend (request, closeParams));
-        return response as Order;
+        const data = this.safeDict (response, 'data', response);
+        return this.parseOrder (this.extend ({}, data), market);
     }
 
     /**
@@ -1233,12 +1218,11 @@ export default class mudrex extends Exchange {
         let positionId = this.safeString (params, 'position_id');
         if (positionId === undefined) {
             const positions = await this.fetchPositions ([ symbol ], params);
-            for (let i = 0; i < positions.length; i++) {
-                const p = positions[i];
-                if (p['symbol'] === symbol) {
-                    positionId = this.safeString (p, 'id');
-                    break;
-                }
+            const matches = this.filterBy (positions, 'symbol', symbol);
+            const numMatches = matches.length;
+            if (numMatches > 0) {
+                const found = matches[0];
+                positionId = this.safeString (found, 'id');
             }
         }
         if (positionId === undefined) {
@@ -1289,46 +1273,45 @@ export default class mudrex extends Exchange {
             market = this.market (symbol);
         }
         const [ maxCalls, paramsPaginationCalls ] = this.handleOptionIntegerAndParams (params, 'fetchMyTrades', 'paginationCalls', 10);
-        let pageSize = 0;
-        if (limit !== undefined) {
-            // every fill produces a TRANSACTION row plus a REBATE row and funding rows share the page, so over-request and paginate until the unified limit is satisfied
-            pageSize = limit * 2;
-        }
+        // every fill produces a TRANSACTION row plus a REBATE row and funding rows share the page, so over-request and paginate until the unified limit is satisfied
+        const pageSize = (limit === undefined) ? 0 : limit * 2;
         const allRows: Dict[] = [];
         let transactionsCount = 0;
         let calls = 0;
         let offset = 0;
         let paging = true;
-        while (paging === true) {
+        while (paging) {
             const request: Dict = {};
-            if (pageSize > 0) {
+            if ((limit !== undefined) && (limit > 0)) {
                 request['limit'] = pageSize;
                 request['offset'] = offset;
             }
             const response = await this.privateGetFuturesFeeHistory (this.extend (request, paramsPaginationCalls));
             const data: Dict[] = this.safeList (response, 'data', []);
             const dataLength = data.length;
-            for (let i = 0; i < dataLength; i++) {
+            for (let i = 0; i < data.length; i++) {
                 const entry = data[i];
                 allRows.push (entry);
                 if (this.safeString (entry, 'fee_type') === 'TRANSACTION') {
                     // count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
                     if ((market === undefined) || (this.safeString (entry, 'symbol') === market['id'])) {
-                        transactionsCount = this.sum (transactionsCount, 1);
+                        transactionsCount = transactionsCount + 1;
                     }
                 }
             }
-            calls = this.sum (calls, 1);
+            calls = calls + 1;
             paging = false;
             // the page cap bounds the walk when the requested symbol has few or no rows anywhere near the top of the history
-            if ((limit !== undefined) && (dataLength === pageSize) && (transactionsCount < limit) && (calls < maxCalls)) {
-                // this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
-                offset = this.sum (offset, pageSize);
-                paging = true;
+            if ((limit !== undefined) && (dataLength === pageSize)) {
+                if ((transactionsCount < limit) && (calls < maxCalls)) {
+                    // this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
+                    offset = this.sum (offset, pageSize);
+                    paging = true;
+                }
             }
         }
         // a REBATE row is a partial refund of one fill's TRANSACTION fee, matched by symbol, time and notional - each rebate is consumed once, so equal fills sharing a key net exactly one refund apiece
-        const rebateKeys = [];
+        const rebateKeys: string[] = [];
         const rebateAmounts: string[] = [];
         const transactions: Dict[] = [];
         const transactionKeys: string[] = [];
@@ -1347,11 +1330,12 @@ export default class mudrex extends Exchange {
         const rows: Dict[] = [];
         for (let i = 0; i < transactions.length; i++) {
             let rebate: Str = undefined;
+            const transactionKey = this.safeString (transactionKeys, i);
             for (let j = 0; j < rebateKeys.length; j++) {
-                if (rebateKeys[j] === transactionKeys[i]) {
+                if (this.safeString (rebateKeys, j) === transactionKey) {
                     rebate = this.safeString (rebateAmounts, j);
                     // blank the consumed key so the next equal fill matches the next rebate, never the same one twice
-                    rebateKeys[j] = undefined;
+                    rebateKeys[j] = '';
                     break;
                 }
             }
@@ -1382,7 +1366,7 @@ export default class mudrex extends Exchange {
         //
         const ms = this.safeString (trade, 'symbol');
         const marketResolved: Market = this.safeMarket (ms, market);
-        const symbol = marketResolved['symbol'];
+        const symbol: string = this.safeString (marketResolved, 'symbol', '');
         const ts = this.parse8601 (this.safeString (trade, 'created_at'));
         // exit fills carry STOPLOSS / TAKEPROFIT markers without the closing direction, so their unified direction stays undefined
         const side = this.safeStringLower (trade, 'order_type');
@@ -1465,12 +1449,8 @@ export default class mudrex extends Exchange {
                 useInr = true;
             }
         }
-        let response: Dict;
-        if (useInr) {
-            response = await this.privatePostFuturesTransfersInr (this.extend (body, params));
-        } else {
-            response = await this.privatePostWalletFuturesTransfer (this.extend (body, params));
-        }
+        const requestParams: Dict = this.extend (body, params);
+        const response: Dict = (useInr) ? await this.privatePostFuturesTransfersInr (requestParams) : await this.privatePostWalletFuturesTransfer (requestParams);
         const data = this.safeDict (response, 'data', response);
         return {
             'info': response,

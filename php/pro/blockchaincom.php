@@ -7,8 +7,8 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\NotSupported;
+use ccxt\AuthenticationError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -16,7 +16,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class blockchaincom extends \ccxt\async\blockchaincom {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -45,10 +45,8 @@ class blockchaincom extends \ccxt\async\blockchaincom {
                     'noOriginHeader' => false,
                 ),
             ),
-            'streaming' => array(
-            ),
-            'exceptions' => array(
-            ),
+            'streaming' => array(),
+            'exceptions' => array(),
             'timeframes' => array(
                 '1m' => '60',
                 '5m' => '300',
@@ -71,7 +69,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
          * @see https://exchange.blockchain.com/api/#balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         Async\await($this->authenticate($params));
         $messageHash = 'balance';
@@ -84,7 +82,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash, $request));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //  subscribed
         //     {
@@ -118,7 +116,13 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         if ($event === 'subscribed') {
             return;
         }
-        $result = array( 'info' => $message );
+        // merge updates into the existing balance object instead of building a
+        // fresh one: a consumer awakened by an earlier message holds a
+        // reference to this.balance, and Client.resolve is a no-op while
+        // nobody is awaiting, so a replaced object would make updates landing
+        // in that window invisible to the consumer forever (same class as
+        // issue #26773)
+        $this->balance['info'] = $message;
         $balances = $this->safe_list($message, 'balances', array());
         for ($i = 0; $i < count($balances); $i++) {
             $entry = $this->safe_dict($balances, $i);
@@ -128,11 +132,11 @@ class blockchaincom extends \ccxt\async\blockchaincom {
             $account['free'] = $this->safe_string($entry, 'available');
             $account['total'] = $this->safe_string($entry, 'balance');
             if ($code !== null) {
-                $result[$code] = $account;
+                $this->balance[$code] = $account;
             }
         }
         $messageHash = 'balance';
-        $this->balance = $this->safe_balance($result);
+        $this->balance = $this->safe_balance($this->balance);
         $client->resolve($this->balance, $messageHash);
     }
 
@@ -142,12 +146,12 @@ class blockchaincom extends \ccxt\async\blockchaincom {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market->
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market.
          *
          * @see https://exchange.blockchain.com/api/#prices
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
-         * @param {string} $timeframe the length of time each candle represents. Allows '1m', '5m', '15m', '1h', '6h' '1d'. Can only watch one $timeframe per $symbol->
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
+         * @param {string} $timeframe the length of time each candle represents. Allows '1m', '5m', '15m', '1h', '6h' '1d'. Can only watch one timeframe per symbol.
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -160,13 +164,13 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $symbolValue = $market['symbol'];
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $messageHash = 'ohlcv:' . $symbolValue;
-        $request = array(
+        $subscribe = array(
             'action' => 'subscribe',
             'channel' => 'prices',
             'symbol' => $market['id'],
             'granularity' => $this->parse_number($interval),
         );
-        $request = $this->deep_extend($request, $params);
+        $request = $this->deep_extend($subscribe, $params);
         $url = $this->urls['api']['ws'];
         $ohlcv = Async\await($this->watch($url, $messageHash, $request, $messageHash, $request));
         $limitResolved = $limit;
@@ -176,7 +180,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //  subscribed
         //     {
@@ -198,8 +202,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         //
         $event = $this->safe_string($message, 'event');
         if ($event === 'rejected') {
-            $jsonMessage = $this->json($message);
-            throw new ExchangeError($this->id . ' ' . $jsonMessage);
+            throw new ExchangeError($this->id . ' ' . $this->json($message));
         } elseif ($event === 'updated') {
             $marketId = $this->safe_string($message, 'symbol');
             $symbol = $this->safe_symbol($marketId, null, '-');
@@ -208,13 +211,16 @@ class blockchaincom extends \ccxt\async\blockchaincom {
             $timeframeId = $this->safe_string($request, 'granularity');
             $timeframe = $this->find_timeframe($timeframeId);
             $ohlcv = $this->safe_list($message, 'price', array());
-            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-            if ($stored === null) {
-                $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
+            if ($timeframe === null) {
+                return;
             }
+            $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+            if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+                $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+                $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+            }
+            $stored = $this->ohlcvs[$symbol][$timeframe];
             $stored->append($ohlcv);
             $client->resolve($stored, $messageHash);
         } elseif ($event !== 'subscribed') {
@@ -228,13 +234,13 @@ class blockchaincom extends \ccxt\async\blockchaincom {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://exchange.blockchain.com/api/#ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -243,16 +249,16 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $symbolValue = $market['symbol'];
         $url = $this->urls['api']['ws'];
         $messageHash = 'ticker:' . $symbolValue;
-        $request = array(
+        $subscribe = array(
             'action' => 'subscribe',
             'channel' => 'ticker',
             'symbol' => $market['id'],
         );
-        $request = $this->deep_extend($request, $params);
+        $request = $this->deep_extend($subscribe, $params);
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //  subscribed
         //     {
@@ -284,7 +290,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $event = $this->safe_string($message, 'event');
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $ticker = null;
         if ($event === 'subscribed') {
             return;
@@ -342,15 +348,15 @@ class blockchaincom extends \ccxt\async\blockchaincom {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://exchange.blockchain.com/api/#$trades
+         * @see https://exchange.blockchain.com/api/#trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of    $trades to fetch
+         * @param {int} [$limit] the maximum amount of    trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -359,17 +365,17 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $symbolValue = $market['symbol'];
         $url = $this->urls['api']['ws'];
         $messageHash = 'trades:' . $symbolValue;
-        $request = array(
+        $subscribe = array(
             'action' => 'subscribe',
             'channel' => 'trades',
             'symbol' => $market['id'],
         );
-        $request = $this->deep_extend($request, $params);
+        $request = $this->deep_extend($subscribe, $params);
         $trades = Async\await($this->watch($url, $messageHash, $request, $messageHash, $request));
         return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //  subscribed
         //     {
@@ -399,16 +405,14 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $symbol = $this->safe_symbol($marketId);
         $market = $this->safe_market($marketId);
         $messageHash = 'trades:' . $symbol;
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $parsed = $this->parse_ws_trade($message, $market);
         $stored->append($parsed);
-        $this->trades[$symbol] = $stored;
-        $client->resolve($this->trades[$symbol], $messageHash);
+        $client->resolve($stored, $messageHash);
     }
 
     public function parse_ws_trade(array $trade, ?array $market = null): array {
@@ -450,15 +454,15 @@ class blockchaincom extends \ccxt\async\blockchaincom {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
-         * @see https://exchange.blockchain.com/api/#mass-order-status-$request-ordermassstatusrequest
+         * @see https://exchange.blockchain.com/api/#mass-order-status-request-ordermassstatusrequest
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -467,7 +471,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
         }
         $url = $this->urls['api']['ws'];
         $message = array(
@@ -484,7 +488,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         //
         //     {
         //         "seqnum": 1,
@@ -560,12 +564,11 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         //
         $event = $this->safe_string($message, 'event');
         $messageHash = 'orders';
-        $cachedOrders = $this->orders;
-        if ($cachedOrders === null) {
+        if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
-            $cachedOrders = new ArrayCacheBySymbolById($limit);
-            $this->orders = $cachedOrders;
+            $this->orders = new ArrayCacheBySymbolById($limit);
         }
+        $cachedOrders = $this->orders;
         if ($event === 'subscribed') {
             return;
         } elseif ($event === 'rejected') {
@@ -624,7 +627,9 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $tradeId = $this->safe_string($order, 'tradeId');
         $trades = array();
         if ($tradeId !== '0') {
-            $trades[] = array( 'id' => $tradeId );
+            $trades[] = array(
+                'id' => $tradeId,
+            );
         }
         return $this->safe_order(array(
             'id' => $this->safe_string($order, 'orderID'),
@@ -633,7 +638,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
             'timestamp' => $this->parse8601($datetime),
             'status' => $this->parse_ws_order_status($status),
             'symbol' => $this->safe_symbol($marketId, $marketResolved),
-            'type' => $this->safe_string($order, 'ordType'), // limit, market, stop, stopLimit, trailingStop, fillOrKill
+            'type' => $this->safe_string($order, 'ordType'),
             'timeInForce' => $this->safe_string($order, 'timeInForce'),
             'postOnly' => $this->safe_string($order, 'execInst') === 'ALO',
             'side' => $this->safe_string($order, 'side'),
@@ -678,11 +683,11 @@ class blockchaincom extends \ccxt\async\blockchaincom {
          *
          * @see https://exchange.blockchain.com/api/#l2-order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
-         * @param {arrayConstructor} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] accepts l2 or l3 for level 2 or level 3 order book
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {objectConstructor} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.type] accepts l2 or l3 for level 2 or level 3 order book
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -702,7 +707,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //  subscribe
         //     {
@@ -737,23 +742,23 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         //         "timestamp": "2022-08-08T22:03:19.014680Z"
         //     }
         //
-        $event = $this->safe_string($message, 'event');
+        $event = $this->safe_string($message, 'event', '');
         if ($event === 'subscribed') {
             return;
         }
-        $type = $this->safe_string($message, 'channel');
+        $type = $this->safe_string($message, 'channel', '');
         $marketId = $this->safe_string($message, 'symbol');
         $symbol = $this->safe_symbol($marketId);
         $messageHash = 'orderbook:' . $symbol . ':' . $type;
         $datetime = $this->safe_string($message, 'timestamp');
         $timestamp = $this->parse8601($datetime);
-        if ($this->safe_value($this->orderbooks, $symbol) === null) {
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->counted_order_book();
         }
         $orderbook = $this->orderbooks[$symbol];
         if ($event === 'snapshot') {
             $snapshot = $this->parse_order_book($message, $symbol, $timestamp, 'bids', 'asks', 'px', 'qty', 'num');
-            $orderbook->reset($snapshot);
+            ($orderbook)->reset($snapshot);
         } elseif ($event === 'updated') {
             $asks = $this->safe_list($message, 'asks', array());
             $bids = $this->safe_list($message, 'bids', array());
@@ -767,38 +772,39 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bookArray = $this->parse_order_book_bid_ask($delta, 'px', 'qty', 'num');
         $bookside->storeArray($bookArray);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
     }
 
-    public function handle_message(Client $client, mixed $message) {
+    public function handle_message(Client $client, array $message): void {
         $channel = $this->safe_string($message, 'channel');
-        $handlers = array(
-            'ticker' => array($this, 'handle_ticker'),
-            'trades' => array($this, 'handle_trades'),
-            'prices' => array($this, 'handle_ohlcv'),
-            'l2' => array($this, 'handle_order_book'),
-            'l3' => array($this, 'handle_order_book'),
-            'auth' => array($this, 'handle_authentication_message'),
-            'balances' => array($this, 'handle_balance'),
-            'trading' => array($this, 'handle_orders'),
-        );
-        $handler = $this->safe_value($handlers, $channel);
-        if ($handler !== null) {
-            $handler($client, $message);
-            return;
+        if ($channel === 'ticker') {
+            $this->handle_ticker($client, $message);
+        } elseif ($channel === 'trades') {
+            $this->handle_trades($client, $message);
+        } elseif ($channel === 'prices') {
+            $this->handle_ohlcv($client, $message);
+        } elseif ($channel === 'l2' || $channel === 'l3') {
+            $this->handle_order_book($client, $message);
+        } elseif ($channel === 'auth') {
+            $this->handle_authentication_message($client, $message);
+        } elseif ($channel === 'balances') {
+            $this->handle_balance($client, $message);
+        } elseif ($channel === 'trading') {
+            $this->handle_orders($client, $message);
+        } else {
+            throw new NotSupported($this->id . ' received an unsupported message: ' . $this->json($message));
         }
-        throw new NotSupported($this->id . ' received an unsupported message => ' . $this->json($message));
     }
 
-    public function handle_authentication_message(Client $client, array $message) {
+    public function handle_authentication_message(Client $client, array $message): void {
         //
         //     {
         //         "seqnum": 0,
@@ -809,15 +815,14 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         //
         $event = $this->safe_string($message, 'event');
         if ($event !== 'subscribed') {
-            throw new AuthenticationError($this->id . ' received an authentication error => ' . $this->json($message));
+            throw new AuthenticationError($this->id . ' received an authentication error: ' . $this->json($message));
         }
-        $future = $this->safe_value($client->futures, 'authenticated');
-        if ($future !== null) {
-            $future->resolve(true);
+        if (is_array($client->futures) && array_key_exists('authenticated', $client->futures)) {
+            $client->reusableFuture('authenticated')->resolve(true);
         }
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -826,7 +831,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture($messageHash);
-        $isAuthenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $isAuthenticated = $this->safe_bool($client->subscriptions, $messageHash);
         if ($isAuthenticated === null) {
             $this->check_required_credentials();
             $request = array(
@@ -834,7 +839,7 @@ class blockchaincom extends \ccxt\async\blockchaincom {
                 'channel' => 'auth',
                 'token' => $this->secret,
             );
-            return $this->watch($url, $messageHash, $this->extend($request, $params), $messageHash);
+            return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
         }
         return Async\await($future);
     }

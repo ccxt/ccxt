@@ -1,8 +1,9 @@
 import extendedRest from '../extended.js';
-import type { Balances, Bool, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
+import type { Balances, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class extended extends extendedRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name extended#watchOrderBook
@@ -16,9 +17,9 @@ export default class extended extends extendedRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any): void;
-    watchPrivate(messageHash: string, subscription?: NullableDict): Promise<any>;
+    handleDelta(bookside: OrderBookSide, delta: Dict): void;
+    handleDeltas(bookside: OrderBookSide, deltas: Dict[]): void;
+    watchPrivate(messageHash: string, subscription?: NullableDict): Promise<unknown>;
     /**
      * @method
      * @name extended#watchOrders
@@ -120,7 +121,7 @@ export default class extended extends extendedRest {
      */
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     handleOHLCV(client: Client, message: Dict): void;
-    findSubscription(client: Client, name: string): import("../base/types.js").Dictionary<any> | undefined;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    findSubscription(client: Client, name: string): NullableDict;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
 }

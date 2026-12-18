@@ -62,7 +62,7 @@ class extended extends extended$1["default"] {
         const symbolValue = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
         const query = this.urlencode(params);
-        let url = this.safeString(this.urls['api'], 'ws') + '/orderbooks/' + market['id'];
+        let url = this.urls['api']['ws'] + '/orderbooks/' + this.safeString(market, 'id', '');
         if (query.length > 0) {
             url += '?' + query;
         }
@@ -138,7 +138,7 @@ class extended extends extended$1["default"] {
     }
     async watchPrivate(messageHash, subscription = undefined) {
         this.checkRequiredCredentials();
-        const url = this.safeString(this.urls['api'], 'ws') + '/account';
+        const url = this.urls['api']['ws'] + '/account';
         if ((this.clients === undefined) || !(url in this.clients)) {
             const defaultOptions = {
                 'ws': {
@@ -148,17 +148,21 @@ class extended extends extended$1["default"] {
                 },
             };
             this.extendExchangeOptions(defaultOptions);
-            const originalOptions = this.options['ws']['options'];
+            const originalOptions = this.safeDict(this.options['ws'], 'options');
             const originalHeaders = this.safeDict(originalOptions, 'headers', {});
-            this.options['ws']['options'] = this.extend(this.extend({}, originalOptions), {
-                'headers': this.extend(this.extend({
-                    'User-Agent': this.userAgents['chrome'],
-                }, originalHeaders), {
-                    'X-Api-Key': this.apiKey,
+            this.options['ws'] = this.extend(this.safeDict(this.options, 'ws', {}), {
+                'options': this.extend(this.extend({}, originalOptions), {
+                    'headers': this.extend(this.extend({
+                        'User-Agent': this.userAgents['chrome'],
+                    }, originalHeaders), {
+                        'X-Api-Key': this.apiKey,
+                    }),
                 }),
             });
             this.client(url);
-            this.options['ws']['options'] = originalOptions;
+            this.options['ws'] = this.extend(this.safeDict(this.options, 'ws', {}), {
+                'options': originalOptions,
+            });
         }
         return await this.watch(url, messageHash, undefined, messageHash, subscription);
     }
@@ -181,8 +185,8 @@ class extended extends extended$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            messageHash += ':' + symbolResolved;
+            symbolResolved = market['symbol'];
+            messageHash = 'orders:' + market['symbol'];
         }
         const orders = await this.watchPrivate(messageHash, {
             'symbol': symbolResolved,
@@ -292,8 +296,8 @@ class extended extends extended$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            messageHash += ':' + symbolResolved;
+            symbolResolved = market['symbol'];
+            messageHash = 'myTrades:' + market['symbol'];
         }
         const trades = await this.watchPrivate(messageHash, {
             'symbol': symbolResolved,
@@ -345,18 +349,20 @@ class extended extends extended$1["default"] {
             return;
         }
         for (let i = 0; i < rawTrades.length; i++) {
-            const trade = this.parseTrade(rawTrades[i]);
-            const symbol = this.safeString(trade, 'symbol');
+            const trade = this.parseTrade(this.safeDict(rawTrades, i, {}));
+            const symbol = trade['symbol'];
             symbols[symbol] = true;
             stored.append(trade);
         }
         const keys = Object.keys(symbols);
         for (let i = 0; i < keys.length; i++) {
-            const messageHash = 'myTrades:' + keys[i];
+            const key = keys[i];
+            const messageHash = 'myTrades:' + key;
             client.resolve(stored, messageHash);
         }
         client.resolve(stored, 'myTrades');
-        const subscriptions = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const subscriptions = Object.keys(subscriptionsByHash);
         for (let i = 0; i < subscriptions.length; i++) {
             const messageHash = subscriptions[i];
             if (messageHash.indexOf('myTrades:') === 0) {
@@ -429,12 +435,11 @@ class extended extends extended$1["default"] {
             return;
         }
         for (let i = 0; i < rawPositions.length; i++) {
-            const rawPosition = rawPositions[i];
-            const marketId = this.safeString(rawPosition, 'market');
+            const marketId = this.safeString(rawPositions[i], 'market');
             if (marketId === undefined) {
                 continue;
             }
-            const position = this.parsePosition(rawPosition);
+            const position = this.parsePosition(this.safeDict(rawPositions, i, {}));
             newPositions.push(position);
             stored.append(position);
         }
@@ -488,25 +493,27 @@ class extended extends extended$1["default"] {
         }
         const orders = this.orders;
         const data = this.safeDict(message, 'data', {});
-        const rawOrders = this.safeList(data, 'orders');
+        const rawOrders = this.safeList(data, 'orders', []);
         const symbols = {};
         const first = this.safeDict(rawOrders, 0);
         if (first === undefined) {
             return;
         }
         for (let i = 0; i < rawOrders.length; i++) {
-            const order = this.parseOrder(rawOrders[i]);
-            const symbol = this.safeString(order, 'symbol');
+            const order = this.parseOrder(this.safeDict(rawOrders, i, {}));
+            const symbol = order['symbol'];
             symbols[symbol] = true;
             orders.append(order);
         }
         const keys = Object.keys(symbols);
         for (let i = 0; i < keys.length; i++) {
-            const messageHash = 'orders:' + keys[i];
+            const key = keys[i];
+            const messageHash = 'orders:' + key;
             client.resolve(orders, messageHash);
         }
         client.resolve(orders, 'orders');
-        const subscriptions = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const subscriptions = Object.keys(subscriptionsByHash);
         for (let i = 0; i < subscriptions.length; i++) {
             const messageHash = subscriptions[i];
             if (messageHash.indexOf('orders:') === 0) {
@@ -531,7 +538,7 @@ class extended extends extended$1["default"] {
         const symbolValue = market['symbol'];
         const messageHash = 'fundingRate:' + symbolValue;
         const query = this.urlencode(params);
-        let url = this.safeString(this.urls['api'], 'ws') + '/funding/' + market['id'];
+        let url = this.urls['api']['ws'] + '/funding/' + this.safeString(market, 'id', '');
         if (query.length > 0) {
             url += '?' + query;
         }
@@ -554,7 +561,7 @@ class extended extends extended$1["default"] {
         //
         const data = this.safeDict(message, 'data', {});
         const fundingRate = this.parseWsFundingRate(data, undefined, message);
-        const symbol = this.safeString(fundingRate, 'symbol');
+        const symbol = this.safeString(fundingRate, 'symbol', '');
         this.fundingRates[symbol] = fundingRate;
         const messageHash = 'fundingRate:' + symbol;
         client.resolve(fundingRate, messageHash);
@@ -602,7 +609,7 @@ class extended extends extended$1["default"] {
         const symbolValue = market['symbol'];
         const messageHash = 'markPrice:' + symbolValue;
         const query = this.urlencode(params);
-        let url = this.safeString(this.urls['api'], 'ws') + '/prices/mark/' + market['id'];
+        let url = this.urls['api']['ws'] + '/prices/mark/' + this.safeString(market, 'id', '');
         if (query.length > 0) {
             url += '?' + query;
         }
@@ -628,7 +635,7 @@ class extended extends extended$1["default"] {
         const data = this.safeDict(message, 'data', {});
         const marketId = this.safeString(data, 'm');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         let timestamp = this.safeInteger(data, 'ts');
         if ((timestamp === undefined) || (timestamp === 0)) {
             timestamp = this.safeInteger(message, 'ts');
@@ -663,7 +670,7 @@ class extended extends extended$1["default"] {
         const symbolValue = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
         const query = this.urlencode(params);
-        let url = this.safeString(this.urls['api'], 'ws') + '/publicTrades/' + market['id'];
+        let url = this.urls['api']['ws'] + '/publicTrades/' + this.safeString(market, 'id', '');
         if (query.length > 0) {
             url += '?' + query;
         }
@@ -702,24 +709,27 @@ class extended extends extended$1["default"] {
         }
         const marketId = this.safeString(first, 'm');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
         const subscription = this.safeDict(client.subscriptions, messageHash, {});
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const defaultLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
             const limit = this.safeInteger(subscription, 'limit', defaultLimit);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const previousNonce = this.safeInteger(subscription, 'nonce');
         const nonce = this.safeInteger(message, 'seq');
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {
             return;
         }
-        subscription['nonce'] = nonce;
+        if (this.safeString(subscription, 'symbol') !== undefined) {
+            const nonceUpdate = {};
+            nonceUpdate['nonce'] = nonce;
+            client.subscriptions[messageHash] = this.extend(subscription, nonceUpdate);
+        }
         for (let i = 0; i < data.length; i++) {
-            const trade = this.parseTrade(data[i], market);
+            const trade = this.parseTrade(this.safeDict(data, i, {}), market);
             stored.append(trade);
         }
         client.resolve(stored, messageHash);
@@ -761,7 +771,7 @@ class extended extends extended$1["default"] {
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv:' + symbolValue + ':' + timeframe + ':' + candleType;
         const query = this.urlencode(this.extend({ 'interval': interval }, paramsOmitted));
-        const url = this.safeString(this.urls['api'], 'ws') + '/candles/' + market['id'] + '/' + candleType + '?' + query;
+        const url = this.urls['api']['ws'] + '/candles/' + this.safeString(market, 'id', '') + '/' + candleType + '?' + query;
         const ohlcv = await this.watch(url, messageHash, undefined, messageHash, {
             'name': 'ohlcv',
             'symbol': symbolValue,
@@ -798,30 +808,34 @@ class extended extends extended$1["default"] {
             return;
         }
         const symbol = this.safeString(subscription, 'symbol');
-        const timeframe = this.safeString(subscription, 'timeframe');
-        const candleType = this.safeString(subscription, 'candleType');
-        let cacheKey = undefined;
-        if (candleType === 'trades') {
-            cacheKey = timeframe;
+        if (symbol === undefined) {
+            return;
         }
-        else {
-            cacheKey = timeframe + ':' + candleType;
+        const timeframe = this.safeString(subscription, 'timeframe', '');
+        const candleType = this.safeString(subscription, 'candleType', '');
+        let cacheKey = timeframe;
+        if (candleType !== 'trades') {
+            cacheKey = cacheKey + ':' + candleType;
         }
         const messageHash = this.safeString(subscription, 'messageHash');
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.ohlcvs[symbol], cacheKey);
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(cacheKey in symbolOhlcvs)) {
             const defaultLimit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
             const limit = this.safeInteger(subscription, 'limit', defaultLimit);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][cacheKey] = stored;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][cacheKey] = new Cache.ArrayCacheByTimestamp(limit);
         }
+        const stored = this.ohlcvs[symbol][cacheKey];
         const previousNonce = this.safeInteger(subscription, 'nonce');
         const nonce = this.safeInteger(message, 'seq');
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {
             return;
         }
-        subscription['nonce'] = nonce;
+        if (messageHash !== undefined) {
+            const candleNonceUpdate = {};
+            candleNonceUpdate['nonce'] = nonce;
+            client.subscriptions[messageHash] = this.extend(subscription, candleNonceUpdate);
+        }
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseOHLCV(data[i]);
@@ -830,7 +844,8 @@ class extended extends extended$1["default"] {
         client.resolve(stored, messageHash);
     }
     findSubscription(client, name) {
-        const keys = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             const subscription = this.safeDict(client.subscriptions, key);
@@ -861,9 +876,10 @@ class extended extends extended$1["default"] {
             return;
         }
         const type = this.safeString(message, 'type');
-        const data = this.safeValue(message, 'data');
-        if (Array.isArray(data)) {
-            const first = this.safeDict(data, 0, {});
+        const dataList = this.safeList(message, 'data');
+        const data = this.safeDict(message, 'data');
+        if (dataList !== undefined) {
+            const first = this.safeDict(dataList, 0, {});
             const side = this.safeString(first, 'S');
             if (side !== undefined) {
                 this.handleTrades(client, message);

@@ -9,11 +9,10 @@ type Fmfwio struct {
 
 func newFmfwio() *Fmfwio {
 	p := &Fmfwio{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Fmfwio) Describe() any {
+func (this *Fmfwio) Describe() map[string]any {
 	return this.DeepExtend(this.Hitbtc.Describe(), map[string]any{
 		"id":        "fmfwio",
 		"name":      "FMFW.io",

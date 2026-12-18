@@ -6,36 +6,36 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.coinsph import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadResponse
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import OrderImmediatelyFillable
 from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import BadResponse
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import OrderImmediatelyFillable
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import InvalidAddress
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class coinsph(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinsph, self).describe(), {
             'id': 'coinsph',
             'name': 'Coins.ph',
-            'countries': ['PH'],  # Philippines
+            'countries': ['PH'],
             'version': 'v1',
-            'rateLimit': 50,  # 1200 per minute
+            'rateLimit': 50,
             'certified': False,
             'pro': False,
             'has': {
@@ -194,9 +194,7 @@ class coinsph(Exchange, ImplicitAPI):
                     'private': 'https://api.pro.coins.ph',
                 },
                 'www': 'https://coins.ph/',
-                'doc': [
-                    'https://coins-docs.github.io/rest-api',
-                ],
+                'doc': ['https://coins-docs.github.io/rest-api'],
                 'fees': 'https://support.coins.ph/hc/en-us/sections/4407198694681-Limits-Fees',
                 'referral': {
                     'url': 'https://www.coins.ph/en-ph/register?invite_code=1371062463303277512&broker=9001',
@@ -206,106 +204,280 @@ class coinsph(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'openapi/v1/ping': {'cost': 1},
-                        'openapi/v1/time': {'cost': 1},
-                        'openapi/v1/user/ip': {'cost': 1},
+                        'openapi/v1/ping': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/time': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/user/ip': {
+                            'cost': 1,
+                        },
                         # cost 1 if 'symbol' param defined (one market symbol) or if 'symbols' param is a list of 1-20 market symbols
                         # cost 20 if 'symbols' param is a list of 21-100 market symbols
                         # cost 40 if 'symbols' param is a list of 101 or more market symbols or if both 'symbol' and 'symbols' params are omitted
-                        'openapi/quote/v1/ticker/24hr': {'cost': 1, 'noSymbolAndNoSymbols': 40, 'byNumberOfSymbols': [[101, 40], [21, 20], [0, 1]]},
+                        'openapi/quote/v1/ticker/24hr': {
+                            'cost': 1,
+                            'noSymbolAndNoSymbols': 40,
+                            'byNumberOfSymbols': [
+                                [101, 40],
+                                [21, 20],
+                                [0, 1],
+                            ],
+                        },
                         # cost 1 if 'symbol' param defined (one market symbol)
                         # cost 2 if 'symbols' param is a list of 1 or more market symbols or if both 'symbol' and 'symbols' params are omitted
-                        'openapi/quote/v1/ticker/price': {'cost': 1, 'noSymbol': 2},
+                        'openapi/quote/v1/ticker/price': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
                         # cost 1 if 'symbol' param defined (one market symbol)
                         # cost 2 if 'symbols' param is a list of 1 or more market symbols or if both 'symbol' and 'symbols' params are omitted
-                        'openapi/quote/v1/ticker/bookTicker': {'cost': 1, 'noSymbol': 2},
-                        'openapi/v1/exchangeInfo': {'cost': 10},
+                        'openapi/quote/v1/ticker/bookTicker': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
+                        'openapi/v1/exchangeInfo': {
+                            'cost': 10,
+                        },
                         # cost 1 if limit <= 100; 5 if limit > 100.
-                        'openapi/quote/v1/depth': {'cost': 1, 'byLimit': [[101, 5], [0, 1]]},
-                        'openapi/quote/v1/klines': {'cost': 1},  # default limit 500; max 1000.
-                        'openapi/quote/v1/trades': {'cost': 1},  # default limit 500; max 1000. if limit <=0 or > 1000 then return 1000
-                        'openapi/v1/pairs': {'cost': 1},
-                        'openapi/quote/v1/avgPrice': {'cost': 1},
+                        'openapi/quote/v1/depth': {
+                            'cost': 1,
+                            'byLimit': [
+                                [101, 5],
+                                [0, 1],
+                            ],
+                        },
+                        'openapi/quote/v1/klines': {
+                            'cost': 1,
+                        },
+                        'openapi/quote/v1/trades': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/pairs': {
+                            'cost': 1,
+                        },
+                        'openapi/quote/v1/avgPrice': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'openapi/v1/check-sys-status': {'cost': 1},
-                        'openapi/wallet/v1/config/getall': {'cost': 10},
-                        'openapi/wallet/v1/deposit/address': {'cost': 10},
-                        'openapi/wallet/v1/deposit/history': {'cost': 1},
-                        'openapi/wallet/v1/withdraw/history': {'cost': 1},
-                        'openapi/wallet/v1/withdraw/address-whitelist': {'cost': 1},
-                        'openapi/v1/account': {'cost': 10},
-                        'openapi/v1/api-keys': {'cost': 1},
+                        'openapi/v1/check-sys-status': {
+                            'cost': 1,
+                        },
+                        'openapi/wallet/v1/config/getall': {
+                            'cost': 10,
+                        },
+                        'openapi/wallet/v1/deposit/address': {
+                            'cost': 10,
+                        },
+                        'openapi/wallet/v1/deposit/history': {
+                            'cost': 1,
+                        },
+                        'openapi/wallet/v1/withdraw/history': {
+                            'cost': 1,
+                        },
+                        'openapi/wallet/v1/withdraw/address-whitelist': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/account': {
+                            'cost': 10,
+                        },
+                        'openapi/v1/api-keys': {
+                            'cost': 1,
+                        },
                         # cost 3 for a single symbol; 40 when the symbol parameter is omitted
-                        'openapi/v1/openOrders': {'cost': 3, 'noSymbol': 40},
-                        'openapi/v1/asset/tradeFee': {'cost': 1},
-                        'openapi/v1/order': {'cost': 2},
+                        'openapi/v1/openOrders': {
+                            'cost': 3,
+                            'noSymbol': 40,
+                        },
+                        'openapi/v1/asset/tradeFee': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/order': {
+                            'cost': 2,
+                        },
                         # cost 10 with symbol, 40 when the symbol parameter is omitted;
-                        'openapi/v1/historyOrders': {'cost': 10, 'noSymbol': 40},
-                        'openapi/v1/myTrades': {'cost': 10},
-                        'openapi/v1/capital/deposit/history': {'cost': 1},
-                        'openapi/v1/capital/withdraw/history': {'cost': 1},
-                        'openapi/v3/payment-request/get-payment-request': {'cost': 1},
-                        'merchant-api/v1/get-invoices': {'cost': 1},
-                        'openapi/account/v3/crypto-accounts': {'cost': 1},
-                        'openapi/transfer/v3/transfers/{id}': {'cost': 1},
-                        'openapi/v1/sub-account/list': {'cost': 10},
-                        'openapi/v1/sub-account/asset': {'cost': 10},
-                        'openapi/v1/sub-account/transfer/universal-transfer-history': {'cost': 10},
-                        'openapi/v1/sub-account/transfer/sub-history': {'cost': 10},
-                        'openapi/v1/sub-account/apikey/ip-restriction': {'cost': 10},
-                        'openapi/v1/sub-account/wallet/deposit/address': {'cost': 1},
-                        'openapi/v1/sub-account/wallet/deposit/history': {'cost': 1},
-                        'openapi/v1/fund-collect/get-fund-record': {'cost': 1},
-                        'openapi/v1/asset/transaction/history': {'cost': 20},
+                        'openapi/v1/historyOrders': {
+                            'cost': 10,
+                            'noSymbol': 40,
+                        },
+                        'openapi/v1/myTrades': {
+                            'cost': 10,
+                        },
+                        'openapi/v1/capital/deposit/history': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/capital/withdraw/history': {
+                            'cost': 1,
+                        },
+                        'openapi/v3/payment-request/get-payment-request': {
+                            'cost': 1,
+                        },
+                        'merchant-api/v1/get-invoices': {
+                            'cost': 1,
+                        },
+                        'openapi/account/v3/crypto-accounts': {
+                            'cost': 1,
+                        },
+                        'openapi/transfer/v3/transfers/{id}': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/sub-account/list': {
+                            'cost': 10,
+                        },
+                        'openapi/v1/sub-account/asset': {
+                            'cost': 10,
+                        },
+                        'openapi/v1/sub-account/transfer/universal-transfer-history': {
+                            'cost': 10,
+                        },
+                        'openapi/v1/sub-account/transfer/sub-history': {
+                            'cost': 10,
+                        },
+                        'openapi/v1/sub-account/apikey/ip-restriction': {
+                            'cost': 10,
+                        },
+                        'openapi/v1/sub-account/wallet/deposit/address': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/sub-account/wallet/deposit/history': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/fund-collect/get-fund-record': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/asset/transaction/history': {
+                            'cost': 20,
+                        },
                     },
                     'post': {
-                        'openapi/wallet/v1/withdraw/apply': {'cost': 600},
-                        'openapi/v1/order/test': {'cost': 1},
-                        'openapi/v1/order': {'cost': 1},
-                        'openapi/v1/order/cancelReplace': {'cost': 1},
-                        'openapi/v1/capital/withdraw/apply': {'cost': 1},
-                        'openapi/v1/capital/deposit/apply': {'cost': 1},
-                        'openapi/v3/payment-request/payment-requests': {'cost': 1},
-                        'openapi/v3/payment-request/delete-payment-request': {'cost': 1},
-                        'openapi/v3/payment-request/payment-request-reminder': {'cost': 1},
-                        'openapi/v1/userDataStream': {'cost': 1},
-                        'merchant-api/v1/invoices': {'cost': 1},
-                        'merchant-api/v1/invoices-cancel': {'cost': 1},
-                        'openapi/convert/v1/get-supported-trading-pairs': {'cost': 1},
-                        'openapi/convert/v1/get-quote': {'cost': 1},
-                        'openapi/convert/v1/accept-quote': {'cost': 1},
-                        'openapi/convert/v1/query-order-history': {'cost': 1},
-                        'openapi/otc-trade/v1/get-supported-trading-pairs': {'cost': 1},
-                        'openapi/otc-trade/v1/create-rfq': {'cost': 1},
-                        'openapi/otc-trade/v1/accept-rfq': {'cost': 1},
-                        'openapi/otc-trade/v1/manual-settle': {'cost': 1},
-                        'openapi/otc-trade/v1/query-order-history': {'cost': 1},
-                        'openapi/fiat/v1/support-channel': {'cost': 1},
-                        'openapi/fiat/v1/cash-out': {'cost': 1},
-                        'openapi/fiat/v1/history': {'cost': 1},
-                        'openapi/fiat/v2/history': {'cost': 1},
-                        'openapi/fiat/v1/cancel_qr_code': {'cost': 1},
-                        'openapi/migration/v4/sellorder': {'cost': 1},
-                        'openapi/migration/v4/validate-field': {'cost': 1},
-                        'openapi/transfer/v3/transfers': {'cost': 1},
-                        'openapi/transfer/v4/transfers': {'cost': 1},
-                        'openapi/v1/sub-account/create': {'cost': 30},
-                        'openapi/v1/sub-account/transfer/universal-transfer': {'cost': 100},
-                        'openapi/v1/sub-account/transfer/sub-to-master': {'cost': 100},
-                        'openapi/v1/sub-account/apikey/add-ip-restriction': {'cost': 30},
-                        'openapi/v1/sub-account/apikey/delete-ip-restriction': {'cost': 30},
-                        'openapi/v1/fund-collect/collect-from-sub-account': {'cost': 1},
+                        'openapi/wallet/v1/withdraw/apply': {
+                            'cost': 600,
+                        },
+                        'openapi/v1/order/test': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/order': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/order/cancelReplace': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/capital/withdraw/apply': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/capital/deposit/apply': {
+                            'cost': 1,
+                        },
+                        'openapi/v3/payment-request/payment-requests': {
+                            'cost': 1,
+                        },
+                        'openapi/v3/payment-request/delete-payment-request': {
+                            'cost': 1,
+                        },
+                        'openapi/v3/payment-request/payment-request-reminder': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/userDataStream': {
+                            'cost': 1,
+                        },
+                        'merchant-api/v1/invoices': {
+                            'cost': 1,
+                        },
+                        'merchant-api/v1/invoices-cancel': {
+                            'cost': 1,
+                        },
+                        'openapi/convert/v1/get-supported-trading-pairs': {
+                            'cost': 1,
+                        },
+                        'openapi/convert/v1/get-quote': {
+                            'cost': 1,
+                        },
+                        'openapi/convert/v1/accept-quote': {
+                            'cost': 1,
+                        },
+                        'openapi/convert/v1/query-order-history': {
+                            'cost': 1,
+                        },
+                        'openapi/otc-trade/v1/get-supported-trading-pairs': {
+                            'cost': 1,
+                        },
+                        'openapi/otc-trade/v1/create-rfq': {
+                            'cost': 1,
+                        },
+                        'openapi/otc-trade/v1/accept-rfq': {
+                            'cost': 1,
+                        },
+                        'openapi/otc-trade/v1/manual-settle': {
+                            'cost': 1,
+                        },
+                        'openapi/otc-trade/v1/query-order-history': {
+                            'cost': 1,
+                        },
+                        'openapi/fiat/v1/support-channel': {
+                            'cost': 1,
+                        },
+                        'openapi/fiat/v1/cash-out': {
+                            'cost': 1,
+                        },
+                        'openapi/fiat/v1/history': {
+                            'cost': 1,
+                        },
+                        'openapi/fiat/v2/history': {
+                            'cost': 1,
+                        },
+                        'openapi/fiat/v1/cancel_qr_code': {
+                            'cost': 1,
+                        },
+                        'openapi/migration/v4/sellorder': {
+                            'cost': 1,
+                        },
+                        'openapi/migration/v4/validate-field': {
+                            'cost': 1,
+                        },
+                        'openapi/transfer/v3/transfers': {
+                            'cost': 1,
+                        },
+                        'openapi/transfer/v4/transfers': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/sub-account/create': {
+                            'cost': 30,
+                        },
+                        'openapi/v1/sub-account/transfer/universal-transfer': {
+                            'cost': 100,
+                        },
+                        'openapi/v1/sub-account/transfer/sub-to-master': {
+                            'cost': 100,
+                        },
+                        'openapi/v1/sub-account/apikey/add-ip-restriction': {
+                            'cost': 30,
+                        },
+                        'openapi/v1/sub-account/apikey/delete-ip-restriction': {
+                            'cost': 30,
+                        },
+                        'openapi/v1/fund-collect/collect-from-sub-account': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'openapi/v1/userDataStream': {'cost': 1},
+                        'openapi/v1/userDataStream': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'openapi/v1/order': {'cost': 1},
-                        'openapi/v1/openOrders': {'cost': 1},
-                        'openapi/v1/userDataStream': {'cost': 1},
+                        'openapi/v1/order': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/openOrders': {
+                            'cost': 1,
+                        },
+                        'openapi/v1/userDataStream': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -348,7 +520,7 @@ class coinsph(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             # exchange-specific options
             'options': {
-                'createMarketBuyOrderRequiresPrice': True,  # true or false
+                'createMarketBuyOrderRequiresPrice': True,
                 'withdraw': {
                     'warning': False,
                 },
@@ -356,17 +528,17 @@ class coinsph(Exchange, ImplicitAPI):
                     'warning': False,
                 },
                 'createOrder': {
-                    'timeInForce': 'GTC',  # FOK, IOC
+                    'timeInForce': 'GTC',
                     'newOrderRespType': {
-                        'market': 'FULL',  # FULL, RESULT. ACK
-                        'limit': 'FULL',  # we change it from 'ACK' by default to 'FULL'
+                        'market': 'FULL',
+                        'limit': 'FULL',
                     },
                 },
                 'fetchTicker': {
-                    'method': 'publicGetOpenapiQuoteV1Ticker24hr',  # publicGetOpenapiQuoteV1TickerPrice, publicGetOpenapiQuoteV1TickerBookTicker
+                    'method': 'publicGetOpenapiQuoteV1Ticker24hr',
                 },
                 'fetchTickers': {
-                    'method': 'publicGetOpenapiQuoteV1Ticker24hr',  # publicGetOpenapiQuoteV1TickerPrice, publicGetOpenapiQuoteV1TickerBookTicker
+                    'method': 'publicGetOpenapiQuoteV1Ticker24hr',
                 },
                 'networks': {
                     # all networks: 'ETH', 'TRX', 'BSC', 'ARBITRUM', 'RON', 'BTC', 'XRP'
@@ -388,8 +560,8 @@ class coinsph(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -402,7 +574,7 @@ class coinsph(Exchange, ImplicitAPI):
                         'leverage': False,
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
-                        'selfTradePrevention': True,  # todo implement
+                        'selfTradePrevention': True,
                         'iceberg': False,
                     },
                     'createOrders': None,
@@ -410,7 +582,7 @@ class coinsph(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'limit': 1000,
                         'daysBack': 100000,
-                        'untilDays': 100000,  # todo implement
+                        'untilDays': 100000,
                         'symbolRequired': True,
                     },
                     'fetchOrder': {
@@ -453,117 +625,117 @@ class coinsph(Exchange, ImplicitAPI):
             # https://coins-docs.github.io/errors/
             'exceptions': {
                 'exact': {
-                    '-1000': BadRequest,  # An unknown error occured while processing the request.
-                    '-1001': BadRequest,  # {"code":-1001,"msg":"Internal error."}
-                    '-1002': AuthenticationError,  # You are not authorized to execute this request. Request need API Key included in . We suggest that API Key be included in any request.
-                    '-1003': RateLimitExceeded,  # Too many requests; please use the websocket for live updates. Too many requests; current limit is %s requests per minute. Please use the websocket for live updates to avoid polling the API. Way too many requests; IP banned until %s. Please use the websocket for live updates to avoid bans.
-                    '-1004': InvalidOrder,  # {"code":-1004,"msg":"Missing required parameter \u0027symbol\u0027"}
-                    '-1006': BadResponse,  # An unexpected response was received from the message bus. Execution status unknown. OPEN API server find some exception in execute request .Please report to Customer service.
-                    '-1007': BadResponse,  # Timeout waiting for response from backend server. Send status unknown; execution status unknown.
-                    '-1014': InvalidOrder,  # Unsupported order combination.
-                    '-1015': RateLimitExceeded,  # Reach the rate limit .Please slow down your request speed. Too many new orders. Too many new orders; current limit is %s orders per %s.
-                    '-1016': NotSupported,  # This service is no longer available.
-                    '-1020': NotSupported,  # This operation is not supported.
-                    '-1021': BadRequest,  # {"code":-1021,"msg":"Timestamp for this request is outside of the recvWindow."}
-                    '-1022': BadRequest,  # {"code":-1022,"msg":"Signature for this request is not valid."}
-                    '-1023': AuthenticationError,  # Please set IP whitelist before using API.
-                    '-1024': BadRequest,  # {"code":-1024,"msg":"recvWindow is not valid."}
-                    '-1025': BadRequest,  # {"code":-1025,"msg":"recvWindow cannot be greater than 60000"}
-                    '-1030': ExchangeError,  # Business error.
-                    '-1100': BadRequest,  # Illegal characters found in a parameter. Illegal characters found in parameter ‘%s’; legal range is ‘%s’.
-                    '-1101': BadRequest,  # Too many parameters sent for this endpoint. Too many parameters; expected ‘%s’ and received ‘%s’. Duplicate values for a parameter detected.
-                    '-1102': BadRequest,  # A mandatory parameter was not sent, was empty/null, or malformed. Mandatory parameter ‘%s’ was not sent, was empty/null, or malformed. Param ‘%s’ or ‘%s’ must be sent, but both were empty/null!
-                    '-1103': BadRequest,  # An unknown parameter was sent. In BHEx Open Api , each request requires at least one parameter. {Timestamp}.
-                    '-1104': BadRequest,  # Not all sent parameters were read. Not all sent parameters were read; read ‘%s’ parameter(s) but was sent ‘%s’.
-                    '-1105': BadRequest,  # {"code":-1105,"msg":"Parameter \u0027orderId and origClientOrderId\u0027 is empty."}
-                    '-1106': BadRequest,  # A parameter was sent when not required. Parameter ‘%s’ sent when not required.
-                    '-1111': BadRequest,  # Precision is over the maximum defined for this asset.
-                    '-1112': BadResponse,  # No orders on book for symbol.
-                    '-1114': BadRequest,  # TimeInForce parameter sent when not required.
-                    '-1115': InvalidOrder,  # {"code":-1115,"msg":"Invalid timeInForce."}
-                    '-1116': InvalidOrder,  # {"code":-1116,"msg":"Invalid orderType."}
-                    '-1117': InvalidOrder,  # {"code":-1117,"msg":"Invalid side."}
-                    '-1118': InvalidOrder,  # New client order ID was empty.
-                    '-1119': InvalidOrder,  # Original client order ID was empty.
-                    '-1120': BadRequest,  # Invalid interval.
-                    '-1121': BadSymbol,  # Invalid symbol.
-                    '-1122': InvalidOrder,  # Invalid newOrderRespType.
-                    '-1125': BadRequest,  # This listenKey does not exist.
-                    '-1127': BadRequest,  # Lookup interval is too big. More than %s hours between startTime and endTime.
-                    '-1128': BadRequest,  # Combination of optional parameters invalid.
-                    '-1130': BadRequest,  # Invalid data sent for a parameter. Data sent for paramter ‘%s’ is not valid.
-                    '-1131': InsufficientFunds,  # {"code":-1131,"msg":"Balance insufficient "}
-                    '-1132': InvalidOrder,  # Order price too high.
-                    '-1133': InvalidOrder,  # Order price lower than the minimum,please check general broker info.
-                    '-1134': InvalidOrder,  # Order price decimal too long,please check general broker info.
-                    '-1135': InvalidOrder,  # Order quantity too large.
-                    '-1136': InvalidOrder,  # Order quantity lower than the minimum.
-                    '-1137': InvalidOrder,  # Order quantity decimal too long.
-                    '-1138': InvalidOrder,  # Order price exceeds permissible range.
-                    '-1139': InvalidOrder,  # Order has been filled.
-                    '-1140': InvalidOrder,  # {"code":-1140,"msg":"Transaction amount lower than the minimum."}
-                    '-1141': DuplicateOrderId,  # {"code":-1141,"msg":"Duplicate clientOrderId"}
-                    '-1142': InvalidOrder,  # {"code":-1142,"msg":"Order has been canceled"}
-                    '-1143': OrderNotFound,  # Cannot be found on order book
-                    '-1144': InvalidOrder,  # Order has been locked
-                    '-1145': InvalidOrder,  # This order type does not support cancellation
-                    '-1146': InvalidOrder,  # Order creation timeout
-                    '-1147': InvalidOrder,  # Order cancellation timeout
-                    '-1148': InvalidOrder,  # Market order amount decimal too long
-                    '-1149': InvalidOrder,  # Create order failed
-                    '-1150': InvalidOrder,  # Cancel order failed
-                    '-1151': BadSymbol,  # The trading pair is not open yet
-                    '-1152': NotSupported,  # Coming soon
-                    '-1153': AuthenticationError,  # User not exist
-                    '-1154': BadRequest,  # Invalid price type
-                    '-1155': BadRequest,  # Invalid position side
-                    '-1156': InvalidOrder,  # Order quantity invalid
-                    '-1157': BadSymbol,  # The trading pair is not available for api trading
-                    '-1158': InvalidOrder,  # create limit maker order failed
-                    '-1159': InvalidOrder,  # {"code":-1159,"msg":"STOP_LOSS/TAKE_PROFIT order is not allowed to trade immediately"}
-                    '-1160': BadRequest,  # Modify futures margin error
-                    '-1161': BadRequest,  # Reduce margin forbidden
-                    '-2010': InvalidOrder,  # {"code":-2010,"msg":"New order rejected."}
-                    '-2013': OrderNotFound,  # {"code":-2013,"msg":"Order does not exist."}
-                    '-2011': BadRequest,  # CANCEL_REJECTED
-                    '-2014': BadRequest,  # API-key format invalid.
-                    '-2015': AuthenticationError,  # {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
-                    '-2016': BadResponse,  # No trading window could be found for the symbol. Try ticker/24hrs instead
-                    '-3126': InvalidOrder,  # {"code":-3126,"msg":"Order price lower than 72005.93415"}
-                    '-3127': InvalidOrder,  # {"code":-3127,"msg":"Order price higher than 1523.192"}
-                    '-4001': BadRequest,  # {"code":-4001,"msg":"start time must less than end time"}
-                    '-100011': BadSymbol,  # {"code":-100011,"msg":"Not supported symbols"}
-                    '-100012': BadSymbol,  # {"code":-100012,"msg":"Parameter symbol [String] missing!"}
-                    '-30008': InsufficientFunds,  # {"code":-30008,"msg":"withdraw balance insufficient"}
-                    '-30036': InsufficientFunds,  # {"code":-30036,"msg":"Available balance not enough!"}
+                    '-1000': BadRequest,
+                    '-1001': BadRequest,
+                    '-1002': AuthenticationError,
+                    '-1003': RateLimitExceeded,
+                    '-1004': InvalidOrder,
+                    '-1006': BadResponse,
+                    '-1007': BadResponse,
+                    '-1014': InvalidOrder,
+                    '-1015': RateLimitExceeded,
+                    '-1016': NotSupported,
+                    '-1020': NotSupported,
+                    '-1021': BadRequest,
+                    '-1022': BadRequest,
+                    '-1023': AuthenticationError,
+                    '-1024': BadRequest,
+                    '-1025': BadRequest,
+                    '-1030': ExchangeError,
+                    '-1100': BadRequest,
+                    '-1101': BadRequest,
+                    '-1102': BadRequest,
+                    '-1103': BadRequest,
+                    '-1104': BadRequest,
+                    '-1105': BadRequest,
+                    '-1106': BadRequest,
+                    '-1111': BadRequest,
+                    '-1112': BadResponse,
+                    '-1114': BadRequest,
+                    '-1115': InvalidOrder,
+                    '-1116': InvalidOrder,
+                    '-1117': InvalidOrder,
+                    '-1118': InvalidOrder,
+                    '-1119': InvalidOrder,
+                    '-1120': BadRequest,
+                    '-1121': BadSymbol,
+                    '-1122': InvalidOrder,
+                    '-1125': BadRequest,
+                    '-1127': BadRequest,
+                    '-1128': BadRequest,
+                    '-1130': BadRequest,
+                    '-1131': InsufficientFunds,
+                    '-1132': InvalidOrder,
+                    '-1133': InvalidOrder,
+                    '-1134': InvalidOrder,
+                    '-1135': InvalidOrder,
+                    '-1136': InvalidOrder,
+                    '-1137': InvalidOrder,
+                    '-1138': InvalidOrder,
+                    '-1139': InvalidOrder,
+                    '-1140': InvalidOrder,
+                    '-1141': DuplicateOrderId,
+                    '-1142': InvalidOrder,
+                    '-1143': OrderNotFound,
+                    '-1144': InvalidOrder,
+                    '-1145': InvalidOrder,
+                    '-1146': InvalidOrder,
+                    '-1147': InvalidOrder,
+                    '-1148': InvalidOrder,
+                    '-1149': InvalidOrder,
+                    '-1150': InvalidOrder,
+                    '-1151': BadSymbol,
+                    '-1152': NotSupported,
+                    '-1153': AuthenticationError,
+                    '-1154': BadRequest,
+                    '-1155': BadRequest,
+                    '-1156': InvalidOrder,
+                    '-1157': BadSymbol,
+                    '-1158': InvalidOrder,
+                    '-1159': InvalidOrder,
+                    '-1160': BadRequest,
+                    '-1161': BadRequest,
+                    '-2010': InvalidOrder,
+                    '-2013': OrderNotFound,
+                    '-2011': BadRequest,
+                    '-2014': BadRequest,
+                    '-2015': AuthenticationError,
+                    '-2016': BadResponse,
+                    '-3126': InvalidOrder,
+                    '-3127': InvalidOrder,
+                    '-4001': BadRequest,
+                    '-100011': BadSymbol,
+                    '-100012': BadSymbol,
+                    '-30008': InsufficientFunds,
+                    '-30036': InsufficientFunds,
                     '403': ExchangeNotAvailable,
                 },
                 'broad': {
-                    'Unknown order sent': OrderNotFound,  # The order (by either orderId, clOrdId, origClOrdId) could not be found
-                    'Duplicate order sent': DuplicateOrderId,  # The clOrdId is already in use
-                    'Market is closed': BadSymbol,  # The symbol is not trading
-                    'Account has insufficient balance for requested action': InsufficientFunds,  # Not enough funds to complete the action
-                    'Market orders are not supported for self symbol': BadSymbol,  # MARKET is not enabled on the symbol
-                    'Iceberg orders are not supported for self symbol': BadSymbol,  # icebergQty is not enabled on the symbol
-                    'Stop loss orders are not supported for self symbol': BadSymbol,  # STOP_LOSS is not enabled on the symbol
-                    'Stop loss limit orders are not supported for self symbol': BadSymbol,  # STOP_LOSS_LIMIT is not enabled on the symbol
-                    'Take profit orders are not supported for self symbol': BadSymbol,  # TAKE_PROFIT is not enabled on the symbol
-                    'Take profit limit orders are not supported for self symbol': BadSymbol,  # TAKE_PROFIT_LIMIT is not enabled on the symbol
-                    'Price* QTY is zero or less': BadRequest,  # price* quantity is too low
-                    'IcebergQty exceeds QTY': BadRequest,  # icebergQty must be less than the order quantity
-                    'This action disabled is on self account': PermissionDenied,  # Contact customer support; some actions have been disabled on the account.
-                    'Unsupported order combination': InvalidOrder,  # The orderType, timeInForce, stopPrice, and or icebergQty combination isn’t allowed.
-                    'Order would trigger immediately': InvalidOrder,  # The order’s stop price is not valid when compared to the last traded price.
-                    'Cancel order is invalid. Check origClOrdId and orderId': InvalidOrder,  # No origClOrdId or orderId was sent in.
-                    'Order would immediately match and take': OrderImmediatelyFillable,  # LIMIT_MAKER order type would immediately match and trade, and not be a pure maker order.
-                    'PRICE_FILTER': InvalidOrder,  # price is too high, too low, and or not following the tick size rule for the symbol.
-                    'LOT_SIZE': InvalidOrder,  # quantity is too high, too low, and or not following the step size rule for the symbol.
-                    'MIN_NOTIONAL': InvalidOrder,  # price* quantity is too low to be a valid order for the symbol.
-                    'MAX_NUM_ORDERS': InvalidOrder,  # Account has too many open orders on the symbol.
-                    'MAX_ALGO_ORDERS': InvalidOrder,  # Account has too many open stop loss and or take profit orders on the symbol.
-                    'BROKER_MAX_NUM_ORDERS': InvalidOrder,  # Account has too many open orders on the broker.
-                    'BROKER_MAX_ALGO_ORDERS': InvalidOrder,  # Account has too many open stop loss and or take profit orders on the broker.
-                    'ICEBERG_PARTS': BadRequest,  # Iceberg order would break into too many parts; icebergQty is too small.
+                    'Unknown order sent': OrderNotFound,
+                    'Duplicate order sent': DuplicateOrderId,
+                    'Market is closed': BadSymbol,
+                    'Account has insufficient balance for requested action': InsufficientFunds,
+                    'Market orders are not supported for this symbol': BadSymbol,
+                    'Iceberg orders are not supported for this symbol': BadSymbol,
+                    'Stop loss orders are not supported for this symbol': BadSymbol,
+                    'Stop loss limit orders are not supported for this symbol': BadSymbol,
+                    'Take profit orders are not supported for this symbol': BadSymbol,
+                    'Take profit limit orders are not supported for this symbol': BadSymbol,
+                    'Price* QTY is zero or less': BadRequest,
+                    'IcebergQty exceeds QTY': BadRequest,
+                    'This action disabled is on this account': PermissionDenied,
+                    'Unsupported order combination': InvalidOrder,
+                    'Order would trigger immediately': InvalidOrder,
+                    'Cancel order is invalid. Check origClOrdId and orderId': InvalidOrder,
+                    'Order would immediately match and take': OrderImmediatelyFillable,
+                    'PRICE_FILTER': InvalidOrder,
+                    'LOT_SIZE': InvalidOrder,
+                    'MIN_NOTIONAL': InvalidOrder,
+                    'MAX_NUM_ORDERS': InvalidOrder,
+                    'MAX_ALGO_ORDERS': InvalidOrder,
+                    'BROKER_MAX_NUM_ORDERS': InvalidOrder,
+                    'BROKER_MAX_ALGO_ORDERS': InvalidOrder,
+                    'ICEBERG_PARTS': BadRequest,
                 },
             },
         })
@@ -646,7 +818,7 @@ class coinsph(Exchange, ImplicitAPI):
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
         id = self.safe_string(rawCurrency, 'coin')
         code = self.safe_currency_code(id)
-        isFiat = self.safe_bool(rawCurrency, 'isLegalMoney')
+        isFiat = self.safe_bool(rawCurrency, 'isLegalMoney', False)
         networkList = self.safe_list(rawCurrency, 'networkList', [])
         networks = {}
         for j in range(0, len(networkList)):
@@ -674,11 +846,12 @@ class coinsph(Exchange, ImplicitAPI):
                         },
                     },
                 }
+        currencyType = 'fiat' if isFiat else 'crypto'
         return self.safe_currency_structure({
             'id': id,
             'name': self.safe_string(rawCurrency, 'name'),
             'code': code,
-            'type': 'fiat' if (isFiat is True) else 'crypto',
+            'type': currencyType,
             'precision': self.parse_number(self.parse_precision(self.safe_string(rawCurrency, 'transferPrecision'))),
             'info': rawCurrency,
             'active': None,
@@ -690,27 +863,31 @@ class coinsph(Exchange, ImplicitAPI):
             'limits': {},
         })
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: object, path: object, params: object, config: dict = {}):
-        if ('noSymbol' in config) and not ('symbol' in params):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}) -> Num:
+        hasSymbolParam = (self.safe_string(params, 'symbol') is not None)
+        hasSymbolsParam = ('symbols' in params)
+        limit = self.safe_integer(params, 'limit')
+        if ('noSymbol' in config) and not hasSymbolParam:
             return config['noSymbol']
-        elif ('noSymbolAndNoSymbols' in config) and not ('symbol' in params) and not ('symbols' in params):
+        elif ('noSymbolAndNoSymbols' in config) and not hasSymbolParam and not hasSymbolsParam:
             return config['noSymbolAndNoSymbols']
-        elif ('byNumberOfSymbols' in config) and ('symbols' in params):
-            symbols = params['symbols']
+        elif ('byNumberOfSymbols' in config) and hasSymbolsParam:
+            symbols = self.safe_list(params, 'symbols', [])
             symbolsAmount = len(symbols)
             byNumberOfSymbols = self.safe_list(config, 'byNumberOfSymbols', [])
             for i in range(0, len(byNumberOfSymbols)):
                 entry = byNumberOfSymbols[i]
-                if symbolsAmount >= entry[0]:
-                    return entry[1]
-        elif ('byLimit' in config) and ('limit' in params):
-            limit = params['limit']
+                threshold = self.safe_integer(entry, 0)
+                if threshold is not None and symbolsAmount >= threshold:
+                    return self.safe_integer(entry, 1)
+        elif ('byLimit' in config) and (limit is not None):
             byLimit = self.safe_list(config, 'byLimit', [])
             for i in range(0, len(byLimit)):
                 entry = byLimit[i]
-                if limit >= entry[0]:
-                    return entry[1]
-        return self.safe_value(config, 'cost', 1)
+                threshold = self.safe_integer(entry, 0)
+                if threshold is not None and limit >= threshold:
+                    return self.safe_integer(entry, 1)
+        return self.safe_number(config, 'cost', 1)
 
     async def fetch_status(self, params: dict = {}) -> Status:
         """
@@ -723,7 +900,7 @@ class coinsph(Exchange, ImplicitAPI):
         """
         response = await self.publicGetOpenapiV1Ping(params)
         return {
-            'status': 'ok',  # if there's no Errors, status = 'ok'
+            'status': 'ok',
             'updated': None,
             'eta': None,
             'url': None,
@@ -906,15 +1083,9 @@ class coinsph(Exchange, ImplicitAPI):
                 ids.append(id)
             request['symbols'] = ids
         defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr'
-        options = self.safe_dict(self.options, 'fetchTickers', {})
+        options = self.options['fetchTickers']
         method = self.safe_string(options, 'method', defaultMethod)
-        tickers = []
-        if method == 'publicGetOpenapiQuoteV1TickerPrice':
-            tickers = await self.publicGetOpenapiQuoteV1TickerPrice(self.extend(request, params))
-        elif method == 'publicGetOpenapiQuoteV1TickerBookTicker':
-            tickers = await self.publicGetOpenapiQuoteV1TickerBookTicker(self.extend(request, params))
-        else:
-            tickers = await self.publicGetOpenapiQuoteV1Ticker24hr(self.extend(request, params))
+        tickers = await self.fetch_ticker_by_method(method, self.extend(request, params))
         return self.parse_tickers(tickers, symbols, params)
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -936,16 +1107,17 @@ class coinsph(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr'
-        options = self.safe_dict(self.options, 'fetchTicker', {})
+        options = self.options['fetchTicker']
         method = self.safe_string(options, 'method', defaultMethod)
-        ticker = {}
+        ticker = await self.fetch_ticker_by_method(method, self.extend(request, params))
+        return self.parse_ticker(self.extend({}, ticker), market)
+
+    async def fetch_ticker_by_method(self, method: str, request: dict) -> dict | list:
         if method == 'publicGetOpenapiQuoteV1TickerPrice':
-            ticker = await self.publicGetOpenapiQuoteV1TickerPrice(self.extend(request, params))
+            return await self.publicGetOpenapiQuoteV1TickerPrice(request)
         elif method == 'publicGetOpenapiQuoteV1TickerBookTicker':
-            ticker = await self.publicGetOpenapiQuoteV1TickerBookTicker(self.extend(request, params))
-        else:
-            ticker = await self.publicGetOpenapiQuoteV1Ticker24hr(self.extend(request, params))
-        return self.parse_ticker(ticker, market)
+            return await self.publicGetOpenapiQuoteV1TickerBookTicker(request)
+        return await self.publicGetOpenapiQuoteV1Ticker24hr(request)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1027,12 +1199,12 @@ class coinsph(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.coins.ph/rest-api/#order-book
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return(default 100, max 200)
+        :param int [limit]: the maximum amount of order book entries to return (default 100, max 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
@@ -1071,7 +1243,7 @@ class coinsph(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch(default 500, max 1000)
+        :param int [limit]: the maximum amount of candles to fetch (default 500, max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
@@ -1092,15 +1264,13 @@ class coinsph(Exchange, ImplicitAPI):
             if until is not None:
                 request['endTime'] = until
             else:
-                duration = self.parse_timeframe(timeframe) * 1000
-                endTimeByLimit = self.sum(since, duration * (limitResolved - 1))
+                endTimeByLimit = (since + (self.parse_timeframe(timeframe) * 1000 * (limitResolved - 1)))
                 now = self.milliseconds()
                 request['endTime'] = min(endTimeByLimit, now)
         elif until is not None:
             request['endTime'] = until
             # since work properly only when it is "younger" than last "limit" candle
-            duration = self.parse_timeframe(timeframe) * 1000
-            request['startTime'] = until - (duration * (limitResolved - 1))
+            request['startTime'] = until - (self.parse_timeframe(timeframe) * 1000 * (limitResolved - 1))
         request['limit'] = limitResolved
         paramsOmitted = self.omit(params, 'until')
         response = await self.publicGetOpenapiQuoteV1Klines(self.extend(request, paramsOmitted))
@@ -1124,7 +1294,7 @@ class coinsph(Exchange, ImplicitAPI):
         ohlcvs = self.to_array(response)
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 0),
             self.safe_number(ohlcv, 1),
@@ -1142,7 +1312,7 @@ class coinsph(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum amount of trades to fetch(default 500, max 1000)
+        :param int [limit]: the maximum amount of trades to fetch (default 500, max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
@@ -1155,9 +1325,8 @@ class coinsph(Exchange, ImplicitAPI):
         if since is not None:
             # since work properly only when it is "younger" than last 'limit' trade
             request['limit'] = 1000
-        else:
-            if limit is not None:
-                request['limit'] = limit
+        elif limit is not None:
+            request['limit'] = limit
         response = await self.publicGetOpenapiQuoteV1Trades(self.extend(request, params))
         #
         #     [
@@ -1182,7 +1351,7 @@ class coinsph(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
-        :param int [limit]: the maximum number of trades structures to retrieve(default 500, max 1000)
+        :param int [limit]: the maximum number of trades structures to retrieve (default 500, max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
@@ -1263,13 +1432,12 @@ class coinsph(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string_2(trade, 'id', 'tradeId')
         orderId = self.safe_string(trade, 'orderId')
         timestamp = self.safe_integer(trade, 'time')
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'qty')
-        type = None
         fee = {}
         feeCost = self.safe_string(trade, 'commission')
         if feeCost is not None:
@@ -1281,7 +1449,7 @@ class coinsph(Exchange, ImplicitAPI):
         isBuyer = self.safe_bool_2(trade, 'isBuyer', 'isBuyerMaker')
         side = None
         if isBuyer is not None:
-            side = 'buy' if (isBuyer is True) else 'sell'
+            side = 'buy' if (isBuyer) else 'sell'
         isMaker = self.safe_string(trade, 'isMaker')
         takerOrMaker = None
         if isMaker is not None:
@@ -1295,7 +1463,7 @@ class coinsph(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'symbol': symbol,
-            'type': type,
+            'type': None,
             'side': side,
             'takerOrMaker': takerOrMaker,
             'price': priceString,
@@ -1340,7 +1508,7 @@ class coinsph(Exchange, ImplicitAPI):
         #
         return self.parse_balance(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_list(response, 'balances', [])
         result = {
             'info': response,
@@ -1383,27 +1551,27 @@ class coinsph(Exchange, ImplicitAPI):
         orderType = self.safe_string(paramsOmitted, 'type', type)
         orderType = self.encode_order_type(orderType)
         paramsType = self.omit(paramsOmitted, 'type')
-        paramsQuote = None
+        paramsQuote = paramsType
         orderSide = self.encode_order_side(side)
         request = {
             'symbol': market['id'],
             'type': orderType,
             'side': orderSide,
         }
-        options = self.safe_dict(self.options, 'createOrder', {})
-        newOrderRespType = self.safe_value(options, 'newOrderRespType', {})
+        options = self.options['createOrder']
+        newOrderRespTypes = self.safe_dict(options, 'newOrderRespType', {})
+        newOrderRespType = 'FULL'
         # if limit order
         if orderType == 'LIMIT' or orderType == 'STOP_LOSS_LIMIT' or orderType == 'TAKE_PROFIT_LIMIT' or orderType == 'LIMIT_MAKER':
             if price is None:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a price argument for a ' + type + ' order')
-            newOrderRespType = self.safe_string(newOrderRespType, 'limit', 'FULL')
+            newOrderRespType = self.safe_string(newOrderRespTypes, 'limit', 'FULL')
             request['price'] = self.price_to_precision(symbol, price)
             request['quantity'] = self.amount_to_precision(symbol, amount)
             if orderType != 'LIMIT_MAKER':
                 request['timeInForce'] = self.safe_string(options, 'timeInForce', 'GTC')
-        # if market order
         elif orderType == 'MARKET' or orderType == 'STOP_LOSS' or orderType == 'TAKE_PROFIT':
-            newOrderRespType = self.safe_string(newOrderRespType, 'market', 'FULL')
+            newOrderRespType = self.safe_string(newOrderRespTypes, 'market', 'FULL')
             if orderSide == 'SELL':
                 request['quantity'] = self.amount_to_precision(symbol, amount)
             elif orderSide == 'BUY':
@@ -1415,7 +1583,7 @@ class coinsph(Exchange, ImplicitAPI):
                     quoteAmount = self.cost_to_precision(symbol, cost)
                 elif createMarketBuyOrderRequiresPrice:
                     if price is None:
-                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
+                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
                     else:
                         amountString = self.number_to_string(amount)
                         priceString = self.number_to_string(price)
@@ -1430,13 +1598,9 @@ class coinsph(Exchange, ImplicitAPI):
                 raise InvalidOrder(self.id + ' createOrder () requires a triggerPrice or stopPrice param for stop_loss, take_profit, stop_loss_limit, and take_profit_limit orders')
             request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
         request['newOrderRespType'] = newOrderRespType
-        paramsBase = paramsQuote if (paramsQuote is not None) else paramsType
-        paramsRequest = self.omit(paramsBase, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty')
-        response = {}
-        if testOrder is True:
-            response = await self.privatePostOpenapiV1OrderTest(self.extend(request, paramsRequest))
-        else:
-            response = await self.privatePostOpenapiV1Order(self.extend(request, paramsRequest))
+        paramsRequest = self.omit(paramsQuote, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty')
+        orderRequest = self.extend(request, paramsRequest)
+        response = await self.privatePostOpenapiV1OrderTest(orderRequest) if testOrder else await self.privatePostOpenapiV1Order(orderRequest)
         #
         #     {
         #         "symbol": "ETHUSDT",
@@ -1473,7 +1637,7 @@ class coinsph(Exchange, ImplicitAPI):
         https://docs.coins.ph/rest-api/#query-order-user_data
 
         :param int|str id: order id
-        :param str symbol: not used by fetchOrder()
+        :param str symbol: not used by fetchOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1519,7 +1683,7 @@ class coinsph(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve(default 500, max 1000)
+        :param int [limit]: the maximum number of order structures to retrieve (default 500, max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1547,7 +1711,7 @@ class coinsph(Exchange, ImplicitAPI):
         https://docs.coins.ph/rest-api/#cancel-order-trade
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1686,7 +1850,7 @@ class coinsph(Exchange, ImplicitAPI):
             'info': order,
         }, marketResolved)
 
-    def parse_order_side(self, status: Str):
+    def parse_order_side(self, status: Str) -> Str:
         statuses = {
             'BUY': 'buy',
             'SELL': 'sell',
@@ -1695,16 +1859,15 @@ class coinsph(Exchange, ImplicitAPI):
             return None
         return self.safe_string(statuses, status, status)
 
-    def encode_order_side(self, status: Str):
+    def encode_order_side(self, status: Str) -> Str:
         statuses = {
             'buy': 'BUY',
             'sell': 'SELL',
         }
-        if status is None:
-            return None
+        # safeString returns the status itself when it is absent, so no early return
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type(self, status: Str):
+    def parse_order_type(self, status: Str) -> Str:
         statuses = {
             'MARKET': 'market',
             'LIMIT': 'limit',
@@ -1718,7 +1881,7 @@ class coinsph(Exchange, ImplicitAPI):
             return None
         return self.safe_string(statuses, status, status)
 
-    def encode_order_type(self, status: Str):
+    def encode_order_type(self, status: Str) -> Str:
         statuses = {
             'market': 'MARKET',
             'limit': 'LIMIT',
@@ -1728,11 +1891,10 @@ class coinsph(Exchange, ImplicitAPI):
             'take_profit': 'TAKE_PROFIT',
             'take_profit_limit': 'TAKE_PROFIT_LIMIT',
         }
-        if status is None:
-            return None
+        # safeString returns the status itself when it is absent, so no early return
         return self.safe_string(statuses, status, status)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'NEW': 'open',
             'FILLED': 'closed',
@@ -1745,7 +1907,7 @@ class coinsph(Exchange, ImplicitAPI):
             return None
         return self.safe_string(statuses, status, status)
 
-    def parse_order_time_in_force(self, status: Str):
+    def parse_order_time_in_force(self, status: Str) -> Str:
         statuses = {
             'GTC': 'GTC',
             'FOK': 'FOK',
@@ -1813,8 +1975,9 @@ class coinsph(Exchange, ImplicitAPI):
         result = {}
         fees = self.to_array(response)
         for i in range(0, len(fees)):
-            fee = self.parse_trading_fee(fees[i])
-            symbol = fee['symbol']
+            feeRow = self.safe_dict(fees, i, {})
+            fee = self.parse_trading_fee(feeRow)
+            symbol = self.safe_string(fee, 'symbol')
             if symbol is not None:
                 result[symbol] = fee
         return result
@@ -1829,7 +1992,7 @@ class coinsph(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(fee, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         return {
             'info': fee,
             'symbol': symbol,
@@ -1847,16 +2010,16 @@ class coinsph(Exchange, ImplicitAPI):
 
         :param str code: unified currency code
         :param float amount: the amount to withdraw
-        :param str address: not used by withdraw()
+        :param str address: not used by withdraw ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         tag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
-        options = self.safe_dict(self.options, 'withdraw')
+        options = self.options['withdraw']
         warning = self.safe_bool(options, 'warning', True)
-        if warning is True:
-            raise InvalidAddress(self.id + " withdraw() makes a withdrawals only to coins_ph account, add .options['withdraw']['warning'] = False to make a withdrawal to your coins_ph account")
+        if warning:
+            raise InvalidAddress(self.id + ' withdraw() makes a withdrawals only to coins_ph account, add .options[\'withdraw\'][\'warning\'] = false to make a withdrawal to your coins_ph account')
         networkCode = self.safe_string(paramsWithdrawTag, 'network')
         networkId = None if (networkCode is None) else self.network_code_to_id(networkCode, code)
         if networkId is None:
@@ -2036,11 +2199,9 @@ class coinsph(Exchange, ImplicitAPI):
             if len(tag) < 1:
                 tag = None
         txid = self.safe_string(transaction, 'txId')
-        currencyId = self.safe_string(transaction, 'coin')
-        code = self.safe_currency_code(currencyId, currency)
+        code = self.safe_currency_code(self.safe_string(transaction, 'coin'), currency)
         timestamp = None
         timestamp = self.safe_integer_2(transaction, 'insertTime', 'applyTime')
-        updated = None
         type = None
         withdrawOrderId = self.safe_string(transaction, 'withdrawOrderId')
         depositOrderId = self.safe_string(transaction, 'depositOrderId')
@@ -2053,7 +2214,10 @@ class coinsph(Exchange, ImplicitAPI):
         feeCost = self.safe_number(transaction, 'transactionFee')
         fee = None
         if feeCost is not None:
-            fee = {'currency': code, 'cost': feeCost}
+            fee = {
+                'currency': code,
+                'cost': feeCost,
+            }
         networkId = self.safe_string(transaction, 'network')
         internal = networkId == 'Internal'
         return {
@@ -2073,13 +2237,13 @@ class coinsph(Exchange, ImplicitAPI):
             'amount': amount,
             'currency': code,
             'status': status,
-            'updated': updated,
+            'updated': None,
             'internal': internal,
             'comment': None,
             'fee': fee,
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             '0': 'pending',
             '1': 'ok',
@@ -2092,7 +2256,7 @@ class coinsph(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://docs.coins.ph/rest-api/#deposit-address-user_data
 
@@ -2141,7 +2305,7 @@ class coinsph(Exchange, ImplicitAPI):
             'tag': self.safe_string(depositAddress, 'addressTag'),
         }
 
-    def url_encode_query(self, query: dict = {}):
+    def url_encode_query(self, query: dict = {}) -> str:
         encodedArrayParams = ''
         remainingQuery = query
         keys = list(query.keys())
@@ -2160,19 +2324,19 @@ class coinsph(Exchange, ImplicitAPI):
         else:
             return encodedArrayParams
 
-    def parse_array_param(self, array: object, key: str) -> str:
+    def parse_array_param(self, array: list, key: str) -> str:
         stringifiedArray = self.json(array)
         stringifiedArray = stringifiedArray.replace('[', '%5B')
         stringifiedArray = stringifiedArray.replace(']', '%5D')
         urlEncodedParam = key + '=' + stringifiedArray
         return urlEncodedParam
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        query = self.omit(params, self.extract_params(path))
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+        query = self.extend({}, self.omit(params, self.extract_params(path)))
         endpoint = self.implode_params(path, params)
         url = apiUrl + '/' + endpoint
         if apiName == 'private':
@@ -2185,17 +2349,27 @@ class coinsph(Exchange, ImplicitAPI):
                     query['recvWindow'] = defaultRecvWindow
             signedQuery = self.url_encode_query(query)
             signature = self.hmac(self.encode(signedQuery), self.encode(self.secret), hashlib.sha256)
-            url = url + '?' + signedQuery + '&signature=' + signature
+            url = apiUrl + '/' + endpoint + '?' + signedQuery + '&signature=' + signature
             signedHeaders = {
                 'X-COINS-APIKEY': self.apiKey,
             }
-            return {'url': url, 'method': method, 'body': None, 'headers': signedHeaders}
+            return {
+                'url': url,
+                'method': method,
+                'body': None,
+                'headers': signedHeaders,
+            }
         encodedQuery = self.url_encode_query(query)
         if len(encodedQuery) != 0:
-            url += '?' + encodedQuery
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            url = apiUrl + '/' + endpoint + '?' + encodedQuery
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         responseCode = self.safe_string(response, 'code')

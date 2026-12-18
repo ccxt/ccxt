@@ -6,28 +6,28 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.hitbtc import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Leverage, MarginMode, MarginModes, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OrderBooks, OpenInterests, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, FundingRate, FundingRateHistory, FundingRates, Int, Leverage, MarginMode, MarginModes, MarginModification, Market, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderBooks, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class hitbtc(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(hitbtc, self).describe(), {
             'id': 'hitbtc',
             'name': 'HitBTC',
@@ -35,8 +35,9 @@ class hitbtc(Exchange, ImplicitAPI):
             # 300 requests per second => 1000ms / 300 = 3.333 (Trading: placing, replacing, deleting)
             # 30 requests per second => ( 1000ms / rateLimit ) / 30 = cost = 10 (Market Data and other Public Requests)
             # 20 requests per second => ( 1000ms / rateLimit ) / 20 = cost = 15 (All Other)
-            'rateLimit': 3.333,  # TODO: optimize https://api.hitbtc.com/#rate-limiting
+            'rateLimit': 3.333,
             'version': '3',
+            'userAgent': self.userAgents['chrome'],
             'has': {
                 'CORS': False,
                 'spot': True,
@@ -137,10 +138,7 @@ class hitbtc(Exchange, ImplicitAPI):
                 },
                 'www': 'https://hitbtc.com',
                 'referral': 'https://hitbtc.com/?ref_id=5a5d39a65d466',
-                'doc': [
-                    'https://api.hitbtc.com',
-                    'https://github.com/hitbtc-com/hitbtc-api/blob/master/APIv2.md',
-                ],
+                'doc': ['https://api.hitbtc.com', 'https://github.com/hitbtc-com/hitbtc-api/blob/master/APIv2.md'],
                 'fees': [
                     'https://hitbtc.com/fees-and-limits',
                     'https://support.hitbtc.com/hc/en-us/articles/115005148605-Fees-and-limits',
@@ -149,139 +147,381 @@ class hitbtc(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'public/currency': {'cost': 10},
-                        'public/currency/{currency}': {'cost': 10},
-                        'public/symbol': {'cost': 10},
-                        'public/symbol/{symbol}': {'cost': 10},
-                        'public/ticker': {'cost': 10},
-                        'public/ticker/{symbol}': {'cost': 10},
-                        'public/price/rate': {'cost': 10},
-                        'public/price/history': {'cost': 10},
-                        'public/price/ticker': {'cost': 10},
-                        'public/price/ticker/{symbol}': {'cost': 10},
-                        'public/trades': {'cost': 10},
-                        'public/trades/{symbol}': {'cost': 10},
-                        'public/orderbook': {'cost': 10},
-                        'public/orderbook/{symbol}': {'cost': 10},
-                        'public/candles': {'cost': 10},
-                        'public/candles/{symbol}': {'cost': 10},
-                        'public/converted/candles': {'cost': 10},
-                        'public/converted/candles/{symbol}': {'cost': 10},
-                        'public/futures/info': {'cost': 10},
-                        'public/futures/info/{symbol}': {'cost': 10},
-                        'public/futures/history/funding': {'cost': 10},
-                        'public/futures/history/funding/{symbol}': {'cost': 10},
-                        'public/futures/candles/index_price': {'cost': 10},
-                        'public/futures/candles/index_price/{symbol}': {'cost': 10},
-                        'public/futures/candles/mark_price': {'cost': 10},
-                        'public/futures/candles/mark_price/{symbol}': {'cost': 10},
-                        'public/futures/candles/premium_index': {'cost': 10},
-                        'public/futures/candles/premium_index/{symbol}': {'cost': 10},
-                        'public/futures/candles/open_interest': {'cost': 10},
-                        'public/futures/candles/open_interest/{symbol}': {'cost': 10},
+                        'public/currency': {
+                            'cost': 10,
+                        },
+                        'public/currency/{currency}': {
+                            'cost': 10,
+                        },
+                        'public/symbol': {
+                            'cost': 10,
+                        },
+                        'public/symbol/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/ticker': {
+                            'cost': 10,
+                        },
+                        'public/ticker/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/price/rate': {
+                            'cost': 10,
+                        },
+                        'public/price/history': {
+                            'cost': 10,
+                        },
+                        'public/price/ticker': {
+                            'cost': 10,
+                        },
+                        'public/price/ticker/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/trades': {
+                            'cost': 10,
+                        },
+                        'public/trades/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/orderbook': {
+                            'cost': 10,
+                        },
+                        'public/orderbook/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/candles': {
+                            'cost': 10,
+                        },
+                        'public/candles/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/converted/candles': {
+                            'cost': 10,
+                        },
+                        'public/converted/candles/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/futures/info': {
+                            'cost': 10,
+                        },
+                        'public/futures/info/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/futures/history/funding': {
+                            'cost': 10,
+                        },
+                        'public/futures/history/funding/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/futures/candles/index_price': {
+                            'cost': 10,
+                        },
+                        'public/futures/candles/index_price/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/futures/candles/mark_price': {
+                            'cost': 10,
+                        },
+                        'public/futures/candles/mark_price/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/futures/candles/premium_index': {
+                            'cost': 10,
+                        },
+                        'public/futures/candles/premium_index/{symbol}': {
+                            'cost': 10,
+                        },
+                        'public/futures/candles/open_interest': {
+                            'cost': 10,
+                        },
+                        'public/futures/candles/open_interest/{symbol}': {
+                            'cost': 10,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'spot/balance': {'cost': 15},
-                        'spot/balance/{currency}': {'cost': 15},
-                        'spot/order': {'cost': 1},
-                        'spot/order/{client_order_id}': {'cost': 1},
-                        'spot/fee': {'cost': 15},
-                        'spot/fee/{symbol}': {'cost': 15},
-                        'spot/history/order': {'cost': 15},
-                        'spot/history/trade': {'cost': 15},
-                        'margin/account': {'cost': 1},
-                        'margin/account/isolated/{symbol}': {'cost': 1},
-                        'margin/account/cross/{currency}': {'cost': 1},
-                        'margin/order': {'cost': 1},
-                        'margin/order/{client_order_id}': {'cost': 1},
-                        'margin/config': {'cost': 15},
-                        'margin/history/order': {'cost': 15},
-                        'margin/history/trade': {'cost': 15},
-                        'margin/history/positions': {'cost': 15},
-                        'margin/history/clearing': {'cost': 15},
-                        'margin-settings': {'cost': 15},
-                        'futures/balance': {'cost': 15},
-                        'futures/balance/{currency}': {'cost': 15},
-                        'futures/account': {'cost': 1},
-                        'futures/account/isolated/{symbol}': {'cost': 1},
-                        'futures/order': {'cost': 1},
-                        'futures/order/{client_order_id}': {'cost': 1},
-                        'futures/config': {'cost': 15},
-                        'futures/fee': {'cost': 15},
-                        'futures/fee/{symbol}': {'cost': 15},
-                        'futures/history/order': {'cost': 15},
-                        'futures/history/trade': {'cost': 15},
-                        'futures/history/positions': {'cost': 15},
-                        'futures/history/clearing': {'cost': 15},
-                        'user/api-keys': {'cost': 15},
-                        'wallet/balance': {'cost': 30},
-                        'wallet/balance/{currency}': {'cost': 30},
-                        'wallet/crypto/address/white-list': {'cost': 30},
-                        'wallet/crypto/address': {'cost': 30},
-                        'wallet/crypto/address/recent-deposit': {'cost': 30},
-                        'wallet/crypto/address/recent-withdraw': {'cost': 30},
-                        'wallet/crypto/address/check-mine': {'cost': 30},
-                        'wallet/transactions': {'cost': 30},
-                        'wallet/transactions/{tx_id}': {'cost': 30},
-                        'wallet/crypto/fee/estimate': {'cost': 30},
-                        'wallet/crypto/fee/withdraw/hash': {'cost': 30},
-                        'wallet/airdrops': {'cost': 30},
-                        'wallet/amount-locks': {'cost': 30},
-                        'sub-account': {'cost': 15},
-                        'sub-account/acl': {'cost': 15},
-                        'sub-account/balance/{subAccID}': {'cost': 15},
-                        'sub-account/crypto/address/{subAccID}/{currency}': {'cost': 15},
+                        'spot/balance': {
+                            'cost': 15,
+                        },
+                        'spot/balance/{currency}': {
+                            'cost': 15,
+                        },
+                        'spot/order': {
+                            'cost': 1,
+                        },
+                        'spot/order/{client_order_id}': {
+                            'cost': 1,
+                        },
+                        'spot/fee': {
+                            'cost': 15,
+                        },
+                        'spot/fee/{symbol}': {
+                            'cost': 15,
+                        },
+                        'spot/history/order': {
+                            'cost': 15,
+                        },
+                        'spot/history/trade': {
+                            'cost': 15,
+                        },
+                        'margin/account': {
+                            'cost': 1,
+                        },
+                        'margin/account/isolated/{symbol}': {
+                            'cost': 1,
+                        },
+                        'margin/account/cross/{currency}': {
+                            'cost': 1,
+                        },
+                        'margin/order': {
+                            'cost': 1,
+                        },
+                        'margin/order/{client_order_id}': {
+                            'cost': 1,
+                        },
+                        'margin/config': {
+                            'cost': 15,
+                        },
+                        'margin/history/order': {
+                            'cost': 15,
+                        },
+                        'margin/history/trade': {
+                            'cost': 15,
+                        },
+                        'margin/history/positions': {
+                            'cost': 15,
+                        },
+                        'margin/history/clearing': {
+                            'cost': 15,
+                        },
+                        'margin-settings': {
+                            'cost': 15,
+                        },
+                        'futures/balance': {
+                            'cost': 15,
+                        },
+                        'futures/balance/{currency}': {
+                            'cost': 15,
+                        },
+                        'futures/account': {
+                            'cost': 1,
+                        },
+                        'futures/account/isolated/{symbol}': {
+                            'cost': 1,
+                        },
+                        'futures/order': {
+                            'cost': 1,
+                        },
+                        'futures/order/{client_order_id}': {
+                            'cost': 1,
+                        },
+                        'futures/config': {
+                            'cost': 15,
+                        },
+                        'futures/fee': {
+                            'cost': 15,
+                        },
+                        'futures/fee/{symbol}': {
+                            'cost': 15,
+                        },
+                        'futures/history/order': {
+                            'cost': 15,
+                        },
+                        'futures/history/trade': {
+                            'cost': 15,
+                        },
+                        'futures/history/positions': {
+                            'cost': 15,
+                        },
+                        'futures/history/clearing': {
+                            'cost': 15,
+                        },
+                        'user/api-keys': {
+                            'cost': 15,
+                        },
+                        'wallet/balance': {
+                            'cost': 30,
+                        },
+                        'wallet/balance/{currency}': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/address/white-list': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/address': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/address/recent-deposit': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/address/recent-withdraw': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/address/check-mine': {
+                            'cost': 30,
+                        },
+                        'wallet/transactions': {
+                            'cost': 30,
+                        },
+                        'wallet/transactions/{tx_id}': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/fee/estimate': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/fee/withdraw/hash': {
+                            'cost': 30,
+                        },
+                        'wallet/airdrops': {
+                            'cost': 30,
+                        },
+                        'wallet/amount-locks': {
+                            'cost': 30,
+                        },
+                        'sub-account': {
+                            'cost': 15,
+                        },
+                        'sub-account/acl': {
+                            'cost': 15,
+                        },
+                        'sub-account/balance/{subAccID}': {
+                            'cost': 15,
+                        },
+                        'sub-account/crypto/address/{subAccID}/{currency}': {
+                            'cost': 15,
+                        },
                     },
                     'post': {
-                        'spot/order': {'cost': 1},
-                        'spot/order/list': {'cost': 1},
-                        'margin/order': {'cost': 1},
-                        'margin/order/list': {'cost': 1},
-                        'futures/order': {'cost': 1},
-                        'futures/order/list': {'cost': 1},
-                        'wallet/crypto/address': {'cost': 30},
-                        'wallet/crypto/withdraw': {'cost': 30},
-                        'wallet/convert': {'cost': 30},
-                        'wallet/transfer': {'cost': 30},
-                        'wallet/internal/withdraw': {'cost': 30},
-                        'wallet/crypto/check-offchain-available': {'cost': 30},
-                        'wallet/crypto/fees/estimate': {'cost': 30},
-                        'wallet/crypto/fee/estimate/bulk': {'cost': 30},
-                        'wallet/airdrops/{id}/claim': {'cost': 30},
-                        'sub-account/freeze': {'cost': 15},
-                        'sub-account/activate': {'cost': 15},
-                        'sub-account/transfer': {'cost': 15},
-                        'sub-account/transfer/sub-to-super': {'cost': 15},
-                        'sub-account/transfer/sub-to-sub': {'cost': 15},
-                        'sub-account/acl': {'cost': 15},
+                        'spot/order': {
+                            'cost': 1,
+                        },
+                        'spot/order/list': {
+                            'cost': 1,
+                        },
+                        'margin/order': {
+                            'cost': 1,
+                        },
+                        'margin/order/list': {
+                            'cost': 1,
+                        },
+                        'futures/order': {
+                            'cost': 1,
+                        },
+                        'futures/order/list': {
+                            'cost': 1,
+                        },
+                        'wallet/crypto/address': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/withdraw': {
+                            'cost': 30,
+                        },
+                        'wallet/convert': {
+                            'cost': 30,
+                        },
+                        'wallet/transfer': {
+                            'cost': 30,
+                        },
+                        'wallet/internal/withdraw': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/check-offchain-available': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/fees/estimate': {
+                            'cost': 30,
+                        },
+                        'wallet/crypto/fee/estimate/bulk': {
+                            'cost': 30,
+                        },
+                        'wallet/airdrops/{id}/claim': {
+                            'cost': 30,
+                        },
+                        'sub-account/freeze': {
+                            'cost': 15,
+                        },
+                        'sub-account/activate': {
+                            'cost': 15,
+                        },
+                        'sub-account/transfer': {
+                            'cost': 15,
+                        },
+                        'sub-account/transfer/sub-to-super': {
+                            'cost': 15,
+                        },
+                        'sub-account/transfer/sub-to-sub': {
+                            'cost': 15,
+                        },
+                        'sub-account/acl': {
+                            'cost': 15,
+                        },
                     },
                     'patch': {
-                        'spot/order/{client_order_id}': {'cost': 1},
-                        'margin/order/{client_order_id}': {'cost': 1},
-                        'futures/order/{client_order_id}': {'cost': 1},
+                        'spot/order/{client_order_id}': {
+                            'cost': 1,
+                        },
+                        'margin/order/{client_order_id}': {
+                            'cost': 1,
+                        },
+                        'futures/order/{client_order_id}': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'spot/order': {'cost': 1},
-                        'spot/order/{client_order_id}': {'cost': 1},
-                        'margin/position': {'cost': 1},
-                        'margin/position/isolated/{symbol}': {'cost': 1},
-                        'margin/order': {'cost': 1},
-                        'margin/order/{client_order_id}': {'cost': 1},
-                        'futures/position': {'cost': 1},
-                        'futures/position/{margin_mode}/{symbol}': {'cost': 1},
-                        'futures/order': {'cost': 1},
-                        'futures/order/{client_order_id}': {'cost': 1},
-                        'wallet/crypto/withdraw/{id}': {'cost': 30},
+                        'spot/order': {
+                            'cost': 1,
+                        },
+                        'spot/order/{client_order_id}': {
+                            'cost': 1,
+                        },
+                        'margin/position': {
+                            'cost': 1,
+                        },
+                        'margin/position/isolated/{symbol}': {
+                            'cost': 1,
+                        },
+                        'margin/order': {
+                            'cost': 1,
+                        },
+                        'margin/order/{client_order_id}': {
+                            'cost': 1,
+                        },
+                        'futures/position': {
+                            'cost': 1,
+                        },
+                        'futures/position/{margin_mode}/{symbol}': {
+                            'cost': 1,
+                        },
+                        'futures/order': {
+                            'cost': 1,
+                        },
+                        'futures/order/{client_order_id}': {
+                            'cost': 1,
+                        },
+                        'wallet/crypto/withdraw/{id}': {
+                            'cost': 30,
+                        },
                     },
                     'put': {
-                        'margin/account/isolated/{symbol}': {'cost': 1},
-                        'margin-settings/amm': {'cost': 15},
-                        'margin/margin-settings/amr': {'cost': 15},
-                        'futures/account/isolated/{symbol}': {'cost': 1},
-                        'futures/margin-settings/amr': {'cost': 15},
-                        'wallet/crypto/withdraw/{id}': {'cost': 30},
+                        'margin/account/isolated/{symbol}': {
+                            'cost': 1,
+                        },
+                        'margin-settings/amm': {
+                            'cost': 15,
+                        },
+                        'margin/margin-settings/amr': {
+                            'cost': 15,
+                        },
+                        'futures/account/isolated/{symbol}': {
+                            'cost': 1,
+                        },
+                        'futures/margin-settings/amr': {
+                            'cost': 15,
+                        },
+                        'wallet/crypto/withdraw/{id}': {
+                            'cost': 30,
+                        },
                     },
                 },
             },
@@ -327,8 +567,8 @@ class hitbtc(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -372,9 +612,9 @@ class hitbtc(Exchange, ImplicitAPI):
                     'fetchClosedOrders': {
                         'marginMode': True,
                         'limit': 1000,
-                        'daysBack': 100000,  # todo
-                        'daysBackCanceled': 1,  # todo
-                        'untilDays': 100000,  # todo
+                        'daysBack': 100000,
+                        'daysBackCanceled': 1,
+                        'untilDays': 100000,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -427,7 +667,7 @@ class hitbtc(Exchange, ImplicitAPI):
                 '3m': 'M3',
                 '5m': 'M5',
                 '15m': 'M15',
-                '30m': 'M30',  # default
+                '30m': 'M30',
                 '1h': 'H1',
                 '4h': 'H4',
                 '1d': 'D1',
@@ -454,7 +694,7 @@ class hitbtc(Exchange, ImplicitAPI):
                     '2012': BadRequest,
                     '2020': BadRequest,
                     '2022': BadRequest,
-                    '2024': InvalidOrder,  # Invalid margin mode.
+                    '2024': InvalidOrder,
                     '10001': BadRequest,
                     '10021': AccountSuspended,
                     '10022': BadRequest,
@@ -472,7 +712,7 @@ class hitbtc(Exchange, ImplicitAPI):
                     '20012': ExchangeError,
                     '20014': ExchangeError,
                     '20016': ExchangeError,
-                    '20018': ExchangeError,  # Withdrawals are unavailable due to the current configuration. Any of: - internal withdrawals are disabled; - in-chain withdrawals are disabled.
+                    '20018': ExchangeError,
                     '20031': ExchangeError,
                     '20032': ExchangeError,
                     '20033': ExchangeError,
@@ -483,15 +723,15 @@ class hitbtc(Exchange, ImplicitAPI):
                     '20043': ExchangeError,
                     '20044': PermissionDenied,
                     '20045': InvalidOrder,
-                    '20047': InvalidOrder,  # Order placing exceeds the central counterparty balance limit.
-                    '20048': InvalidOrder,  # Provided Time-In-Force instruction is invalid or the combination of the instruction and the order type is not allowed.
-                    '20049': InvalidOrder,  # Provided order type is invalid.
+                    '20047': InvalidOrder,
+                    '20048': InvalidOrder,
+                    '20049': InvalidOrder,
                     '20080': ExchangeError,
                     '21001': ExchangeError,
                     '21003': AccountSuspended,
                     '21004': AccountSuspended,
-                    '22004': ExchangeError,  # User is not found.
-                    '22008': ExchangeError,  # Gateway timeout exceeded.
+                    '22004': ExchangeError,
+                    '22008': ExchangeError,
                 },
                 'broad': {},
             },
@@ -749,7 +989,6 @@ class hitbtc(Exchange, ImplicitAPI):
                     'ZEC': 'ZEC',
                     'ZEN': 'ZEN',
                     'ZIL': 'ZIL',
-                    # '': 'ZYN',
                 },
                 'accountsByType': {
                     'spot': 'spot',
@@ -763,12 +1002,12 @@ class hitbtc(Exchange, ImplicitAPI):
             },
             'commonCurrencies': {
                 'AUTO': 'Cube',
-                'BCC': 'BCC',  # initial symbol for Bitcoin Cash, now inactive
+                'BCC': 'BCC',
                 'BDP': 'BidiPass',
                 'BET': 'DAO.Casino',
                 'BIT': 'BitRewards',
                 'BOX': 'BOX Token',
-                'CPT': 'Cryptaur',  # conflict with CPT = Contents Protocol https://github.com/ccxt/ccxt/issues/4920 and https://github.com/ccxt/ccxt/issues/6081
+                'CPT': 'Cryptaur',
                 'GET': 'Themis',
                 'GMT': 'GMT Token',
                 'HSR': 'HC',
@@ -783,10 +1022,10 @@ class hitbtc(Exchange, ImplicitAPI):
                 'XMT': 'MTL',
                 'XPNT': 'PNT',
             },
-            'rollingWindowSize': 1000.0,
+            'rollingWindowSize': 1000,
         })
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
@@ -863,12 +1102,15 @@ class hitbtc(Exchange, ImplicitAPI):
             if contract:
                 contractSize = self.parse_number('1')
                 settleId = feeCurrencyId
-                settle = self.safe_currency_code(settleId)
-                linear = ((quote is not None) and (quote == settle))
+                settleCode = self.safe_currency_code(settleId)
+                if settleCode is None:
+                    continue
+                settle = settleCode
+                linear = (quote == settleCode)
                 inverse = not linear
-                symbol = symbol + ':' + settle
+                symbol = base + '/' + quote + ':' + settle
                 if future:
-                    symbol = symbol + '-' + expiry
+                    symbol = base + '/' + quote + ':' + settle + '-' + self.safe_string(market, 'expiry', '')
                     type = 'future'
                 else:
                     type = 'swap'
@@ -986,17 +1228,20 @@ class hitbtc(Exchange, ImplicitAPI):
         return self.parse_currencies(enhancedArray)
 
     def parse_currency(self, currency: dict) -> CurrencyInterface:
-        currencyId = currency['_coin_id']
+        currencyId = self.safe_string(currency, '_coin_id')
         code = self.safe_currency_code(currencyId)
-        entry = currency
-        rawNetworks = self.safe_list(entry, 'networks', [])
+        rawNetworks = self.safe_list(currency, 'networks', [])
         networks = {}
         for j in range(0, len(rawNetworks)):
             rawNetwork = rawNetworks[j]
             networkId = self.safe_string_2(rawNetwork, 'protocol', 'network')
-            networkCode = self.network_id_to_code(networkId, code)
-            networkCodeUpper = networkCode.upper() if (networkCode is not None) else None
-            networkCode = self.safe_string(self.networkAliases, networkCodeUpper, networkCodeUpper) if (networkCodeUpper is not None) else code  # as hitbtc is white label, ensure we safeguard from possible bugs
+            rawNetworkCode = self.network_id_to_code(networkId, code)
+            networkCodeUpper = rawNetworkCode.upper() if (rawNetworkCode is not None) else None
+            networkCode = None
+            if networkCodeUpper is not None:
+                networkCode = self.safe_string(self.networkAliases, networkCodeUpper, networkCodeUpper)
+            else:
+                networkCode = code  # as hitbtc is white label, ensure we safeguard from possible bugs
             if networkCode is not None:
                 networks[networkCode] = {
                     'info': rawNetwork,
@@ -1015,14 +1260,14 @@ class hitbtc(Exchange, ImplicitAPI):
                     },
                 }
         return self.safe_currency_structure({
-            'info': entry,
+            'info': currency,
             'code': code,
             'id': currencyId,
-            'precision': self.safe_number(entry, 'precision_transfer'),
-            'name': self.safe_string(entry, 'full_name'),
-            'active': not self.safe_bool(entry, 'delisted', False),
-            'deposit': self.safe_bool(entry, 'payin_enabled'),
-            'withdraw': self.safe_bool(entry, 'payout_enabled'),
+            'precision': self.safe_number(currency, 'precision_transfer'),
+            'name': self.safe_string(currency, 'full_name'),
+            'active': not self.safe_bool(currency, 'delisted', False),
+            'deposit': self.safe_bool(currency, 'payin_enabled'),
+            'withdraw': self.safe_bool(currency, 'payout_enabled'),
             'networks': networks,
             'fee': None,
             'limits': {
@@ -1031,7 +1276,7 @@ class hitbtc(Exchange, ImplicitAPI):
                     'max': None,
                 },
             },
-            'type': None,  # 'crypto' field emits incorrect values
+            'type': None,
         })
 
     async def create_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
@@ -1053,13 +1298,13 @@ class hitbtc(Exchange, ImplicitAPI):
         networkInput = self.safe_string_upper(params, 'network')
         network = self.safe_string(self.networkAliases, networkInput, networkInput) if (networkInput is not None) else None
         if (network is not None) and (code == 'USDT'):
-            networks = self.safe_dict(self.options, 'networks')
+            networks = self.options['networks']
             parsedNetwork = self.safe_string(networks, network)
             if parsedNetwork is not None:
                 request['currency'] = parsedNetwork
         paramsOmitted = params
         if (network is not None) and (code == 'USDT'):
-            paramsOmitted = self.omit(params, 'network')
+            paramsOmitted = self.omit(paramsOmitted, 'network')
         response = await self.privatePostWalletCryptoAddress(self.extend(request, paramsOmitted))
         #
         #  {"currency":"ETH","address":"0xd0d9aea60c41988c3e68417e2616065617b7afd3"}
@@ -1075,7 +1320,7 @@ class hitbtc(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://api.hitbtc.com/#get-deposit-crypto-address
 
@@ -1092,13 +1337,13 @@ class hitbtc(Exchange, ImplicitAPI):
         networkInput = self.safe_string_upper(params, 'network')
         network = self.safe_string(self.networkAliases, networkInput, networkInput) if (networkInput is not None) else None
         if (network is not None) and (code == 'USDT'):
-            networks = self.safe_dict(self.options, 'networks')
+            networks = self.options['networks']
             parsedNetwork = self.safe_string(networks, network)
             if parsedNetwork is not None:
                 request['currency'] = parsedNetwork
         paramsOmitted = params
         if (network is not None) and (code == 'USDT'):
-            paramsOmitted = self.omit(params, 'network')
+            paramsOmitted = self.omit(paramsOmitted, 'network')
         response = await self.privateGetWalletCryptoAddress(self.extend(request, paramsOmitted))
         #
         #  [{"currency":"ETH","address":"0xd0d9aea60c41988c3e68417e2616065617b7afd3"}]
@@ -1116,8 +1361,10 @@ class hitbtc(Exchange, ImplicitAPI):
             'tag': tag,
         }
 
-    def parse_balance(self, response: object) -> Balances:
-        result = {'info': response}
+    def parse_balance_list(self, response: list[dict]) -> Balances:
+        result = {
+            'info': response,
+        }
         for i in range(0, len(response)):
             entry = self.safe_dict(response, i)
             currencyId = self.safe_string(entry, 'currency')
@@ -1142,18 +1389,15 @@ class hitbtc(Exchange, ImplicitAPI):
         """
         type = self.safe_string_lower(params, 'type', 'spot')
         paramsOmitted = self.omit(params, ['type'])
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         account = None if (type is None) else self.safe_string(accountsByType, type, type)
-        response: dict
         if account == 'wallet':
-            response = await self.privateGetWalletBalance(paramsOmitted)
-        elif account == 'spot':
-            response = await self.privateGetSpotBalance(paramsOmitted)
-        elif account == 'derivatives':
-            response = await self.privateGetFuturesBalance(paramsOmitted)
-        else:
+            balances = await self.privateGetWalletBalance(paramsOmitted)
+            return self.parse_balance_list(balances)
+        if (account != 'spot') and (account != 'derivatives'):
             keys = list(accountsByType.keys())
             raise BadRequest(self.id + ' fetchBalance() type parameter must be one of ' + ', '.join(keys))
+        response = await self.privateGetSpotBalance(paramsOmitted) if (account == 'spot') else await self.privateGetFuturesBalance(paramsOmitted)
         #
         #     [
         #       {
@@ -1165,7 +1409,7 @@ class hitbtc(Exchange, ImplicitAPI):
         #       ...
         #     ]
         #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -1238,7 +1482,7 @@ class hitbtc(Exchange, ImplicitAPI):
         for i in range(0, len(keys)):
             marketId = keys[i]
             market = self.safe_market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_symbol(marketId, market)
             entry = self.safe_dict(response, marketId, {})
             result[symbol] = self.parse_ticker(entry, market)
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
@@ -1257,7 +1501,7 @@ class hitbtc(Exchange, ImplicitAPI):
         #       "timestamp": "2021-10-22T07:29:14.585Z"
         #     }
         #
-        timestamp = self.parse8601(ticker['timestamp'])
+        timestamp = self.parse8601(self.safe_string(ticker, 'timestamp'))
         symbol = self.safe_symbol(None, market)
         baseVolume = self.safe_string(ticker, 'volume')
         quoteVolume = self.safe_string(ticker, 'volume_quote')
@@ -1319,7 +1563,7 @@ class hitbtc(Exchange, ImplicitAPI):
             marketInner = self.market(marketId)
             rawTrades = self.safe_list(response, marketId, [])
             parsed = self.parse_trades(rawTrades, marketInner)
-            trades = self.array_concat(trades, parsed)
+            trades = (trades + parsed)
         return trades
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1349,22 +1593,25 @@ class hitbtc(Exchange, ImplicitAPI):
             request['limit'] = limit
         if since is not None:
             request['from'] = since
-        response = []
-        marketType, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMyTrades', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        if marginMode is not None:
-            response = await self.privateGetMarginHistoryTrade(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privateGetSpotHistoryTrade(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privateGetFuturesHistoryTrade(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateGetMarginHistoryTrade(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchMyTrades() not support self market type')
+        marketType, query = self.prepare_trading_request('fetchMyTrades', market, request, params)
+        response = await self.fetch_trade_history_by_type(marketType, query)
         return self.parse_trades(response, market, since, limit)
+
+    def prepare_trading_request(self, methodName: str, market: Market, request: dict, params: dict = {}) -> list:
+        marketType, paramsMarketType = self.handle_market_type_and_params(methodName, market, params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params(methodName, paramsMarketType)
+        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
+        type = 'margin' if (marginMode is not None) else marketType
+        if (type != 'spot') and (type != 'swap') and (type != 'margin'):
+            raise NotSupported(self.id + ' ' + methodName + '() not support this market type')
+        return [type, self.extend(request, paramsOmitted)]
+
+    async def fetch_trade_history_by_type(self, marketType: str, request: dict) -> list:
+        if marketType == 'margin':
+            return await self.privateGetMarginHistoryTrade(request)
+        elif marketType == 'swap':
+            return await self.privateGetFuturesHistoryTrade(request)
+        return await self.privateGetSpotHistoryTrade(request)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -1423,16 +1670,16 @@ class hitbtc(Exchange, ImplicitAPI):
         #      "liquidation": false
         #  }
         #
-        timestamp = self.parse8601(trade['timestamp'])
+        timestamp = self.parse8601(self.safe_string(trade, 'timestamp'))
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_symbol(marketId, marketResolved)
         fee = None
         feeCostString = self.safe_string(trade, 'fee')
         taker = self.safe_bool(trade, 'taker')
         takerOrMaker = None
         if taker is not None:
-            takerOrMaker = 'taker' if (taker is True) else 'maker'
+            takerOrMaker = 'taker' if (taker) else 'maker'
         else:
             takerOrMaker = 'taker'  # the only case when `taker` field is missing, is public fetchTrades and it must be taker
         if feeCostString is not None:
@@ -1467,7 +1714,7 @@ class hitbtc(Exchange, ImplicitAPI):
             'fee': fee,
         }, marketResolved)
 
-    async def fetch_transactions_helper(self, types: Str, code: Str, since: Int, limit: Int, params: dict) -> list[Transaction]:
+    async def fetch_transactions_helper(self, types: Str, code: Str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         if self.markets is None:
             await self.load_markets()
         request = {
@@ -1476,7 +1723,7 @@ class hitbtc(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-            request['currencies'] = currency['id']
+            request['currencies'] = self.safe_string(currency, 'id')
         if since is not None:
             request['from'] = self.iso8601(since)
         if limit is not None:
@@ -1508,7 +1755,7 @@ class hitbtc(Exchange, ImplicitAPI):
         #
         return self.parse_transactions(response, currency, since, limit, params)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'CREATED': 'pending',
             'PENDING': 'pending',
@@ -1525,7 +1772,7 @@ class hitbtc(Exchange, ImplicitAPI):
             'DEPOSIT': 'deposit',
             'WITHDRAW': 'withdrawal',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -1573,8 +1820,7 @@ class hitbtc(Exchange, ImplicitAPI):
         addressTo = address
         tag = self.safe_string(native, 'payment_id')
         tagTo = tag
-        sender = self.safe_list(native, 'senders')
-        addressFrom = self.safe_string(sender, 0)
+        addressFrom = self.safe_string(self.safe_list(native, 'senders', []), 0)
         amount = self.safe_number(native, 'amount')
         subType = self.safe_string(transaction, 'subtype')
         internal = subType == 'OFFCHAIN'
@@ -1623,7 +1869,8 @@ class hitbtc(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        return await self.fetch_transactions_helper('DEPOSIT,WITHDRAW', code, since, limit, params)
+        transactions = await self.fetch_transactions_helper('DEPOSIT,WITHDRAW', code, since, limit, params)
+        return self.to_array(transactions)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1637,7 +1884,8 @@ class hitbtc(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        return await self.fetch_transactions_helper('DEPOSIT', code, since, limit, params)
+        transactions = await self.fetch_transactions_helper('DEPOSIT', code, since, limit, params)
+        return self.to_array(transactions)
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1651,11 +1899,12 @@ class hitbtc(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        return await self.fetch_transactions_helper('WITHDRAW', code, since, limit, params)
+        transactions = await self.fetch_transactions_helper('WITHDRAW', code, since, limit, params)
+        return self.to_array(transactions)
 
     async def fetch_order_books(self, symbols: Strings = None, limit: Int = None, params: dict = {}) -> OrderBooks:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data for multiple markets
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
 
         https://api.hitbtc.com/#order-books
 
@@ -1685,7 +1934,7 @@ class hitbtc(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.hitbtc.com/#order-books
 
@@ -1744,13 +1993,10 @@ class hitbtc(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if market['type'] == 'spot':
-            response = await self.privateGetSpotFeeSymbol(self.extend(request, params))
-        elif market['type'] == 'swap':
-            response = await self.privateGetFuturesFeeSymbol(self.extend(request, params))
-        else:
-            raise NotSupported(self.id + ' fetchTradingFee() not support self market type')
+        if (market['type'] != 'spot') and (market['type'] != 'swap'):
+            raise NotSupported(self.id + ' fetchTradingFee() not support this market type')
+        query = self.extend(request, params)
+        response = await self.privateGetSpotFeeSymbol(query) if (market['type'] == 'spot') else await self.privateGetFuturesFeeSymbol(query)
         #
         #     {
         #         "take_rate":"0.0009",
@@ -1772,13 +2018,9 @@ class hitbtc(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         marketType, query = self.handle_market_type_and_params('fetchTradingFees', None, params)
-        response: dict
-        if marketType == 'spot':
-            response = await self.privateGetSpotFee(query)
-        elif marketType == 'swap':
-            response = await self.privateGetFuturesFee(query)
-        else:
-            raise NotSupported(self.id + ' fetchTradingFees() not support self market type')
+        if (marketType != 'spot') and (marketType != 'swap'):
+            raise NotSupported(self.id + ' fetchTradingFees() not support this market type')
+        response = await self.privateGetSpotFee(query) if (marketType == 'spot') else await self.privateGetFuturesFee(query)
         #
         #     [
         #         {
@@ -1790,8 +2032,8 @@ class hitbtc(Exchange, ImplicitAPI):
         #
         result = {}
         for i in range(0, len(response)):
-            fee = self.parse_trading_fee(response[i])
-            symbol = fee['symbol']
+            fee = self.parse_trading_fee(self.extend({}, self.safe_dict(response, i, {})))
+            symbol = self.safe_string(fee, 'symbol')
             if symbol is not None:
                 result[symbol] = fee
         return result
@@ -1811,7 +2053,7 @@ class hitbtc(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1826,20 +2068,12 @@ class hitbtc(Exchange, ImplicitAPI):
         }
         if since is not None:
             request['from'] = self.iso8601(since)
-        requestUntil, paramsUntil = self.handle_until_option('until', request, paramsPaginate)
         if limit is not None:
-            requestUntil['limit'] = min(limit, 1000)
+            request['limit'] = min(limit, 1000)
+        requestUntil, paramsUntil = self.handle_until_option('until', request, paramsPaginate)
         price = self.safe_string(paramsUntil, 'price')
         paramsOmitted = self.omit(paramsUntil, 'price')
-        response = []
-        if price == 'mark':
-            response = await self.publicGetPublicFuturesCandlesMarkPriceSymbol(self.extend(requestUntil, paramsOmitted))
-        elif price == 'index':
-            response = await self.publicGetPublicFuturesCandlesIndexPriceSymbol(self.extend(requestUntil, paramsOmitted))
-        elif price == 'premiumIndex':
-            response = await self.publicGetPublicFuturesCandlesPremiumIndexSymbol(self.extend(requestUntil, paramsOmitted))
-        else:
-            response = await self.publicGetPublicCandlesSymbol(self.extend(requestUntil, paramsOmitted))
+        response = await self.fetch_candles_by_price(price, self.extend(requestUntil, paramsOmitted))
         #
         # Spot and Swap
         #
@@ -1870,7 +2104,16 @@ class hitbtc(Exchange, ImplicitAPI):
         ohlcvs = self.to_array(response)
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    async def fetch_candles_by_price(self, price: Str, request: dict) -> list:
+        if price == 'mark':
+            return await self.publicGetPublicFuturesCandlesMarkPriceSymbol(request)
+        elif price == 'index':
+            return await self.publicGetPublicFuturesCandlesIndexPriceSymbol(request)
+        elif price == 'premiumIndex':
+            return await self.publicGetPublicFuturesCandlesPremiumIndexSymbol(request)
+        return await self.publicGetPublicCandlesSymbol(request)
+
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         # Spot and Swap
         #
@@ -1930,23 +2173,22 @@ class hitbtc(Exchange, ImplicitAPI):
             request['from'] = self.iso8601(since)
         if limit is not None:
             request['limit'] = limit
-        marketType, paramsMarketType = self.handle_market_type_and_params('fetchClosedOrders', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchClosedOrders', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateGetMarginHistoryOrder(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privateGetSpotHistoryOrder(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privateGetFuturesHistoryOrder(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateGetMarginHistoryOrder(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchClosedOrders() not support self market type')
+        marketType, query = self.prepare_trading_request('fetchClosedOrders', market, request, params)
+        response = await self.fetch_order_history_by_type(marketType, query)
         parsed = self.parse_orders(response, market, since, limit)
-        return self.filter_by_array(parsed, 'status', ['closed', 'canceled'], False)
+        result = []
+        for i in range(0, len(parsed)):
+            status = self.safe_string(parsed[i], 'status')
+            if (status == 'closed') or (status == 'canceled'):
+                result.append(parsed[i])
+        return result
+
+    async def fetch_order_history_by_type(self, marketType: str, request: dict) -> list:
+        if marketType == 'margin':
+            return await self.privateGetMarginHistoryOrder(request)
+        elif marketType == 'swap':
+            return await self.privateGetFuturesHistoryOrder(request)
+        return await self.privateGetSpotHistoryOrder(request)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1971,21 +2213,8 @@ class hitbtc(Exchange, ImplicitAPI):
         request = {
             'client_order_id': id,
         }
-        marketType, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrder', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateGetMarginHistoryOrder(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privateGetSpotHistoryOrder(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privateGetFuturesHistoryOrder(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateGetMarginHistoryOrder(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchOrder() not support self market type')
+        marketType, query = self.prepare_trading_request('fetchOrder', market, request, params)
+        response = await self.fetch_order_history_by_type(marketType, query)
         #
         #     [
         #       {
@@ -2005,8 +2234,7 @@ class hitbtc(Exchange, ImplicitAPI):
         #       }
         #     ]
         #
-        order = self.safe_dict(response, 0, {})
-        return self.parse_order(order, market)
+        return self.parse_order(self.safe_dict(response, 0, {}), market)
 
     async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2031,23 +2259,10 @@ class hitbtc(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         request = {
-            'order_id': id,  # exchange assigned order id as oppose to the client order id
+            'order_id': id,
         }
-        marketType, paramsMarketType = self.handle_market_type_and_params('fetchOrderTrades', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrderTrades', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response = []
-        if marginMode is not None:
-            response = await self.privateGetMarginHistoryTrade(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privateGetSpotHistoryTrade(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privateGetFuturesHistoryTrade(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateGetMarginHistoryTrade(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchOrderTrades() not support self market type')
+        marketType, query = self.prepare_trading_request('fetchOrderTrades', market, request, params)
+        response = await self.fetch_trade_history_by_type(marketType, query)
         #
         # Spot
         #
@@ -2111,21 +2326,11 @@ class hitbtc(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOpenOrders', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateGetMarginOrder(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privateGetSpotOrder(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privateGetFuturesOrder(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateGetMarginOrder(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchOpenOrders() not support self market type')
+        marketType, query = self.prepare_trading_request('fetchOpenOrders', market, request, params)
+        if marketType == 'margin':
+            orders = await self.privateGetMarginOrder(query)
+            return self.parse_orders(orders, market, since, limit)
+        response = await self.privateGetSpotOrder(query) if (marketType == 'spot') else await self.privateGetFuturesOrder(query)
         #
         #     [
         #       {
@@ -2170,21 +2375,11 @@ class hitbtc(Exchange, ImplicitAPI):
         request = {
             'client_order_id': id,
         }
-        marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrder', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOpenOrder', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateGetMarginOrderClientOrderId(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privateGetSpotOrderClientOrderId(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privateGetFuturesOrderClientOrderId(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateGetMarginOrderClientOrderId(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchOpenOrder() not support self market type')
+        marketType, query = self.prepare_trading_request('fetchOpenOrder', market, request, params)
+        if marketType == 'margin':
+            order = await self.privateGetMarginOrderClientOrderId(query)
+            return self.parse_order(order, market)
+        response = await self.privateGetSpotOrderClientOrderId(query) if (marketType == 'spot') else await self.privateGetFuturesOrderClientOrderId(query)
         return self.parse_order(response, market)
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -2195,7 +2390,7 @@ class hitbtc(Exchange, ImplicitAPI):
         https://api.hitbtc.com/#cancel-futures-orders
         https://api.hitbtc.com/#cancel-all-margin-orders
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported
         :param bool [params.margin]: True for canceling margin orders
@@ -2208,21 +2403,11 @@ class hitbtc(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelAllOrders', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateDeleteMarginOrder(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privateDeleteSpotOrder(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privateDeleteFuturesOrder(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateDeleteMarginOrder(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' cancelAllOrders() not support self market type')
+        marketType, query = self.prepare_trading_request('cancelAllOrders', market, request, params)
+        if marketType == 'margin':
+            orders = await self.privateDeleteMarginOrder(query)
+            return self.parse_orders(orders, market)
+        response = await self.privateDeleteSpotOrder(query) if (marketType == 'spot') else await self.privateDeleteFuturesOrder(query)
         return self.parse_orders(response, market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -2248,21 +2433,11 @@ class hitbtc(Exchange, ImplicitAPI):
         }
         if symbol is not None:
             market = self.market(symbol)
-        marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelOrder', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateDeleteMarginOrderClientOrderId(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privateDeleteSpotOrderClientOrderId(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privateDeleteFuturesOrderClientOrderId(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateDeleteMarginOrderClientOrderId(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' cancelOrder() not support self market type')
+        marketType, query = self.prepare_trading_request('cancelOrder', market, request, params)
+        if marketType == 'margin':
+            order = await self.privateDeleteMarginOrderClientOrderId(query)
+            return self.parse_order(order, market)
+        response = await self.privateDeleteSpotOrderClientOrderId(query) if (marketType == 'spot') else await self.privateDeleteFuturesOrderClientOrderId(query)
         return self.parse_order(response, market)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
@@ -2279,21 +2454,11 @@ class hitbtc(Exchange, ImplicitAPI):
             request['price'] = self.price_to_precision(symbol, price)
         if symbol is not None:
             market = self.market(symbol)
-        marketType, paramsMarketType = self.handle_market_type_and_params('editOrder', market, params)
-        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('editOrder', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privatePatchMarginOrderClientOrderId(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'spot':
-                response = await self.privatePatchSpotOrderClientOrderId(self.extend(request, paramsOmitted))
-            elif marketType == 'swap':
-                response = await self.privatePatchFuturesOrderClientOrderId(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privatePatchMarginOrderClientOrderId(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' editOrder() not support self market type')
+        marketType, query = self.prepare_trading_request('editOrder', market, request, params)
+        if marketType == 'margin':
+            order = await self.privatePatchMarginOrderClientOrderId(query)
+            return self.parse_order(order, market)
+        response = await self.privatePatchSpotOrderClientOrderId(query) if (marketType == 'spot') else await self.privatePatchFuturesOrderClientOrderId(query)
         return self.parse_order(response, market)
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
@@ -2323,13 +2488,12 @@ class hitbtc(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('createOrder', market, params)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('createOrder', paramsMarketType)
         request, paramsValue = self.create_order_request(market, marketType, type, side, amount, price, marginMode, paramsMarginMode)
-        response: dict
+        query = self.extend(request, paramsValue)
         if marketType == 'swap':
-            response = await self.privatePostFuturesOrder(self.extend(request, paramsValue))
-        elif (marketType == 'margin') or (marginMode is not None):
-            response = await self.privatePostMarginOrder(self.extend(request, paramsValue))
-        else:
-            response = await self.privatePostSpotOrder(self.extend(request, paramsValue))
+            order = await self.privatePostFuturesOrder(query)
+            return self.parse_order(order, market)
+        isMargin = (marketType == 'margin') or (marginMode is not None)
+        response = await self.privatePostMarginOrder(query) if (isMargin) else await self.privatePostSpotOrder(query)
         return self.parse_order(response, market)
 
     def create_order_request(self, market: dict, marketType: str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, marginMode: Str = None, params: dict = {}) -> list:
@@ -2337,27 +2501,19 @@ class hitbtc(Exchange, ImplicitAPI):
         reduceOnly = self.safe_bool(params, 'reduceOnly')
         timeInForce = self.safe_string(params, 'timeInForce')
         triggerPrice = self.safe_number_n(params, ['triggerPrice', 'stopPrice', 'stop_price'])
-        isPostOnly = self.is_post_only(type == 'market', None, params)
+        isPostOnly = self.is_post_only(type == 'market', False, params)
+        resolvedMarketType = self.safe_string(market, 'type')
+        marketSymbol = self.safe_string(market, 'symbol')
         request = {
             'type': type,
             'side': side,
-            'quantity': self.amount_to_precision(market['symbol'], amount),
-            'symbol': market['id'],
-            # 'client_order_id': 'r42gdPjNMZN-H_xs8RKl2wljg_dfgdg4', // Optional
-            # 'time_in_force': 'GTC', // Optional GTC, IOC, FOK, Day, GTD
-            # 'price': this.priceToPrecision (symbol, price), // Required if type is limit, stopLimit, or takeProfitLimit
-            # 'stop_price': this.safeNumber (params, 'stop_price'), // Required if type is stopLimit, stopMarket, takeProfitLimit, takeProfitMarket
-            # 'expire_time': '2021-06-15T17:01:05.092Z', // Required if timeInForce is GTD
-            # 'strict_validate': false,
-            # 'post_only': false, // Optional
-            # 'reduce_only': false, // Optional
-            # 'display_quantity': '0', // Optional
-            # 'take_rate': 0.001, // Optional
-            # 'make_rate': 0.001, // Optional
+            'quantity': self.amount_to_precision(marketSymbol, amount),
+            'symbol': self.safe_string(market, 'id'),
         }
         if reduceOnly is not None:
-            if (market['type'] != 'swap') and (market['type'] != 'margin'):
-                raise InvalidOrder(self.id + ' createOrder() does not support reduce_only for ' + market['type'] + ' orders, reduce_only orders are supported for swap and margin markets only')
+            if (resolvedMarketType != 'swap') and (resolvedMarketType != 'margin'):
+                marketTypeString = self.safe_string(market, 'type', '')
+                raise InvalidOrder(self.id + ' createOrder() does not support reduce_only for ' + marketTypeString + ' orders, reduce_only orders are supported for swap and margin markets only')
         if reduceOnly is True:
             request['reduce_only'] = reduceOnly
         if isPostOnly:
@@ -2367,13 +2523,13 @@ class hitbtc(Exchange, ImplicitAPI):
         if isLimit or (type == 'stopLimit') or (type == 'takeProfitLimit'):
             if price is None:
                 raise ExchangeError(self.id + ' createOrder() requires a price argument for limit orders')
-            request['price'] = self.price_to_precision(market['symbol'], price)
+            request['price'] = self.price_to_precision(marketSymbol, price)
         if (timeInForce == 'GTD'):
             expireTime = self.safe_string(params, 'expire_time')
             if expireTime is None:
                 raise ExchangeError(self.id + ' createOrder() requires an expire_time parameter for a GTD order')
         if triggerPrice is not None:
-            request['stop_price'] = self.price_to_precision(market['symbol'], triggerPrice)
+            request['stop_price'] = self.price_to_precision(marketSymbol, triggerPrice)
             if isLimit:
                 request['type'] = 'stopLimit'
             elif type == 'market':
@@ -2386,7 +2542,7 @@ class hitbtc(Exchange, ImplicitAPI):
             request['margin_mode'] = 'cross' if (marginMode is None) else marginMode
         return [request, paramsOmitted]
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'new': 'open',
             'suspended': 'open',
@@ -2484,7 +2640,7 @@ class hitbtc(Exchange, ImplicitAPI):
         status = self.parse_order_status(self.safe_string(order, 'status'))
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_symbol(marketId, marketResolved)
         postOnly = self.safe_bool(order, 'post_only')
         timeInForce = self.safe_string(order, 'time_in_force')
         rawTrades = self.safe_list(order, 'trades')
@@ -2532,9 +2688,10 @@ class hitbtc(Exchange, ImplicitAPI):
         market = None
         symbolsNormalized = self.market_symbols(symbols)
         if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(symbolsNormalized[0])
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchMarginMode', market, params)
-        response: dict
         if marketType == 'margin':
             response = await self.privateGetMarginConfig(paramsMarketType)
             #
@@ -2554,6 +2711,8 @@ class hitbtc(Exchange, ImplicitAPI):
             #         }]
             #     }
             #
+            config = self.safe_list(response, 'config', [])
+            return self.parse_margin_modes(config, symbolsNormalized, 'symbol')
         elif marketType == 'swap':
             response = await self.privateGetFuturesConfig(paramsMarketType)
             #
@@ -2573,10 +2732,9 @@ class hitbtc(Exchange, ImplicitAPI):
             #         }]
             #     }
             #
-        else:
-            raise BadSymbol(self.id + ' fetchMarginModes () supports swap contracts and margin only')
-        config = self.safe_list(response, 'config', [])
-        return self.parse_margin_modes(config, symbolsNormalized, 'symbol')
+            config = self.safe_list(response, 'config', [])
+            return self.parse_margin_modes(config, symbolsNormalized, 'symbol')
+        raise BadSymbol(self.id + ' fetchMarginModes () supports swap contracts and margin only')
 
     def parse_margin_mode(self, marginMode: dict, market: Market = None) -> MarginMode:
         marketId = self.safe_string(marginMode, 'symbol')
@@ -2604,7 +2762,7 @@ class hitbtc(Exchange, ImplicitAPI):
             await self.load_markets()
         currency = self.currency(code)
         requestAmount = self.currency_to_precision(code, amount)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromAccountValue = fromAccount.lower()
         toAccountValue = toAccount.lower()
         fromId = self.safe_string(accountsByType, fromAccountValue, fromAccountValue)
@@ -2620,12 +2778,15 @@ class hitbtc(Exchange, ImplicitAPI):
         response = await self.privatePostWalletTransfer(self.extend(request, params))
         #
         #     [
-        #         "2db6ebab-fb26-4537-9ef8-1a689472d236"
+        #         "2db6ebab-fb26-4537-9ef8-1a689472d235"
         #     ]
         #
-        return self.parse_transfer(response, currency)
+        return self.extend(self.parse_transfer({}, currency), {
+            'id': self.safe_string(response, 0),
+            'info': response,
+        })
 
-    def parse_transfer(self, transfer: dict | list, currency: Currency = None) -> TransferEntry:
+    def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
         # transfer
         #
@@ -2645,12 +2806,12 @@ class hitbtc(Exchange, ImplicitAPI):
             'info': transfer,
         }
 
-    async def convert_currency_network(self, code: str, amount: Num, fromNetwork: object, toNetwork: object, params: dict = {}) -> dict:
+    async def convert_currency_network(self, code: str, amount: Num, fromNetwork: str, toNetwork: str, params: dict = {}) -> dict:
         if self.markets is None:
             await self.load_markets()
         if code != 'USDT':
             raise ExchangeError(self.id + ' convertCurrencyNetwork() only supports USDT currently')
-        networks = self.safe_dict(self.options, 'networks', {})
+        networks = self.options['networks']
         fromNetworkUpper = fromNetwork.upper()
         toNetworkUpper = toNetwork.upper()
         fromNetworkValue = self.safe_string(self.networkAliases, fromNetworkUpper, fromNetworkUpper)
@@ -2698,7 +2859,7 @@ class hitbtc(Exchange, ImplicitAPI):
         }
         if tagWithdrawTag is not None:
             request['payment_id'] = tagWithdrawTag
-        networks = self.safe_dict(self.options, 'networks', {})
+        networks = self.options['networks']
         networkInput = self.safe_string_upper(paramsWithdrawTag, 'network')
         network = self.safe_string(self.networkAliases, networkInput, networkInput) if (networkInput is not None) else None
         if (network is not None) and (code == 'USDT'):
@@ -2708,9 +2869,9 @@ class hitbtc(Exchange, ImplicitAPI):
         paramsOmitted = paramsWithdrawTag
         if (network is not None) and (code == 'USDT'):
             paramsOmitted = self.omit(paramsWithdrawTag, 'network')
-        withdrawOptions = self.safe_dict(self.options, 'withdraw', {})
+        withdrawOptions = self.options['withdraw']
         includeFee = self.safe_bool(withdrawOptions, 'includeFee', False)
-        if includeFee is True:
+        if includeFee:
             request['include_fee'] = True
         response = await self.privatePostWalletCryptoWithdraw(self.extend(request, paramsOmitted))
         #
@@ -2736,9 +2897,11 @@ class hitbtc(Exchange, ImplicitAPI):
         request = {}
         symbolsNormalized = self.market_symbols(symbols)
         if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
-            queryMarketIds = self.market_ids(symbolsNormalized)
-            request['symbols'] = ','.join(queryMarketIds)
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(self.safe_string(symbolsNormalized, 0))
+                queryMarketIds = self.market_ids(symbolsNormalized)
+                request['symbols'] = ','.join(queryMarketIds)
         type, paramsMarketType = self.handle_market_type_and_params('fetchFundingRates', market, params)
         if type != 'swap':
             raise NotSupported(self.id + ' fetchFundingRates() does not support ' + type + ' markets')
@@ -2766,16 +2929,15 @@ class hitbtc(Exchange, ImplicitAPI):
             marketId = self.safe_string(marketIds, i)
             if marketId is None:
                 continue
-            rawFundingRate = self.safe_dict(response, marketId)
+            rawFundingRate = self.safe_dict(response, marketId, {})
             marketInner = self.market(marketId)
-            symbol = marketInner['symbol']
+            symbol = self.safe_symbol(marketId, marketInner)
             fundingRate = self.parse_funding_rate(rawFundingRate, marketInner)
             fundingRates[symbol] = fundingRate
-        return self.filter_by_array(fundingRates, 'symbol', symbolsNormalized)
+        return self.index_by(self.filter_by_array(fundingRates, 'symbol', symbolsNormalized, False), 'symbol')
 
     async def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
-
         https://api.hitbtc.com/#funding-history
 
         fetches historical funding rate prices
@@ -2784,25 +2946,17 @@ class hitbtc(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate, 1000)
+            return await self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 1000)
         market = None
-        request = {
-            # all arguments are optional
-            # 'symbols': Comma separated list of symbol codes,
-            # 'sort': 'DESC' or 'ASC'
-            # 'from': 'Datetime or Number',
-            # 'until': 'Datetime or Number',
-            # 'limit': 100,
-            # 'offset': 0,
-        }
-        requestUntil, paramsUntil = self.handle_until_option('until', request, paramsPaginate)
+        request = {}
+        requestUntil, paramsUntil = self.handle_until_option('till', request, paramsPaginate)
         if symbol is not None:
             market = self.market(symbol)
             requestUntil['symbols'] = market['id']
@@ -2845,7 +2999,7 @@ class hitbtc(Exchange, ImplicitAPI):
                     'datetime': datetime,
                 })
         sorted = self.sort_by(rates, 'timestamp')
-        symbolResolved = symbol if (market is None) else self.safe_string(market, 'symbol')
+        symbolResolved = symbol if (market is None) else market['symbol']
         return self.filter_by_symbol_since_limit(sorted, symbolResolved, since, limit)
 
     async def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
@@ -2855,31 +3009,21 @@ class hitbtc(Exchange, ImplicitAPI):
         https://api.hitbtc.com/#get-futures-margin-accounts
         https://api.hitbtc.com/#get-all-margin-accounts
 
-        :param str[]|None symbols: not used by fetchPositions()
+        :param str[]|None symbols: not used by fetchPositions ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to spot-margin endpoint if self is set
+        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to spot-margin endpoint if this is set
         :param bool [params.margin]: True for fetching spot-margin positions
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        request = {}
-        marketTypeRaw, paramsMarketType = self.handle_market_type_and_params('fetchPositions', None, params)
-        marketType = marketTypeRaw
-        if marketTypeRaw == 'spot':
-            marketType = 'swap'
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchPositions', None, params)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchPositions', paramsMarketType)
-        paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateGetMarginAccount(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'swap':
-                response = await self.privateGetFuturesAccount(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateGetMarginAccount(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchPositions() not support self market type')
+        query = self.omit(paramsMarginMode, ['marginMode', 'margin'])
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if not isMargin and (marketType != 'swap') and (marketType != 'spot'):
+            raise NotSupported(self.id + ' fetchPositions() not support this market type')
+        response = await self.privateGetMarginAccount(query) if (isMargin) else await self.privateGetFuturesAccount(query)
         #
         #     [
         #         {
@@ -2914,7 +3058,8 @@ class hitbtc(Exchange, ImplicitAPI):
         #
         result = []
         for i in range(0, len(response)):
-            result.append(self.parse_position(response[i]))
+            position = self.parse_position(self.safe_dict(response, i, {}))
+            result.append(position)
         return result
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
@@ -2926,7 +3071,7 @@ class hitbtc(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market the position is held in, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to spot-margin endpoint if self is set
+        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to spot-margin endpoint if this is set
         :param bool [params.margin]: True for fetching a spot-margin position
         :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
@@ -2939,16 +3084,11 @@ class hitbtc(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchPosition', None, params)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchPosition', paramsMarketType)
         paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateGetMarginAccountIsolatedSymbol(self.extend(request, paramsOmitted))
-        else:
-            if marketType == 'swap':
-                response = await self.privateGetFuturesAccountIsolatedSymbol(self.extend(request, paramsOmitted))
-            elif marketType == 'margin':
-                response = await self.privateGetMarginAccountIsolatedSymbol(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchPosition() not support self market type')
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if not isMargin and (marketType != 'swap'):
+            raise NotSupported(self.id + ' fetchPosition() not support this market type')
+        query = self.extend(request, paramsOmitted)
+        response = await self.privateGetMarginAccountIsolatedSymbol(query) if (isMargin) else await self.privateGetFuturesAccountIsolatedSymbol(query)
         #
         #     [
         #         {
@@ -3035,7 +3175,7 @@ class hitbtc(Exchange, ImplicitAPI):
             collateral = self.safe_number(entry, 'margin_balance')
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_symbol(marketId, marketResolved)
         return self.safe_position({
             'info': position,
             'id': None,
@@ -3066,7 +3206,7 @@ class hitbtc(Exchange, ImplicitAPI):
             'takeProfitPrice': None,
         })
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #         "contract_type": "perpetual",
@@ -3136,7 +3276,7 @@ class hitbtc(Exchange, ImplicitAPI):
             marketInner = self.safe_market(marketId)
             openInterest = self.safe_dict(response, marketId, {})
             results.append(self.parse_open_interest(openInterest, marketInner))
-        return self.filter_by_array(results, 'symbol', symbolsNormalized)
+        return self.index_by(self.filter_by_array(results, 'symbol', symbolsNormalized, False), 'symbol')
 
     async def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
@@ -3146,12 +3286,12 @@ class hitbtc(Exchange, ImplicitAPI):
 
         :param str symbol: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure}
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchOpenInterest() supports swap contracts only')
         request = {
             'symbol': market['id'],
@@ -3187,7 +3327,7 @@ class hitbtc(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'symbol': market['id'],
@@ -3210,7 +3350,7 @@ class hitbtc(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rate(response, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "contract_type": "perpetual",
@@ -3249,33 +3389,29 @@ class hitbtc(Exchange, ImplicitAPI):
             'interval': None,
         }
 
-    async def modify_margin_helper(self, symbol: str, amount: object, type: Str, params: dict = {}) -> MarginModification:
+    async def modify_margin_helper(self, symbol: str, amount: float, type: Str, params: dict = {}) -> MarginModification:
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
         leverage = self.safe_string(params, 'leverage')
-        if market['swap'] is True:
+        if market['swap']:
             if leverage is None:
                 raise ArgumentsRequired(self.id + ' modifyMarginHelper() requires a leverage parameter for swap markets')
         stringAmount = self.number_to_string(amount)
         amountValue = self.amount_to_precision(symbol, stringAmount) if (stringAmount != '0') else '0'
         request = {
-            'symbol': market['id'],  # swap and margin
-            'margin_balance': amountValue,  # swap and margin
-            # "leverage": "10", // swap only required
-            # "strict_validate": false, // swap and margin
+            'symbol': market['id'],
+            'margin_balance': amountValue,
         }
         if leverage is not None:
             request['leverage'] = leverage
         marketType, paramsMarketType = self.handle_market_type_and_params('modifyMarginHelper', market, params)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('modifyMarginHelper', paramsMarketType)
-        response: dict
-        if marketType == 'swap':
-            response = await self.privatePutFuturesAccountIsolatedSymbol(self.extend(request, paramsMarginMode))
-        elif (marketType == 'margin') or (marketType == 'spot') or (marginMode == 'isolated'):
-            response = await self.privatePutMarginAccountIsolatedSymbol(self.extend(request, paramsMarginMode))
-        else:
-            raise NotSupported(self.id + ' modifyMarginHelper() not support self market type')
+        isMargin = (marketType == 'margin') or (marketType == 'spot') or (marginMode == 'isolated')
+        if (marketType != 'swap') and not isMargin:
+            raise NotSupported(self.id + ' modifyMarginHelper() not support this market type')
+        query = self.extend(request, paramsMarginMode)
+        response = await self.privatePutFuturesAccountIsolatedSymbol(query) if (marketType == 'swap') else await self.privatePutMarginAccountIsolatedSymbol(query)
         #
         #     {
         #         "symbol": "BTCUSDT_PERP",
@@ -3347,7 +3483,7 @@ class hitbtc(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param float amount: the amount of margin to remove
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if self is set
+        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if this is set
         :param bool [params.margin]: True for reducing spot-margin
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
@@ -3365,7 +3501,7 @@ class hitbtc(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param float amount: amount of margin to add
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if self is set
+        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if this is set
         :param bool [params.margin]: True for adding spot-margin
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
@@ -3380,7 +3516,7 @@ class hitbtc(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if self is set
+        :param str [params.marginMode]: 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if this is set
         :param bool [params.margin]: True for fetching spot-margin leverage
         :returns dict: a `leverage structure <https://docs.ccxt.com/?id=leverage-structure>`
         """
@@ -3392,18 +3528,11 @@ class hitbtc(Exchange, ImplicitAPI):
         }
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchLeverage', params)
         paramsOmitted = self.omit(paramsMarginMode, ['marginMode', 'margin'])
-        response: dict
-        if marginMode is not None:
-            response = await self.privateGetMarginAccountIsolatedSymbol(self.extend(request, paramsOmitted))
-        else:
-            if market['type'] == 'spot':
-                response = await self.privateGetMarginAccountIsolatedSymbol(self.extend(request, paramsOmitted))
-            elif market['type'] == 'swap':
-                response = await self.privateGetFuturesAccountIsolatedSymbol(self.extend(request, paramsOmitted))
-            elif market['type'] == 'margin':
-                response = await self.privateGetMarginAccountIsolatedSymbol(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchLeverage() not support self market type')
+        isMargin = (marginMode is not None) or (market['type'] == 'spot') or (market['type'] == 'margin')
+        if not isMargin and (market['type'] != 'swap'):
+            raise NotSupported(self.id + ' fetchLeverage() not support this market type')
+        query = self.extend(request, paramsOmitted)
+        response = await self.privateGetMarginAccountIsolatedSymbol(query) if (isMargin) else await self.privateGetFuturesAccountIsolatedSymbol(query)
         #
         #     {
         #         "symbol": "BTCUSDT",
@@ -3462,20 +3591,21 @@ class hitbtc(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' setLeverage() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
-        if params['margin_balance'] is None:
+        amount = self.safe_number(params, 'margin_balance')
+        if amount is None:
             raise ArgumentsRequired(self.id + ' setLeverage() requires a margin_balance parameter that will transfer margin to the specified trading pair')
         market = self.market(symbol)
-        amount = self.safe_number(params, 'margin_balance')
-        maxLeverage = self.safe_integer(market['limits']['leverage'], 'max', 50)
+        limits = self.safe_dict(market, 'limits', {})
+        maxLeverage = self.safe_integer(limits['leverage'], 'max', 50)
         if market['type'] != 'swap':
             raise BadSymbol(self.id + ' setLeverage() supports swap contracts only')
-        if (leverage < 1) or (leverage > maxLeverage):
+        leverageNum = self.parse_number(leverage)
+        if (leverageNum < 1) or (leverageNum > maxLeverage):
             raise BadRequest(self.id + ' setLeverage() leverage should be between 1 and ' + str(maxLeverage) + ' for ' + symbol)
         request = {
             'symbol': market['id'],
             'leverage': str(leverage),
             'margin_balance': self.amount_to_precision(symbol, amount),
-            # 'strict_validate': false,
         }
         return await self.privatePutFuturesAccountIsolatedSymbol(self.extend(request, params))
 
@@ -3519,7 +3649,7 @@ class hitbtc(Exchange, ImplicitAPI):
         #
         return self.parse_deposit_withdraw_fees(response, codes)
 
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> dict:
         #
         #    {
         #         "full_name": "ConnectWealth",
@@ -3545,29 +3675,34 @@ class hitbtc(Exchange, ImplicitAPI):
         #
         networks = self.safe_list(fee, 'networks', [])
         result = self.deposit_withdraw_fee(fee)
+        networkFees = {}
         for j in range(0, len(networks)):
             networkEntry = self.safe_dict(networks, j)
             networkId = self.safe_string(networkEntry, 'network')
             code = self.safe_string(currency, 'code')
-            networkCode = self.network_id_to_code(networkId, code)
-            networkCodeUpper = networkCode.upper() if (networkCode is not None) else None
-            networkCode = self.safe_string(self.networkAliases, networkCodeUpper, networkCodeUpper) if (networkCodeUpper is not None) else None
+            rawNetworkCode = self.network_id_to_code(networkId, code)
+            networkCodeUpper = rawNetworkCode.upper() if (rawNetworkCode is not None) else None
+            networkCode = None
+            if networkCodeUpper is not None:
+                networkCode = self.safe_string(self.networkAliases, networkCodeUpper, networkCodeUpper)
             withdrawFee = self.safe_number(networkEntry, 'payout_fee')
-            isDefault = self.safe_bool(networkEntry, 'default')
+            isDefault = self.safe_bool(networkEntry, 'default', False)
+            withdrawPercentage = False if (withdrawFee is not None) else None
             withdrawResult = {
                 'fee': withdrawFee,
-                'percentage': False if (withdrawFee is not None) else None,
+                'percentage': withdrawPercentage,
             }
-            if isDefault is True:
+            if isDefault:
                 result['withdraw'] = withdrawResult
             if networkCode is not None:
-                result['networks'][networkCode] = {
+                networkFees[networkCode] = {
                     'withdraw': withdrawResult,
                     'deposit': {
                         'fee': None,
                         'percentage': None,
                     },
                 }
+        result['networks'] = networkFees
         return result
 
     async def close_position(self, symbol: str, side: Str = None, params: dict = {}) -> Order:
@@ -3611,19 +3746,19 @@ class hitbtc(Exchange, ImplicitAPI):
 
     def handle_margin_mode_and_params(self, methodName: str, params: dict = {}, defaultValue: Str = None) -> list:
         """
- @ignore
-        marginMode specified by params["marginMode"], self.options["marginMode"], self.options["defaultMarginMode"], params["margin"] = True or self.options["defaultType"] = 'margin'
+        @ignore
+        marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = True or this.options["defaultType"] = 'margin'
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Array: the marginMode in lowercase
         """
         defaultType = self.safe_string(self.options, 'defaultType')
         isMargin = self.safe_bool(params, 'margin', False)
         marginMode, paramsMarginMode = super(hitbtc, self).handle_margin_mode_and_params(methodName, params, defaultValue)
-        if (marginMode is None) and ((defaultType == 'margin') or (isMargin is True)):
+        if (marginMode is None) and ((defaultType == 'margin') or (isMargin)):
             return ['isolated', paramsMarginMode]
         return [marginMode, paramsMarginMode]
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         #     {
         #       "error": {
@@ -3650,39 +3785,37 @@ class hitbtc(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)
         return None
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         query = self.omit(params, self.extract_params(path))
         implodedPath = self.implode_params(path, params)
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        url = apiUrl + '/' + implodedPath
-        getRequest = None
-        keys = list(query.keys())
-        queryLength = len(keys)
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+        baseUrl = apiUrl + '/' + implodedPath
+        getRequest = ''
+        queryString = self.urlencode(query)
         headersValue = {
             'Content-Type': 'application/json',
         }
         if method == 'GET':
-            if queryLength != 0:
-                getRequest = '?' + self.urlencode(query)
-                url = url + getRequest
-        bodyResolved = None if (method == 'GET') else self.json(params)
+            if len(queryString) != 0:
+                getRequest = '?' + queryString
+        url = baseUrl + getRequest
+        bodyString = ''
+        if method != 'GET':
+            bodyString = self.json(params)
         if apiName == 'private':
             self.check_required_credentials()
-            timestamp = str(self.nonce())
-            payload = [method, '/api/3/' + implodedPath]
-            if method == 'GET':
-                if getRequest is not None:
-                    payload.append(getRequest)
-            else:
-                if bodyResolved is not None:
-                    payload.append(bodyResolved)
-            payload.append(timestamp)
-            payloadString = ''.join(payload)
+            timestamp = self.number_to_string(self.nonce())
+            payloadString = method + '/api/3/' + implodedPath + getRequest + bodyString + timestamp
             signature = self.hmac(self.encode(payloadString), self.encode(self.secret), hashlib.sha256, 'hex')
             secondPayload = self.apiKey + ':' + signature + ':' + timestamp
-            encoded = self.string_to_base64(secondPayload)
-            headersValue['Authorization'] = 'HS256 ' + encoded
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersValue}
+            headersValue['Authorization'] = 'HS256 ' + self.string_to_base64(secondPayload)
+        requestBody = None if (method == 'GET') else bodyString
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': headersValue,
+        }

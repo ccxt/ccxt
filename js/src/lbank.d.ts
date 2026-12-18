@@ -1,11 +1,11 @@
 import Exchange from './abstract/lbank.js';
-import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, FundingRates, FundingRate, DepositWithdrawFees } from './base/types.js';
+import type { Balances, Currency, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, FundingRates, FundingRate, NullableDict, List, DepositWithdrawFees, Bool } from './base/types.js';
 /**
  * @class lbank
  * @augments Exchange
  */
 export default class lbank extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name lbank#fetchTime
@@ -24,7 +24,6 @@ export default class lbank extends Exchange {
      * @returns {dict} an associative dictionary of currencies
      */
     fetchCurrencies(params?: Dict): Promise<Currencies>;
-    parseCurrency(rawCurrency: Dict[]): CurrencyInterface;
     /**
      * @method
      * @name lbank#fetchMarkets
@@ -85,7 +84,7 @@ export default class lbank extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name lbank#fetchOHLCV
@@ -99,8 +98,8 @@ export default class lbank extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseBalance(response: any): Balances;
-    parseFundingRate(ticker: any, market?: Market): FundingRate;
+    parseBalance(response: Dict): Balances;
+    parseFundingRate(ticker: NullableDict, market?: Market): FundingRate;
     /**
      * @method
      * @name lbank#fetchFundingRate
@@ -132,6 +131,7 @@ export default class lbank extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
+    fetchBalanceByMethod(method: string): Promise<Dict>;
     parseTradingFee(fee: Dict, market?: Market): TradingFeeInterface;
     /**
      * @method
@@ -331,8 +331,8 @@ export default class lbank extends Exchange {
     fetchPrivateDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
     fetchPublicDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
     parsePublicDepositWithdrawFees(response: Dict[], codes?: Strings): DepositWithdrawFees;
-    parseDepositWithdrawFee(fee: any, currency?: Currency): any;
+    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): Dict;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    convertSecretToPem(secret: any): string;
-    handleErrors(httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    convertSecretToPem(secret: string): string;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

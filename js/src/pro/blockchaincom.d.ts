@@ -1,8 +1,9 @@
 import blockchaincomRest from '../blockchaincom.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, NullableDict, Market } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class blockchaincom extends blockchaincomRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name blockchaincom#watchBalance
@@ -81,9 +82,9 @@ export default class blockchaincom extends blockchaincomRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any): void;
-    handleMessage(client: Client, message: any): void;
+    handleDelta(bookside: OrderBookSide, delta: Dict): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
+    handleMessage(client: Client, message: Dict): void;
     handleAuthenticationMessage(client: Client, message: Dict): void;
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
 }

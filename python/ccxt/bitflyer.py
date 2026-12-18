@@ -6,36 +6,36 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitflyer import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, FundingRate, Trade, TradingFeeInterface, Transaction, MarketInterface
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currency, FundingRate, Int, Market, MarketInterface, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, TradingFeeInterface, Transaction
+from ccxt.base.errors import OnMaintenance
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class bitflyer(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitflyer, self).describe(), {
             'id': 'bitflyer',
             'name': 'bitFlyer',
             'countries': ['JP'],
             'version': 'v1',
-            'rateLimit': 1000,  # their nonce-timestamp is in seconds...
-            'hostname': 'bitflyer.com',  # or bitflyer.com
+            'rateLimit': 1000,
+            'hostname': 'bitflyer.com',
             'has': {
                 'CORS': None,
                 'spot': True,
                 'margin': False,
-                'swap': None,  # has but not fully implemented
-                'future': None,  # has but not fully implemented
+                'swap': None,
+                'future': None,
                 'option': False,
                 'borrowCrossMargin': False,
                 'borrowIsolatedMargin': False,
                 'borrowMargin': False,
-                'cancelAllOrders': None,  # https://lightning.bitflyer.com/docs?lang=en#cancel-all-orders
+                'cancelAllOrders': None,
                 'cancelOrder': True,
                 'createOrder': True,
                 'fetchAllGreeks': False,
@@ -92,48 +92,120 @@ class bitflyer(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'getmarkets/usa': {'cost': 1},
-                        'getmarkets/eu': {'cost': 1},
-                        'getmarkets': {'cost': 1},
-                        'getboard': {'cost': 1},
-                        'getticker': {'cost': 1},
-                        'getexecutions': {'cost': 1},
-                        'gethealth': {'cost': 1},
-                        'getboardstate': {'cost': 1},
-                        'getchats': {'cost': 1},
-                        'getfundingrate': {'cost': 1},
-                        'getfundingratehistory': {'cost': 1},
+                        'getmarkets/usa': {
+                            'cost': 1,
+                        },
+                        'getmarkets/eu': {
+                            'cost': 1,
+                        },
+                        'getmarkets': {
+                            'cost': 1,
+                        },
+                        'getboard': {
+                            'cost': 1,
+                        },
+                        'getticker': {
+                            'cost': 1,
+                        },
+                        'getexecutions': {
+                            'cost': 1,
+                        },
+                        'gethealth': {
+                            'cost': 1,
+                        },
+                        'getboardstate': {
+                            'cost': 1,
+                        },
+                        'getchats': {
+                            'cost': 1,
+                        },
+                        'getfundingrate': {
+                            'cost': 1,
+                        },
+                        'getfundingratehistory': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'getpermissions': {'cost': 1},
-                        'getbalance': {'cost': 1},
-                        'getbalancehistory': {'cost': 1},
-                        'getcollateral': {'cost': 1},
-                        'getcollateralhistory': {'cost': 1},
-                        'getcollateralaccounts': {'cost': 1},
-                        'getaddresses': {'cost': 1},
-                        'getcoinins': {'cost': 1},
-                        'getcoinouts': {'cost': 1},
-                        'getbankaccounts': {'cost': 1},
-                        'getdeposits': {'cost': 1},
-                        'getwithdrawals': {'cost': 1},
-                        'getchildorders': {'cost': 1},
-                        'getparentorders': {'cost': 1},
-                        'getparentorder': {'cost': 1},
-                        'getexecutions': {'cost': 1},
-                        'getpositions': {'cost': 1},
-                        'gettradingcommission': {'cost': 1},
+                        'getpermissions': {
+                            'cost': 1,
+                        },
+                        'getbalance': {
+                            'cost': 1,
+                        },
+                        'getbalancehistory': {
+                            'cost': 1,
+                        },
+                        'getcollateral': {
+                            'cost': 1,
+                        },
+                        'getcollateralhistory': {
+                            'cost': 1,
+                        },
+                        'getcollateralaccounts': {
+                            'cost': 1,
+                        },
+                        'getaddresses': {
+                            'cost': 1,
+                        },
+                        'getcoinins': {
+                            'cost': 1,
+                        },
+                        'getcoinouts': {
+                            'cost': 1,
+                        },
+                        'getbankaccounts': {
+                            'cost': 1,
+                        },
+                        'getdeposits': {
+                            'cost': 1,
+                        },
+                        'getwithdrawals': {
+                            'cost': 1,
+                        },
+                        'getchildorders': {
+                            'cost': 1,
+                        },
+                        'getparentorders': {
+                            'cost': 1,
+                        },
+                        'getparentorder': {
+                            'cost': 1,
+                        },
+                        'getexecutions': {
+                            'cost': 1,
+                        },
+                        'getpositions': {
+                            'cost': 1,
+                        },
+                        'gettradingcommission': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'sendcoin': {'cost': 1},
-                        'withdraw': {'cost': 1},
-                        'sendchildorder': {'cost': 1},
-                        'cancelchildorder': {'cost': 1},
-                        'sendparentorder': {'cost': 1},
-                        'cancelparentorder': {'cost': 1},
-                        'cancelallchildorders': {'cost': 1},
+                        'sendcoin': {
+                            'cost': 1,
+                        },
+                        'withdraw': {
+                            'cost': 1,
+                        },
+                        'sendchildorder': {
+                            'cost': 1,
+                        },
+                        'cancelchildorder': {
+                            'cost': 1,
+                        },
+                        'sendparentorder': {
+                            'cost': 1,
+                        },
+                        'cancelparentorder': {
+                            'cost': 1,
+                        },
+                        'cancelallchildorders': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -159,10 +231,10 @@ class bitflyer(Exchange, ImplicitAPI):
                             'IOC': True,
                             'FOK': True,
                             'PO': True,
-                            'GTD': True,  # todo implement
+                            'GTD': True,
                         },
                         'hedged': False,
-                        'trailing': False,  # todo recheck
+                        'trailing': False,
                         'leverage': False,
                         'marketBuyRequiresPrice': False,
                         'marketBuyByCost': False,
@@ -222,7 +294,7 @@ class bitflyer(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '-2': OnMaintenance,  # {"status":-2,"error_message":"Under maintenance","data":null}
+                    '-2': OnMaintenance,
                 },
             },
         })
@@ -230,7 +302,7 @@ class bitflyer(Exchange, ImplicitAPI):
     def parse_expiry_date(self, expiry: str) -> Int:
         day = expiry[0:2]
         monthName = expiry[2:5]
-        year = expiry[5:9]
+        expiryYear = expiry[5:9]
         months = {
             'JAN': '01',
             'FEB': '02',
@@ -248,7 +320,7 @@ class bitflyer(Exchange, ImplicitAPI):
         month = self.safe_string(months, monthName)
         if month is None:
             return None
-        return self.parse8601(year + '-' + month + '-' + day + 'T00:00:00Z')
+        return self.parse8601(expiryYear + '-' + month + '-' + day + 'T00:00:00Z')
 
     def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
         # Bitflyer has a different type of conflict in markets, because
@@ -296,13 +368,13 @@ class bitflyer(Exchange, ImplicitAPI):
         #         { "product_code": "BTC_JPY", "market_type": "Spot" },
         #     ];
         #
-        markets = self.array_concat(self.to_array(jp_markets), self.to_array(us_markets))
-        markets = self.array_concat(markets, self.to_array(eu_markets))
+        markets = (self.to_array(jp_markets) + self.to_array(us_markets))
+        markets = (markets + self.to_array(eu_markets))
         result = []
         for i in range(0, len(markets)):
             market = markets[i]
             id = self.safe_string(market, 'product_code')
-            currencies = id.split('_')
+            currencies = (id).split('_')
             marketType = self.safe_string(market, 'market_type')
             swap = (marketType == 'FX')
             future = (marketType == 'Futures')
@@ -325,17 +397,17 @@ class bitflyer(Exchange, ImplicitAPI):
                     # no alias:
                     # { product_code: 'BTCJPY11MAR2022', market_type: 'Futures' }
                     # TODO this will break if there are products with 4 chars
-                    baseId = id[0:3]
-                    quoteId = id[3:6]
+                    baseId = (id)[0:3]
+                    quoteId = (id)[3:6]
                     # last 9 chars are expiry date
-                    expiryDate = id[-9:]
+                    expiryDate = (id)[-9:]
                     expiry = self.parse_expiry_date(expiryDate)
                 else:
                     splitAlias = alias.split('_')
                     currencyIds = self.safe_string(splitAlias, 0)
-                    baseId = currencyIds[0:-3]
-                    quoteId = currencyIds[-3:]
-                    splitId = id.split(currencyIds)
+                    baseId = (currencyIds)[0:-3]
+                    quoteId = (currencyIds)[-3:]
+                    splitId = (id).split(currencyIds)
                     expiryDate = self.safe_string(splitId, 1)
                     if expiryDate is None:
                         continue
@@ -352,12 +424,14 @@ class bitflyer(Exchange, ImplicitAPI):
             maker = self.fees['trading']['maker']
             contract = swap or future
             if contract:
-                maker = 0.0
-                taker = 0.0
+                maker = 0
+                taker = 0
                 settle = 'JPY'
                 symbol = symbol + ':' + settle
                 if future:
                     symbol = symbol + '-' + self.yymmdd(expiry)
+            linear = None if spot else True
+            inverse = None if spot else False
             result.append({
                 'id': id,
                 'symbol': symbol,
@@ -375,8 +449,8 @@ class bitflyer(Exchange, ImplicitAPI):
                 'option': False,
                 'active': True,
                 'contract': contract,
-                'linear': None if spot else True,
-                'inverse': None if spot else False,
+                'linear': linear,
+                'inverse': inverse,
                 'taker': taker,
                 'maker': maker,
                 'contractSize': None,
@@ -411,8 +485,10 @@ class bitflyer(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_balance(self, response: object) -> Balances:
-        result = {'info': response}
+    def parse_balance_list(self, response: list[dict]) -> Balances:
+        result = {
+            'info': response,
+        }
         for i in range(0, len(response)):
             balance = self.safe_dict(response, i)
             currencyId = self.safe_string(balance, 'currency_code')
@@ -455,11 +531,11 @@ class bitflyer(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://lightning.bitflyer.com/docs?lang=en#order-book
 
@@ -556,9 +632,7 @@ class bitflyer(Exchange, ImplicitAPI):
                 side = None
         order = None
         if side is not None:
-            idInner = side + '_child_order_acceptance_id'
-            if idInner in trade:
-                order = self.safe_string(trade, idInner)
+            order = self.safe_string(trade, side + '_child_order_acceptance_id')
         if order is None:
             order = self.safe_string(trade, 'child_order_acceptance_id')
         timestamp = self.parse8601(self.safe_string(trade, 'exec_date'))
@@ -669,7 +743,7 @@ class bitflyer(Exchange, ImplicitAPI):
         request = {
             'product_code': self.market_id(symbol),
             'child_order_type': type.upper(),
-            'side': side.upper(),
+            'side': (side).upper(),
             'price': price,
             'size': amount,
         }
@@ -708,7 +782,7 @@ class bitflyer(Exchange, ImplicitAPI):
             'info': response,
         })
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'ACTIVE': 'open',
             'COMPLETED': 'closed',
@@ -784,10 +858,8 @@ class bitflyer(Exchange, ImplicitAPI):
             'count': limit,
         }
         response = self.privateGetGetchildorders(self.extend(request, params))
-        orders = self.parse_orders(response, market, since, limit)
-        if symbol is not None:
-            orders = self.filter_by(orders, 'symbol', symbol)
-        return orders
+        marketSymbol = market['symbol']
+        return self.filter_by(self.parse_orders(response, market, since, limit), 'symbol', marketSymbol)
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = 100, params: dict = {}) -> list[Order]:
         """
@@ -838,8 +910,8 @@ class bitflyer(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol argument')
         orders = self.fetch_orders(symbol)
         ordersById = self.index_by(orders, 'id')
-        if id in ordersById:
-            found = self.safe_dict(ordersById, id)
+        found = self.safe_dict(ordersById, id)
+        if found is not None:
             return found
         raise OrderNotFound(self.id + ' No order found with id ' + id)
 
@@ -942,7 +1014,6 @@ class bitflyer(Exchange, ImplicitAPI):
         request = {
             'currency_code': currency['id'],
             'amount': amount,
-            # 'bank_account_id': 1234,
         }
         response = self.privatePostWithdraw(self.extend(request, params))
         #
@@ -1089,12 +1160,15 @@ class bitflyer(Exchange, ImplicitAPI):
         type = None
         status = None
         fee = None
-        if 'fee' in transaction:
+        feeCost = self.safe_string(transaction, 'fee')
+        if feeCost is not None:
             type = 'withdrawal'
             status = self.parse_withdrawal_status(rawStatus)
-            feeCost = self.safe_string(transaction, 'fee')
             additionalFee = self.safe_string(transaction, 'additional_fee')
-            fee = {'currency': code, 'cost': self.parse_number(Precise.string_add(feeCost, additionalFee))}
+            fee = {
+                'currency': code,
+                'cost': self.parse_number(Precise.string_add(feeCost, additionalFee)),
+            }
         else:
             type = 'deposit'
             status = self.parse_deposit_status(rawStatus)
@@ -1146,7 +1220,7 @@ class bitflyer(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rate(response, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #    {
         #        "current_funding_rate": -0.003750000000
@@ -1176,7 +1250,7 @@ class bitflyer(Exchange, ImplicitAPI):
             'interval': None,
         }
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         bodySigned = None
         headersSigned = None
@@ -1185,22 +1259,22 @@ class bitflyer(Exchange, ImplicitAPI):
             request += 'me/'
         request += path
         if method == 'GET':
-            if len(params) > 0:
-                request += '?' + self.urlencode(params)
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+            query = self.urlencode(params)
+            if query != '':
+                request += '?' + query
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        baseUrl = self.implode_hostname(apiUrl)
-        url = baseUrl + request
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+        url = self.implode_hostname(apiUrl) + request
         if apiName == 'private':
             self.check_required_credentials()
             nonce = str(self.nonce())
-            content = [nonce, method, request]
-            auth = ''.join(content)
+            auth = nonce + method + request
             if len(params) > 0:
                 if method != 'GET':
-                    bodySigned = self.json(params)
-                    auth += bodySigned
+                    body = self.json(params)
+                    bodySigned = body
+                    auth += body
             headersSigned = {
                 'ACCESS-KEY': self.apiKey,
                 'ACCESS-TIMESTAMP': nonce,
@@ -1209,15 +1283,20 @@ class bitflyer(Exchange, ImplicitAPI):
             }
         headersResolved = headersSigned
         bodyResolved = bodySigned
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to the default error handler
         feedback = self.id + ' ' + body
         # i.e. {"status":-2,"error_message":"Under maintenance","data":null}
         errorMessage = self.safe_string(response, 'error_message')
-        statusCode = self.safe_integer(response, 'status')
+        statusCode = self.safe_string(response, 'status')
         if errorMessage is not None:
             self.throw_exactly_matched_exception(self.exceptions['exact'], statusCode, feedback)
             raise ExchangeError(feedback)

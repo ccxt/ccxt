@@ -14,7 +14,7 @@ from ccxt.base.precise import Precise
 
 class luno(ccxt.async_support.luno):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(luno, self).describe(), {
             'has': {
                 'ws': True,
@@ -23,7 +23,7 @@ class luno(ccxt.async_support.luno):
                 'watchTrades': True,
                 'watchTradesForSymbols': False,
                 'watchMyTrades': False,
-                'watchOrders': None,  # is in beta
+                'watchOrders': None,
                 'watchOrderBook': True,
                 'watchOHLCV': False,
             },
@@ -35,10 +35,8 @@ class luno(ccxt.async_support.luno):
             'options': {
                 'sequenceNumbers': {},
             },
-            'streaming': {
-            },
-            'exceptions': {
-            },
+            'streaming': {},
+            'exceptions': {},
         })
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -58,9 +56,12 @@ class luno(ccxt.async_support.luno):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        subscriptionHash = '/stream/' + market['id']
-        subscription = {'symbol': symbolValue}
-        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        marketId = self.safe_string(market, 'id', '')
+        subscriptionHash = '/stream/' + marketId
+        subscription = {
+            'symbol': symbolValue,
+        }
+        wsUrl = self.urls['api']['ws']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchTrades() has no websocket url')
         url = wsUrl + subscriptionHash
@@ -96,20 +97,19 @@ class luno(ccxt.async_support.luno):
         length = len(rawTrades)
         if length == 0:
             return
-        symbol = subscription['symbol']
+        symbol = self.safe_string(subscription, 'symbol', '')
         market = self.market(symbol)
-        messageHash = 'trades:' + symbol
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        symbolValue = market['symbol']
+        messageHash = 'trades:' + symbolValue
+        if not (symbolValue in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbolValue] = ArrayCache(limit)
+        stored = self.trades[symbolValue]
         for i in range(0, len(rawTrades)):
             rawTrade = rawTrades[i]
             trade = self.parse_trade(rawTrade, market)
             stored.append(trade)
-        self.trades[symbol] = stored
-        client.resolve(self.trades[symbol], messageHash)
+        client.resolve(stored, messageHash)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -123,11 +123,7 @@ class luno(ccxt.async_support.luno):
         #       "order_id": "BXEEU4S2BWF5WRB"
         #     }
         #
-        symbol = None
-        if market is None:
-            symbol = None
-        else:
-            symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol')
         return self.safe_trade({
             'info': trade,
             'id': None,
@@ -147,13 +143,13 @@ class luno(ccxt.async_support.luno):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.luno.com/en/developers/api#tag/Streaming-API
 
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
-        :param dictConstructor [params]: extra parameters specific to the exchange API endpoint
+        :param objectConstructor [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: accepts l2 or l3 for level 2 or level 3 order book
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
@@ -162,9 +158,12 @@ class luno(ccxt.async_support.luno):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        subscriptionHash = '/stream/' + market['id']
-        subscription = {'symbol': symbolValue}
-        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        marketId = self.safe_string(market, 'id', '')
+        subscriptionHash = '/stream/' + marketId
+        subscription = {
+            'symbol': symbolValue,
+        }
+        wsUrl = self.urls['api']['ws']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchOrderBook() has no websocket url')
         url = wsUrl + subscriptionHash
@@ -210,7 +209,7 @@ class luno(ccxt.async_support.luno):
         #         "timestamp": 1660598775360
         #     }
         #
-        symbol = subscription['symbol']
+        symbol = self.safe_string(subscription, 'symbol', '')
         messageHash = 'orderbook:' + symbol
         timestamp = self.safe_integer(message, 'timestamp')
         if not (symbol in self.orderbooks):
@@ -218,7 +217,7 @@ class luno(ccxt.async_support.luno):
         orderbook = self.orderbooks[symbol]
         asks = self.safe_list(message, 'asks')
         if asks is None:
-            inSequence = self.is_order_book_delta_in_sequence(client, message, symbol)
+            inSequence = self.handle_order_book_sequence(client, message, symbol, orderbook)
             if not inSequence:
                 return
         if asks is not None:
@@ -232,7 +231,7 @@ class luno(ccxt.async_support.luno):
         orderbook['nonce'] = nonce
         client.resolve(orderbook, messageHash)
 
-    def custom_parse_order_book(self, orderbook: dict, symbol: Str, timestamp: Int = None, bidsKey: Str = 'bids', asksKey: IndexType = 'asks', priceKey: IndexType = 'price', amountKey: IndexType = 'volume', countOrIdKey: IndexType = 2):
+    def custom_parse_order_book(self, orderbook: dict, symbol: Str, timestamp: Int = None, bidsKey: Str = 'bids', asksKey: IndexType = 'asks', priceKey: IndexType = 'price', amountKey: IndexType = 'volume', countOrIdKey: IndexType = 2) -> dict:
         bids = self.parse_order_book_bids_asks(self.safe_list(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey)
         asks = self.parse_order_book_bids_asks(self.safe_list(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey)
         return {
@@ -244,20 +243,19 @@ class luno(ccxt.async_support.luno):
             'nonce': None,
         }
 
-    def parse_order_book_bids_asks(self, bidasks: object, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2):
+    def parse_order_book_bids_asks(self, bidasks: dict | list, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2) -> list[list]:
         bidasksValue = self.to_array(bidasks)
         result = []
         for i in range(0, len(bidasksValue)):
             result.append(self.custom_parse_bid_ask(bidasksValue[i], priceKey, amountKey, thirdKey))
         return result
 
-    def custom_parse_bid_ask(self, bidask: object, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2):
+    def custom_parse_bid_ask(self, bidask: dict | list, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2) -> list:
         price = self.safe_number(bidask, priceKey)
         amount = self.safe_number(bidask, amountKey)
         result = [price, amount]
         if thirdKey is not None:
-            thirdValue = self.safe_string(bidask, thirdKey)
-            result.append(thirdValue)
+            result.append(self.safe_string(bidask, thirdKey))
         return result
 
     def handle_book_delta(self, orderbook: object, message: object):
@@ -336,18 +334,20 @@ class luno(ccxt.async_support.luno):
 
     def reduce_order_volume(self, orderSide: object, orderId: str, tradedAmount: str) -> bool:
         """
- @ignore
+        @ignore
         reduces the outstanding volume of the order with the given id inside one side of a level-3 orderbook after a trade, deleting the order when it is fully filled
         :param dict orderSide: the bids or asks side of an indexed orderbook
         :param str orderId: the exchange-specific id of the maker order that traded
         :param str tradedAmount: the traded amount in base currency, as a string
-        :returns boolean: True if the order was hasattr(self, found) side, False otherwise
+        :returns boolean: True if the order was found in this side, False otherwise
         """
-        sideLength = len(orderSide)
-        for i in range(0, sideLength):
-            order = orderSide[i]
+        searching = True
+        i = 0
+        while searching:
+            order = self.safe_list(orderSide, i)
+            searching = (order is not None)
             entryId = self.safe_string(order, 2)
-            if entryId == orderId:
+            if searching and (entryId == orderId):
                 price = self.safe_number(order, 0)
                 currentAmount = self.safe_string(order, 1)
                 remainingAmount = Precise.string_sub(currentAmount, tradedAmount)
@@ -357,18 +357,19 @@ class luno(ccxt.async_support.luno):
                 else:
                     orderSide.storeArray([price, self.parse_number(remainingAmount), orderId])
                 return True
+            i += 1
         return False
 
-    def is_order_book_delta_in_sequence(self, client: Client, message: dict, symbol: str) -> bool:
+    def handle_order_book_sequence(self, client: Client, message: dict, symbol: str, orderbook: object) -> bool:
         """
- @ignore
+        @ignore
         checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
         :param dict client: the websocket client the frame arrived on
         :param dict message: the delta frame
         :param str symbol: unified market symbol of the book
+        :param dict orderbook: the stored book for this symbol
         :returns boolean: True if the delta can be applied to the stored book, False if it must be discarded
         """
-        orderbook = self.orderbooks[symbol]
         storedNonce = self.safe_integer(orderbook, 'nonce')
         if storedNonce is None:
             # no snapshot was received yet, deltas cannot be applied to an
@@ -381,7 +382,7 @@ class luno(ccxt.async_support.luno):
         if messageSequence <= storedNonce:
             # an old or replayed frame, discard it
             return False
-        expectedSequence = storedNonce + 1
+        expectedSequence = self.parse_to_int(storedNonce) + 1
         if messageSequence != expectedSequence:
             # a gap in the sequence means a lost message and the book is
             # unrecoverable on a live connection, because luno only sends
@@ -394,27 +395,26 @@ class luno(ccxt.async_support.luno):
             # the cached book is kept so references returned by earlier
             # watchOrderBook calls stay live: clearing its nonce discards
             # deltas until the fresh snapshot resets the book in place
-            error = InvalidNonce(self.id + ' watchOrderBook() received an out-of-sequence update for ' + symbol + ', expected ' + str(expectedSequence) + ' but got ' + str(messageSequence))
             orderbook['nonce'] = None
             market = self.market(symbol)
-            subscriptionHash = '/stream/' + market['id']
+            symbolValue = market['symbol']
+            marketId = self.safe_string(market, 'id', '')
+            subscriptionHash = '/stream/' + marketId
             if subscriptionHash in client.subscriptions:
                 del client.subscriptions[subscriptionHash]
+            error = InvalidNonce(self.id + ' watchOrderBook() received an out-of-sequence update for ' + symbolValue + ', expected ' + str(expectedSequence) + ' but got ' + str(messageSequence))
             client.reset(error)
             del self.clients[client.url]
             return False
         return True
 
-    def handle_message(self, client: Client, message: object):
-        if message == '':
-            return
-        subscriptions = list(client.subscriptions.values())
-        subscriptionsLength = len(subscriptions)
-        if subscriptionsLength == 0:
-            # the subscription was dropped after a sequence gap, ignore the
-            # frames still arriving until the client resubscribes
-            return
-        handlers = [self.handle_order_book, self.handle_trades]
-        for j in range(0, len(handlers)):
-            handler = handlers[j]
-            handler(client, message, subscriptions[0])
+    def handle_message(self, client: Client, message: dict):
+        subscriptionsByHash = client.subscriptions
+        subscriptions = list(subscriptionsByHash.values())
+        # After a sequence gap, ignore frames until the stream has a subscription again.
+        for i in range(0, len(subscriptions)):
+            subscription = self.safe_dict(subscriptions, i)
+            if subscription is not None:
+                self.handle_order_book(client, message, subscription)
+                self.handle_trades(client, message, subscription)
+                return

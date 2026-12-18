@@ -7,25 +7,26 @@ from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.myriad import ImplicitAPI
 import asyncio
 import json
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByOutcomeById
-from ccxt.base.types import Balances, Int, Market, Num, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition, PredictionTradingFee, PredictionOrderRequest
+from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, PredictionTradingFee, Str, Strings, fetchEventsParams
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import BadRequest
 from ccxt.base.precise import Precise
 
 
 class myriad(PredictionExchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(myriad, self).describe(), {
             'id': 'myriad',
             'name': 'Myriad',
@@ -101,46 +102,110 @@ class myriad(PredictionExchange, ImplicitAPI):
                 'myriad': {
                     'public': {
                         'get': {
-                            'questions': {'cost': 1},
-                            'questions/{id}': {'cost': 1},
-                            'markets': {'cost': 1},
-                            'markets/{id}': {'cost': 1},
-                            'markets/{networkId}/{id}': {'cost': 1},
-                            'markets/{id}/events': {'cost': 1},
-                            'markets/{id}/orderbook': {'cost': 1},
-                            'markets/{id}/trades': {'cost': 1},
-                            'markets/{id}/holders': {'cost': 1},
-                            'markets/{id}/referrals': {'cost': 1},
-                            'events': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'orders/{hash}': {'cost': 1},
-                            'users/{address}/events': {'cost': 1},
-                            'users/{address}/referrals': {'cost': 1},
-                            'users/{address}/portfolio': {'cost': 1},
-                            'users/{address}/markets': {'cost': 1},
-                            'tags': {'cost': 1},
-                            'topics': {'cost': 1},
+                            'questions': {
+                                'cost': 1,
+                            },
+                            'questions/{id}': {
+                                'cost': 1,
+                            },
+                            'markets': {
+                                'cost': 1,
+                            },
+                            'markets/{id}': {
+                                'cost': 1,
+                            },
+                            'markets/{networkId}/{id}': {
+                                'cost': 1,
+                            },
+                            'markets/{id}/events': {
+                                'cost': 1,
+                            },
+                            'markets/{id}/orderbook': {
+                                'cost': 1,
+                            },
+                            'markets/{id}/trades': {
+                                'cost': 1,
+                            },
+                            'markets/{id}/holders': {
+                                'cost': 1,
+                            },
+                            'markets/{id}/referrals': {
+                                'cost': 1,
+                            },
+                            'events': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'orders/{hash}': {
+                                'cost': 1,
+                            },
+                            'users/{address}/events': {
+                                'cost': 1,
+                            },
+                            'users/{address}/referrals': {
+                                'cost': 1,
+                            },
+                            'users/{address}/portfolio': {
+                                'cost': 1,
+                            },
+                            'users/{address}/markets': {
+                                'cost': 1,
+                            },
+                            'tags': {
+                                'cost': 1,
+                            },
+                            'topics': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'markets/quote': {'cost': 1},
-                            'markets/claim': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'orders/cancel-batch': {'cost': 1},
-                            'orders/cancel-all': {'cost': 1},
-                            'positions/split': {'cost': 1},
-                            'positions/merge': {'cost': 1},
-                            'positions/redeem': {'cost': 1},
-                            'positions/redeem-voided': {'cost': 1},
-                            'positions/neg-risk/split': {'cost': 1},
-                            'positions/neg-risk/merge': {'cost': 1},
+                            'markets/quote': {
+                                'cost': 1,
+                            },
+                            'markets/claim': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'orders/cancel-batch': {
+                                'cost': 1,
+                            },
+                            'orders/cancel-all': {
+                                'cost': 1,
+                            },
+                            'positions/split': {
+                                'cost': 1,
+                            },
+                            'positions/merge': {
+                                'cost': 1,
+                            },
+                            'positions/redeem': {
+                                'cost': 1,
+                            },
+                            'positions/redeem-voided': {
+                                'cost': 1,
+                            },
+                            'positions/neg-risk/split': {
+                                'cost': 1,
+                            },
+                            'positions/neg-risk/merge': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'orders/{hash}': {'cost': 1},
+                            'orders/{hash}': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'post': {
-                            'markets/quote_with_fee': {'cost': 1},
+                            'markets/quote_with_fee': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -186,8 +251,8 @@ class myriad(PredictionExchange, ImplicitAPI):
                 # allow unscoped fetchEvents() for this venue; we fetch bounded open lists
                 # from both markets and questions and merge them with overlap filtering
                 'allowUnscopedFetchEvents': True,
-                'defaultMarketStatus': 'open',   # 'open' | 'closed' | 'resolved'
-                'defaultTradingModel': 'all',    # 'amm' | 'ob' | 'all' — markets listing includes both models
+                'defaultMarketStatus': 'open',
+                'defaultTradingModel': 'all',
                 # network used for order-book trading when a market does not pin one (OB lives on BNB Chain)
                 'defaultNetworkId': '56',
                 # EIP-712 domain for order-book order/cancel signing (gasless CLOB)
@@ -202,9 +267,23 @@ class myriad(PredictionExchange, ImplicitAPI):
                 # obExchangeAddress is the EIP-712 verifyingContract for the gasless order book.
                 # rpcUrl can be overridden via params.rpcUrl or options.chains[networkId].rpcUrl
                 'chains': {
-                    '56': {'rpcUrl': 'https://bsc-dataseed.binance.org/', 'predictionMarket': '0x39E66eE6b2ddaf4DEfDEd3038E0162180dbeF340', 'obExchangeAddress': '0xa0b6f8ef8EdB64f395018D1933f2273Ce9f0f16A', 'obConditionalTokens': '0x6413734f92248D4B29ae35883290BD93212654Dc', 'collateralToken': '0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d', 'collateralCurrency': 'USD1', 'collateralDecimals': 18},
-                    '2741': {'rpcUrl': 'https://api.mainnet.abs.xyz', 'predictionMarket': '0x3e0F5F8F5Fb043aBFA475C0308417Bf72c463289'},
-                    '59144': {'rpcUrl': 'https://rpc.linea.build', 'predictionMarket': '0x39e66ee6b2ddaf4defded3038e0162180dbef340'},
+                    '56': {
+                        'rpcUrl': 'https://bsc-dataseed.binance.org/',
+                        'predictionMarket': '0x39E66eE6b2ddaf4DEfDEd3038E0162180dbeF340',
+                        'obExchangeAddress': '0xa0b6f8ef8EdB64f395018D1933f2273Ce9f0f16A',
+                        'obConditionalTokens': '0x6413734f92248D4B29ae35883290BD93212654Dc',
+                        'collateralToken': '0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d',
+                        'collateralCurrency': 'USD1',
+                        'collateralDecimals': 18,
+                    },
+                    '2741': {
+                        'rpcUrl': 'https://api.mainnet.abs.xyz',
+                        'predictionMarket': '0x3e0F5F8F5Fb043aBFA475C0308417Bf72c463289',
+                    },
+                    '59144': {
+                        'rpcUrl': 'https://rpc.linea.build',
+                        'predictionMarket': '0x39e66ee6b2ddaf4defded3038e0162180dbef340',
+                    },
                 },
             },
         })
@@ -217,9 +296,9 @@ class myriad(PredictionExchange, ImplicitAPI):
 
         :param dict [params]: extra exchange-specific parameters
         :param str [params.query]: a single search term used to filter the fetched markets
-        :param str[] [params.queries]: multiple search terms(alternative to query)
+        :param str[] [params.queries]: multiple search terms (alternative to query)
         :param str [params.state]: 'open', 'closed' or 'resolved', the state of the markets to fetch, defaults to 'open'
-        :param int [params.limit]: max number of markets to collect(defaults to options.fetchMarketsLimit, 1000); stops the pagination once reached
+        :param int [params.limit]: max number of markets to collect (defaults to options.fetchMarketsLimit, 1000); stops the pagination once reached
         :returns dict[]: an array of objects representing market data
         """
         queries = self.parse_search_queries(params)
@@ -227,13 +306,17 @@ class myriad(PredictionExchange, ImplicitAPI):
         queriesLength = len(queries)
         rawMarkets = []
         if queriesLength > 0:
-            rawMarkets = await self.fetch_raw_markets_by_search(queries, rest)
+            matches = await self.fetch_raw_markets_by_search(queries, rest)
+            for i in range(0, len(matches)):
+                rawMarkets.append(matches[i])
         else:
-            rawMarkets = await self.fetch_raw_markets_list(rest)
+            listed = await self.fetch_raw_markets_list(rest)
+            for i in range(0, len(listed)):
+                rawMarkets.append(listed[i])
         flatMarkets = []
         eventsDict = {}
         for i in range(0, len(rawMarkets)):
-            raw = rawMarkets[i]
+            raw = self.safe_dict(rawMarkets, i, {})
             m = self.parse_myriad_market(raw)
             flatMarkets.append(m)
             ev = self.parse_market_to_event(raw, m)
@@ -243,9 +326,9 @@ class myriad(PredictionExchange, ImplicitAPI):
         self.events = eventsDict
         return flatMarkets
 
-    async def fetch_raw_markets_by_search(self, queries: list[object], params: dict = {}) -> list[object]:
+    async def fetch_raw_markets_by_search(self, queries: list[str], params: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         fetches raw myriad market objects matching the given search terms via the markets keyword filter
 
         https://docs.myriad.markets/builders/myriad-api-reference
@@ -268,22 +351,20 @@ class myriad(PredictionExchange, ImplicitAPI):
                 'state': state,
                 'limit': limit,
             }, rest))
-            responseIsArray = isinstance(response, list)
-            foundList = response if (responseIsArray) else self.safe_list(response, 'data', [])
-            found = foundList if (foundList is not None) else []
+            found = self.safe_list(response, 'data', [])
             for j in range(0, len(found)):
                 raw = found[j]
-                networkId = self.safe_string(raw, 'networkId')
-                marketId = self.safe_string(raw, 'id')
+                networkId = self.safe_string(raw, 'networkId', '')
+                marketId = self.safe_string(raw, 'id', '')
                 key = networkId + ':' + marketId
                 if not (key in seen):
                     seen[key] = True
                     rawMarkets.append(raw)
         return rawMarkets
 
-    async def fetch_raw_markets_list(self, params: dict = {}) -> list[object]:
+    async def fetch_raw_markets_list(self, params: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         fetches raw myriad market objects from the paginated markets listing
 
         https://docs.myriad.markets/builders/myriad-api-reference
@@ -305,24 +386,22 @@ class myriad(PredictionExchange, ImplicitAPI):
         # which the regex transpiler otherwise mistakes for string strlen()/mb_substr())
         collected = 0
         page = 1
-        while(True):
+        while True:
             response = await self.myriadPublicGetMarkets(self.extend({
                 'state': state,
                 'limit': limit,
                 'page': page,
                 'trading_model': tradingModel,
             }, rest))
-            responseIsArray = isinstance(response, list)
-            rawMarketsList = response if (responseIsArray) else self.safe_list(response, 'data', [])
-            rawMarkets = rawMarketsList if (rawMarketsList is not None) else []
+            rawMarkets = self.safe_list(response, 'data', [])
             rawMarketsLength = len(rawMarkets)
             if rawMarketsLength == 0:
                 break
             for i in range(0, rawMarketsLength):
                 if collected < maxMarkets:
                     allRawMarkets.append(rawMarkets[i])
-                    collected = self.sum(collected, 1)
-            page = self.sum(page, 1)
+                    collected = len(allRawMarkets)
+            page = (page + 1)
             if rawMarketsLength < limit or collected >= maxMarkets:
                 break
         return allRawMarkets
@@ -339,7 +418,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         """
         if id.find(':') < 0:
             rawQuestion = await self.fetch_raw_question_by_id(id, params)
-            orderBookEvent = self.parse_event(rawQuestion)
+            orderBookEvent = self.parse_event(self.extend({}, rawQuestion))
             self.index_event_outcomes(orderBookEvent)
             return orderBookEvent
         response = await self.fetch_raw_market_by_id(id, params)
@@ -348,10 +427,10 @@ class myriad(PredictionExchange, ImplicitAPI):
         self.index_event_outcomes(event)
         return event
 
-    async def fetch_raw_market_by_id(self, id: str, params: dict = {}) -> object:
+    async def fetch_raw_market_by_id(self, id: str, params: dict = {}) -> dict:
         """
- @ignore
-        fetches a single raw myriad market object by its unified event id(a composite networkId:marketId)
+        @ignore
+        fetches a single raw myriad market object by its unified event id (a composite networkId:marketId)
         :param str id: the unified event/market id
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the raw myriad market object
@@ -367,9 +446,9 @@ class myriad(PredictionExchange, ImplicitAPI):
             request['id'] = id
         return await self.myriadPublicGetMarketsId(self.extend(request, params))
 
-    async def fetch_raw_question_by_id(self, id: str, params: dict = {}) -> object:
+    async def fetch_raw_question_by_id(self, id: str, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         fetches a single raw myriad question object by question id; falls back to keyword search by id/slug/title when direct lookup is unavailable
         :param str id: the question id or slug
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -378,9 +457,8 @@ class myriad(PredictionExchange, ImplicitAPI):
         request = {
             'id': id,
         }
-        result = None
         try:
-            result = await self.myriadPublicGetQuestionsId(self.extend(request, params))
+            return await self.myriadPublicGetQuestionsId(self.extend(request, params))
         except Exception as e:
             if (isinstance(e, RateLimitExceeded)) or (isinstance(e, AuthenticationError)):
                 raise e
@@ -401,11 +479,10 @@ class myriad(PredictionExchange, ImplicitAPI):
                 if (qId.lower() == idLower) or (qSlug.lower() == idLower) or (qTitle.lower() == idLower) or ((qHandle is not None) and (qHandle.lower() == idLower)):
                     return q
             raise e
-        return result
 
-    async def fetch_raw_questions_by_search(self, queries: list[str], params: dict = {}) -> list[object]:
+    async def fetch_raw_questions_by_search(self, queries: list[str], params: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         fetches raw myriad question objects matching the given search terms via the questions keyword filter
         :param str[] queries: search terms
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -421,9 +498,7 @@ class myriad(PredictionExchange, ImplicitAPI):
                 'keyword': q,
                 'limit': limit,
             }, rest))
-            responseIsArray = isinstance(response, list)
-            foundList = response if (responseIsArray) else self.safe_list(response, 'data', [])
-            found = foundList if (foundList is not None) else []
+            found = self.safe_list(response, 'data', [])
             for j in range(0, len(found)):
                 raw = found[j]
                 questionId = self.safe_string(raw, 'id')
@@ -432,9 +507,9 @@ class myriad(PredictionExchange, ImplicitAPI):
                     rawQuestions.append(raw)
         return rawQuestions
 
-    async def fetch_raw_questions_list(self, params: dict = {}) -> list[object]:
+    async def fetch_raw_questions_list(self, params: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         fetches raw myriad question objects from the paginated questions listing
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.state]: optional question state filter when supported by the backend
@@ -448,7 +523,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         seen = {}
         collected = 0
         page = 1
-        while(True):
+        while True:
             request = {
                 'limit': limit,
                 'page': page,
@@ -456,9 +531,7 @@ class myriad(PredictionExchange, ImplicitAPI):
             if state is not None:
                 request['state'] = state
             response = await self.myriadPublicGetQuestions(self.extend(request, rest))
-            responseIsArray = isinstance(response, list)
-            rawQuestionsList = response if (responseIsArray) else self.safe_list(response, 'data', [])
-            rawQuestions = rawQuestionsList if (rawQuestionsList is not None) else []
+            rawQuestions = self.safe_list(response, 'data', [])
             rawQuestionsLength = len(rawQuestions)
             if rawQuestionsLength == 0:
                 break
@@ -471,21 +544,21 @@ class myriad(PredictionExchange, ImplicitAPI):
                     seen[questionId] = True
                 if collected < maxQuestions:
                     allRawQuestions.append(rawQuestion)
-                    collected = self.sum(collected, 1)
-            page = self.sum(page, 1)
+                    collected = len(allRawQuestions)
+            page = (page + 1)
             if (rawQuestionsLength < limit) or (collected >= maxQuestions):
                 break
         return allRawQuestions
 
     async def fetch_positions(self, outcomes: Strings = None, params: dict = {}) -> list[PredictionPosition]:
         """
-        fetch the open outcome-token positions held by a wallet(myriad settles trades on-chain, so only read-only portfolio data is exposed by the API)
+        fetch the open outcome-token positions held by a wallet (myriad settles trades on-chain, so only read-only portfolio data is exposed by the API)
 
         https://docs.myriad.markets/builders/myriad-api-reference
 
         :param str[] [outcomes]: unified outcomes to filter by
         :param dict [params]: extra exchange-specific parameters
-        :param str [params.address]: the wallet address to query, defaults to self.walletAddress
+        :param str [params.address]: the wallet address to query, defaults to this.walletAddress
         :returns dict[]: a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
         """
         # resolve the owner the same way fetchBalance does — derive from the configured privateKey
@@ -494,7 +567,9 @@ class myriad(PredictionExchange, ImplicitAPI):
         if address is None:
             raise ArgumentsRequired(self.id + ' fetchPositions() requires a walletAddress or an address parameter')
         rest = self.omit(params, ['address', 'user'])
-        response = await self.myriadPublicGetUsersAddressPortfolio(self.extend({'address': address}, rest))
+        response = await self.myriadPublicGetUsersAddressPortfolio(self.extend({
+            'address': address,
+        }, rest))
         #
         #     {
         #         "data": [
@@ -541,12 +616,14 @@ class myriad(PredictionExchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(data)):
-            result.append(self.parse_prediction_position(data[i]))
-        return self.filter_by_array(result, 'outcome', outcomes, False)
+            position = self.parse_prediction_position(self.safe_dict(data, i, {}))
+            if (outcomes is None) or (position['outcome'] in outcomes):
+                result.append(position)
+        return result
 
     def parse_prediction_position(self, position: dict, market: Market = None) -> PredictionPosition:
         """
- @ignore
+        @ignore
         parses a raw myriad portfolio entry into a unified position structure
         :param dict position: the raw portfolio entry
         :param dict [market]: not used by myriad
@@ -556,10 +633,8 @@ class myriad(PredictionExchange, ImplicitAPI):
         outcomeTitle = self.safe_string(position, 'outcomeTitle', '')
         outcome = self.slug_to_outcome_symbol(marketSlug, marketSlug, outcomeTitle)
         marketSymbol = self.slug_to_market_symbol(marketSlug, marketSlug)
-        networkId = self.safe_string(position, 'networkId')
-        marketId = self.safe_string(position, 'marketId')
         outcomeId = self.safe_string(position, 'outcomeId')
-        id = networkId + ':' + marketId + '/' + outcomeId
+        id = self.safe_string(position, 'networkId', '') + ':' + self.safe_string(position, 'marketId', '') + '/' + self.safe_string(position, 'outcomeId', '')
         shares = self.safe_number(position, 'shares')
         value = self.safe_number(position, 'value')
         profit = self.safe_number(position, 'profit')
@@ -584,9 +659,9 @@ class myriad(PredictionExchange, ImplicitAPI):
             'hedged': False,
         })
 
-    async def fetch_trade_quote(self, outcome: Str, side: Str, amount: Num, params: dict = {}) -> dict:
+    async def fetch_trade_quote(self, outcome: str, side: str, amount: Num, params: dict = {}) -> dict:
         """
-        fetches a trade quote — price, shares, fees and the on-chain calldata — for buying or selling an outcome. Myriad settles trades on-chain, so self returns the calldata to submit to the prediction-market contract rather than placing an off-chain order
+        fetches a trade quote — price, shares, fees and the on-chain calldata — for buying or selling an outcome. Myriad settles trades on-chain, so this returns the calldata to submit to the prediction-market contract rather than placing an off-chain order
 
         https://docs.myriad.markets/builders/myriad-api-reference
 
@@ -594,7 +669,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         :param str side: 'buy' or 'sell'
         :param float amount: for 'buy' the collateral value to spend; for 'sell' the number of shares to sell
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param float [params.slippage]: maximum slippage tolerance(default 0.005)
+        :param float [params.slippage]: maximum slippage tolerance (default 0.005)
         :returns dict: a quote object with price, shares, fees and the on-chain calldata
         """
         await self.load_outcome(outcome)
@@ -634,11 +709,13 @@ class myriad(PredictionExchange, ImplicitAPI):
         #         }
         #     }
         #
-        return self.parse_trade_quote(self.extend(response, {'action': sideStr}), outcomeObj)
+        return self.parse_trade_quote(self.extend(response, {
+            'action': sideStr,
+        }), outcomeObj)
 
-    def parse_trade_quote(self, quote: dict, market: object = None) -> dict:
+    def parse_trade_quote(self, quote: dict, market: dict = None) -> dict:
         """
- @ignore
+        @ignore
         parses a raw myriad quote response into a unified-ish quote object
         :param dict quote: the raw quote response
         :param dict [market]: the outcome the quote belongs to
@@ -695,18 +772,14 @@ class myriad(PredictionExchange, ImplicitAPI):
         payload = '02' + self.rlp_encode_list(fields)
         hashHex = self.hash(self.base16_to_binary(payload), 'keccak', 'hex')
         signature = self.ecdsa(hashHex, self.remove0x_prefix(privateKey), 'secp256k1', None)
-        rHex = self.safe_string(signature, 'r')
-        sHex = self.safe_string(signature, 's')
-        if rHex is None:
+        rHexRaw = self.safe_string(signature, 'r', '')
+        if rHexRaw == '':
             raise ExchangeError(self.id + ' signEvmTransaction() missing rHex')
-        rHexLength = len(rHex)
-        if (rHexLength % 2) != 0:
-            rHex = '0' + rHex
-        if sHex is None:
+        sHexRaw = self.safe_string(signature, 's', '')
+        if sHexRaw == '':
             raise ExchangeError(self.id + ' signEvmTransaction() missing sHex')
-        sHexLength = len(sHex)
-        if (sHexLength % 2) != 0:
-            sHex = '0' + sHex
+        rHex = self.pad_hex_to_even(rHexRaw)
+        sHex = self.pad_hex_to_even(sHexRaw)
         yParity = self.safe_integer(signature, 'v')
         signedFields = []
         for i in range(0, len(fields)):
@@ -716,22 +789,41 @@ class myriad(PredictionExchange, ImplicitAPI):
         signedFields.append(self.rlp_encode_bytes(sHex))
         return '0x02' + self.rlp_encode_list(signedFields)
 
-    async def eth_rpc(self, rpcUrl: Str, method: str, rpcParams: list[object]):
-        payload = {'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': rpcParams}
-        headers = {'Content-Type': 'application/json'}
+    async def eth_rpc(self, rpcUrl: Str, method: str, rpcParams: list) -> dict | Str:
+        payload = {
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': method,
+            'params': rpcParams,
+        }
+        headers = {
+            'Content-Type': 'application/json',
+        }
         response = await self.fetch(rpcUrl, 'POST', headers, self.json(payload))
-        rpcError = self.safe_value(response, 'error')
+        rpcError = self.safe_dict(response, 'error')
         if rpcError is not None:
             raise ExchangeError(self.id + ' rpc ' + method + ' error: ' + self.json(rpcError))
-        # the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-        # safeString would coerce a receipt object to "[object Object]"
-        return self.safe_value(response, 'result')
+        # A transaction receipt is an object; the other calls return hex strings.
+        receipt = self.safe_dict(response, 'result')
+        if receipt is not None:
+            return receipt
+        hex = self.safe_string(response, 'result')
+        if hex is not None:
+            return hex
+        return None
 
-    async def ensure_erc20_allowance(self, rpcUrl: Str, networkId: Str, token: Str, owner: Str, spender: Str) -> object:
+    async def ensure_erc20_allowance(self, rpcUrl: Str, networkId: Str, token: Str, owner: Str, spender: Str):
         # allowance(owner, spender)
         allowanceData = '0xdd62ed3e' + self.pad_hex_address(owner) + self.pad_hex_address(spender)
-        current = await self.eth_rpc(rpcUrl, 'eth_call', [{'to': token, 'data': allowanceData}, 'latest'])
-        trimmed = self.hex_to_rlp_bytes(current)
+        current = await self.eth_rpc(rpcUrl, 'eth_call', [
+            {
+                'to': token,
+                'data': allowanceData,
+            },
+            'latest',
+        ])
+        currentHex = self.safe_string([current], 0)
+        trimmed = self.hex_to_rlp_bytes(currentHex)
         # a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if len(trimmed) >= 50:
             return None
@@ -744,15 +836,15 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     async def create_order(self, outcome: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> PredictionOrder:
         """
-        create a trade order. Myriad has two trading models: a gasless order book(CLOB) where an EIP-712 signed order is posted off-chain and settled by the operator, and an on-chain AMM. Order-book markets are used by default; the model can be forced via params.tradingModel
+        create a trade order. Myriad has two trading models: a gasless order book (CLOB) where an EIP-712 signed order is posted off-chain and settled by the operator, and an on-chain AMM. Order-book markets are used by default; the model can be forced via params.tradingModel
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da8281e2bc49cf4914b07528
 
         :param str outcome: unified outcome or outcome id
-        :param str type: 'limit' or 'market'(order book); ignored by the AMM path
+        :param str type: 'limit' or 'market' (order book); ignored by the AMM path
         :param str side: 'buy' or 'sell'
-        :param float amount: number of outcome shares to trade(AMM 'buy' spends self as collateral value instead)
-        :param float [price]: price per share as a fraction in [0, 1](required for order-book limit orders)
+        :param float amount: number of outcome shares to trade (AMM 'buy' spends this as collateral value instead)
+        :param float [price]: price per share as a fraction in [0, 1] (required for order-book limit orders)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tradingModel]: 'ob' to force the order book, 'amm' to force the on-chain AMM; defaults to the market's model
         :param str [params.timeInForce]: order-book time in force: 'GTC', 'GTD', 'FOK', 'FAK' or 'PO'
@@ -769,13 +861,13 @@ class myriad(PredictionExchange, ImplicitAPI):
         # the on-chain AMM path requires native gas and has not been verified end to end; keep it behind
         # an explicit opt-in so callers do not silently hit an untested signing/broadcast path
         enableAmm = self.safe_bool_2(params, 'enableAmm', 'enableAmmOrders', self.safe_bool(self.options, 'enableAmmOrders', False))
-        if enableAmm is not True:
-            raise NotSupported(self.id + ' createOrder() only supports the gasless order book; self market uses the on-chain AMM (needs native gas and is unverified) — pass params.enableAmm=true to opt in')
+        if not enableAmm:
+            raise NotSupported(self.id + ' createOrder() only supports the gasless order book; this market uses the on-chain AMM (needs native gas and is unverified) — pass params.enableAmm=true to opt in')
         return await self.create_amm_order(outcome, type, side, amount, price, self.omit(rest, ['enableAmm', 'enableAmmOrders']))
 
     async def create_orderbook_order(self, outcome: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> PredictionOrder:
         """
- @ignore
+        @ignore
         signs an EIP-712 order and posts it to the gasless order book; the operator settles the match on-chain
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -808,12 +900,16 @@ class myriad(PredictionExchange, ImplicitAPI):
             'nonce': self.safe_string(order, 'nonce'),
             'expiration': self.safe_string(order, 'expiration'),
         }
-        wrapper = self.extend(response, {'order': orderForResponse, 'networkId': networkId, 'timeInForce': timeInForce})
+        wrapper = self.extend(response, {
+            'order': orderForResponse,
+            'networkId': networkId,
+            'timeInForce': timeInForce,
+        })
         outcomeObj = self.outcome(outcome)
         parsed = self.parse_prediction_order(wrapper, outcomeObj)
         # the POST /orders response is minimal (hash + status), so backfill the known request values
         # side/type/price/amount/timeInForce and a creation timestamp - when parsePredictionOrder left them empty
-        sideStr = None if (side is None) else side.lower()
+        sideStr = None if (side is None) else (side).lower()
         typeStr = 'limit' if (type is None) else type.lower()
         if self.safe_string(parsed, 'side') is None:
             parsed['side'] = sideStr
@@ -823,7 +919,7 @@ class myriad(PredictionExchange, ImplicitAPI):
             parsed['timeInForce'] = timeInForce
         if (self.safe_number(parsed, 'price') is None) and (price is not None):
             parsed['price'] = price
-        if (self.safe_number(parsed, 'amount') is None) and (amount is not None):
+        if self.safe_number(parsed, 'amount') is None:
             parsed['amount'] = amount
         if self.safe_string(parsed, 'status') is None:
             parsed['status'] = 'open'
@@ -831,7 +927,7 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     def build_orderbook_order(self, outcome: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds and EIP-712 signs a single order-book order; shared by createOrder and createOrders
         :returns dict: a dict with the signed order, signature, timeInForce and networkId
         """
@@ -844,19 +940,17 @@ class myriad(PredictionExchange, ImplicitAPI):
         outcomeId = self.safe_integer(info, 'outcomeId', 0)
         trader = self.eth_get_address_from_private_key(self.privateKey)
         typeStr = 'limit' if (type is None) else type.lower()
-        sideStr = side.lower()
+        sideStr = (side).lower()
         sideInt = 0 if (sideStr == 'buy') else 1
         isMarket = (typeStr == 'market')
         defaultTif = 'GTC'
         if isMarket:
             defaultTif = 'FOK'
         timeInForce = self.safe_string_upper(params, 'timeInForce', defaultTif)
-        priceValue = price
-        if priceValue is None:
-            if isMarket:
-                priceValue = 1 if (sideInt == 0) else 0
-            else:
-                raise ArgumentsRequired(self.id + ' createOrder() requires a price for limit orders')
+        if (price is None) and not isMarket:
+            raise ArgumentsRequired(self.id + ' createOrder() requires a price for limit orders')
+        marketPrice = 1 if (sideInt == 0) else 0
+        priceValue = price if (price is not None) else marketPrice
         priceWei = self.to_orderbook_wei(priceValue)
         if Precise.string_lt(priceWei, '1'):
             priceWei = '1'
@@ -892,7 +986,7 @@ class myriad(PredictionExchange, ImplicitAPI):
     async def create_orders(self, orders: list[PredictionOrderRequest], params: dict = {}) -> list[PredictionOrder]:
         """
         places multiple order book orders. Myriad's batch endpoint is not reliable, so the
- orders are signed and submitted sequentially(not atomically)
+        orders are signed and submitted sequentially (not atomically)
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da8281e2bc49cf4914b07528
 
@@ -922,8 +1016,8 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     async def edit_order(self, id: str, outcome: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> PredictionOrder:
         """
-        edits an open order by cancelling it and placing a replacement(gasless). Myriad's
- batch-modify endpoint is not reliable, so the cancel and replace are submitted sequentially
+        edits an open order by cancelling it and placing a replacement (gasless). Myriad's
+        batch-modify endpoint is not reliable, so the cancel and replace are submitted sequentially
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da8281b58c5adb2f5998eec8
 
@@ -934,8 +1028,8 @@ class myriad(PredictionExchange, ImplicitAPI):
         :param float amount: number of outcome shares for the new order
         :param float [price]: price per share as a fraction in [0, 1]
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param dict [params.orderResponse]: a pre-fetched fetchOrder-style response for the order being replaced; avoids the internal lookup when already available, call fetchOrder to retrieve self data
-        :param dict [params.rawOrder]: the raw order payload to cancel as an alternative to params.orderResponse, call fetchOrder to retrieve self data
+        :param dict [params.orderResponse]: a pre-fetched fetchOrder-style response for the order being replaced; avoids the internal lookup when already available, call fetchOrder to retrieve this data
+        :param dict [params.rawOrder]: the raw order payload to cancel as an alternative to params.orderResponse, call fetchOrder to retrieve this data
         :param str [params.networkId]: the order-book network id, required when using params.rawOrder without an embedded network id
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -943,18 +1037,18 @@ class myriad(PredictionExchange, ImplicitAPI):
         await self.cancel_order(id, outcome, params)
         return await self.create_orderbook_order(outcome, type, side, amount, price, params)
 
-    async def create_amm_order(self, outcome: str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> PredictionOrder:
+    async def create_amm_order(self, outcome: str, type: Str, side: str, amount: Num, price: Num = None, params: dict = {}) -> PredictionOrder:
         """
- @ignore
+        @ignore
         buys or sells outcome shares by submitting the quote's calldata as an on-chain AMM transaction. Requires a privateKey with gas + collateral on the market's network
         :param str outcome: unified outcome or outcome id
         :param str [type]: not used by the AMM path
         :param str side: 'buy' or 'sell'
-        :param float amount: for buys self is collateral value to spend(when costDenominated=true); for sells self is shares to sell
+        :param float amount: for buys this is collateral value to spend (when costDenominated=True); for sells this is shares to sell
         :param float [price]: not used by the AMM path
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param dict [params.quote]: a pre-fetched fetchTradeQuote result to reuse instead of requesting a new quote, call fetchTradeQuote to retrieve self data
-        :param str [params.transactionHash]: a pre-broadcast transaction hash; when provided the method skips transaction submission and only parses the order result, capture self value from sendEvmTransaction
+        :param dict [params.quote]: a pre-fetched fetchTradeQuote result to reuse instead of requesting a new quote, call fetchTradeQuote to retrieve this data
+        :param str [params.transactionHash]: a pre-broadcast transaction hash; when provided the method skips transaction submission and only parses the order result, capture this value from sendEvmTransaction
         :param boolean [params.skipAllowance]: optional override to skip the ERC20 allowance check/approval before a buy; implied True when params.transactionHash is provided
         :param boolean [params.skipWaitForReceipt]: optional override to skip the post-send receipt wait; implied True when params.transactionHash is provided
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
@@ -963,9 +1057,9 @@ class myriad(PredictionExchange, ImplicitAPI):
         # would silently size `amount` as dollars (inconsistent with every other venue and the wiki).
         # route dollar-sizing through createMarketBuyOrderWithCost (which sets costDenominated); a
         # plain createOrder buy on the AMM is rejected so it can't misinterpret shares as collateral
-        sideLower = side.lower() if (side is not None) else None
+        sideLower = side.lower()
         isCostDenominated = self.safe_bool(params, 'costDenominated', False)
-        if (sideLower == 'buy') and (isCostDenominated is not True):
+        if (sideLower == 'buy') and (not isCostDenominated):
             raise NotSupported(self.id + ' createOrder() market buy on the AMM sizes by collateral, not shares — use createMarketBuyOrderWithCost(outcome, collateral) for a dollar buy, or the default order book (omit enableAmm) for a share-denominated order')
         if self.privateKey is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a privateKey to sign the on-chain transaction')
@@ -973,16 +1067,29 @@ class myriad(PredictionExchange, ImplicitAPI):
         outcomeObj = self.outcome(outcome)
         info = self.safe_dict(outcomeObj, 'info', {})
         networkId = self.safe_string(info, 'networkId')
-        chains = self.safe_dict(self.options, 'chains', {})
+        chains = self.options['chains']
         chainConfig = self.safe_dict(chains, networkId)
         if chainConfig is None:
-            raise NotSupported(self.id + ' createOrder() has no on-chain config for network ' + networkId)
+            networkIdStr = self.safe_string(info, 'networkId', '')
+            raise NotSupported(self.id + ' createOrder() has no on-chain config for network ' + networkIdStr)
         rpcUrl = self.safe_string_2(params, 'rpcUrl', 'rpc', self.safe_string(chainConfig, 'rpcUrl'))
         predictionMarket = self.safe_string(chainConfig, 'predictionMarket')
         tokenAddress = self.safe_string_2(params, 'token', 'tokenAddress', self.safe_string(info, 'tokenAddress'))
         gasLimit = self.safe_string(params, 'gasLimit', '0xaae60')
         sideStr = sideLower
-        quoteParams = self.omit(params, ['rpcUrl', 'rpc', 'token', 'tokenAddress', 'gasLimit', 'costDenominated', 'quote', 'transactionHash', 'txHash', 'skipAllowance', 'skipWaitForReceipt'])
+        quoteParams = self.omit(params, [
+            'rpcUrl',
+            'rpc',
+            'token',
+            'tokenAddress',
+            'gasLimit',
+            'costDenominated',
+            'quote',
+            'transactionHash',
+            'txHash',
+            'skipAllowance',
+            'skipWaitForReceipt',
+        ])
         quote = self.safe_dict(params, 'quote')
         if quote is None:
             quote = await self.fetch_trade_quote(outcome, sideStr, amount, quoteParams)
@@ -993,19 +1100,21 @@ class myriad(PredictionExchange, ImplicitAPI):
         txHashParam = self.safe_string_2(params, 'transactionHash', 'txHash')
         hasPreBroadcastTxHash = (txHashParam is not None)
         skipAllowance = self.safe_bool(params, 'skipAllowance', hasPreBroadcastTxHash)
-        if (sideStr == 'buy') and (tokenAddress is not None) and (skipAllowance is not True):
+        if (sideStr == 'buy') and (tokenAddress is not None) and (not skipAllowance):
             await self.ensure_erc20_allowance(rpcUrl, networkId, tokenAddress, fromAddress, predictionMarket)
         skipWaitForReceipt = self.safe_bool(params, 'skipWaitForReceipt', hasPreBroadcastTxHash)
-        txHash = txHashParam
-        if txHash is None:
-            txHash = await self.send_evm_transaction(rpcUrl, self.parse_to_int(networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit)
-        if skipWaitForReceipt is not True:
-            await self.wait_for_transaction_receipt(rpcUrl, txHash)
-        return self.parse_trade_tx(txHash, quote, outcomeObj, sideStr)
+        if txHashParam is not None:
+            if not skipWaitForReceipt:
+                await self.wait_for_transaction_receipt(rpcUrl, txHashParam)
+            return self.parse_trade_tx(txHashParam, quote, outcomeObj, sideStr)
+        sentHash = await self.send_evm_transaction(rpcUrl, self.parse_to_int(networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit)
+        if not skipWaitForReceipt:
+            await self.wait_for_transaction_receipt(rpcUrl, sentHash)
+        return self.parse_trade_tx(sentHash, quote, outcomeObj, sideStr)
 
     async def create_market_buy_order_with_cost(self, outcome: str, cost: float, params: dict = {}) -> PredictionOrder:
         """
-        buys an outcome by spending a fixed collateral amount on the AMM(dollar-sizing)
+        buys an outcome by spending a fixed collateral amount on the AMM (dollar-sizing)
 
         createAmmOrder supports params.quote from fetchTradeQuote(outcome, 'buy', amount)
 
@@ -1016,16 +1125,19 @@ class myriad(PredictionExchange, ImplicitAPI):
         """
         # myriad's AMM prices buys in COLLATERAL, so `cost` maps directly onto the AMM value input.
         # mark the order cost-denominated so createAmmOrder spends exactly `cost` (not `cost` shares)
-        request = self.extend(params, {'enableAmm': True, 'costDenominated': True})
+        request = self.extend(params, {
+            'enableAmm': True,
+            'costDenominated': True,
+        })
         return await self.create_order(outcome, 'market', 'buy', cost, None, request)
 
     def sign_orderbook_typed_data(self, types: dict, message: dict, networkId: str) -> str:
         """
- @ignore
-        EIP-712 signs an order-book typed-data message with the wallet private key(returns a 65-byte 0x signature)
+        @ignore
+        EIP-712 signs an order-book typed-data message with the wallet private key (returns a 65-byte 0x signature)
         :returns str: the hex signature
         """
-        chains = self.safe_dict(self.options, 'chains', {})
+        chains = self.options['chains']
         chainConfig = self.safe_dict(chains, networkId, {})
         exchangeAddress = self.safe_string(chainConfig, 'obExchangeAddress')
         if exchangeAddress is None:
@@ -1041,50 +1153,90 @@ class myriad(PredictionExchange, ImplicitAPI):
         encoded = self.eth_encode_structured_data(domain, types, message)
         digest = self.hash(encoded, 'keccak', 'hex')
         signature = self.ecdsa(digest, self.remove0x_prefix(self.privateKey), 'secp256k1', None)
-        rRaw = signature['r']
-        sRaw = signature['s']
+        rRaw = self.safe_string(signature, 'r', '')
+        sRaw = self.safe_string(signature, 's', '')
         r = rRaw.rjust(64, '0')
         s = sRaw.rjust(64, '0')
-        v = self.sum(27, signature['v'])
+        v = (27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0))
         sigHex = '0x' + r + s + self.int_to_base16(v)
         return sigHex.lower()
 
     def sign_clob_order(self, message: dict, networkId: str) -> str:
         """
- @ignore
+        @ignore
         EIP-712 signs the order-book Order struct
         :returns str: the hex signature
         """
         orderStruct = [
-            {'name': 'trader', 'type': 'address'},
-            {'name': 'marketId', 'type': 'uint256'},
-            {'name': 'outcomeId', 'type': 'uint8'},
-            {'name': 'side', 'type': 'uint8'},
-            {'name': 'amount', 'type': 'uint256'},
-            {'name': 'price', 'type': 'uint256'},
-            {'name': 'minFillAmount', 'type': 'uint256'},
-            {'name': 'nonce', 'type': 'uint256'},
-            {'name': 'expiration', 'type': 'uint256'},
+            {
+                'name': 'trader',
+                'type': 'address',
+            },
+            {
+                'name': 'marketId',
+                'type': 'uint256',
+            },
+            {
+                'name': 'outcomeId',
+                'type': 'uint8',
+            },
+            {
+                'name': 'side',
+                'type': 'uint8',
+            },
+            {
+                'name': 'amount',
+                'type': 'uint256',
+            },
+            {
+                'name': 'price',
+                'type': 'uint256',
+            },
+            {
+                'name': 'minFillAmount',
+                'type': 'uint256',
+            },
+            {
+                'name': 'nonce',
+                'type': 'uint256',
+            },
+            {
+                'name': 'expiration',
+                'type': 'uint256',
+            },
         ]
-        return self.sign_orderbook_typed_data({'Order': orderStruct}, message, networkId)
+        return self.sign_orderbook_typed_data({
+            'Order': orderStruct,
+        }, message, networkId)
 
     def sign_cancel_all(self, message: dict, networkId: str) -> str:
         """
- @ignore
+        @ignore
         EIP-712 signs the order-book CancelAll struct
         :returns str: the hex signature
         """
         cancelStruct = [
-            {'name': 'trader', 'type': 'address'},
-            {'name': 'marketId', 'type': 'uint256'},
-            {'name': 'timestamp', 'type': 'uint256'},
+            {
+                'name': 'trader',
+                'type': 'address',
+            },
+            {
+                'name': 'marketId',
+                'type': 'uint256',
+            },
+            {
+                'name': 'timestamp',
+                'type': 'uint256',
+            },
         ]
-        return self.sign_orderbook_typed_data({'CancelAll': cancelStruct}, message, networkId)
+        return self.sign_orderbook_typed_data({
+            'CancelAll': cancelStruct,
+        }, message, networkId)
 
     def clob_order_message(self, rawOrder: dict) -> dict:
         """
- @ignore
-        normalises a fetched order-book order into a typed-data message(uint256 fields as strings, uint8 fields as ints)
+        @ignore
+        normalises a fetched order-book order into a typed-data message (uint256 fields as strings, uint8 fields as ints)
         :returns dict: the typed-data message
         """
         signer = self.safe_string_2(rawOrder, 'trader', 'user')
@@ -1104,9 +1256,9 @@ class myriad(PredictionExchange, ImplicitAPI):
             'expiration': self.safe_string(rawOrder, 'expiration', '0'),
         }
 
-    def get_order_response_from_params(self, id: Str, params: dict = {}) -> object:
+    def get_order_response_from_params(self, id: Str, params: dict = {}) -> Optional[dict]:
         """
- @ignore
+        @ignore
         extracts an optional pre-fetched order response from params for static tests and higher-level callers that already resolved the original order
         :returns dict: the fetchOrder-style response wrapper or a raw-order wrapper
         """
@@ -1137,7 +1289,7 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     def to_orderbook_wei(self, value: Num) -> str:
         """
- @ignore
+        @ignore
         scales a decimal value by 1e18 and truncates to an integer wei string
         :returns str: the integer wei string
         """
@@ -1201,6 +1353,7 @@ class myriad(PredictionExchange, ImplicitAPI):
                 composite = networkId + ':' + marketId + '/' + outcomeId
             outcomeObj = self.safe_outcome(composite, market)
             outcome = self.safe_string(outcomeObj, 'outcome')
+        orderType = 'market' if isMarketTif else 'limit'
         return self.safe_prediction_order({
             'id': orderHash,
             'clientOrderId': None,
@@ -1212,7 +1365,7 @@ class myriad(PredictionExchange, ImplicitAPI):
             'outcomeId': self.safe_string_2(outcomeObj, 'outcomeId', 'id'),
             'label': self.safe_string(outcomeObj, 'label'),
             'market': self.safe_string(outcomeObj, 'market'),
-            'type': 'market' if isMarketTif else 'limit',
+            'type': orderType,
             'timeInForce': tif,
             'postOnly': (tif == 'PO'),
             'side': side,
@@ -1230,7 +1383,7 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     def parse_amm_event_to_order(self, trade: dict, market: Market = None) -> PredictionOrder:
         """
- @ignore
+        @ignore
         parses a user event row from the AMM activity feed into a closed prediction order structure
         :param dict trade: the raw user event row
         :param dict [market]: the outcome object the trade belongs to
@@ -1245,12 +1398,10 @@ class myriad(PredictionExchange, ImplicitAPI):
         outcomeObj = self.safe_outcome(composite, market)
         marketSlug = self.safe_string(trade, 'marketSlug', marketId)
         outcomeTitle = self.safe_string(trade, 'outcomeTitle', rawOutcomeId)
-        outcome = self.safe_string(outcomeObj, 'outcome')
-        if outcome is None:
-            outcome = self.slug_to_outcome_symbol(marketSlug, marketSlug, outcomeTitle)
-        marketSymbol = self.safe_string(outcomeObj, 'market')
-        if marketSymbol is None:
-            marketSymbol = self.slug_to_market_symbol(marketSlug, marketSlug)
+        outcomeValue = self.safe_string(outcomeObj, 'outcome')
+        outcome = outcomeValue if (outcomeValue is not None) else self.slug_to_outcome_symbol(marketSlug, marketSlug, outcomeTitle)
+        marketSymbolValue = self.safe_string(outcomeObj, 'market')
+        marketSymbol = marketSymbolValue if (marketSymbolValue is not None) else self.slug_to_market_symbol(marketSlug, marketSlug)
         label = self.safe_string(outcomeObj, 'label')
         if label is None:
             label = outcomeTitle
@@ -1292,7 +1443,7 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     async def fetch_amm_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
- @ignore
+        @ignore
         fetches executed AMM trades for a wallet from the user events feed and exposes them as closed prediction orders
         :param str [outcome]: unified outcome to filter by
         :param int [since]: timestamp in ms of the earliest order
@@ -1303,9 +1454,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         requestedStatus = self.safe_string_lower(params, 'status')
         if (requestedStatus == 'open') or (requestedStatus == 'cancelled') or (requestedStatus == 'canceled') or (requestedStatus == 'expired'):
             return []
-        trader = self.safe_string_2(params, 'trader', 'address')
-        if trader is None:
-            trader = self.wallet_address_or_undefined()
+        trader = self.safe_string_2(params, 'trader', 'address', self.wallet_address_or_undefined())
         if trader is None:
             raise ArgumentsRequired(self.id + ' fetchOrders() for AMM history requires a trader address or wallet/privateKey')
         request = {
@@ -1315,7 +1464,8 @@ class myriad(PredictionExchange, ImplicitAPI):
         outcomeSymbol = None
         rowOutcomeId = None
         if outcome is not None:
-            outcomeObj = await self.load_outcome(outcome)
+            await self.load_outcome(outcome)
+            outcomeObj = self.outcome(outcome)
             outcomeSymbol = self.safe_string(outcomeObj, 'outcome', outcome)
             info = self.safe_dict(outcomeObj, 'info', {})
             request['market_id'] = self.safe_string(info, 'marketId')
@@ -1375,15 +1525,15 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     async def cancel_order(self, id: str, outcome: Str = None, params: dict = {}) -> PredictionOrder:
         """
-        cancels an open order book order by its hash(re-signs the original order to prove ownership; gasless)
+        cancels an open order book order by its hash (re-signs the original order to prove ownership; gasless)
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da8281b58c5adb2f5998eec8
 
         :param str id: the order hash returned by createOrder
         :param str [outcome]: unified outcome the order belongs to
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param dict [params.orderResponse]: a pre-fetched fetchOrder-style response for the target order; avoids the internal order lookup when already available, call fetchOrder to retrieve self data
-        :param dict [params.rawOrder]: the raw order payload to sign as an alternative to params.orderResponse, call fetchOrder to retrieve self data
+        :param dict [params.orderResponse]: a pre-fetched fetchOrder-style response for the target order; avoids the internal order lookup when already available, call fetchOrder to retrieve this data
+        :param dict [params.rawOrder]: the raw order payload to sign as an alternative to params.orderResponse, call fetchOrder to retrieve this data
         :param str [params.networkId]: the order-book network id, required when using params.rawOrder without an embedded network id
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1393,7 +1543,9 @@ class myriad(PredictionExchange, ImplicitAPI):
         networkIdParam = self.safe_string_2(params, 'networkId', 'network_id')
         paramsOmitted = self.omit(params, ['orderResponse', 'orderResponses', 'rawOrder', 'networkId', 'network_id'])
         if fetched is None:
-            fetched = await self.myriadPublicGetOrdersHash(self.extend({'hash': id}, paramsOmitted))
+            fetched = await self.myriadPublicGetOrdersHash(self.extend({
+                'hash': id,
+            }, paramsOmitted))
         fetchedInfo = self.safe_dict(fetched, 'info', {})
         rawOrder = self.safe_dict(fetched, 'order', {})
         rawOrderKeys = list(rawOrder.keys())
@@ -1423,15 +1575,18 @@ class myriad(PredictionExchange, ImplicitAPI):
         #     }
         #
         status = self.safe_string(response, 'status', 'canceled')
-        wrapper = self.extend(fetched, {'status': status, 'networkId': networkId})
-        market = None
+        wrapper = self.extend(fetched, {
+            'status': status,
+            'networkId': networkId,
+        })
         if outcome is not None:
             market = await self.load_outcome(outcome)
-        return self.parse_prediction_order(wrapper, market)
+            return self.parse_prediction_order(wrapper, market)
+        return self.parse_prediction_order(wrapper, None)
 
     async def cancel_all_orders(self, outcome: Str = None, params: dict = {}) -> list[PredictionOrder]:
         """
-        cancels all open order book orders for the wallet, optionally scoped to one market(gasless)
+        cancels all open order book orders for the wallet, optionally scoped to one market (gasless)
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da8281e7a14cd34e6a716761
 
@@ -1473,18 +1628,23 @@ class myriad(PredictionExchange, ImplicitAPI):
         #
         # the endpoint returns a count, not the orders: hand back one canceled order
         # structure carrying the raw response, like limitless does
-        return [self.safe_prediction_order({'info': response, 'status': 'canceled'})]
+        return [
+            self.safe_prediction_order({
+                'info': response,
+                'status': 'canceled',
+            }),
+        ]
 
     async def cancel_orders(self, ids: list[str], outcome: Str = None, params: dict = {}) -> list[PredictionOrder]:
         """
-        cancels multiple open order book orders by hash in one request(gasless)
+        cancels multiple open order book orders by hash in one request (gasless)
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da828177961fd94a6055966f
 
         :param str[] ids: the order hashes to cancel
         :param str [outcome]: not used by myriad cancelOrders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param dict [params.orderResponses]: pre-fetched fetchOrder-style responses keyed by order hash, or an array of such responses; avoids the internal per-order lookups when already available, call fetchOrder for each id to retrieve self data
+        :param dict [params.orderResponses]: pre-fetched fetchOrder-style responses keyed by order hash, or an array of such responses; avoids the internal per-order lookups when already available, call fetchOrder for each id to retrieve this data
         :param str [params.networkId]: the order-book network id fallback for any supplied raw order data
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1501,7 +1661,9 @@ class myriad(PredictionExchange, ImplicitAPI):
             id = ids[i]
             fetched = self.get_order_response_from_params(id, paramsForLookup)
             if fetched is None:
-                fetched = await self.myriadPublicGetOrdersHash({'hash': id})
+                fetched = await self.myriadPublicGetOrdersHash({
+                    'hash': id,
+                })
             fetchedInfo = self.safe_dict(fetched, 'info', {})
             rawOrder = self.safe_dict(fetched, 'order', {})
             rawOrderKeys = list(rawOrder.keys())
@@ -1517,8 +1679,14 @@ class myriad(PredictionExchange, ImplicitAPI):
                 networkId = fetchedNetworkId
             message = self.clob_order_message(rawOrder)
             signature = self.sign_clob_order(message, networkId)
-            signedOrders.append({'order': message, 'signature': signature})
-            wrappers.append(self.extend(fetched, {'status': 'canceled', 'networkId': networkId}))
+            signedOrders.append({
+                'order': message,
+                'signature': signature,
+            })
+            wrappers.append(self.extend(fetched, {
+                'status': 'canceled',
+                'networkId': networkId,
+            }))
         request = {
             'orders': signedOrders,
             'network_id': self.parse_to_int(networkId),
@@ -1546,7 +1714,9 @@ class myriad(PredictionExchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
-        response = await self.myriadPublicGetOrdersHash(self.extend({'hash': id}, params))
+        response = await self.myriadPublicGetOrdersHash(self.extend({
+            'hash': id,
+        }, params))
         #
         #     {
         #         "orderHash": "0x758a1763c59bbe61c314f3c0c9b5bae0ad942120500eb39e3e8349bbe13990e0",
@@ -1573,14 +1743,14 @@ class myriad(PredictionExchange, ImplicitAPI):
         #         "cancelledAt": "2026-07-23T08:22:23.987Z"
         #     }
         #
-        market = None
         if outcome is not None:
             market = await self.load_outcome(outcome)
-        return self.parse_prediction_order(response, market)
+            return self.parse_prediction_order(response, market)
+        return self.parse_prediction_order(response, None)
 
     async def fetch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
-        fetches order book orders for the wallet(or any trader passed via params.trader), or amm closed orders
+        fetches order book orders for the wallet (or any trader passed via params.trader), or amm closed orders
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da828171a003cf996487d008
 
@@ -1588,7 +1758,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order
         :param int [limit]: the maximum number of orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.trader]: wallet address to query(defaults to the configured wallet)
+        :param str [params.trader]: wallet address to query (defaults to the configured wallet)
         :param str [params.status]: 'open', 'filled', 'cancelled' or 'expired'
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1601,7 +1771,6 @@ class myriad(PredictionExchange, ImplicitAPI):
                 request['trader'] = self.walletAddress
         requestedTradingModel = self.safe_string_lower_2(params, 'tradingModel', 'trading_model')
         paramsOmitted = self.omit(params, ['tradingModel', 'trading_model'])
-        outcomeObj = None
         outcomeSymbol = None
         if outcome is not None:
             outcomeObj = await self.load_outcome(outcome)
@@ -1708,8 +1877,8 @@ class myriad(PredictionExchange, ImplicitAPI):
     async def fetch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         fetches the wallet's filled order book orders as trades. Note: Myriad's REST exposes the order's
- limit price, not the per-fill execution price, so the price reflects the order's limit (exact for resting/limit
- fills, an upper/lower bound for market orders) — use watchTrades for live execution prices
+        limit price, not the per-fill execution price, so the price reflects the order's limit (exact for resting/limit
+        fills, an upper/lower bound for market orders) — use watchTrades for live execution prices
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da828171a003cf996487d008
 
@@ -1764,14 +1933,14 @@ class myriad(PredictionExchange, ImplicitAPI):
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.network_id]: the network id(defaults to options.defaultNetworkId, '56')
+        :param str [params.network_id]: the network id (defaults to options.defaultNetworkId, '56')
         :param str [params.network]: alias for params.network_id
         :param str [params.currency]: output balance currency code override, e.g. 'USDC' or 'USDT'
         :param int [params.decimals]: for USDC and USDT it's 6, default is 18 for USD1
         :returns dict: a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
         """
         networkId = self.safe_string_2(params, 'network_id', 'network', self.safe_string(self.options, 'defaultNetworkId', '56'))
-        chains = self.safe_dict(self.options, 'chains', {})
+        chains = self.options['chains']
         chainConfig = self.safe_dict(chains, networkId, {})
         rpcUrl = self.safe_string_2(params, 'rpcUrl', 'rpc', self.safe_string(chainConfig, 'rpcUrl'))
         token = self.safe_string_2(params, 'token', 'tokenAddress', self.safe_string(chainConfig, 'collateralToken'))
@@ -1782,11 +1951,24 @@ class myriad(PredictionExchange, ImplicitAPI):
         owner = self.wallet_address_from_keys()
         # ERC20 balanceOf(owner) = selector 0x70a08231 + the 32-byte left-padded owner address
         callData = '0x70a08231' + self.pad_hex_address(owner)
-        callParams = [{'to': token, 'data': callData}, 'latest']
+        callParams = [
+            {
+                'to': token,
+                'data': callData,
+            },
+            'latest',
+        ]
         raw = await self.eth_rpc(rpcUrl, 'eth_call', callParams)
-        balanceString = self.from_wei_with_decimals(raw, decimals)
+        balanceHex = self.safe_string([raw], 0)
+        if balanceHex is None:
+            raise ExchangeError(self.id + ' fetchBalance() expected a hex string from eth_call')
+        balanceString = self.from_wei_with_decimals(balanceHex, decimals)
         result = {
-            'info': {'balanceHex': raw, 'token': token, 'networkId': networkId},
+            'info': {
+                'balanceHex': raw,
+                'token': token,
+                'networkId': networkId,
+            },
         }
         account = self.account()
         account['free'] = balanceString
@@ -1818,15 +2000,18 @@ class myriad(PredictionExchange, ImplicitAPI):
         scale = '1'
         if decimals is None:
             raise ExchangeError(self.id + ' fromWeiWithDecimals() missing decimals')
-        for i in range(0, decimals):
+        decimalsCount = self.parse_to_int(decimals)
+        for i in range(0, decimalsCount):
             scale = scale + '0'
         return Precise.string_div(decimalString, scale)
 
-    def parse_trade_tx(self, txHash: Str, quote: dict, market: object, side: Str) -> PredictionOrder:
+    def parse_trade_tx(self, txHash: Str, quote: dict, market: Market, side: str) -> PredictionOrder:
         return self.safe_prediction_order({
             'id': txHash,
             'clientOrderId': None,
-            'info': self.extend({'transactionHash': txHash}, self.safe_dict(quote, 'info', {})),
+            'info': self.extend({
+                'transactionHash': txHash,
+            }, self.safe_dict(quote, 'info', {})),
             'outcome': self.safe_string(market, 'outcome'),
             'outcomeId': self.safe_string(market, 'id'),
             'label': self.safe_string(market, 'label'),
@@ -1840,9 +2025,9 @@ class myriad(PredictionExchange, ImplicitAPI):
             'fee': None,
         }, market)
 
-    def parse_market_to_event(self, raw: dict, market: object) -> object:
+    def parse_market_to_event(self, raw: dict, market: Market) -> PredictionEvent:
         """
- @ignore
+        @ignore
         wraps a parsed myriad market into a unified event structure
         :param dict raw: the raw myriad market object
         :param dict market: the parsed ccxt market
@@ -1851,24 +2036,36 @@ class myriad(PredictionExchange, ImplicitAPI):
         slug = self.safe_string(raw, 'slug', self.safe_string(raw, 'id'))
         state = self.safe_string(raw, 'state', 'open')
         endDate = self.safe_string(raw, 'expiresAt')
+        eventId = self.safe_string(market, 'id', '')
+        eventSlug = self.safe_string(market, 'market', '')
+        title = self.safe_string_2(raw, 'title', 'shortName')
+        description = self.safe_string(raw, 'description')
+        volume = self.safe_number_2(raw, 'volumeNotional24h', 'volume24h')
+        liquidity = self.safe_number(raw, 'liquidity')
+        image = self.safe_string(raw, 'imageUrl')
+        tags = self.safe_list(raw, 'topics')
+        created = self.parse8601(self.safe_string(raw, 'publishedAt'))
+        createdDatetime = self.safe_string(raw, 'publishedAt')
+        endTimestamp = self.parse8601(endDate) if (endDate is not None) else None
+        markets = [market]
         return {
-            'id': market['id'],
+            'id': eventId,
             'slug': slug,
-            'event': market['market'],
-            'title': self.safe_string_2(raw, 'title', 'shortName'),
-            'description': self.safe_string(raw, 'description'),
-            'markets': [market],
-            'volume': self.safe_number_2(raw, 'volumeNotional24h', 'volume24h'),
-            'liquidity': self.safe_number(raw, 'liquidity'),
+            'event': eventSlug,
+            'title': title,
+            'description': description,
+            'markets': markets,
+            'volume': volume,
+            'liquidity': liquidity,
             'url': None,
-            'image': self.safe_string(raw, 'imageUrl'),
+            'image': image,
             'active': (state == 'open'),
             'resolved': (state == 'resolved'),
             'category': None,
-            'tags': self.safe_list(raw, 'topics'),
-            'created': self.parse8601(self.safe_string(raw, 'publishedAt')),
-            'createdDatetime': self.safe_string(raw, 'publishedAt'),
-            'end': self.parse8601(endDate) if (endDate is not None) else None,
+            'tags': tags,
+            'created': created,
+            'createdDatetime': createdDatetime,
+            'end': endTimestamp,
             'endDatetime': endDate,
             'lastUpdatedAt': None,
             'resolutionSource': self.safe_string(raw, 'resolutionSource'),
@@ -1877,7 +2074,7 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     def parse_myriad_market(self, raw: dict, eventSlug: Str = None) -> Market:
         """
- @ignore
+        @ignore
         converts a single raw myriad market into one ccxt market with a list of outcome objects
         :param dict raw: the raw myriad market object
         :param str [eventSlug]: the slug of the parent event
@@ -1913,13 +2110,15 @@ class myriad(PredictionExchange, ImplicitAPI):
         takerFee = self.safe_number(buyFees, 'fee', 0.01)
         makerFee = self.safe_number(sellFees, 'fee', 0)
         outcomes = []
+        networkIdStr = self.safe_string(raw, 'networkId', '')
+        marketIdStr = self.safe_string(raw, 'id', '')
         for i in range(0, len(rawOutcomes)):
             outcome = self.safe_dict(rawOutcomes, i, {})
             outcomeId = self.safe_string(outcome, 'outcomeId', self.safe_string(outcome, 'id', str(i)))
             outcomeLabel = self.safe_string(outcome, 'label', self.safe_string(outcome, 'title', outcomeId))
             price = self.safe_number(outcome, 'price')
             outcomeHandle = self.slug_to_outcome_symbol(eventSlug, slug, outcomeLabel)
-            outcomeCompositeId = networkId + ':' + marketId + '/' + outcomeId
+            outcomeCompositeId = networkIdStr + ':' + marketIdStr + '/' + outcomeId
             winnerRaw = None
             settleFractionRaw = None
             if hasResolution:
@@ -1927,7 +2126,7 @@ class myriad(PredictionExchange, ImplicitAPI):
                 settleFractionRaw = 1 if winnerRaw else 0
                 if winnerRaw:
                     resolvedOutcome = outcomeHandle
-            elif voided is True:
+            elif voided:
                 winnerRaw = False
             # effectively-final copies for the object literal below (Java cannot capture a
             # reassigned local into the anonymous inner class it emits for a map literal)
@@ -1967,15 +2166,18 @@ class myriad(PredictionExchange, ImplicitAPI):
         outcomesLength = len(outcomes)
         # effectively-final copy for the market object literal below (reassigned in the loop)
         marketResolvedOutcome = resolvedOutcome
+        compositeId = self.safe_string(raw, 'networkId', '') + ':' + self.safe_string(raw, 'id', '')
+        compositeBaseId = self.safe_string(raw, 'networkId', '') + ':' + self.safe_string(raw, 'id', '')
+        marketType = 'categorical' if (outcomesLength > 2) else 'binary'
         return {
-            'id': networkId + ':' + marketId,
+            'id': compositeId,
             'market': marketSymbol,
-            'marketType': 'categorical' if (outcomesLength > 2) else 'binary',
+            'marketType': marketType,
             'executionModel': marketExecutionModel,
             'base': slug,
             'quote': quoteCurrency,
             'settle': None,
-            'baseId': networkId + ':' + marketId,
+            'baseId': compositeBaseId,
             'quoteId': quoteCurrency,
             'settleId': None,
             'type': 'prediction',
@@ -1992,7 +2194,7 @@ class myriad(PredictionExchange, ImplicitAPI):
             'linear': None,
             'inverse': None,
             'contractSize': None,
-            'expiry': self.parse8601(endDate) if (endDate is not None and endDate != '') else None,
+            'expiry': self.parse8601(endDate),
             'expiryDatetime': endDate,
             'strike': None,
             'optionType': None,
@@ -2006,10 +2208,22 @@ class myriad(PredictionExchange, ImplicitAPI):
                 'price': 0.001,
             },
             'limits': {
-                'leverage': {'min': 1, 'max': 1},
-                'amount': {'min': 0, 'max': None},
-                'price': {'min': 0.001, 'max': 0.999},
-                'cost': {'min': None, 'max': None},
+                'leverage': {
+                    'min': 1,
+                    'max': 1,
+                },
+                'amount': {
+                    'min': 0,
+                    'max': None,
+                },
+                'price': {
+                    'min': 0.001,
+                    'max': 0.999,
+                },
+                'cost': {
+                    'min': None,
+                    'max': None,
+                },
             },
             'outcomes': outcomes,
             'info': self.extend(raw, {
@@ -2033,8 +2247,9 @@ class myriad(PredictionExchange, ImplicitAPI):
         :returns dict: a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
         """
         outcomeObj = await self.load_outcome(outcome)
-        networkId = self.safe_string(outcomeObj['info'], 'networkId')
-        marketId = self.safe_string(outcomeObj['info'], 'marketId')
+        info = self.safe_dict(outcomeObj, 'info')
+        networkId = self.safe_string(info, 'networkId')
+        marketId = self.safe_string(info, 'marketId')
         request = {
             'id': marketId,
             'network_id': networkId,
@@ -2155,7 +2370,7 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_ticker(self, raw: dict, market: Market = None) -> PredictionTicker:
         """
- @ignore
+        @ignore
         parses a raw myriad market object into a unified ticker for the specified outcome
         :param dict raw: the raw myriad market object
         :param dict [market]: the outcome object the ticker belongs to
@@ -2234,26 +2449,27 @@ class myriad(PredictionExchange, ImplicitAPI):
         #         "externalSources": []
         #     }
         #
-        outcomeId = self.safe_string(market['info'], 'outcomeId') if (market is not None and market is not None) else None
+        outcomeId = self.safe_string(self.safe_dict(market, 'info'), 'outcomeId')
         outcomes = self.safe_list(raw, 'outcomes', [])
         price = None
         change = None
-        for i in range(0, len(outcomes)):
-            o = self.safe_dict(outcomes, i)
-            if self.safe_string(o, 'outcomeId', self.safe_string(o, 'id')) == outcomeId:
-                price = self.safe_number(o, 'price')
-                change = self.safe_number(o, 'priceChange24h')
-                break
-        # priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE
-        # percentage from it — setting percentage = the absolute change (as before) was wrong
+        # priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE percentage from it
         previousClose = None
         percentage = None
-        if (price is not None) and (change is not None):
-            previousClose = price - change
-            if previousClose is None:
-                raise ExchangeError(self.id + ' method() missing previousClose')
-            if previousClose != 0:
-                percentage = change / previousClose * 100
+        for i in range(0, len(outcomes)):
+            o = self.safe_dict(outcomes, i)
+            entryOutcomeId = self.safe_string(o, 'outcomeId', self.safe_string(o, 'id'))
+            if entryOutcomeId == outcomeId:
+                priceValue = self.safe_number(o, 'price')
+                changeValue = self.safe_number(o, 'priceChange24h')
+                price = priceValue
+                change = changeValue
+                if (priceValue is not None) and (changeValue is not None):
+                    previousCloseValue = priceValue - changeValue
+                    previousClose = previousCloseValue
+                    if priceValue != changeValue:
+                        percentage = changeValue / previousCloseValue * 100
+                break
         return self.safe_prediction_ticker({
             'outcome': self.safe_string(market, 'outcome'),
             'outcomeId': self.safe_string(market, 'id'),
@@ -2392,20 +2608,20 @@ class myriad(PredictionExchange, ImplicitAPI):
         #     }
         #
         outcomes = self.safe_list(response, 'outcomes', [])
-        price = None
-        for i in range(0, len(outcomes)):
-            o = self.safe_dict(outcomes, i)
-            if self.safe_string(o, 'outcomeId', self.safe_string(o, 'id')) == outcomeId:
-                price = self.safe_number(o, 'price')
-                break
         # AMM: synthesize a single bid/ask pair around the current implied price, clamped into the valid (0, 1) range
         bid = None
         ask = None
-        if price is not None:
-            if price > 0.001:
-                bid = self.parse_number(Precise.string_sub(self.number_to_string(price), '0.001'))
-            if price < 0.999:
-                ask = self.parse_number(Precise.string_add(self.number_to_string(price), '0.001'))
+        for i in range(0, len(outcomes)):
+            o = self.safe_dict(outcomes, i)
+            entryOutcomeId = self.safe_string(o, 'outcomeId', self.safe_string(o, 'id'))
+            if entryOutcomeId == outcomeId:
+                price = self.safe_number(o, 'price')
+                if price is not None:
+                    if price > 0.001:
+                        bid = self.parse_number(Precise.string_sub(self.number_to_string(price), '0.001'))
+                    if 0.999 > price:
+                        ask = self.parse_number(Precise.string_add(self.number_to_string(price), '0.001'))
+                break
         # the synthetic size must be a parsed float, an int literal breaks the typed go wrapper conversion
         synthSize = self.parse_number('9999')
         bids = []
@@ -2426,7 +2642,7 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     def parse_wei_order_book(self, response: dict, outcome: Str) -> PredictionOrderBook:
         """
- @ignore
+        @ignore
         parses an order book whose price and amount levels are 1e18-scaled integer strings
         :param dict response: the raw orderbook response with bids and asks arrays
         :param str outcome: the unified outcome of the order book
@@ -2462,7 +2678,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         https://docs.myriad.markets/builders/myriad-api-reference
 
         :param str outcome: unified outcome like TRUMP_WIN:YES or an outcome id
-        :param str timeframe: mapped to the closest available chart bucket(24h, 7d or 30d)
+        :param str timeframe: mapped to the closest available chart bucket (24h, 7d or 30d)
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum number of candles to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -2470,8 +2686,8 @@ class myriad(PredictionExchange, ImplicitAPI):
         """
         outcomeObj = await self.load_outcome(outcome)
         outcomeInfo = self.safe_dict(outcomeObj, 'info', {})
-        networkId = self.safe_string(outcomeObj['info'], 'networkId')
-        marketId = self.safe_string(outcomeObj['info'], 'marketId')
+        networkId = self.safe_string(outcomeInfo, 'networkId')
+        marketId = self.safe_string(outcomeInfo, 'marketId')
         outcomeId = self.safe_string(outcomeInfo, 'outcomeId', self.safe_string(outcomeInfo, 'id'))
         outcomeTitle = self.safe_string(outcomeInfo, 'outcomeLabel', self.safe_string(outcomeInfo, 'label', self.safe_string(outcomeInfo, 'title')))
         bucketKey = self.safe_string(self.timeframes, timeframe, '30d')
@@ -2518,6 +2734,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         #
         outcomes = self.safe_list(response, 'outcomes', [])
         selectedOutcome = None
+        outcomeSelected = False
         for i in range(0, len(outcomes)):
             oc = outcomes[i]
             currentId = self.safe_string(oc, 'id', self.safe_string(oc, 'outcomeId'))
@@ -2525,8 +2742,9 @@ class myriad(PredictionExchange, ImplicitAPI):
             if (outcomeId is not None) and (currentId == outcomeId):
                 selectedOutcome = oc
                 break
-            if (selectedOutcome is None) and (outcomeTitle is not None) and (currentTitle == outcomeTitle):
+            if (not outcomeSelected) and (outcomeTitle is not None) and (currentTitle == outcomeTitle):
                 selectedOutcome = oc
+                outcomeSelected = True
         # price_charts is a list of { timeframe, prices } buckets, with a dict variant on some deployments
         chart = None
         chartsList = self.safe_list(selectedOutcome, 'price_charts')
@@ -2538,13 +2756,12 @@ class myriad(PredictionExchange, ImplicitAPI):
                     break
         else:
             chartsDict = self.safe_dict(selectedOutcome, 'price_charts', {})
-            chart = self.safe_value(chartsDict, bucketKey)
-        pointsList = self.safe_list(chart, 'prices', self.safe_list(chart, 'data', chart))
-        points = pointsList if (pointsList is not None) else []
+            chart = self.safe_dict(chartsDict, bucketKey)
+        points = self.safe_list(chart, 'prices', self.safe_list(chart, 'data', []))
         pointsLength = len(points)
         if pointsLength == 0:
             priceCharts = self.safe_dict(response, 'price_charts', {})
-            bucket = self.safe_value(priceCharts, bucketKey, {})
+            bucket = self.safe_dict(priceCharts, bucketKey, {})
             points = self.safe_list(bucket, outcomeId, self.safe_list(bucket, 'data', []))
         usablePoints = []
         for i in range(0, len(points)):
@@ -2556,9 +2773,9 @@ class myriad(PredictionExchange, ImplicitAPI):
                 usablePoints.append(point)
         return self.parse_ohlcvs(usablePoints, outcomeObj, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         """
- @ignore
+        @ignore
         parses a single myriad price chart data point into an ohlcv tuple
         :param dict ohlcv: the raw price chart data point
         :param dict [market]: the outcome object the candle belongs to
@@ -2580,14 +2797,11 @@ class myriad(PredictionExchange, ImplicitAPI):
         low = self.safe_number(ohlcv, 'low')
         close = self.safe_number(ohlcv, 'close')
         price = self.safe_number(ohlcv, 'price', self.safe_number(ohlcv, 'value'))  # fallback single-value tick
-        return [
-            self.safe_timestamp(ohlcv, 'timestamp'),
-            open if (open is not None) else price,
-            high if (high is not None) else price,
-            low if (low is not None) else price,
-            close if (close is not None) else price,
-            0,   # price_charts endpoint has no volume
-        ]
+        openValue = open if (open is not None) else price
+        highValue = high if (high is not None) else price
+        lowValue = low if (low is not None) else price
+        closeValue = close if (close is not None) else price
+        return [self.safe_timestamp(ohlcv, 'timestamp'), openValue, highValue, lowValue, closeValue, 0]
 
     async def fetch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
         """
@@ -2609,8 +2823,8 @@ class myriad(PredictionExchange, ImplicitAPI):
         for i in range(0, len(outcomes)):
             outcomeObj = self.outcome(outcomes[i])
             info = self.safe_dict(outcomeObj, 'info', {})
-            networkId = self.safe_string(info, 'networkId')
-            marketId = self.safe_string(info, 'marketId')
+            networkId = self.safe_string(info, 'networkId', '')
+            marketId = self.safe_string(info, 'marketId', '')
             key = networkId + ':' + marketId
             if not (key in outcomesByMarket):
                 outcomesByMarket[key] = []
@@ -2632,8 +2846,8 @@ class myriad(PredictionExchange, ImplicitAPI):
         responses = await asyncio.gather(*promises)
         for i in range(0, len(marketKeys)):
             key = marketKeys[i]
-            response = responses[i]
-            grouped = outcomesByMarket[key]
+            response = self.safe_dict(responses, i, {})
+            grouped = self.safe_list(outcomesByMarket, key, [])
             for j in range(0, len(grouped)):
                 outcomeObj = grouped[j]
                 ticker = self.parse_prediction_ticker(response, outcomeObj)
@@ -2688,12 +2902,10 @@ class myriad(PredictionExchange, ImplicitAPI):
         #         ]
         #     }
         #
-        responseIsArray = isinstance(response, list)
-        rowsList = response if (responseIsArray) else self.safe_list(response, 'data', [])
-        rows = rowsList if (rowsList is not None) else []
+        rows = self.safe_list(response, 'data', [])
         trades = []
         for i in range(0, len(rows)):
-            row = self.safe_dict(rows, i)
+            row = self.safe_dict(rows, i, {})
             action = self.safe_string(row, 'action')
             if (action != 'buy') and (action != 'sell'):
                 continue
@@ -2705,7 +2917,7 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_trade(self, trade: dict, market: Market = None) -> PredictionTrade:
         """
- @ignore
+        @ignore
         parses a raw market action feed row into a unified trade object
         :param dict trade: the raw action feed row
         :param dict [market]: the outcome object the trade belongs to
@@ -2738,24 +2950,33 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     async def fetch_events(self, params: fetchEventsParams = {}) -> list[PredictionEvent]:
         """
-        fetches prediction-market events matching the given scope(query/queries/tags/eventId) and caches their markets and outcomes on the instance
+        fetches prediction-market events matching the given scope (query/queries/tags/eventId) and caches their markets and outcomes on the instance
 
         https://docs.myriad.markets/builders/myriad-api-reference
 
         :param dict [params]: extra exchange-specific parameters
         :param str [params.query]: a single search term; an eventId does a direct lookup and tags map to server-side keyword searches
-        :param str[] [params.queries]: multiple search terms(alternative to query)
-        :param str[] [params.tags]: tag slugs to scope by(searched as keywords, e.g. ['bitcoin', 'world-cup'])
-        :param str [params.eventId]: direct lookup by unified event id(composite networkId:marketId) like '56:170145' or questions path like '793bfc47-ddcd-47d2-aad5-52c7002fc823'
+        :param str[] [params.queries]: multiple search terms (alternative to query)
+        :param str[] [params.tags]: tag slugs to scope by (searched as keywords, e.g. ['bitcoin', 'world-cup'])
+        :param str [params.eventId]: direct lookup by unified event id (composite networkId:marketId) like '56:170145' or questions path like '793bfc47-ddcd-47d2-aad5-52c7002fc823'
         :param int [params.limit]: maximum number of markets per query, defaults to 50
         :param str [params.state]: 'open', 'closed' or 'resolved', defaults to 'open'
         :returns dict[]: an array of event structures
         """
         allowUnscopedFetchEvents = self.safe_bool(self.options, 'allowUnscopedFetchEvents', False)
-        if allowUnscopedFetchEvents is not True:
+        if not allowUnscopedFetchEvents:
             self.require_event_query(params)
         queries = self.parse_search_queries(params)
-        rest = self.omit(params, ['query', 'queries', 'sort', 'searchIn', 'eventId', 'slug', 'status', 'tags'])
+        rest = self.omit(params, [
+            'query',
+            'queries',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'status',
+            'tags',
+        ])
         if queries is None:
             raise ExchangeError(self.id + ' fetchEvents() missing queries')
         queriesLength = len(queries)
@@ -2767,10 +2988,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         rawQuestions = []
         if queriesLength > 0:
             # some markets are only discoverable through the questions search endpoint
-            responses = await asyncio.gather(*[
-                self.fetch_raw_markets_by_search(queries, rest),
-                self.fetch_raw_questions_by_search(queries, rest),
-            ])
+            responses = await asyncio.gather(*[self.fetch_raw_markets_by_search(queries, rest), self.fetch_raw_questions_by_search(queries, rest)])
             rawMarkets = self.safe_list(responses, 0, [])
             rawQuestions = self.safe_list(responses, 1, [])
         elif eventId is not None:
@@ -2785,17 +3003,14 @@ class myriad(PredictionExchange, ImplicitAPI):
             requestedTagsLength = len(requestedTags)
             if requestedTagsLength == 0:
                 # unscoped mode: fetch bounded open lists from both sources and merge
-                listResponses = await asyncio.gather(*[
-                    self.fetch_raw_markets_list(rest),
-                    self.fetch_raw_questions_list(rest),
-                ])
+                listResponses = await asyncio.gather(*[self.fetch_raw_markets_list(rest), self.fetch_raw_questions_list(rest)])
                 rawMarkets = self.safe_list(listResponses, 0, [])
                 rawQuestions = self.safe_list(listResponses, 1, [])
             else:
                 tagQueries = []
                 for i in range(0, requestedTagsLength):
                     # tag slugs are hyphenated ('world-cup'); search with spaces so titles match
-                    tagSlug = requestedTags[i]
+                    tagSlug = self.safe_string(requestedTags, i, '')
                     tagQueries.append(tagSlug.replace('-', ' '))
                 # run both searches in parallel; some events are only discoverable from questions,
                 # while market search is still the primary source for market-level data
@@ -2811,8 +3026,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         result = []
         rawQuestionsLength = len(rawQuestions)
         for i in range(0, rawQuestionsLength):
-            rawQuestion = rawQuestions[i]
-            ev = self.parse_event(rawQuestion)
+            ev = self.parse_event(self.extend({}, rawQuestions[i]))
             evMarkets = self.safe_list(ev, 'markets', [])
             evMarketsLength = len(evMarkets)
             filteredMarkets = []
@@ -2852,9 +3066,9 @@ class myriad(PredictionExchange, ImplicitAPI):
         postParams = self.omit(params, ['tags'])
         return self.apply_event_fetch_params(result, postParams, queries)
 
-    def parse_event(self, rawEvent: dict) -> object:
+    def parse_event(self, rawEvent: dict) -> PredictionEvent:
         """
- @ignore
+        @ignore
         parses a raw myriad question object into the unified event shape with a nested markets list
         :param dict rawEvent: the raw myriad question object
         :returns dict: an event structure
@@ -2866,39 +3080,52 @@ class myriad(PredictionExchange, ImplicitAPI):
             rawMarket = rawMarkets[i]
             marketsList.append(self.parse_myriad_market(rawMarket, questionSlug))
         endDate = self.safe_string(rawEvent, 'expiresAt', self.safe_string(rawEvent, 'endDate'))
+        eventId = self.safe_string(rawEvent, 'id')
+        eventSlug = self.shorten_slug(questionSlug) if (questionSlug is not None and questionSlug != '') else None
+        title = self.safe_string(rawEvent, 'title')
+        description = self.safe_string(rawEvent, 'description')
+        volume = self.safe_number_2(rawEvent, 'volumeNotional24h', 'volume24h')
+        liquidity = self.safe_number(rawEvent, 'liquidity')
+        url = self.safe_string(rawEvent, 'url')
+        image = self.safe_string(rawEvent, 'imageUrl', self.safe_string(rawEvent, 'image'))
+        active = self.safe_bool(rawEvent, 'active')
+        resolved = self.safe_bool(rawEvent, 'resolved', False)
+        category = self.safe_string(rawEvent, 'category')
+        tags = self.safe_list(rawEvent, 'tags')
+        created = self.parse8601(self.safe_string(rawEvent, 'createdAt'))
+        createdDatetime = self.safe_string(rawEvent, 'createdAt')
+        endTimestamp = self.parse8601(endDate) if (endDate is not None and endDate != '') else None
         return self.extend(rawEvent, {
-            'id': self.safe_string(rawEvent, 'id'),
+            'id': eventId,
             'slug': questionSlug,
-            'event': self.shorten_slug(questionSlug) if (questionSlug is not None and questionSlug != '') else None,
-            'title': self.safe_string(rawEvent, 'title'),
-            'description': self.safe_string(rawEvent, 'description'),
+            'event': eventSlug,
+            'title': title,
+            'description': description,
             'markets': marketsList,
-            'volume': self.safe_number_2(rawEvent, 'volumeNotional24h', 'volume24h'),
-            'liquidity': self.safe_number(rawEvent, 'liquidity'),
-            'url': self.safe_string(rawEvent, 'url'),
-            'image': self.safe_string(rawEvent, 'imageUrl', self.safe_string(rawEvent, 'image')),
-            'active': self.safe_bool(rawEvent, 'active'),
-            'resolved': self.safe_bool(rawEvent, 'resolved', False),
-            'category': self.safe_string(rawEvent, 'category'),
-            'tags': self.safe_list(rawEvent, 'tags'),
-            'created': self.parse8601(self.safe_string(rawEvent, 'createdAt')),
-            'createdDatetime': self.safe_string(rawEvent, 'createdAt'),
-            'end': self.parse8601(endDate) if (endDate is not None and endDate != '') else None,
+            'volume': volume,
+            'liquidity': liquidity,
+            'url': url,
+            'image': image,
+            'active': active,
+            'resolved': resolved,
+            'category': category,
+            'tags': tags,
+            'created': created,
+            'createdDatetime': createdDatetime,
+            'end': endTimestamp,
             'endDatetime': endDate,
             'lastUpdatedAt': self.parse8601(self.safe_string(rawEvent, 'updatedAt')),
             'resolutionSource': self.safe_string(rawEvent, 'resolutionSource'),
             'info': rawEvent,
         })
 
-    def request_id(self, url: Str) -> float:
-        existing = self.safe_value(self.options, 'requestId')
-        if existing is None:
-            self.options['requestId'] = self.create_safe_dictionary()
-        options = self.options['requestId']
+    def request_id(self, url: Str) -> int:
+        options = self.safe_dict(self.options, 'requestId', {})
         previousValue = self.safe_integer(options, url, 0)
-        newValue = self.sum(previousValue, 1)
+        newValue = (previousValue + 1)
         if url is not None:
-            self.options['requestId'][url] = newValue
+            options[url] = newValue
+        self.options['requestId'] = options
         return newValue
 
     def from_wei(self, wei: Str) -> Num:
@@ -2914,18 +3141,22 @@ class myriad(PredictionExchange, ImplicitAPI):
         outcomeObj = self.safe_dict(self.outcomes_by_id, ocId)
         return self.safe_string(outcomeObj, 'outcome')
 
-    async def connect_centrifugo(self, url: Str) -> object:
+    async def connect_centrifugo(self, url: Str) -> Bool:
         # Centrifugo requires an anonymous connect command before any subscribe. This sends it once per
         # connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         # clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
         client = self.client(url)
-        connectSent = self.safe_value(client.subscriptions, 'connect')
-        if connectSent is None:
+        if not ('connect' in client.subscriptions):
             self.options['wsConnected'] = False
             requestId = self.request_id(url)
             # give the anonymous connect a name so the params object is non-empty (PHP serialises an
             # empty array as a JSON array, which Centrifugo rejects)
-            connectMsg = {'connect': {'name': 'ccxt'}, 'id': requestId}
+            connectMsg = {
+                'connect': {
+                    'name': 'ccxt',
+                },
+                'id': requestId,
+            }
             return await self.watch(url, 'centrifugoConnected', connectMsg, 'connect')
         if self.safe_bool(self.options, 'wsConnected', False):
             # the connect reply already arrived on this connection — safe to subscribe immediately
@@ -2933,37 +3164,41 @@ class myriad(PredictionExchange, ImplicitAPI):
         # connect is in flight (sent by a concurrent subscribe) — wait on the shared reply future
         return await client.future('centrifugoConnected')
 
-    async def pong(self, client: Client, message: object = None):
+    async def pong(self, client: Client, message: dict = None):
         # Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
         await client.send('{}')
 
-    async def subscribe_myriad_channel(self, messageHash: str, channel: str, params: dict = {}) -> object:
-        url = self.safe_string(self.urls['api'], 'ws')
+    async def subscribe_myriad_channel(self, messageHash: str, channel: str, params: dict = {}) -> ArrayCache | PredictionTicker:
+        url = self.urls['api']['ws']
         # finish the connect handshake first so the subscribe frame is sent after the connect reply
         await self.connect_centrifugo(url)
         requestId = self.request_id(url)
-        subscribeMsg = {'subscribe': {'channel': channel}, 'id': requestId}
+        subscribeMsg = {
+            'subscribe': {
+                'channel': channel,
+            },
+            'id': requestId,
+        }
         return await self.watch(url, messageHash, subscribeMsg, channel)
 
-    def handle_message(self, client: object, message: object):
+    def handle_text_message(self, client: Client, message: str):
+        lines = message.split('\n')
+        linesLength = len(lines)
+        for i in range(0, linesLength):
+            line = lines[i]
+            if line != '':
+                self.handle_centrifugo_frame(client, self.extend({}, json.loads(line)))
+
+    def handle_message(self, client: Client, message: dict):
         # Centrifugo packs several commands per frame joined by \n; a multi-command frame fails the
         # base JSON.parse and arrives here as a raw string, a single command arrives already parsed
-        if isinstance(message, str):
-            lines = message.split('\n')
-            linesLength = len(lines)
-            for i in range(0, linesLength):
-                line = lines[i]
-                if len(line) > 0:
-                    parsed = json.loads(line)
-                    self.handle_centrifugo_frame(client, parsed)
-            return
         self.handle_centrifugo_frame(client, message)
 
-    def handle_centrifugo_frame(self, client: Client, msg: object):
+    def handle_centrifugo_frame(self, client: Client, msg: dict):
         keys = list(msg.keys())
         keysLength = len(keys)
         if keysLength == 0:
-            self.spawn(self.pong, client, msg)
+            self.spawn(self.pong, client)
             return
         connectReply = self.safe_dict(msg, 'connect')
         if connectReply is not None:
@@ -3005,26 +3240,35 @@ class myriad(PredictionExchange, ImplicitAPI):
         """
         outcomeObj = await self.load_outcome(outcome)
         info = self.safe_dict(outcomeObj, 'info', {})
-        networkId = self.safe_string(info, 'networkId')
-        marketId = self.safe_string(info, 'marketId')
+        networkId = self.safe_string(info, 'networkId', '')
+        marketId = self.safe_string(info, 'marketId', '')
         sym = self.safe_outcome_symbol(outcome, outcomeObj)
+        symStr = sym if (sym is not None) else ''
         channel = 'orderbook:' + networkId + ':' + marketId
-        messageHash = 'orderbook::' + sym
-        url = self.safe_string(self.urls['api'], 'ws')
+        messageHash = 'orderbook::' + symStr
+        url = self.urls['api']['ws']
         # finish the connect handshake first so the client exists and the subscribe follows the connect reply
         await self.connect_centrifugo(url)
         client = self.client(url)
-        isNewSubscription = self.safe_value(client.subscriptions, channel) is None
+        isNewSubscription = not (channel in client.subscriptions)
         if isNewSubscription:
             # the channel only streams deltas, so (re)seed the live book from the REST snapshot on a
             # fresh subscription (first call or after a reconnect that cleared client.subscriptions)
             await self.seed_order_book(outcome, sym, limit)
         requestId = self.request_id(url)
-        subscribeMsg = {'subscribe': {'channel': channel}, 'id': requestId}
+        subscribeMsg = {
+            'subscribe': {
+                'channel': channel,
+            },
+            'id': requestId,
+        }
         future = self.watch(url, messageHash, subscribeMsg, channel)
         if isNewSubscription:
             # return the freshly-seeded book immediately instead of blocking until the next delta
-            client.resolve(self.safe_value(self.orderbooks, sym), messageHash)
+            if sym is not None:
+                client.resolve(self.orderbooks[sym], messageHash)
+            else:
+                client.resolve(None, messageHash)
         orderbook = await future
         return orderbook.limit()
 
@@ -3035,7 +3279,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         orderbook.reset(snapshot)
         self.orderbooks[sym] = orderbook
 
-    def handle_order_book(self, client: object, data: dict):
+    def handle_order_book(self, client: Client, data: dict):
         networkId = self.safe_string(data, 'networkId')
         marketId = self.safe_string(data, 'marketId')
         ts = self.safe_integer(data, 'ts')
@@ -3048,7 +3292,7 @@ class myriad(PredictionExchange, ImplicitAPI):
             sym = self.market_outcome_to_symbol(networkId, marketId, outcomeId)
             if sym is None:
                 continue
-            if self.safe_value(self.orderbooks, sym) is None:
+            if not (sym in self.orderbooks):
                 continue
             orderbook = self.orderbooks[sym]
             price = self.from_wei(self.safe_string(change, 'price'))
@@ -3079,18 +3323,19 @@ class myriad(PredictionExchange, ImplicitAPI):
         """
         outcomeObj = await self.load_outcome(outcome)
         info = self.safe_dict(outcomeObj, 'info', {})
-        networkId = self.safe_string(info, 'networkId')
-        marketId = self.safe_string(info, 'marketId')
+        networkId = self.safe_string(info, 'networkId', '')
+        marketId = self.safe_string(info, 'marketId', '')
         sym = self.safe_outcome_symbol(outcome, outcomeObj)
+        symStr = sym if (sym is not None) else ''
         channel = 'trades:' + networkId + ':' + marketId
-        messageHash = 'trades::' + sym
+        messageHash = 'trades::' + symStr
         trades = await self.subscribe_myriad_channel(messageHash, channel, params)
         return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
 
     async def watch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         streams the wallet's own fills for a market over the Centrifugo trades channel (real
- execution prices, unlike the REST fetchMyTrades); requires a market outcome since the channel is per-market
+        execution prices, unlike the REST fetchMyTrades); requires a market outcome since the channel is per-market
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da82810581f8d2c8be2364fa
 
@@ -3104,9 +3349,9 @@ class myriad(PredictionExchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' watchMyTrades() requires a outcome (the trades channel is per-market)')
         outcomeObj = await self.load_outcome(outcome)
         info = self.safe_dict(outcomeObj, 'info', {})
-        networkId = self.safe_string(info, 'networkId')
-        marketId = self.safe_string(info, 'marketId')
-        sym = self.safe_outcome_symbol(outcome, outcomeObj)
+        networkId = self.safe_string(info, 'networkId', '')
+        marketId = self.safe_string(info, 'marketId', '')
+        sym = self.safe_string(outcomeObj, 'outcome')
         channel = 'trades:' + networkId + ':' + marketId
         messageHash = 'myTrades'
         trades = await self.subscribe_myriad_channel(messageHash, channel, params)
@@ -3114,13 +3359,13 @@ class myriad(PredictionExchange, ImplicitAPI):
 
     def wallet_address_or_undefined(self) -> Str:
         # like walletAddressFromKeys but returns undefined instead of throwing when no wallet is configured
-        if (self.walletAddress is not None) and (len(self.walletAddress) > 0):
+        if (self.walletAddress is not None) and (self.walletAddress != ''):
             return self.walletAddress.lower()
         if self.privateKey is not None:
             return self.eth_get_address_from_private_key(self.privateKey).lower()
         return None
 
-    def handle_trades(self, client: object, data: dict):
+    def handle_trades(self, client: Client, data: dict):
         networkId = self.safe_string(data, 'networkId')
         marketId = self.safe_string(data, 'marketId')
         ts = self.safe_integer(data, 'ts')
@@ -3158,7 +3403,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         }, market)
         if self.trades is None:
             self.trades = self.create_safe_dictionary()
-        if self.safe_value(self.trades, sym) is None:
+        if not (sym in self.trades):
             tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.trades[sym] = ArrayCache(tradesLimit)
         stored = self.trades[sym]
@@ -3225,11 +3470,12 @@ class myriad(PredictionExchange, ImplicitAPI):
         """
         outcomeObj = await self.load_outcome(outcome)
         info = self.safe_dict(outcomeObj, 'info', {})
-        networkId = self.safe_string(info, 'networkId')
-        marketId = self.safe_string(info, 'marketId')
+        networkId = self.safe_string(info, 'networkId', '')
+        marketId = self.safe_string(info, 'marketId', '')
         sym = self.safe_outcome_symbol(outcome, outcomeObj)
+        symStr = sym if (sym is not None) else ''
         channel = 'prices:' + networkId + ':' + marketId
-        messageHash = 'ticker::' + sym
+        messageHash = 'ticker::' + symStr
         return await self.subscribe_myriad_channel(messageHash, channel, params)
 
     async def watch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
@@ -3245,7 +3491,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         if outcomes is None:
             raise ArgumentsRequired(self.id + ' watchTickers() requires a list of outcomes (the prices channel is per-market)')
         symbolsLength = len(outcomes)
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         await self.connect_centrifugo(url)
         await self.load_outcomes(outcomes)
         client = self.client(url)
@@ -3254,26 +3500,31 @@ class myriad(PredictionExchange, ImplicitAPI):
         for i in range(0, symbolsLength):
             outcomeObj = self.outcome(outcomes[i])
             info = self.safe_dict(outcomeObj, 'info', {})
-            networkId = self.safe_string(info, 'networkId')
-            marketId = self.safe_string(info, 'marketId')
+            networkId = self.safe_string(info, 'networkId', '')
+            marketId = self.safe_string(info, 'marketId', '')
             channel = 'prices:' + networkId + ':' + marketId
             resolvedSymbols.append(self.safe_outcome_symbol(outcomes[i], outcomeObj))
-            if self.safe_value(seenChannels, channel) is None:
+            if not (channel in seenChannels):
                 seenChannels[channel] = True
                 requestId = self.request_id(url)
-                subscribeMsg = {'subscribe': {'channel': channel}, 'id': requestId}
+                subscribeMsg = {
+                    'subscribe': {
+                        'channel': channel,
+                    },
+                    'id': requestId,
+                }
                 self.watch(url, 'tickers', subscribeMsg, channel)
         tickers = await client.future('tickers')
         return self.filter_by_array(tickers, 'outcome', resolvedSymbols, True)
 
-    async def watch_ohlcv(self, outcome: str, timeframe='1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
+    async def watch_ohlcv(self, outcome: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         streams OHLCV candles for an outcome, synthesised from the live trades channel
 
         https://docs.myriad.markets/builders/myriad-order-book/order-book-api#37dc9e49da82810581f8d2c8be2364fa
 
         :param str outcome: unified outcome
-        :param str timeframe: the length of each candle(e.g. '1m', '1h', '1d')
+        :param str timeframe: the length of each candle (e.g. '1m', '1h', '1d')
         :param int [since]: timestamp in ms of the earliest candle
         :param int [limit]: the maximum number of candles to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -3281,7 +3532,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         """
         # Myriad has no OHLCV websocket channel, so build candles from the live trade stream
         trades = await self.watch_trades(outcome, since, limit, params)
-        ohlcvc = self.build_ohlcv(trades, timeframe, 0, 2147483647)
+        ohlcvc = self.build_ohlcvc(trades, timeframe, 0, 2147483647)
         result = []
         ohlcvcLength = len(ohlcvc)
         for i in range(0, ohlcvcLength):
@@ -3289,14 +3540,13 @@ class myriad(PredictionExchange, ImplicitAPI):
             result.append([candle[0], candle[1], candle[2], candle[3], candle[4], candle[5]])
         return self.filter_by_since_limit(result, since, limit, 0, True)
 
-    def handle_ticker(self, client: object, data: dict):
+    def handle_ticker(self, client: Client, data: dict):
         networkId = self.safe_string(data, 'networkId')
         marketId = self.safe_string(data, 'marketId')
         ts = self.safe_integer(data, 'ts')
         outcomes = self.safe_list(data, 'outcomes', [])
         outcomesLength = len(outcomes)
-        if self.tickers is None:
-            self.tickers = self.create_safe_dictionary()
+        cachedTickers = self.safe_dict(self.options, 'wsTickers', {})
         for i in range(0, outcomesLength):
             oc = outcomes[i]
             outcomeId = self.safe_string(oc, 'outcome')
@@ -3331,9 +3581,10 @@ class myriad(PredictionExchange, ImplicitAPI):
                 'quoteVolume': None,
                 'info': oc,
             }, market)
-            self.tickers[sym] = ticker
+            cachedTickers[sym] = ticker
             client.resolve(ticker, 'ticker::' + sym)
-        client.resolve(self.tickers, 'tickers')
+        self.options['wsTickers'] = cachedTickers
+        client.resolve(cachedTickers, 'tickers')
 
     async def watch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
@@ -3354,13 +3605,13 @@ class myriad(PredictionExchange, ImplicitAPI):
             outcomeObj = await self.load_outcome(outcomeResolved)
             info = self.safe_dict(outcomeObj, 'info', {})
             networkId = self.safe_string(info, 'networkId', networkId)
-            outcomeResolved = self.safe_outcome_symbol(outcomeResolved, outcomeObj)
+            outcomeResolved = self.safe_string(outcomeObj, 'outcome')
         channel = 'orders:' + networkId + ':' + trader
         messageHash = 'orders'
         orders = await self.subscribe_myriad_channel(messageHash, channel, params)
-        return self.filter_by_value_since_limit(orders, 'outcome', outcomeResolved, since, limit, 'timestamp', True)
+        return self.filter_by_outcome_since_limit(orders, outcomeResolved, since, limit, True)
 
-    def handle_order(self, client: object, data: dict):
+    def handle_order(self, client: Client, data: dict):
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheByOutcomeById(limit)
@@ -3376,6 +3627,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         tif = self.safe_string_upper(data, 'timeInForce')
         isMarketTif = (tif == 'FOK') or (tif == 'FAK')
         timestamp = self.parse8601(self.safe_string_2(data, 'updatedAt', 'createdAt'))
+        orderType = 'market' if isMarketTif else 'limit'
         parsed = self.safe_prediction_order({
             'id': self.safe_string(data, 'orderHash'),
             'clientOrderId': None,
@@ -3386,7 +3638,7 @@ class myriad(PredictionExchange, ImplicitAPI):
             'outcomeId': self.safe_string_2(outcomeObj, 'outcomeId', 'id'),
             'label': self.safe_string(outcomeObj, 'label'),
             'market': self.safe_string(outcomeObj, 'market'),
-            'type': 'market' if isMarketTif else 'limit',
+            'type': orderType,
             'timeInForce': tif,
             'side': self.safe_string_lower(data, 'side'),
             'price': price,
@@ -3423,23 +3675,30 @@ class myriad(PredictionExchange, ImplicitAPI):
         networkId = self.safe_string(self.options, 'defaultNetworkId', '56')
         channel = 'positions:' + networkId + ':' + trader
         messageHash = 'positions'
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         await self.connect_centrifugo(url)
         client = self.client(url)
-        isNewSubscription = self.safe_value(client.subscriptions, channel) is None
+        isNewSubscription = not (channel in client.subscriptions)
         if isNewSubscription:
             # the channel pushes only signed deltas; seed absolute share balances from REST so
             # handlePosition can maintain a running contracts figure
             await self.seed_position_balances(trader)
         requestId = self.request_id(url)
-        subscribeMsg = {'subscribe': {'channel': channel}, 'id': requestId}
+        subscribeMsg = {
+            'subscribe': {
+                'channel': channel,
+            },
+            'id': requestId,
+        }
         positions = await self.watch(url, messageHash, subscribeMsg, channel)
         if self.newUpdates:
             return positions
         return self.filter_by_outcomes_since_limit(positions, outcomes, since, limit, True)
 
     async def seed_position_balances(self, trader: str):
-        positions = await self.fetch_positions(None, {'address': trader})
+        positions = await self.fetch_positions(None, {
+            'address': trader,
+        })
         balances = {}
         positionsLength = len(positions)
         for i in range(0, positionsLength):
@@ -3449,7 +3708,7 @@ class myriad(PredictionExchange, ImplicitAPI):
                 balances[id] = self.number_to_string(self.safe_number(p, 'contracts', 0))
         self.options['positionBalances'] = balances
 
-    def handle_position(self, client: object, data: dict):
+    def handle_position(self, client: Client, data: dict):
         if self.positions is None:
             limit = self.safe_integer(self.options, 'positionsLimit', 1000)
             self.positions = ArrayCacheByOutcomeById(limit)
@@ -3502,15 +3761,13 @@ class myriad(PredictionExchange, ImplicitAPI):
         # the orders/positions channels are keyed by the lowercase trader address (Centrifugo channels
         # are case-sensitive); lowercase here so the channel matches regardless of the address checksum.
         # check length too: an unset walletAddress is an empty string (not undefined) in some languages
-        address = self.walletAddress
-        hasWallet = (address is not None) and (len(self.walletAddress) > 0)
-        if not hasWallet:
-            if self.privateKey is None:
-                raise ArgumentsRequired(self.id + ' requires a walletAddress or privateKey to watch private channels')
-            address = self.eth_get_address_from_private_key(self.privateKey)
-        return address.lower()
+        if (self.walletAddress is not None) and (self.walletAddress != ''):
+            return self.walletAddress.lower()
+        if self.privateKey is None:
+            raise ArgumentsRequired(self.id + ' requires a walletAddress or privateKey to watch private channels')
+        return self.eth_get_address_from_private_key(self.privateKey).lower()
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         # Myriad error responses are { "error": "<message>", "details": [...] } with a 4xx status
         if response is None:
             return None
@@ -3522,12 +3779,12 @@ class myriad(PredictionExchange, ImplicitAPI):
         self.throw_broadly_matched_exception(self.exceptions['broad'], error, feedback)
         raise ExchangeError(feedback)
 
-    def sign(self, path: str, api: list[str] = ['myriad'], method='GET', params: dict = {}):
+    def sign(self, path: str, api: list[str] = ['myriad'], method: str = 'GET', params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds the request url and attaches the apiKey header for private endpoints
         :param str path: the endpoint path
-        :param string|str[] api: the api group and access level
+        :param str|str[] api: the api group and access level
         :param str method: the http method
         :param dict params: the request parameters
         :returns dict: a dict with url, method, body and headers
@@ -3550,9 +3807,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         # included — the previous logic only sent a body for authenticated requests)
         bodyValue = None
         if method != 'GET':
-            queryKeys = list(query.keys())
-            queryKeysLength = len(queryKeys)
-            if queryKeysLength > 0:
+            if len(query) > 0:
                 bodyValue = self.json(query)
         if (self.apiKey is not None) and (self.apiKey != ''):
             # keep this literal split. the php transpiler prefixes every occurrence of a local or
@@ -3566,4 +3821,9 @@ class myriad(PredictionExchange, ImplicitAPI):
             headersKey = {}
             headersKey[headerKey] = self.apiKey
             headersValue = self.extend(headersValue, headersKey)
-        return {'url': url, 'method': method, 'body': bodyValue, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyValue,
+            'headers': headersValue,
+        }

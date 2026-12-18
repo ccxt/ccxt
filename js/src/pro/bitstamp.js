@@ -70,12 +70,11 @@ export default class bitstamp extends bitstampRest {
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
-        const channel = 'diff_order_book_' + market['id'];
         const url = this.urls['api']['ws'];
         const request = {
             'event': 'bts:subscribe',
             'data': {
-                'channel': channel,
+                'channel': 'diff_order_book_' + this.safeString(market, 'id', ''),
             },
         };
         const message = this.extend(request, params);
@@ -97,7 +96,7 @@ export default class bitstamp extends bitstampRest {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const channel = 'diff_order_book_' + market['id'];
+        const channel = 'diff_order_book_' + this.safeString(market, 'id', '');
         const subHash = 'orderbook:' + symbolValue;
         return await this.unWatchChannel(channel, subHash, 'orderbook', [symbolValue], params);
     }
@@ -159,7 +158,10 @@ export default class bitstamp extends bitstampRest {
         const parts = channel.split('_');
         const marketId = this.safeString(parts, 3);
         const symbol = this.safeSymbol(marketId);
-        const storedOrderBook = this.safeValue(this.orderbooks, symbol);
+        if (!(symbol in this.orderbooks)) {
+            return;
+        }
+        const storedOrderBook = this.orderbooks[symbol];
         const nonce = this.safeInteger(storedOrderBook, 'nonce');
         const delta = this.safeDict(message, 'data');
         const deltaNonce = this.safeInteger(delta, 'microtimestamp');
@@ -168,10 +170,11 @@ export default class bitstamp extends bitstampRest {
         }
         const messageHash = 'orderbook:' + symbol;
         if (nonce === undefined) {
-            const cacheLength = storedOrderBook.cache.length;
+            const cache = storedOrderBook.cache;
+            const cacheLength = this.parseToInt(cache.length);
             // the rest API is very delayed
             // usually it takes at least 4-5 deltas to resolve
-            const snapshotDelay = this.handleOption('watchOrderBook', 'snapshotDelay', 6);
+            const snapshotDelay = this.parseToInt(this.handleOption('watchOrderBook', 'snapshotDelay', 6));
             if (cacheLength === snapshotDelay) {
                 this.spawn(this.loadOrderBook, client, messageHash, symbol, null, {});
             }
@@ -186,15 +189,14 @@ export default class bitstamp extends bitstampRest {
     }
     handleBookDelta(orderbook, delta) {
         const timestamp = this.safeTimestamp(delta, 'timestamp');
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601(timestamp);
-        orderbook['nonce'] = this.safeInteger(delta, 'microtimestamp');
+        const book = orderbook;
+        book['timestamp'] = timestamp;
+        book['datetime'] = this.iso8601(timestamp);
+        book['nonce'] = this.safeInteger(delta, 'microtimestamp');
         const bids = this.safeList(delta, 'bids', []);
         const asks = this.safeList(delta, 'asks', []);
-        const storedBids = orderbook['bids'];
-        const storedAsks = orderbook['asks'];
-        this.handleBidAsks(storedBids, bids);
-        this.handleBidAsks(storedAsks, asks);
+        this.handleBidAsks(orderbook['bids'], bids);
+        this.handleBidAsks(orderbook['asks'], asks);
     }
     handleBidAsks(bookSide, bidAsks) {
         for (let i = 0; i < bidAsks.length; i++) {
@@ -240,11 +242,10 @@ export default class bitstamp extends bitstampRest {
         const symbolValue = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
         const url = this.urls['api']['ws'];
-        const channel = 'live_trades_' + market['id'];
         const request = {
             'event': 'bts:subscribe',
             'data': {
-                'channel': channel,
+                'channel': 'live_trades_' + this.safeString(market, 'id', ''),
             },
         };
         const message = this.extend(request, params);
@@ -270,7 +271,7 @@ export default class bitstamp extends bitstampRest {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const channel = 'live_trades_' + market['id'];
+        const channel = 'live_trades_' + this.safeString(market, 'id', '');
         const subHash = 'trades:' + symbolValue;
         return await this.unWatchChannel(channel, subHash, 'trades', [symbolValue], params);
     }
@@ -295,7 +296,7 @@ export default class bitstamp extends bitstampRest {
         const price = this.safeString(trade, 'price');
         const amount = this.safeString(trade, 'amount');
         const marketResolved = this.safeMarket(undefined, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const sideRaw = this.safeInteger(trade, 'type');
         let side = 'sell';
         if (sideRaw === 0) {
@@ -345,16 +346,15 @@ export default class bitstamp extends bitstampRest {
         const parts = channel.split('_');
         const marketId = this.safeString(parts, 2);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
         const data = this.safeDict(message, 'data');
         const trade = this.parseWsTrade(data, market);
-        let tradesArray = this.safeValue(this.trades, symbol);
-        if (tradesArray === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            tradesArray = new ArrayCache(limit);
-            this.trades[symbol] = tradesArray;
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const tradesArray = this.trades[symbol];
         tradesArray.append(trade);
         client.resolve(tradesArray, messageHash);
     }
@@ -375,11 +375,10 @@ export default class bitstamp extends bitstampRest {
         const symbolValue = market['symbol'];
         const messageHash = 'fundingRate:' + symbolValue;
         const url = this.urls['api']['ws'];
-        const channel = 'funding_rate_' + market['id'];
         const request = {
             'event': 'bts:subscribe',
             'data': {
-                'channel': channel,
+                'channel': 'funding_rate_' + this.safeString(market, 'id', ''),
             },
         };
         const message = this.extend(request, params);
@@ -407,7 +406,7 @@ export default class bitstamp extends bitstampRest {
         const parts = channel.split('_');
         const marketId = this.safeString(parts, 2);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const data = this.safeDict(message, 'data', {});
         const fundingRate = this.parseFundingRate(data, market);
         this.fundingRates[symbol] = fundingRate;
@@ -433,14 +432,13 @@ export default class bitstamp extends bitstampRest {
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
         const channel = 'private-my_orders';
-        const messageHash = channel + '_' + market['id'];
         const subscription = {
             'symbol': symbolValue,
             'limit': limit,
             'type': channel,
             'params': params,
         };
-        const orders = await this.subscribePrivate(subscription, messageHash, params);
+        const orders = await this.subscribePrivate(subscription, channel + '_' + this.safeString(market, 'id', ''), params);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit(symbolValue, limit);
@@ -470,7 +468,7 @@ export default class bitstamp extends bitstampRest {
         if (userId === undefined) {
             throw new AuthenticationError(this.id + ' unWatchOrders() requires a userId from authenticate()');
         }
-        const channel = 'private-my_orders_' + market['id'] + '-' + userId;
+        const channel = 'private-my_orders_' + this.safeString(market, 'id', '') + '-' + userId;
         return await this.unWatchChannel(channel, channel, 'orders', [symbolValue], params);
     }
     /**
@@ -494,7 +492,7 @@ export default class bitstamp extends bitstampRest {
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
         const channel = 'private-my_trades';
-        const messageHash = channel + '_' + market['id'];
+        const messageHash = channel + '_' + this.safeString(market, 'id', '');
         const subscription = {
             'symbol': symbolValue,
             'limit': limit,
@@ -531,7 +529,7 @@ export default class bitstamp extends bitstampRest {
         if (userId === undefined) {
             throw new AuthenticationError(this.id + ' unWatchMyTrades() requires a userId from authenticate()');
         }
-        const channel = 'private-my_trades_' + market['id'] + '-' + userId;
+        const channel = 'private-my_trades_' + this.safeString(market, 'id', '') + '-' + userId;
         return await this.unWatchChannel(channel, channel, 'myTrades', [symbolValue], params);
     }
     handleMyTrades(client, message) {
@@ -592,7 +590,7 @@ export default class bitstamp extends bitstampRest {
         const microtimestamp = this.safeInteger(trade, 'microtimestamp', 0);
         const timestamp = this.parseToInt(microtimestamp / 1000);
         const marketResolved = this.safeMarket(undefined, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const feeCost = this.safeString(trade, 'fee');
         let fee = undefined;
         if (feeCost !== undefined) {
@@ -738,7 +736,7 @@ export default class bitstamp extends bitstampRest {
         const triggerPrice = this.safeString(order, 'stop_price');
         const timestamp = this.safeTimestamp(order, 'datetime');
         const marketResolved = this.safeMarket(undefined, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         return this.safeOrder({
             'info': order,
             'symbol': symbol,
@@ -827,12 +825,14 @@ export default class bitstamp extends bitstampRest {
         if ((topic === 'orders') && (this.orders !== undefined)) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
             const freshOrdersCache = new ArrayCacheBySymbolById(limit);
-            this.orders = this.pruneCachedBySymbols(freshOrdersCache, this.orders, symbols);
+            this.pruneCachedBySymbols(freshOrdersCache, this.orders, symbols);
+            this.orders = freshOrdersCache;
         }
         else if ((topic === 'myTrades') && (this.myTrades !== undefined)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             const freshTradesCache = new ArrayCacheBySymbolById(limit);
-            this.myTrades = this.pruneCachedBySymbols(freshTradesCache, this.myTrades, symbols);
+            this.pruneCachedBySymbols(freshTradesCache, this.myTrades, symbols);
+            this.myTrades = freshTradesCache;
         }
         else {
             this.cleanCache(subscription);
@@ -927,7 +927,7 @@ export default class bitstamp extends bitstampRest {
         if (event === 'bts:error') {
             const feedback = this.id + ' ' + this.json(message);
             const data = this.safeDict(message, 'data', {});
-            const code = this.safeNumber(data, 'code');
+            const code = this.safeString(data, 'code');
             this.throwExactlyMatchedException(this.exceptions['exact'], code, feedback);
         }
         return true;
@@ -1051,7 +1051,7 @@ export default class bitstamp extends bitstampRest {
             'event': 'bts:subscribe',
             'data': {
                 'channel': messageHashValue,
-                'auth': this.options['wsSessionToken'],
+                'auth': this.safeString(this.options, 'wsSessionToken'),
             },
         };
         subscription['messageHash'] = messageHashValue;

@@ -5,16 +5,16 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 
 
 class pacifica(ccxt.async_support.pacifica):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(pacifica, self).describe(), {
             'has': {
                 'ws': True,
@@ -66,8 +66,7 @@ class pacifica(ccxt.async_support.pacifica):
             },
             'exceptions': {
                 'ws': {
-                    'exact': {
-                    },
+                    'exact': {},
                 },
             },
         })
@@ -76,10 +75,13 @@ class pacifica(ccxt.async_support.pacifica):
         headers = {}
         if key is not None:
             headers['PF-API-KEY'] = key
-        else:
-            if self.handle_option('setupApiKeyHeaders', 'apiKey') is not None:
-                headers['PF-API-KEY'] = self.options['apiKey']
-        self.options['ws']['options']['headers'] = headers
+        elif self.handle_option('setupApiKeyHeaders', 'apiKey') is not None:
+            headers['PF-API-KEY'] = self.options['apiKey']
+        wsOptions = self.safe_dict(self.options, 'ws', {})
+        wsSubOptions = self.safe_dict(wsOptions, 'options', {})
+        wsSubOptions['headers'] = headers
+        wsOptions['options'] = wsSubOptions
+        self.options['ws'] = wsOptions
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -95,11 +97,11 @@ class pacifica(ccxt.async_support.pacifica):
         :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: The price a trigger order is triggered at
-        :param float|None [params.stopLossPrice]: the price that a stop loss order is triggered at(optional provide stopLossCloid)
-        :param float|None [params.takeProfitPrice]: the price that a take profit order is triggered at(optional provide takeProfitCloid)
-        :param str|None [params.timeInForce]: "GTC", "IOC", or "PO" or "ALO" or "PO_TOB"(or "TOB" - PO by top of book)
+        :param float|None [params.stopLossPrice]: the price that a stop loss order is triggered at (optional provide stopLossCloid)
+        :param float|None [params.takeProfitPrice]: the price that a take profit order is triggered at (optional provide takeProfitCloid)
+        :param str|None [params.timeInForce]: "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
         :param bool|None [params.reduceOnly]: Ensures that the executed order does not flip the opened position.
-        :param str|None [params.clientOrderId]: client order id,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        :param str|None [params.clientOrderId]: client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
         :param int|None [params.expiryWindow]: time to live in milliseconds
         :param str|None [params.agentAddress]: only if agent wallet in use.
         :param str|None [params.originAddress]: only if agent in use. Agent's owner address ( default = credentials walletAddress )
@@ -112,9 +114,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         wsRequest = self.wrap_as_post_action(operationType, request)
         requestId = self.safe_string(wsRequest, 'id')
         if operationType == 'create_stop_order':
@@ -161,7 +165,13 @@ class pacifica(ccxt.async_support.pacifica):
         order = self.safe_dict(response, 'data', {})
         orderId = self.safe_string(order, 'i')
         clientOrderId = self.safe_string(order, 'I')
-        return self.safe_order({'id': orderId, 'clientOrderId': clientOrderId, 'status': status, 'info': response, 'symbol': symbol})
+        return self.safe_order({
+            'id': orderId,
+            'clientOrderId': clientOrderId,
+            'status': status,
+            'info': response,
+            'symbol': symbol,
+        })
 
     async def edit_order_ws(self, id: str, symbol: str, type: str, side: str, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -176,7 +186,7 @@ class pacifica(ccxt.async_support.pacifica):
         :param float amount: how much of currency you want to trade in units of base currency
         :param float price: the price at which the order is to be fulfilled, in units of the quote currency
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.clientOrderId]: client order id,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        :param str [params.clientOrderId]: client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
         :param int|None [params.expiryWindow]: time to live in milliseconds
         :param str|None [params.agentAddress]: only if agent wallet in use
         :param str|None [params.originAddress]: only if agent in use. Agent's owner address ( default = credentials walletAddress )
@@ -191,9 +201,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         wsRequest = self.wrap_as_post_action(batchOperationType, request)
         requestId = self.safe_string(wsRequest, 'id')
         response = await self.watch(url, requestId, wsRequest, requestId)
@@ -220,7 +232,13 @@ class pacifica(ccxt.async_support.pacifica):
         order = self.safe_dict(response, 'data', {})
         orderId = self.safe_string(order, 'i')
         clientOrderId = self.safe_string(order, 'I')
-        return self.safe_order({'id': orderId, 'clientOrderId': clientOrderId, 'status': status, 'info': response, 'symbol': symbol})
+        return self.safe_order({
+            'id': orderId,
+            'clientOrderId': clientOrderId,
+            'status': status,
+            'info': response,
+            'symbol': symbol,
+        })
 
     async def cancel_orders_ws(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -232,7 +250,7 @@ class pacifica(ccxt.async_support.pacifica):
         :param str[] ids: order ids
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param string|str[] [params.clientOrderId]: client order ids,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        :param str|str[] [params.clientOrderId]: client order ids, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
         :param int|None [params.expiryWindow]: time to live in milliseconds
         :param str|None [params.agentAddress]: only if agent wallet in use
         :param str|None [params.originAddress]: only if agent in use. Agent's owner address ( default = credentials walletAddress )
@@ -243,14 +261,16 @@ class pacifica(ccxt.async_support.pacifica):
             await self.load_markets()
         if symbol is None:
             raise ArgumentsRequired(self.id + 'cancelOrders() requires a "symbol" argument!')
-        request = self.cancelOrdersRequest(ids, symbol, params)
+        request = self.cancel_orders_request(ids, symbol, params)
         isTestnet = self.isSandboxModeEnabled
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         wsRequest = self.wrap_as_post_action(batchOperationType, request)
         requestId = self.safe_string(wsRequest, 'id')
         response = await self.watch(url, requestId, wsRequest, requestId)
@@ -281,7 +301,7 @@ class pacifica(ccxt.async_support.pacifica):
         results = self.safe_list(data, 'results', [])
         ordersToReturn = []
         for i in range(0, len(results)):
-            order = self.safe_dict(results, i)
+            order = self.safe_dict(results, i, {})
             error = self.safe_string(order, 'error')
             success = self.safe_bool(order, 'success', False)
             marketId = self.safe_string(order, 'symbol')
@@ -289,11 +309,17 @@ class pacifica(ccxt.async_support.pacifica):
             orderId = self.safe_string(order, 'i')
             clientOrderId = self.safe_string(order, 'I')
             status = None
-            if (error is not None) or (success is not True):
+            if (error is not None) or (not success):
                 status = 'closed'
             else:
                 status = 'canceled'
-            ordersToReturn.append(self.safe_order({'id': orderId, 'clientOrderId': clientOrderId, 'status': status, 'info': response, 'symbol': market['symbol']}))
+            ordersToReturn.append(self.safe_order({
+                'id': orderId,
+                'clientOrderId': clientOrderId,
+                'status': status,
+                'info': response,
+                'symbol': market['symbol'],
+            }))
         return ordersToReturn
 
     async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -305,8 +331,8 @@ class pacifica(ccxt.async_support.pacifica):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool|None [params.stop]: necessary if self is to cancel a stop order.
-        :param str|None [params.clientOrderId]: client order id,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        :param bool|None [params.stop]: necessary if this is to cancel a stop order.
+        :param str|None [params.clientOrderId]: client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
         :param int|None [params.expiryWindow]: time to live in milliseconds
         :param str|None [params.agentAddress]: only if agent wallet in use
         :param str|None [params.originAddress]: only if agent in use. Agent's owner address ( default = credentials walletAddress )
@@ -322,9 +348,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         wsRequest = self.wrap_as_post_action(operationType, request)
         requestId = self.safe_string(wsRequest, 'id')
         response = await self.watch(url, requestId, wsRequest, requestId)
@@ -353,7 +381,13 @@ class pacifica(ccxt.async_support.pacifica):
         order = self.safe_dict(response, 'data', {})
         orderId = self.safe_string(order, 'i')
         clientOrderId = self.safe_string(order, 'I')
-        return self.safe_order({'id': orderId, 'clientOrderId': clientOrderId, 'status': status, 'info': response, 'symbol': symbol})
+        return self.safe_order({
+            'id': orderId,
+            'clientOrderId': clientOrderId,
+            'status': status,
+            'info': response,
+            'symbol': symbol,
+        })
 
     async def cancel_all_orders_ws(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -361,7 +395,7 @@ class pacifica(ccxt.async_support.pacifica):
 
         https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-all-orders
 
-        :param str symbol:(optional) unified market symbol of the market to cancel orders in.
+        :param str symbol: (optional) unified market symbol of the market to cancel orders in.
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean|None [params.excludeReduceOnly]: whether to exclude reduce-only orders
         :param int|None [params.expiryWindow]: time to live in milliseconds
@@ -372,14 +406,16 @@ class pacifica(ccxt.async_support.pacifica):
         if self.markets is None:
             await self.load_markets()
         operationType = 'cancel_all_orders'
-        request = self.cancelAllOrdersRequest(symbol, params)
+        request = self.cancel_all_orders_request(symbol, params)
         isTestnet = self.isSandboxModeEnabled
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         wsRequest = self.wrap_as_post_action(operationType, request)
         requestId = self.safe_string(wsRequest, 'id')
         response = await self.watch(url, requestId, wsRequest, requestId)
@@ -401,7 +437,7 @@ class pacifica(ccxt.async_support.pacifica):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/orderbook
 
@@ -421,9 +457,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'subscribe',
             'params': {
@@ -438,7 +476,7 @@ class pacifica(ccxt.async_support.pacifica):
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/orderbook
 
@@ -457,9 +495,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -508,7 +548,7 @@ class pacifica(ccxt.async_support.pacifica):
         entry = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(entry, 's')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         levels = self.safe_list(entry, 'l', [])
         result = {
             'bids': self.safe_list(levels, 0, []),
@@ -519,17 +559,16 @@ class pacifica(ccxt.async_support.pacifica):
         nonce = self.safe_integer(entry, 'li')
         if (nonce is not None) and (nonce != 0):
             snapshot['nonce'] = nonce
+        messageHash = 'orderbook:' + symbol
         if not (symbol in self.orderbooks):
             ob = self.order_book(snapshot)
             self.orderbooks[symbol] = ob
         orderbook = self.orderbooks[symbol]
         orderbook.reset(snapshot)
-        messageHash = 'orderbook:' + symbol
         client.resolve(orderbook, messageHash)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/prices
 
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -559,9 +598,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'subscribe',
             'params': {
@@ -592,9 +633,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -616,21 +659,23 @@ class pacifica(ccxt.async_support.pacifica):
         :param str|None [params.account]: will default to options' walletAddress if not provided
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        userAddress, paramsOriginAndSingleAddress = self.handleOriginAndSingleAddress('watchMyTrades', params)
+        userAddress, paramsOriginAndSingleAddress = self.handle_origin_and_single_address('watchMyTrades', params)
         if self.markets is None:
             await self.load_markets()
         messageHash = 'myTrades'
         symbolResolved = None
         if symbol is not None:
             symbolResolved = self.symbol(symbol)
-            messageHash += ':' + symbolResolved
+            messageHash = 'myTrades:' + symbolResolved
         isTestnet = self.isSandboxModeEnabled
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'subscribe',
             'params': {
@@ -660,15 +705,17 @@ class pacifica(ccxt.async_support.pacifica):
             await self.load_markets()
         if symbol is not None:
             raise NotSupported(self.id + ' unWatchMyTrades does not support a symbol argument, unWatch from all markets only')
-        userAddress, paramsOriginAndSingleAddress = self.handleOriginAndSingleAddress('unWatchMyTrades', params)
+        userAddress, paramsOriginAndSingleAddress = self.handle_origin_and_single_address('unWatchMyTrades', params)
         messageHash = 'unsubscribe:myTrades'
         isTestnet = self.isSandboxModeEnabled
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -703,19 +750,15 @@ class pacifica(ccxt.async_support.pacifica):
         parsedTickers = []
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
-            info = data[i]
-            marketId = self.safe_string(info, 'symbol')
+            marketId = self.safe_string(data[i], 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            ticker = self.parse_ws_ticker(info, market)
+            symbol = self.safe_string(market, 'symbol', '')
+            ticker = self.parse_ticker(self.safe_dict(data, i, {}), market)
             self.tickers[symbol] = ticker
             parsedTickers.append(ticker)
         tickers = self.index_by(parsedTickers, 'symbol')
         client.resolve(tickers, 'tickers')
         return True
-
-    def parse_ws_ticker(self, rawTicker: dict, market: Market = None) -> Ticker:
-        return self.parse_ticker(rawTicker, market)
 
     def handle_my_trades(self, client: Client, message: dict):
         #
@@ -760,7 +803,7 @@ class pacifica(ccxt.async_support.pacifica):
             trades.append(parsed)
         keys = list(symbols.keys())
         for i in range(0, len(keys)):
-            currentMessageHash = 'myTrades:' + keys[i]
+            currentMessageHash = 'myTrades:' + self.safe_string(keys, i, '')
             client.resolve(trades, currentMessageHash)
         # non-symbol specific
         messageHash = 'myTrades'
@@ -787,9 +830,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'subscribe',
             'params': {
@@ -824,9 +869,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -859,7 +906,8 @@ class pacifica(ccxt.async_support.pacifica):
         first = self.safe_dict(entry, 0, {})
         marketId = self.safe_string(first, 's')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'trade:' + symbol
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             stored = ArrayCache(limit)
@@ -869,7 +917,6 @@ class pacifica(ccxt.async_support.pacifica):
             data = self.safe_dict(entry, i, {})
             trade = self.parse_ws_trade(data)
             trades.append(trade)
-        messageHash = 'trade:' + symbol
         client.resolve(trades, messageHash)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -912,7 +959,7 @@ class pacifica(ccxt.async_support.pacifica):
         amount = self.safe_string(trade, 'a')
         marketId = self.safe_string(trade, 's')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string(trade, 'h')
         fee = self.safe_string(trade, 'f')
         side = self.safe_string_2(trade, 'ts', 'd')
@@ -945,7 +992,10 @@ class pacifica(ccxt.async_support.pacifica):
             'price': price,
             'amount': amount,
             'cost': None,
-            'fee': {'cost': fee, 'currency': 'USDC'},
+            'fee': {
+                'cost': fee,
+                'currency': 'USDC',
+            },
         }, marketResolved)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -970,9 +1020,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'subscribe',
             'params': {
@@ -1008,9 +1060,11 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -1049,17 +1103,15 @@ class pacifica(ccxt.async_support.pacifica):
         timeframe = self.safe_string(data, 'i')
         if timeframe is None:
             return
-        if not (symbol in self.ohlcvs):
-            self.ohlcvs[symbol] = {}
+        messageHash = 'candles:' + timeframe + ':' + symbol
         symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
-        ohlcv = self.safe_value(symbolOhlcvs, timeframe)
-        if ohlcv is None:
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            ohlcv = ArrayCacheByTimestamp(limit)
-            symbolOhlcvs[timeframe] = ohlcv
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        ohlcv = self.ohlcvs[symbol][timeframe]
         parsed = self.parse_ohlcv(data)
         ohlcv.append(parsed)
-        messageHash = 'candles:' + timeframe + ':' + symbol
         client.resolve(ohlcv, messageHash)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1077,21 +1129,23 @@ class pacifica(ccxt.async_support.pacifica):
         """
         if self.markets is None:
             await self.load_markets()
-        userAddress, paramsOriginAndSingleAddress = self.handleOriginAndSingleAddress('watchOrders', params)
+        userAddress, paramsOriginAndSingleAddress = self.handle_origin_and_single_address('watchOrders', params)
         market = None
         messageHash = 'order'
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash = messageHash + ':' + symbolResolved
+            symbolResolved = market['symbol']
+            messageHash = messageHash + ':' + market['symbol']
         isTestnet = self.isSandboxModeEnabled
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         request = {
             'method': 'subscribe',
             'params': {
@@ -1126,10 +1180,12 @@ class pacifica(ccxt.async_support.pacifica):
         urlKey = 'api'
         if isTestnet:
             urlKey = 'test'
-        url = self.safe_string(self.urls[urlKey]['ws'], 'public')
+        apiUrls = self.safe_dict(self.urls, urlKey, {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        url = self.safe_string(wsUrls, 'public')
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
-        userAddress, paramsOriginAndSingleAddress = self.handleOriginAndSingleAddress('unWatchOrders', params)
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
+        userAddress, paramsOriginAndSingleAddress = self.handle_origin_and_single_address('unWatchOrders', params)
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -1182,7 +1238,7 @@ class pacifica(ccxt.async_support.pacifica):
             rawOrder = data[i]
             order = self.parse_order(rawOrder)
             stored.append(order)
-            symbol = self.safe_string(order, 'symbol')
+            symbol = order['symbol']
             if symbol is not None:
                 marketSymbols[symbol] = True
         keys = list(marketSymbols.keys())
@@ -1192,7 +1248,7 @@ class pacifica(ccxt.async_support.pacifica):
             client.resolve(stored, innerMessageHash)
         client.resolve(stored, messageHash)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         # 'rl' key is present only when a rate-limited API key is used
         # {"id":"64107e37-a999-4b90-a3cf-b4322ae110d9","type":"cancel_order","code":420,"err":"Failed to cancel order","t":1769474703073,"rl":{"r":1245,"q":1250,"t":56}}
@@ -1203,8 +1259,11 @@ class pacifica(ccxt.async_support.pacifica):
         id = self.safe_string(message, 'id')
         if id is None:
             id = self.safe_string(data, 'id')
+        wsOptions = self.safe_dict(self.options, 'ws', {})
+        wsHeaders = self.safe_dict(wsOptions, 'options', {})
+        wsHeadersFinal = self.safe_dict(wsHeaders, 'headers', {})
         try:
-            self.handle_errors(0, error, '', postType, self.options['ws']['options']['headers'], self.json(data), message, {}, {})
+            self.handle_errors(0, error, '', postType, wsHeadersFinal, self.json(data), message, {}, None)
         except Exception as e:
             client.reject(e, id)
             return True
@@ -1234,7 +1293,8 @@ class pacifica(ccxt.async_support.pacifica):
         subMessageHash = 'tickers'
         messageHash = 'unsubscribe:' + subMessageHash
         self.clean_unsubscription(client, subMessageHash, messageHash)
-        symbols = list(self.tickers.keys())
+        tickers = self.extend({}, self.tickers)
+        symbols = list(tickers.keys())
         for i in range(0, len(symbols)):
             del self.tickers[symbols[i]]
 
@@ -1249,9 +1309,13 @@ class pacifica(ccxt.async_support.pacifica):
         subMessageHash = 'candles:' + timeframe + ':' + symbol
         messageHash = 'unsubscribe:' + subMessageHash
         self.clean_unsubscription(client, subMessageHash, messageHash)
-        if (symbol is not None) and (symbol in self.ohlcvs):
-            if (timeframe is not None) and (timeframe in self.ohlcvs[symbol]):
-                del self.ohlcvs[symbol][timeframe]
+        if symbol is not None:
+            self.clean_cache({
+                'topic': 'ohlcv',
+                'symbolsAndTimeframes': [
+                    [symbol, timeframe],
+                ],
+            })
 
     def handle_order_unsubscription(self, client: Client, subscription: dict):
         subHash = 'order'
@@ -1308,7 +1372,7 @@ class pacifica(ccxt.async_support.pacifica):
             elif type == 'account_trades':
                 self.handle_my_trades_unsubscription(client, subscription)
 
-    def handle_message(self, client: Client, message: object):
+    def handle_message(self, client: Client, message: dict):
         #
         # {
         #     "channel":"subscribe",
@@ -1338,9 +1402,9 @@ class pacifica(ccxt.async_support.pacifica):
             'subscribe': self.handle_subscription_response,
             'unsubscribe': self.handle_subscription_response,
         }
-        exacMethod = self.safe_value(methods, topic)
-        if exacMethod is not None:
-            exacMethod(client, message)
+        if topic in methods:
+            exactMethod = methods[topic]
+            exactMethod(client, message)
             return
         if postType is not None:
             self.handle_ws_post(client, message)
@@ -1353,7 +1417,7 @@ class pacifica(ccxt.async_support.pacifica):
                 method(client, message)
                 return
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> dict:
         return {
             'method': 'ping',
         }
@@ -1367,18 +1431,23 @@ class pacifica(ccxt.async_support.pacifica):
         client.lastPong = self.safe_integer(message, 'pong', self.milliseconds())
         return message
 
-    def request_id(self) -> str:
-        return self.uuid()  # uuid v4
+    def request_id(self) -> int:
+        # millisecond timestamp plus 3 random digits stays a safe integer
+        ts = str(self.milliseconds())
+        randomPart = str(self.rand_number(3))
+        return self.parse_to_int(ts + randomPart)
 
-    def wrap_as_post_action(self, operationType: Str, request: dict) -> dict:
-        if operationType is None:
+    def wrap_as_post_action(self, operationType: str, request: dict) -> dict:
+        if operationType == '':
             raise ArgumentsRequired(self.id + 'postAction() requires a "operationType" argument!')
-        requestId = self.request_id()
+        # the venue requires a full uuid v4 request id
+        requestId = self.uuid()
+        postParams = {}
+        postParams[operationType] = self.extend({}, request)
         payload = {
             'id': requestId,
-            'params': {},
+            'params': postParams,
         }
-        payload['params'][operationType] = request
         return payload
 
     def handle_ws_post(self, client: Client, message: dict):

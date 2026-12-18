@@ -6,7 +6,7 @@ import Exchange from './abstract/phemex.js';
 import { ExchangeError, BadSymbol, AuthenticationError, InsufficientFunds, InvalidOrder, ArgumentsRequired, OrderNotFound, BadRequest, PermissionDenied, AccountSuspended, CancelPending, DuplicateOrderId, RateLimitExceeded } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Balances, Currency, CurrencyInterface, Fee, FeeString, FundingHistory, FundingRateHistory, Int, Market, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, MarginModification, Currencies, Dict, NullableDict, List, LeverageTier, LeverageTiers, int, FundingRate, DepositAddress, Conversion, Position, Dictionary, ADL, Endpoint } from './base/types.js';
+import type { TransferEntry, Balances, Currency, CurrencyInterface, Fee, FeeString, FundingHistory, FundingRateHistory, Int, Market, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, MarginModification, Currencies, Dict, NullableDict, List, LeverageTier, LeverageTiers, int, FundingRate, DepositAddress, Conversion, Position, ADL, Endpoint, Bool } from './base/types.js';
 
 // ----------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type { TransferEntry, Balances, Currency, CurrencyInterface, Fee, FeeStri
  * @augments Exchange
  */
 export default class phemex extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'phemex',
             'name': 'Phemex',
@@ -648,7 +648,7 @@ export default class phemex extends Exchange {
         });
     }
 
-    parseSafeNumber (value: Str = undefined) {
+    parseSafeNumber (value: Str = undefined): Num {
         if (value === undefined) {
             return value;
         }
@@ -658,7 +658,7 @@ export default class phemex extends Exchange {
         return this.safeNumber (parts, 0);
     }
 
-    parseSwapMarket (market: Dict) {
+    parseSwapMarket (market: Dict): Market {
         //
         //     {
         //         "symbol":"BTCUSD", //
@@ -724,7 +724,8 @@ export default class phemex extends Exchange {
         if (settleId !== quoteId) {
             inverse = true;
             // some unhandled cases
-            if (!('baseCurrency' in market) && base === quote) {
+            const marketBaseCurrency = this.safeString (market, 'baseCurrency');
+            if ((marketBaseCurrency === undefined) && base === quote) {
                 base = settle;
             }
         }
@@ -750,9 +751,11 @@ export default class phemex extends Exchange {
             contractSize = this.parseNumber (contractSizeString);
         }
         const isLinear = !inverse;
+        const baseSymbol: string = (base !== undefined) ? base : '';
+        const settleSymbol: string = (settle !== undefined) ? settle : '';
         return this.safeMarketStructure ({
             'id': id,
-            'symbol': base + '/' + quote + ':' + settle,
+            'symbol': baseSymbol + '/' + quote + ':' + settleSymbol,
             'base': base,
             'quote': quote,
             'settle': settle,
@@ -806,7 +809,7 @@ export default class phemex extends Exchange {
         });
     }
 
-    parseSpotMarket (market: Dict) {
+    parseSpotMarket (market: Dict): Market {
         //
         //     {
         //         "symbol":"sBTCUSDT",
@@ -1109,12 +1112,12 @@ export default class phemex extends Exchange {
         //     }
         //
         const v2ProductsData = this.safeDict (v2Products, 'data', {});
-        let products = this.safeList (v2ProductsData, 'products', []);
+        const spotProducts = this.safeList (v2ProductsData, 'products', []);
         const perpetualProductsV2 = this.safeList (v2ProductsData, 'perpProductsV2', []);
-        products = this.arrayConcat (products, perpetualProductsV2);
-        let riskLimits = this.safeList (v2ProductsData, 'riskLimits', []);
+        const products = this.arrayConcat (spotProducts, perpetualProductsV2);
+        const riskLimitsV1 = this.safeList (v2ProductsData, 'riskLimits', []);
         const riskLimitsV2 = this.safeList (v2ProductsData, 'riskLimitsV2', []);
-        riskLimits = this.arrayConcat (riskLimits, riskLimitsV2);
+        const riskLimits = this.arrayConcat (riskLimitsV1, riskLimitsV2);
         const currencies = this.safeList (v2ProductsData, 'currencies', []);
         const riskLimitsById = this.indexBy (riskLimits, 'symbol');
         const v1ProductsById = this.indexBy (v1ProductsData, 'symbol');
@@ -1129,16 +1132,18 @@ export default class phemex extends Exchange {
                 market = this.extend (market, riskLimitValues);
                 const v1ProductsValues = this.safeDict (v1ProductsById, id, {});
                 market = this.extend (market, v1ProductsValues);
-                market = this.parseSwapMarket (market);
+                const swapMarket = this.parseSwapMarket (market);
+                if (swapMarket !== undefined) {
+                    result.push (swapMarket);
+                }
             } else {
                 const baseCurrency = this.safeString (market, 'baseCurrency');
                 const currencyValues = this.safeDict (currenciesByCode, baseCurrency, {});
                 const valueScale = this.safeString (currencyValues, 'valueScale', '8');
-                market = this.extend (market, { 'valueScale': valueScale });
-                market = this.parseSpotMarket (market);
-            }
-            if (market !== undefined) {
-                result.push (market);
+                const spotMarket = this.parseSpotMarket (this.extend (market, { 'valueScale': valueScale }));
+                if (spotMarket !== undefined) {
+                    result.push (spotMarket);
+                }
             }
         }
         return result;
@@ -1176,7 +1181,7 @@ export default class phemex extends Exchange {
         const id = this.safeString (rawCurrency, 'currency');
         const code = this.safeCurrencyCode (id);
         const valueScaleString = this.safeString (rawCurrency, 'valueScale');
-        const valueScale = parseInt (valueScaleString as string);
+        const valueScale = this.safeInteger (rawCurrency, 'valueScale');
         const minValueEv = this.safeString (rawCurrency, 'minValueEv');
         const maxValueEv = this.safeString (rawCurrency, 'maxValueEv');
         let minAmount: Num = undefined;
@@ -1214,13 +1219,13 @@ export default class phemex extends Exchange {
         });
     }
 
-    customParseBidAsk (bidask: any[], priceKey: number = 0, amountKey: number = 1, market: Market = undefined): Num[] {
+    customParseBidAsk (bidask: List, priceKey: number = 0, amountKey: number = 1, market: Market = undefined): Num[] {
         if (market === undefined) {
             throw new ArgumentsRequired (this.id + ' customParseBidAsk() requires a market argument');
         }
         let amount = this.safeString (bidask, amountKey);
-        if (market['spot'] === true) {
-            amount = this.fromEv (amount, market);
+        if (market['spot']) {
+            amount = this.fromEv (this.safeString (bidask, amountKey), market);
         }
         return [
             this.parseNumber (this.fromEp (this.safeString (bidask, priceKey), market)),
@@ -1235,18 +1240,17 @@ export default class phemex extends Exchange {
             'datetime': this.iso8601 (timestamp),
             'nonce': undefined,
         };
-        const sides = [ bidsKey, asksKey ];
+        const sides: string[] = [ bidsKey, asksKey ];
         for (let i = 0; i < sides.length; i++) {
             const side = sides[i];
             const orders: Num[][] = [];
-            const bidasks = this.safeValue (orderbook, side);
+            const bidasks = this.safeList (orderbook, side, []);
             for (let k = 0; k < bidasks.length; k++) {
                 orders.push (this.customParseBidAsk (bidasks[k], priceKey, amountKey, market));
             }
-            result[side] = orders;
+            const descending = (i === 0);
+            result[side] = this.sortBy (orders, 0, descending);
         }
-        result[bidsKey] = this.sortBy (result[bidsKey], 0, true);
-        result[asksKey] = this.sortBy (result[asksKey], 0);
         return result;
     }
 
@@ -1269,17 +1273,21 @@ export default class phemex extends Exchange {
             'symbol': market['id'],
             // 'id': 123456789, // optional request id
         };
-        let response: Dict;
-        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
-        if ((market['linear'] === true) && isStableSettled) {
-            response = await this.v2GetMdV2Orderbook (this.extend (request, params));
+        const marketSettle = this.safeString (market, 'settle');
+        const isStableSettled = (marketSettle === 'USDT') || (marketSettle === 'USDC');
+        if ((market['linear']) && isStableSettled) {
+            const response = await this.v2GetMdV2Orderbook (this.extend (request, params));
+            return this.parseOrderBookResponse (response, symbol, market);
+        } else if ((limit !== undefined) && (limit <= 30)) {
+            const response = await this.v1GetMdOrderbook (this.extend (request, params));
+            return this.parseOrderBookResponse (response, symbol, market);
         } else {
-            if ((limit !== undefined) && (limit <= 30)) {
-                response = await this.v1GetMdOrderbook (this.extend (request, params));
-            } else {
-                response = await this.v1GetMdFullbook (this.extend (request, params));
-            }
+            const response = await this.v1GetMdFullbook (this.extend (request, params));
+            return this.parseOrderBookResponse (response, symbol, market);
         }
+    }
+
+    parseOrderBookResponse (response: Dict, symbol: string, market: Market): OrderBook {
         //
         //     {
         //         "error": null,
@@ -1313,64 +1321,64 @@ export default class phemex extends Exchange {
         return this.extend (orderbook, { 'nonce': nonce }) as OrderBook;
     }
 
-    toEn (n: any, scale: Int) {
-        if ((n === undefined) || (scale === undefined)) {
+    toEn (n: Str | Num, scale: Int): Num {
+        const stringN = this.numberToString (n);
+        if ((stringN === undefined) || (scale === undefined)) {
             return undefined;
         }
-        const stringN = this.numberToString (n);
         const precise = new Precise (stringN as string);
-        precise.decimals = precise.decimals - scale;
+        precise.decimals = this.sum (precise.decimals, this.parseToInt (scale * -1));
         precise.reduce ();
         const preciseString = precise.toString ();
         return this.parseToNumeric (preciseString);
     }
 
-    toEv (amount: any, market: Dictionary<any> | undefined = undefined) {
-        if ((amount === undefined) || (market === undefined)) {
+    toEv (amount: Str | Num, market: Market = undefined): Str | Num {
+        if (market === undefined) {
             return amount;
         }
-        return this.toEn (amount, this.safeInteger (market, 'valueScale'));
+        return this.toEn (amount, this.safeInteger (this.safeDict (market, 'info'), 'valueScale'));
     }
 
-    toEp (price: any, market: Market = undefined) {
-        if ((price === undefined) || (market === undefined)) {
+    toEp (price: Str | Num, market: Market = undefined): Str | Num {
+        if (market === undefined) {
             return price;
         }
-        return this.toEn (price, this.safeInteger (market, 'priceScale'));
+        return this.toEn (price, this.safeInteger (this.safeDict (market, 'info'), 'priceScale'));
     }
 
-    fromEn (en: any, scale: any) {
+    fromEn (en: Str, scale: Int): Str {
         if (en === undefined || scale === undefined) {
             return undefined;
         }
         const precise = new Precise (en);
-        precise.decimals = this.sum (precise.decimals, scale);
+        precise.decimals = this.sum (precise.decimals, this.parseToInt (scale));
         precise.reduce ();
         return precise.toString ();
     }
 
-    fromEp (ep: any, market: Market = undefined) {
+    fromEp (ep: Str, market: Market = undefined): Str {
         if ((ep === undefined) || (market === undefined)) {
             return ep;
         }
-        return this.fromEn (ep, this.safeInteger (market, 'priceScale'));
+        return this.fromEn (ep, this.safeInteger (this.safeDict (market, 'info'), 'priceScale'));
     }
 
-    fromEv (ev: any, market: Market = undefined) {
+    fromEv (ev: Str, market: Market = undefined): Str {
         if ((ev === undefined) || (market === undefined)) {
             return ev;
         }
-        return this.fromEn (ev, this.safeInteger (market, 'valueScale'));
+        return this.fromEn (ev, this.safeInteger (this.safeDict (market, 'info'), 'valueScale'));
     }
 
-    fromEr (er: any, market: Market = undefined) {
+    fromEr (er: Str, market: Market = undefined): Str {
         if ((er === undefined) || (market === undefined)) {
             return er;
         }
-        return this.fromEn (er, this.safeInteger (market, 'ratioScale'));
+        return this.fromEn (er, this.safeInteger (this.safeDict (market, 'info'), 'ratioScale'));
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         1592467200, // timestamp
@@ -1385,7 +1393,7 @@ export default class phemex extends Exchange {
         //     ]
         //
         let baseVolume: Num = undefined;
-        if ((market !== undefined) && (market['spot'] === true)) {
+        if ((market !== undefined) && (market['spot'])) {
             baseVolume = this.parseNumber (this.fromEv (this.safeString (ohlcv, 7), market));
         } else {
             baseVolume = this.safeNumber (ohlcv, 7);
@@ -1426,44 +1434,50 @@ export default class phemex extends Exchange {
         };
         const until = this.safeInteger2 (params, 'until', 'to');
         const paramsOmitted: Dict = this.omit (params, [ 'until' ]);
-        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
-        const usesSpecialFromToEndpoint = (((market['linear'] === true) || isStableSettled)) && ((since !== undefined) || (until !== undefined));
+        const marketSettle = this.safeString (market, 'settle');
+        const isStableSettled = (marketSettle === 'USDT') || (marketSettle === 'USDC');
+        const usesSpecialFromToEndpoint = (((this.safeBool (market, 'linear', false)) || isStableSettled)) && ((since !== undefined) || (until !== undefined));
         let maxLimit = 1000;
         if (usesSpecialFromToEndpoint) {
             maxLimit = 2000;
         }
-        const limitResolved = (limit === undefined) ? maxLimit : limit;
-        request['limit'] = Math.min (limitResolved, maxLimit);
+        const limitResolved = (limit === undefined) ? maxLimit : Math.min (limit, maxLimit);
+        request['limit'] = limitResolved;
         let sinceSeconds: Int = undefined;
-        let response: Dict;
-        if ((market['linear'] === true) || isStableSettled) {
+        if ((market['linear']) || isStableSettled) {
             if ((until !== undefined) || (since !== undefined)) {
                 const candleDuration = this.parseTimeframe (timeframe);
                 if (since !== undefined) {
-                    sinceSeconds = Math.round (since / 1000);
-                } else {
-                    // when 'to' is defined since is mandatory
-                    sinceSeconds = Math.round ((until as number) / 1000) - (maxLimit * candleDuration);
-                }
-                request['from'] = sinceSeconds;
-                if (until !== undefined) {
-                    request['to'] = Math.round (until / 1000);
-                } else {
-                    // when since is defined 'to' is mandatory
-                    let to = sinceSeconds + (maxLimit * candleDuration);
-                    const now = this.seconds ();
-                    if (to > now) {
-                        to = now;
+                    const fromSeconds = this.parseToInt (Math.round (since / 1000));
+                    sinceSeconds = fromSeconds;
+                    request['from'] = fromSeconds;
+                    if (until !== undefined) {
+                        request['to'] = Math.round (until / 1000);
+                    } else {
+                        // when since is defined 'to' is mandatory
+                        const now = this.seconds ();
+                        const to = this.parseToInt (this.parseToInt (fromSeconds) + (maxLimit * candleDuration));
+                        request['to'] = (to > now) ? now : to;
                     }
-                    request['to'] = to;
+                } else if (until !== undefined) {
+                    // when 'to' is defined since is mandatory
+                    const untilSeconds = this.parseToInt (Math.round (until / 1000));
+                    sinceSeconds = untilSeconds - (maxLimit * candleDuration);
+                    request['from'] = sinceSeconds;
+                    request['to'] = untilSeconds;
                 }
-                response = await this.publicGetMdV2KlineList (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.publicGetMdV2KlineLast (this.extend (request, paramsOmitted));
+                const listResponse = await this.publicGetMdV2KlineList (this.extend (request, paramsOmitted));
+                const listData = this.safeDict (listResponse, 'data', {});
+                const listRows = this.safeList (listData, 'rows', []) as List;
+                // the from/to endpoint works in seconds and the parser receives that value
+                return this.parseOHLCVs (listRows, market, timeframe, sinceSeconds, userLimit);
             }
-        } else {
-            response = await this.publicGetMdV2Kline (this.extend (request, paramsOmitted));
+            const lastResponse = await this.publicGetMdV2KlineLast (this.extend (request, paramsOmitted));
+            const lastData = this.safeDict (lastResponse, 'data', {});
+            const lastRows = this.safeList (lastData, 'rows', []) as List;
+            return this.parseOHLCVs (lastRows, market, timeframe, since, userLimit);
         }
+        const response = await this.publicGetMdV2Kline (this.extend (request, paramsOmitted));
         //
         //     {
         //         "code":0,
@@ -1480,12 +1494,7 @@ export default class phemex extends Exchange {
         //
         const data = this.safeDict (response, 'data', {});
         const rows = this.safeList (data, 'rows', []) as List;
-        // the from/to endpoint works in seconds and the parser receives that value
-        let sinceResolved: Int = since;
-        if (usesSpecialFromToEndpoint) {
-            sinceResolved = sinceSeconds;
-        }
-        return this.parseOHLCVs (rows, market, timeframe, sinceResolved, userLimit);
+        return this.parseOHLCVs (rows, market, timeframe, since, userLimit);
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -1544,12 +1553,13 @@ export default class phemex extends Exchange {
         //
         const marketId = this.safeString (ticker, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const timestamp = this.safeIntegerProduct (ticker, 'timestamp', 0.000001);
         const last = this.fromEp (this.safeString2 (ticker, 'lastEp', 'closeRp'), marketResolved);
         const quoteVolume = this.fromEr (this.safeString2 (ticker, 'turnoverEv', 'turnoverRv'), marketResolved);
-        let baseVolume = this.safeString (ticker, 'volume');
-        if (baseVolume === undefined) {
+        const volume = this.safeString (ticker, 'volume');
+        let baseVolume: Str = volume;
+        if (volume === undefined) {
             baseVolume = this.fromEv (this.safeString2 (ticker, 'volumeEv', 'volumeRq'), marketResolved);
         }
         const open = this.fromEp (this.safeString (ticker, 'openEp'), marketResolved);
@@ -1595,16 +1605,17 @@ export default class phemex extends Exchange {
             'symbol': market['id'],
             // 'id': 123456789, // optional request id
         };
-        let response: Dict;
-        if (market['swap'] === true) {
-            if ((market['inverse'] === true) || market['settle'] === 'USD') {
-                response = await this.v1GetMdTicker24hr (this.extend (request, params));
-            } else {
-                response = await this.v2GetMdV2Ticker24hr (this.extend (request, params));
+        if (market['swap']) {
+            if ((market['inverse']) || market['settle'] === 'USD') {
+                const v1Response = await this.v1GetMdTicker24hr (this.extend (request, params));
+                const v1Result = this.safeDict (v1Response, 'result', {}) as Dict;
+                return this.parseTicker (v1Result, market);
             }
-        } else {
-            response = await this.v1GetMdSpotTicker24hr (this.extend (request, params));
+            const v2Response = await this.v2GetMdV2Ticker24hr (this.extend (request, params));
+            const v2Result = this.safeDict (v2Response, 'result', {}) as Dict;
+            return this.parseTicker (v2Result, market);
         }
+        const response = await this.v1GetMdSpotTicker24hr (this.extend (request, params));
         //
         // spot
         //
@@ -1676,16 +1687,19 @@ export default class phemex extends Exchange {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchTickers', market, paramsMarketType);
         const query = this.omit (paramsSubType, 'type');
-        let response: Dict;
         if (type === 'spot') {
-            response = await this.v1GetMdSpotTicker24hrAll (query);
+            const response = await this.v1GetMdSpotTicker24hrAll (query);
+            const result: Dict[] = this.safeList (response, 'result', []);
+            return this.parseTickers (result, symbols);
         } else if (subType === 'inverse' || this.safeString (market, 'settle') === 'USD') {
-            response = await this.v1GetMdTicker24hrAll (query);
+            const response = await this.v1GetMdTicker24hrAll (query);
+            const result: Dict[] = this.safeList (response, 'result', []);
+            return this.parseTickers (result, symbols);
         } else {
-            response = await this.v2GetMdV2Ticker24hrAll (query);
+            const response = await this.v2GetMdV2Ticker24hrAll (query);
+            const result: Dict[] = this.safeList (response, 'result', []);
+            return this.parseTickers (result, symbols);
         }
-        const result: Dict[] = this.safeList (response, 'result', []);
-        return this.parseTickers (result, symbols);
     }
 
     /**
@@ -1708,13 +1722,15 @@ export default class phemex extends Exchange {
             'symbol': market['id'],
             // 'id': 123456789, // optional request id
         };
-        let response: Dict;
-        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
-        if ((market['linear'] === true) && isStableSettled) {
-            response = await this.v2GetMdV2Trade (this.extend (request, params));
-        } else {
-            response = await this.v1GetMdTrade (this.extend (request, params));
+        const marketSettle = this.safeString (market, 'settle');
+        const isStableSettled = (marketSettle === 'USDT') || (marketSettle === 'USDC');
+        if ((market['linear']) && isStableSettled) {
+            const v2Response = await this.v2GetMdV2Trade (this.extend (request, params));
+            const v2Result = this.safeDict (v2Response, 'result', {});
+            const v2Trades: Dict[] = this.safeList2 (v2Result, 'trades', 'trades_p', []);
+            return this.parseTrades (v2Trades, market, since, limit);
         }
+        const response = await this.v1GetMdTrade (this.extend (request, params));
         //
         //     {
         //         "error": null,
@@ -1931,21 +1947,27 @@ export default class phemex extends Exchange {
         let feeCurrencyCode: Str = undefined;
         const marketId = this.safeString (trade, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         let orderId: Str = undefined;
         let takerOrMaker: Str = undefined;
         if (Array.isArray (trade)) {
-            const tradeLength = trade.length;
+            const tradeList: List = trade;
+            const tradeLength = tradeList.length;
             timestamp = this.safeIntegerProduct (trade, 0, 0.000001);
             if (tradeLength > 4) {
                 id = this.safeString (trade, tradeLength - 4);
             }
             side = this.safeStringLower (trade, tradeLength - 3);
-            priceString = this.safeString (trade, tradeLength - 2);
-            amountString = this.safeString (trade, tradeLength - 1);
-            if (typeof trade[tradeLength - 2] === 'number') {
-                priceString = this.fromEp (priceString, marketResolved);
-                amountString = this.fromEv (amountString, marketResolved);
+            const priceIndex = tradeLength - 2;
+            const amountIndex = tradeLength - 1;
+            priceString = this.safeString (trade, priceIndex);
+            amountString = this.safeString (trade, amountIndex);
+            // v1 rows (spot, inverse, USD-settled) carry scaled integers, v2 USDT/USDC rows carry plain strings
+            const tradeSettle = this.safeString (marketResolved, 'settle');
+            const isStableSettled = (tradeSettle === 'USDT') || (tradeSettle === 'USDC');
+            if (!isStableSettled) {
+                priceString = this.fromEp (this.safeString (trade, priceIndex), marketResolved);
+                amountString = this.fromEv (this.safeString (trade, amountIndex), marketResolved);
             }
         } else {
             timestamp = this.safeIntegerProduct (trade, 'transactTimeNs', 0.000001);
@@ -1970,11 +1992,12 @@ export default class phemex extends Exchange {
                 priceString = this.safeString (trade, 'execPriceRp');
                 amountString = this.safeString (trade, 'execQtyRq');
                 costString = this.safeString (trade, 'execValueRv');
-                feeCostString = this.omitZero (this.safeString (trade, 'execFeeRv'));
+                const execFeeRv = this.omitZero (this.safeString (trade, 'execFeeRv'));
                 feeRateString = this.safeString (trade, 'feeRateRr');
-                if (feeCostString !== undefined) {
+                if (execFeeRv !== undefined) {
                     const currencyId = this.safeString (trade, 'currency');
                     feeCurrencyCode = this.safeCurrencyCode (currencyId);
+                    feeCostString = execFeeRv;
                 } else {
                     const ptFeeRv = this.omitZero (this.safeString (trade, 'ptFeeRv'));
                     if (ptFeeRv !== undefined) {
@@ -1993,10 +2016,10 @@ export default class phemex extends Exchange {
                 amountString = this.fromEv (this.safeString (trade, 'execBaseQtyEv'), marketResolved);
                 amountString = this.safeString (trade, 'execQty', amountString);
                 costString = this.fromEr (this.safeString2 (trade, 'execQuoteQtyEv', 'execValueEv'), marketResolved);
-                feeCostString = this.fromEr (this.omitZero (this.safeString (trade, 'execFeeEv')), marketResolved);
+                feeCostString = this.omitZero (this.fromEr (this.safeString (trade, 'execFeeEv'), marketResolved));
                 if (feeCostString !== undefined) {
                     feeRateString = this.fromEr (this.safeString (trade, 'feeRateEr'), marketResolved);
-                    if (marketResolved['spot'] === true) {
+                    if (marketResolved['spot']) {
                         feeCurrencyCode = this.safeCurrencyCode (this.safeString (trade, 'feeCurrency'));
                     } else {
                         const info = this.safeDict (marketResolved, 'info');
@@ -2006,9 +2029,10 @@ export default class phemex extends Exchange {
                         }
                     }
                 } else {
-                    feeCostString = this.safeString (trade, 'ptFeeRv');
-                    if (feeCostString !== undefined) {
+                    const ptFeeRvString = this.safeString (trade, 'ptFeeRv');
+                    if (ptFeeRvString !== undefined) {
                         feeCurrencyCode = 'PT';
+                        feeCostString = ptFeeRvString;
                     }
                 }
             }
@@ -2069,7 +2093,7 @@ export default class phemex extends Exchange {
             const code = this.safeCurrencyCode (currencyId);
             const currency = this.safeDict (this.currencies, code, {});
             const scale = this.safeInteger (currency, 'valueScale', 8);
-            const account = this.account ();
+            const account: Dict = this.account ();
             const balanceEv = this.safeString (balance, 'balanceEv');
             const lockedTradingBalanceEv = this.safeString (balance, 'lockedTradingBalanceEv');
             const lockedWithdrawEv = this.safeString (balance, 'lockedWithdrawEv');
@@ -2078,7 +2102,11 @@ export default class phemex extends Exchange {
             const lockedWithdraw = this.fromEn (lockedWithdrawEv, scale);
             const used = Precise.stringAdd (lockedTradingBalance, lockedWithdraw);
             const lastUpdateTimeNs = this.safeIntegerProduct (balance, 'lastUpdateTimeNs', 0.000001);
-            timestamp = (timestamp === undefined) ? lastUpdateTimeNs : Math.max (timestamp, lastUpdateTimeNs as number);
+            if ((timestamp === undefined) || (lastUpdateTimeNs === undefined)) {
+                timestamp = lastUpdateTimeNs;
+            } else {
+                timestamp = Math.max (timestamp, lastUpdateTimeNs);
+            }
             account['total'] = total;
             account['used'] = used;
             result[code as string] = account;
@@ -2126,7 +2154,7 @@ export default class phemex extends Exchange {
         const code = this.safeCurrencyCode (currencyId);
         const currency = this.currency (code);
         const valueScale = this.safeInteger (currency, 'valueScale', 8);
-        const account = this.account ();
+        const account: Dict = this.account ();
         const accountBalanceEv = this.safeString2 (balance, 'accountBalanceEv', 'accountBalanceRv');
         const totalUsedBalanceEv = this.safeString2 (balance, 'totalUsedBalanceEv', 'totalUsedBalanceRv');
         const needsConversion = (code !== 'USDT');
@@ -2155,7 +2183,6 @@ export default class phemex extends Exchange {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
         const code = this.safeString (paramsMarketType, 'code');
         const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'code' ]);
-        let response: Dict;
         const request: Dict = {};
         if ((type !== 'spot') && (type !== 'swap')) {
             throw new BadRequest (this.id + ' does not support ' + type + ' markets, only spot and swap');
@@ -2169,23 +2196,23 @@ export default class phemex extends Exchange {
                 } else {
                     coin = settle;
                 }
-                const currency = this.currency (coin);
-                request['currency'] = currency['id'];
-                if (currency['id'] === 'USDT') {
-                    response = await this.privateGetGAccountsAccountPositions (this.extend (request, paramsSettle));
-                } else {
-                    response = await this.privateGetAccountsAccountPositions (this.extend (request, paramsSettle));
+                const swapCurrency = this.currency (coin);
+                request['currency'] = swapCurrency['id'];
+                if (swapCurrency['id'] === 'USDT') {
+                    const usdtResponse = await this.privateGetGAccountsAccountPositions (this.extend (request, paramsSettle));
+                    return this.parseSwapBalance (usdtResponse);
                 }
-            } else {
-                const currency = this.safeString (paramsSettle, 'currency');
-                if (currency === undefined) {
-                    throw new ArgumentsRequired (this.id + ' fetchBalance() requires a code parameter or a currency or settle parameter for ' + type + ' type');
-                }
-                response = await this.privateGetSpotWallets (this.extend (request, paramsSettle));
+                const swapResponse = await this.privateGetAccountsAccountPositions (this.extend (request, paramsSettle));
+                return this.parseSwapBalance (swapResponse);
             }
-        } else {
-            response = await this.privateGetSpotWallets (this.extend (request, paramsOmitted));
+            const currency = this.safeString (paramsSettle, 'currency');
+            if (currency === undefined) {
+                throw new ArgumentsRequired (this.id + ' fetchBalance() requires a code parameter or a currency or settle parameter for ' + type + ' type');
+            }
+            const walletResponse = await this.privateGetSpotWallets (this.extend (request, paramsSettle));
+            return this.parseSwapBalance (walletResponse);
         }
+        const response = await this.privateGetSpotWallets (this.extend (request, paramsOmitted));
         //
         // usdt
         //   {
@@ -2303,13 +2330,10 @@ export default class phemex extends Exchange {
         //         }
         //     }
         //
-        if (type === 'swap') {
-            return this.parseSwapBalance (response);
-        }
         return this.parseSpotBalance (response);
     }
 
-    parseOrderStatus (status: Str) {
+    parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'Created': 'open',
             'Untriggered': 'open',
@@ -2333,7 +2357,7 @@ export default class phemex extends Exchange {
         return this.safeString (statuses, status as string, status);
     }
 
-    parseOrderType (type: Str) {
+    parseOrderType (type: Str): Str {
         const types: Dict = {
             '1': 'market',
             '2': 'limit',
@@ -2351,7 +2375,7 @@ export default class phemex extends Exchange {
         return this.safeString (types, (type as string), type);
     }
 
-    parseTimeInForce (timeInForce: Str) {
+    parseTimeInForce (timeInForce: Str): Str {
         const timeInForces: Dict = {
             'GoodTillCancel': 'GTC',
             'PostOnly': 'PO',
@@ -2361,7 +2385,7 @@ export default class phemex extends Exchange {
         return this.safeString (timeInForces, timeInForce as string, timeInForce);
     }
 
-    parseSpotOrder (order: Dict, market: Market = undefined) {
+    parseSpotOrder (order: Dict, market: Market = undefined): Order {
         //
         // spot
         //
@@ -2419,13 +2443,13 @@ export default class phemex extends Exchange {
         //     }
         //
         const id = this.safeString (order, 'orderID');
-        let clientOrderId = this.safeString (order, 'clOrdID');
+        let clientOrderId: Str = this.safeString (order, 'clOrdID');
         if ((clientOrderId !== undefined) && (clientOrderId.length < 1)) {
             clientOrderId = undefined;
         }
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const price = this.fromEp (this.safeString (order, 'priceEp'), marketResolved);
         const amount = this.fromEv (this.safeString (order, 'baseQtyEv'), marketResolved);
         const remaining = this.omitZero (this.fromEv (this.safeString (order, 'leavesBaseQtyEv'), marketResolved));
@@ -2436,7 +2460,7 @@ export default class phemex extends Exchange {
         const side = this.safeStringLower (order, 'side');
         const type = this.parseOrderType (this.safeString (order, 'ordType'));
         const timestamp = this.safeIntegerProduct2 (order, 'actionTimeNs', 'createTimeNs', 0.000001);
-        let fee: Fee = undefined;
+        let fee: FeeString = undefined;
         const feeCost = this.fromEv (this.safeString (order, 'cumFeeEv'), marketResolved);
         if (feeCost !== undefined) {
             fee = {
@@ -2583,7 +2607,7 @@ export default class phemex extends Exchange {
         //    }
         //
         const id = this.safeString2 (order, 'orderID', 'orderId');
-        let clientOrderId = this.safeString2 (order, 'clOrdID', 'clOrdId');
+        let clientOrderId: Str = this.safeString2 (order, 'clOrdID', 'clOrdId');
         if ((clientOrderId !== undefined) && (clientOrderId.length < 1)) {
             clientOrderId = undefined;
         }
@@ -2593,8 +2617,9 @@ export default class phemex extends Exchange {
         const status = this.parseOrderStatus (this.safeString (order, 'ordStatus'));
         const side = this.parseOrderSide (this.safeStringLower (order, 'side'));
         const type = this.parseOrderType (this.safeString (order, 'orderType'));
-        let price = this.safeString (order, 'priceRp');
-        if (price === undefined) {
+        const priceRp = this.safeString (order, 'priceRp');
+        let price: Str = priceRp;
+        if (priceRp === undefined) {
             price = this.fromEp (this.safeString (order, 'priceEp'), marketResolved);
         }
         const amount = this.safeNumber2 (order, 'orderQty', 'orderQtyRq');
@@ -2616,7 +2641,7 @@ export default class phemex extends Exchange {
         const timeInForce = this.parseTimeInForce (this.safeString (order, 'timeInForce'));
         const triggerPrice = this.omitZero (this.safeString2 (order, 'stopPx', 'stopPxRp'));
         const postOnly = (timeInForce === 'PO');
-        let reduceOnly = this.safeValue (order, 'reduceOnly');
+        let reduceOnly: Bool = this.safeBool (order, 'reduceOnly');
         const execInst = this.safeString (order, 'execInst');
         if (execInst === 'ReduceOnly') {
             reduceOnly = true;
@@ -2668,7 +2693,7 @@ export default class phemex extends Exchange {
     override parseOrder (order: Dict, market: Market = undefined): Order {
         const isSwap = this.safeBool (market, 'swap', false);
         const hasPnl = ('closedPnl' in order) || ('closedPnlRv' in order) || ('totalPnlRv' in order);
-        if ((isSwap === true) || hasPnl) {
+        if ((isSwap) || hasPnl) {
             return this.parseSwapOrder (order, market);
         }
         return this.parseSpotOrder (order, market);
@@ -2735,7 +2760,8 @@ export default class phemex extends Exchange {
         const takeProfit = this.safeDict (params, 'takeProfit');
         const hasStopLoss = (stopLoss !== undefined);
         const hasTakeProfit = (takeProfit !== undefined);
-        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
+        const marketSettle = this.safeString (market, 'settle');
+        const isStableSettled = (marketSettle === 'USDT') || (marketSettle === 'USDC');
         if (clientOrderId === undefined) {
             const brokerId = this.safeString (this.options, 'brokerId', 'CCXT123456');
             if (brokerId !== undefined) {
@@ -2744,7 +2770,7 @@ export default class phemex extends Exchange {
         } else {
             request['clOrdID'] = clientOrderId;
         }
-        const paramsOmitted: Dict = (clientOrderId !== undefined) ? this.omit (params, [ 'clOrdID', 'clientOrderId' ]) : params;
+        const paramsOmitted: Dict = this.omit (params, [ 'clOrdID', 'clientOrderId' ]);
         const triggerPrice = this.safeStringN (paramsOmitted, [ 'stopPx', 'stopPrice', 'triggerPrice' ]);
         if (triggerPrice !== undefined) {
             if (isStableSettled) {
@@ -2754,7 +2780,7 @@ export default class phemex extends Exchange {
             }
         }
         let orderParams: Dict = this.omit (paramsOmitted, [ 'stopPx', 'stopPrice', 'stopLoss', 'takeProfit', 'triggerPrice' ]);
-        if (market['spot'] === true) {
+        if (market['spot']) {
             let qtyType = this.safeString (orderParams, 'qtyType', 'ByBase');
             if ((typeValue === 'Market') || (typeValue === 'Stop') || (typeValue === 'MarketIfTouched')) {
                 if (price !== undefined) {
@@ -2771,7 +2797,11 @@ export default class phemex extends Exchange {
             }
             request['qtyType'] = qtyType;
             if (qtyType === 'ByQuote') {
-                let cost = this.safeNumber (orderParams, 'cost');
+                const costParam = this.safeNumber (orderParams, 'cost');
+                let cost: Num = amount;
+                if (costParam !== undefined) {
+                    cost = this.safeNumber (orderParams, 'cost');
+                }
                 orderParams = this.omit (orderParams, 'cost');
                 if (this.safeBool (this.options, 'createOrderByQuoteRequiresPrice', false)) {
                     if (price !== undefined) {
@@ -2779,30 +2809,29 @@ export default class phemex extends Exchange {
                         const priceString = this.numberToString (price);
                         const quoteAmount = Precise.stringMul (amountString, priceString);
                         cost = this.parseNumber (quoteAmount);
-                    } else if (cost === undefined) {
+                    } else if (costParam === undefined) {
                         throw new ArgumentsRequired (this.id + ' createOrder() ' + qtyType + ' requires a price argument or a cost parameter');
                     }
                 }
-                cost = (cost === undefined) ? amount : cost;
                 const costString = this.costToPrecision (symbol, cost);
                 request['quoteQtyEv'] = this.toEv (costString, market);
             } else {
                 const amountString = this.amountToPrecision (symbol, amount);
                 request['baseQtyEv'] = this.toEv (amountString, market);
             }
-        } else if (market['swap'] === true) {
+        } else if (market['swap']) {
             const hedged = this.safeBool (orderParams, 'hedged', false);
             orderParams = this.omit (orderParams, 'hedged');
             let posSide = this.safeStringLower (orderParams, 'posSide');
             // a hedged reduceOnly order without posSide closes the opposite side
-            const flipSide = (posSide === undefined) && (hedged === true) && (this.safeBool (orderParams, 'reduceOnly', false));
+            const flipSide = (posSide === undefined) && (hedged) && (this.safeBool (orderParams, 'reduceOnly', false));
             const oppositeSide = (side === 'buy') ? 'sell' : 'buy';
             let sideResolved = side;
             if (flipSide) {
                 sideResolved = oppositeSide;
             }
             if (posSide === undefined) {
-                if (hedged === true) {
+                if (hedged) {
                     if (flipSide) {
                         orderParams = this.omit (orderParams, 'reduceOnly');
                     }
@@ -2811,8 +2840,8 @@ export default class phemex extends Exchange {
                     posSide = 'Merged';
                 }
             }
-            posSide = this.capitalize (posSide);
-            request['posSide'] = posSide;
+            const posSideCapitalized: string = this.capitalize (posSide);
+            request['posSide'] = posSideCapitalized;
             if (isStableSettled) {
                 request['orderQtyRq'] = this.amountToPrecision (symbol, amount);
             } else {
@@ -2909,14 +2938,17 @@ export default class phemex extends Exchange {
             }
             orderParams = this.omit (orderParams, 'stopLossPrice');
         }
-        let response: Dict;
         if (isStableSettled) {
-            response = await this.privatePostGOrders (this.extend (request, orderParams));
-        } else if (market['contract'] === true) {
-            response = await this.privatePostOrders (this.extend (request, orderParams));
-        } else {
-            response = await this.privatePostSpotOrders (this.extend (request, orderParams));
+            const gResponse = await this.privatePostGOrders (this.extend (request, orderParams));
+            const gData = this.safeDict (gResponse, 'data', {}) as Dict;
+            return this.parseOrder (this.extend ({}, gData), market);
         }
+        if (market['contract']) {
+            const contractResponse = await this.privatePostOrders (this.extend (request, orderParams));
+            const contractData = this.safeDict (contractResponse, 'data', {}) as Dict;
+            return this.parseOrder (this.extend ({}, contractData), market);
+        }
+        const response = await this.privatePostSpotOrders (this.extend (request, orderParams));
         //
         // spot
         //
@@ -2994,7 +3026,7 @@ export default class phemex extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {}) as Dict;
-        return this.parseOrder (data, market);
+        return this.parseOrder (this.extend ({}, data), market);
     }
 
     /**
@@ -3017,12 +3049,14 @@ export default class phemex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'symbol': market['id'],
         };
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'clOrdID');
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'clOrdID' ]);
-        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
+        const marketSettle = this.safeString (market, 'settle');
+        const isStableSettled = (marketSettle === 'USDT') || (marketSettle === 'USDC');
         if (clientOrderId !== undefined) {
             request['clOrdID'] = clientOrderId;
         } else {
@@ -3030,7 +3064,7 @@ export default class phemex extends Exchange {
         }
         if (price !== undefined) {
             if (isStableSettled) {
-                request['priceRp'] = this.priceToPrecision (market['symbol'], price);
+                request['priceRp'] = this.priceToPrecision (precisionSymbol, price);
             } else {
                 request['priceEp'] = this.toEp (price, market);
             }
@@ -3042,7 +3076,7 @@ export default class phemex extends Exchange {
             request['baseQtyEV'] = finalQty;
         } else if (amount !== undefined) {
             if (isStableSettled) {
-                request['orderQtyRq'] = this.amountToPrecision (market['symbol'], amount);
+                request['orderQtyRq'] = this.amountToPrecision (precisionSymbol, amount);
             } else {
                 request['baseQtyEV'] = this.toEv (amount, market);
             }
@@ -3056,20 +3090,23 @@ export default class phemex extends Exchange {
             }
         }
         const paramsOmitted3: Dict = this.omit (paramsOmitted2, [ 'triggerPrice', 'stopPx', 'stopPrice' ]);
-        let response: Dict;
         if (isStableSettled) {
             const posSide = this.safeString (paramsOmitted3, 'posSide');
             if (posSide === undefined) {
                 request['posSide'] = 'Merged';
             }
-            response = await this.privatePutGOrdersReplace (this.extend (request, paramsOmitted3));
-        } else if (market['swap'] === true) {
-            response = await this.privatePutOrdersReplace (this.extend (request, paramsOmitted3));
+            const response = await this.privatePutGOrdersReplace (this.extend (request, paramsOmitted3));
+            const data = this.safeDict (response, 'data', {}) as Dict;
+            return this.parseOrder (this.extend ({}, data), market);
+        } else if (market['swap']) {
+            const response = await this.privatePutOrdersReplace (this.extend (request, paramsOmitted3));
+            const data = this.safeDict (response, 'data', {}) as Dict;
+            return this.parseOrder (this.extend ({}, data), market);
         } else {
-            response = await this.privatePutSpotOrders (this.extend (request, paramsOmitted3));
+            const response = await this.privatePutSpotOrders (this.extend (request, paramsOmitted3));
+            const data = this.safeDict (response, 'data', {}) as Dict;
+            return this.parseOrder (this.extend ({}, data), market);
         }
-        const data = this.safeDict (response, 'data', {}) as Dict;
-        return this.parseOrder (data, market);
     }
 
     /**
@@ -3101,20 +3138,24 @@ export default class phemex extends Exchange {
         } else {
             request['orderID'] = id;
         }
-        let response: Dict;
-        if (market['settle'] === 'USDT' || market['settle'] === 'USDC') {
+        const marketSettle = this.safeString (market, 'settle');
+        if (marketSettle === 'USDT' || marketSettle === 'USDC') {
             const posSide = this.safeString (paramsOmitted, 'posSide');
             if (posSide === undefined) {
                 request['posSide'] = 'Merged';
             }
-            response = await this.privateDeleteGOrdersCancel (this.extend (request, paramsOmitted));
-        } else if (market['swap'] === true) {
-            response = await this.privateDeleteOrdersCancel (this.extend (request, paramsOmitted));
+            const response = await this.privateDeleteGOrdersCancel (this.extend (request, paramsOmitted));
+            const data = this.safeDict (response, 'data', {}) as Dict;
+            return this.parseOrder (this.extend ({}, data), market);
+        } else if (market['swap']) {
+            const response = await this.privateDeleteOrdersCancel (this.extend (request, paramsOmitted));
+            const data = this.safeDict (response, 'data', {}) as Dict;
+            return this.parseOrder (this.extend ({}, data), market);
         } else {
-            response = await this.privateDeleteSpotOrders (this.extend (request, paramsOmitted));
+            const response = await this.privateDeleteSpotOrders (this.extend (request, paramsOmitted));
+            const data = this.safeDict (response, 'data', {}) as Dict;
+            return this.parseOrder (this.extend ({}, data), market);
         }
-        const data = this.safeDict (response, 'data', {}) as Dict;
-        return this.parseOrder (data, market);
     }
 
     /**
@@ -3141,12 +3182,12 @@ export default class phemex extends Exchange {
             // 'untriggerred': false, // false to cancel non-conditional orders, true to cancel conditional orders
             // 'text': 'up to 40 characters max',
         };
-        if (trigger === true) {
+        if (trigger) {
             request['untriggerred'] = trigger;
         }
-        let response: Dict;
-        if (market['settle'] === 'USDT' || market['settle'] === 'USDC') {
-            response = await this.privateDeleteGOrdersAll (this.extend (request, paramsOmitted));
+        const marketSettle = this.safeString (market, 'settle');
+        if (marketSettle === 'USDT' || marketSettle === 'USDC') {
+            const gResponse = await this.privateDeleteGOrdersAll (this.extend (request, paramsOmitted));
             //
             //    {
             //        code: '0',
@@ -3154,27 +3195,37 @@ export default class phemex extends Exchange {
             //        data: '1'
             //    }
             //
-        } else if (market['swap'] === true) {
-            response = await this.privateDeleteOrdersAll (this.extend (request, paramsOmitted));
-            //
-            //    {
-            //        code: '0',
-            //        msg: '',
-            //        data: '1'
-            //    }
-            //
-        } else {
-            response = await this.privateDeleteSpotOrdersAll (this.extend (request, paramsOmitted));
-            //
-            //    {
-            //        code: '0',
-            //        msg: '',
-            //        data: {
-            //            total: '1'
-            //        }
-            //    }
-            //
+            return [
+                this.safeOrder ({
+                    'info': gResponse,
+                }),
+            ];
         }
+        if (market['swap']) {
+            const swapResponse = await this.privateDeleteOrdersAll (this.extend (request, paramsOmitted));
+            //
+            //    {
+            //        code: '0',
+            //        msg: '',
+            //        data: '1'
+            //    }
+            //
+            return [
+                this.safeOrder ({
+                    'info': swapResponse,
+                }),
+            ];
+        }
+        const response = await this.privateDeleteSpotOrdersAll (this.extend (request, paramsOmitted));
+        //
+        //    {
+        //        code: '0',
+        //        msg: '',
+        //        data: {
+        //            total: '1'
+        //        }
+        //    }
+        //
         return [
             this.safeOrder ({
                 'info': response,
@@ -3210,18 +3261,23 @@ export default class phemex extends Exchange {
         } else {
             request['orderID'] = id;
         }
-        let response: Dict;
-        if (market['settle'] === 'USDT' || market['settle'] === 'USDC') {
-            response = await this.privateGetApiDataGFuturesOrdersByOrderId (this.extend (request, paramsOmitted));
-        } else if (market['spot'] === true) {
-            response = await this.privateGetApiDataSpotsOrdersByOrderId (this.extend (request, paramsOmitted));
+        const marketSettle = this.safeString (market, 'settle');
+        if (marketSettle === 'USDT' || marketSettle === 'USDC') {
+            const response = await this.privateGetApiDataGFuturesOrdersByOrderId (this.extend (request, paramsOmitted));
+            return this.parseFetchOrderResponse (response, market, symbol, id, clientOrderId);
+        } else if (market['spot']) {
+            const response = await this.privateGetApiDataSpotsOrdersByOrderId (this.extend (request, paramsOmitted));
+            return this.parseFetchOrderResponse (response, market, symbol, id, clientOrderId);
         } else {
-            response = await this.privateGetExchangeOrder (this.extend (request, paramsOmitted));
+            const response = await this.privateGetExchangeOrder (this.extend (request, paramsOmitted));
+            return this.parseFetchOrderResponse (response, market, symbol, id, clientOrderId);
         }
-        const data = this.safeValue (response, 'data', {});
-        let order = data;
-        if (Array.isArray (data)) {
-            const numOrders = data.length;
+    }
+
+    parseFetchOrderResponse (response: Dict, market: Market, symbol: string, id: string, clientOrderId: Str): Order {
+        const dataList = this.safeList (response, 'data');
+        if (dataList !== undefined) {
+            const numOrders = dataList.length;
             if (numOrders < 1) {
                 if (clientOrderId !== undefined) {
                     throw new OrderNotFound (this.id + ' fetchOrder() ' + symbol + ' order with clientOrderId ' + clientOrderId + ' not found');
@@ -3229,9 +3285,12 @@ export default class phemex extends Exchange {
                     throw new OrderNotFound (this.id + ' fetchOrder() ' + symbol + ' order with id ' + id + ' not found');
                 }
             }
-            order = this.safeDict (data, 0, {});
-        } else if (market['spot'] === true) {
-            const rows = this.safeList (data, 'rows', []);
+            const order = this.safeDict (dataList, 0, {});
+            return this.parseOrder (this.extend ({}, order), market);
+        }
+        const dataDict = this.safeDict (response, 'data', {});
+        if (this.safeBool (market, 'spot', false)) {
+            const rows = this.safeList (dataDict, 'rows', []);
             const numRows = rows.length;
             if (numRows < 1) {
                 if (clientOrderId !== undefined) {
@@ -3240,9 +3299,10 @@ export default class phemex extends Exchange {
                     throw new OrderNotFound (this.id + ' fetchOrder() ' + symbol + ' order with id ' + id + ' not found');
                 }
             }
-            order = this.safeDict (rows, 0, {});
+            const order = this.safeDict (rows, 0, {});
+            return this.parseOrder (this.extend ({}, order), market);
         }
-        return this.parseOrder (order, market);
+        return this.parseOrder (this.extend ({}, dataDict), market);
     }
 
     /**
@@ -3273,17 +3333,27 @@ export default class phemex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response: Dict;
-        if (market['settle'] === 'USDT' || market['settle'] === 'USDC') {
-            request['currency'] = market['settle'];
-            response = await this.privateGetExchangeOrderV2OrderList (this.extend (request, params));
-        } else if (market['swap'] === true) {
-            response = await this.privateGetExchangeOrderList (this.extend (request, params));
+        const marketSettle = this.safeString (market, 'settle');
+        if (marketSettle === 'USDT' || marketSettle === 'USDC') {
+            request['currency'] = marketSettle;
+            const response = await this.privateGetExchangeOrderV2OrderList (this.extend (request, params));
+            return this.parseOrdersResponse (response, market, since, limit);
+        } else if (market['swap']) {
+            const response = await this.privateGetExchangeOrderList (this.extend (request, params));
+            return this.parseOrdersResponse (response, market, since, limit);
         } else {
-            response = await this.privateGetApiDataSpotsOrders (this.extend (request, params));
+            const response = await this.privateGetApiDataSpotsOrders (this.extend (request, params));
+            return this.parseOrdersResponse (response, market, since, limit);
         }
-        const data = this.safeValue (response, 'data', {});
-        const rows = this.safeList (data, 'rows', data) as List;
+    }
+
+    parseOrdersResponse (response: Dict, market: Market, since: Int, limit: Int): Order[] {
+        const dataList = this.safeList (response, 'data');
+        if (dataList !== undefined) {
+            return this.parseOrders (dataList, market, since, limit);
+        }
+        const dataDict = this.safeDict (response, 'data');
+        const rows = this.safeList (dataDict, 'rows', []) as List;
         return this.parseOrders (rows, market, since, limit);
     }
 
@@ -3314,27 +3384,23 @@ export default class phemex extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict;
+        const marketSettle = this.safeString (market, 'settle');
         try {
-            if (market['settle'] === 'USDT' || market['settle'] === 'USDC') {
-                response = await this.privateGetGOrdersActiveList (this.extend (request, params));
-            } else if (market['swap'] === true) {
-                response = await this.privateGetOrdersActiveList (this.extend (request, params));
+            if (marketSettle === 'USDT' || marketSettle === 'USDC') {
+                const response = await this.privateGetGOrdersActiveList (this.extend (request, params));
+                return this.parseOrdersResponse (response, market, since, limit);
+            } else if (market['swap']) {
+                const response = await this.privateGetOrdersActiveList (this.extend (request, params));
+                return this.parseOrdersResponse (response, market, since, limit);
             } else {
-                response = await this.privateGetSpotOrders (this.extend (request, params));
+                const response = await this.privateGetSpotOrders (this.extend (request, params));
+                return this.parseOrdersResponse (response, market, since, limit);
             }
         } catch (e) {
             if (e instanceof OrderNotFound) {
                 return [];
             }
             throw e;
-        }
-        const data = this.safeValue (response, 'data', {});
-        if (Array.isArray (data)) {
-            return this.parseOrders (data, market, since, limit);
-        } else {
-            const rows = this.safeList (data, 'rows', []) as List;
-            return this.parseOrders (rows, market, since, limit);
         }
     }
 
@@ -3372,15 +3438,16 @@ export default class phemex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response: Dict;
         if ((symbol === undefined) || (this.safeString (market, 'settle') === 'USDT')) {
             request['currency'] = this.safeString (params, 'settle', 'USDT');
-            response = await this.privateGetExchangeOrderV2OrderList (this.extend (request, params));
-        } else if (market !== undefined && (market['swap'] === true)) {
-            response = await this.privateGetExchangeOrderList (this.extend (request, params));
-        } else {
-            response = await this.privateGetExchangeSpotOrder (this.extend (request, params));
+            const v2Response = await this.privateGetExchangeOrderV2OrderList (this.extend (request, params));
+            return this.parseOrdersResponse (v2Response, market, since, limit);
         }
+        if (market !== undefined && (market['swap'])) {
+            const swapResponse = await this.privateGetExchangeOrderList (this.extend (request, params));
+            return this.parseOrdersResponse (swapResponse, market, since, limit);
+        }
+        const response = await this.privateGetExchangeSpotOrder (this.extend (request, params));
         //
         // spot
         //
@@ -3417,13 +3484,13 @@ export default class phemex extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeValue (response, 'data', {});
-        if (Array.isArray (data)) {
-            return this.parseOrders (data, market, since, limit);
-        } else {
-            const rows = this.safeList (data, 'rows', []) as List;
-            return this.parseOrders (rows, market, since, limit);
+        const dataList = this.safeList (response, 'data');
+        if (dataList !== undefined) {
+            return this.parseOrders (dataList, market, since, limit);
         }
+        const dataDict = this.safeDict (response, 'data');
+        const rows = this.safeList (dataDict, 'rows', []) as List;
+        return this.parseOrders (rows, market, since, limit);
     }
 
     /**
@@ -3449,10 +3516,10 @@ export default class phemex extends Exchange {
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
         const request: Dict = {};
-        const limitResolved: Int = (limit === undefined) ? undefined : Math.min (200, limit);
-        if (limitResolved !== undefined) {
-            request['limit'] = limitResolved;
+        if (limit !== undefined) {
+            request['limit'] = Math.min (200, limit);
         }
+        const limitResolved = this.safeInteger (request, 'limit');
         const isUSDTSettled = (type !== 'spot') && ((symbol === undefined) || (this.safeString (market, 'settle') === 'USDT'));
         if (isUSDTSettled) {
             request['currency'] = 'USDT';
@@ -3466,15 +3533,18 @@ export default class phemex extends Exchange {
         if (since !== undefined) {
             request['start'] = since;
         }
-        let response: Dict;
         if (isUSDTSettled) {
-            response = await this.privateGetExchangeOrderV2TradingList (this.extend (request, paramsMarketType));
-        } else if (type === 'swap') {
-            request['tradeType'] = 'Trade';
-            response = await this.privateGetExchangeOrderTrade (this.extend (request, paramsMarketType));
-        } else {
-            response = await this.privateGetExchangeSpotOrderTrades (this.extend (request, paramsMarketType));
+            const usdtResponse = await this.privateGetExchangeOrderV2TradingList (this.extend (request, paramsMarketType));
+            const usdtData = this.safeList (usdtResponse, 'data', []);
+            return this.parseTrades (usdtData, market, since, limitResolved);
         }
+        if (type === 'swap') {
+            request['tradeType'] = 'Trade';
+            const swapResponse = await this.privateGetExchangeOrderTrade (this.extend (request, paramsMarketType));
+            const swapData = this.safeList (this.safeDict (swapResponse, 'data', {}), 'rows', []);
+            return this.parseTrades (swapData, market, since, limitResolved);
+        }
+        const response = await this.privateGetExchangeSpotOrderTrades (this.extend (request, paramsMarketType));
         //
         // spot
         //
@@ -3579,13 +3649,7 @@ export default class phemex extends Exchange {
         //     }
         // }
         //
-        let data: List;
-        if (isUSDTSettled) {
-            data = this.safeList (response, 'data', []);
-        } else {
-            data = this.safeValue (response, 'data', {});
-            data = this.safeList (data, 'rows', []);
-        }
+        const data = this.safeList (this.safeDict (response, 'data', {}), 'rows', []);
         return this.parseTrades (data, market, since, limitResolved);
     }
 
@@ -3606,9 +3670,9 @@ export default class phemex extends Exchange {
         const request: Dict = {
             'currency': currency['id'],
         };
-        const defaultNetworks = this.safeDict (this.options, 'defaultNetworks');
+        const defaultNetworks: Dict = this.options['defaultNetworks'];
         const defaultNetwork = this.safeStringUpper (defaultNetworks, code);
-        const networks = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         let network = this.safeStringUpper2 (params, 'network', 'chainName', defaultNetwork);
         const paramsOmitted: Dict = this.omit (params, 'network');
         if (network !== undefined) {
@@ -3734,7 +3798,7 @@ export default class phemex extends Exchange {
         return this.parseTransactions (data, currency, since, limit);
     }
 
-    parseTransactionStatus (status: Str) {
+    parseTransactionStatus (status: Str): Str {
         const statuses: Dict = {
             'Success': 'ok',
             'Succeed': 'ok',
@@ -3825,11 +3889,10 @@ export default class phemex extends Exchange {
         //
         const id = this.safeString (transaction, 'id');
         const address = this.safeString (transaction, 'address');
-        const tag = undefined;
         const txid = this.safeString (transaction, 'txHash');
         const currencyId = this.safeString (transaction, 'currency');
         const currencyResolved: Currency = this.safeCurrency (currencyId, currency);
-        const code = currencyResolved['code'];
+        const code = this.safeString (currencyResolved, 'code');
         const networkId = this.safeString (transaction, 'chainName');
         const timestamp = this.safeIntegerN (transaction, [ 'createdAt', 'submitedAt', 'submittedAt' ]);
         let type = this.safeStringLower (transaction, 'type');
@@ -3860,8 +3923,8 @@ export default class phemex extends Exchange {
             'address': address,
             'addressTo': address,
             'addressFrom': undefined,
-            'tag': tag,
-            'tagTo': tag,
+            'tag': undefined,
+            'tagTo': undefined,
             'tagFrom': undefined,
             'type': type,
             'amount': amount,
@@ -3901,7 +3964,7 @@ export default class phemex extends Exchange {
         if (firstSymbol !== undefined) {
             market = this.market (firstSymbol);
             settle = this.safeString (market, 'settle');
-            code = market['settle'];
+            code = this.safeString (market, 'settle');
         } else {
             [ settle, paramsSettle ] = this.handleOptionStringAndParams (paramsOmitted, 'fetchPositions', 'settle', code);
         }
@@ -3918,17 +3981,16 @@ export default class phemex extends Exchange {
         const request: Dict = {
             'currency': currency['id'],
         };
-        let response: Dict;
         if (isUSDTSettled) {
             const [ method, paramsMethod ] = this.handleOptionStringAndParams (paramsSubType, 'fetchPositions', 'method', 'privateGetGAccountsAccountPositions');
             if (method === 'privateGetGAccountsAccountPositions') {
-                response = await this.privateGetGAccountsAccountPositions (this.extend (request, paramsMethod));
-            } else {
-                response = await this.privateGetGAccountsPositions (this.extend (request, paramsMethod));
+                const accountPositionsResponse = await this.privateGetGAccountsAccountPositions (this.extend (request, paramsMethod));
+                return this.parsePositionsResponse (accountPositionsResponse, symbolsNormalized);
             }
-        } else {
-            response = await this.privateGetAccountsAccountPositions (this.extend (request, paramsSubType));
+            const positionsResponse = await this.privateGetGAccountsPositions (this.extend (request, paramsMethod));
+            return this.parsePositionsResponse (positionsResponse, symbolsNormalized);
         }
+        const response = await this.privateGetAccountsAccountPositions (this.extend (request, paramsSubType));
         //
         //     {
         //         "code":0,"msg":"",
@@ -4005,6 +4067,10 @@ export default class phemex extends Exchange {
         //         }
         //     }
         //
+        return this.parsePositionsResponse (response, symbolsNormalized);
+    }
+
+    parsePositionsResponse (response: Dict, symbols: Strings): Position[] {
         const data = this.safeDict (response, 'data', {});
         const positions: Dict[] = this.safeList (data, 'positions', []);
         const result: Position[] = [];
@@ -4012,7 +4078,7 @@ export default class phemex extends Exchange {
             const position = positions[i];
             result.push (this.parsePosition (position));
         }
-        return this.filterByArrayPositions (result, 'symbol', symbolsNormalized);
+        return this.filterByArrayPositions (result, 'symbol', symbols);
     }
 
     /**
@@ -4169,7 +4235,7 @@ export default class phemex extends Exchange {
         //
         const marketId = this.safeString (position, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const collateral = this.safeString2 (position, 'positionMargin', 'positionMarginRv');
         const notionalString = this.safeString2 (position, 'value', 'valueRv');
         const maintenanceMarginPercentageString = this.safeString2 (position, 'maintMarginReq', 'maintMarginReqRr');
@@ -4194,7 +4260,7 @@ export default class phemex extends Exchange {
         // Linear long contract:  unRealizedPnl = (posSize * contractSize) * markPrice - (posSize * contractSize) * avgEntryPrice
         // Linear short contract:  unRealizedPnl = (posSize * contractSize) * avgEntryPrice - (posSize * contractSize) * markPrice
         let priceDiff: Str = undefined;
-        if (marketResolved['linear'] === true) {
+        if (marketResolved['linear']) {
             if (side === 'long') {
                 priceDiff = Precise.stringSub (markPriceString, entryPriceString);
             } else {
@@ -4212,7 +4278,8 @@ export default class phemex extends Exchange {
         // the unrealizedPnl is only available in a specific endpoint which much higher RL limits
         const apiUnrealizedPnl = this.safeString (position, 'unRealisedPnlRv', unrealizedPnl);
         const marginRatio = Precise.stringDiv (maintenanceMarginString, collateral);
-        const isCross = this.safeBool (position, 'crossMargin');
+        const isCross = this.safeBool (position, 'crossMargin', false);
+        const marginMode: string = isCross ? 'cross' : 'isolated';
         const timestamp = this.safeInteger (position, 'openedTimeNs');
         const lastUpdateTimestamp = this.safeInteger (position, 'updatedTimeNs', this.safeIntegerProduct (position, 'transactTimeNs', 0.000001));
         return this.safePosition ({
@@ -4239,7 +4306,7 @@ export default class phemex extends Exchange {
             'marginRatio': this.parseNumber (marginRatio),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'marginMode': (isCross === true) ? 'cross' : 'isolated',
+            'marginMode': marginMode,
             'side': side,
             'hedged': this.safeString (position, 'posMode') === 'Hedged',
             'percentage': undefined,
@@ -4278,13 +4345,13 @@ export default class phemex extends Exchange {
             }
             request['limit'] = limit;
         }
-        let response: Dict;
-        const isStableSettled = market['settle'] === 'USDT' || market['settle'] === 'USDC';
+        const marketSettle = this.safeString (market, 'settle');
+        const isStableSettled = marketSettle === 'USDT' || marketSettle === 'USDC';
         if (isStableSettled) {
-            response = await this.privateGetApiDataGFuturesFundingFees (this.extend (request, params));
-        } else {
-            response = await this.privateGetApiDataFuturesFundingFees (this.extend (request, params));
+            const gResponse = await this.privateGetApiDataGFuturesFundingFees (this.extend (request, params));
+            return this.parseFundingHistoryResponse (gResponse, market);
         }
+        const response = await this.privateGetApiDataFuturesFundingFees (this.extend (request, params));
         //
         //     {
         //         "code": 0,
@@ -4307,9 +4374,13 @@ export default class phemex extends Exchange {
         //         }
         //     }
         //
+        return this.parseFundingHistoryResponse (response, market);
+    }
+
+    parseFundingHistoryResponse (response: Dict, market: Market): FundingHistory[] {
         const data = this.safeDict (response, 'data', {});
         const rows: Dict[] = this.safeList (data, 'rows', []);
-        const result: FundingHistory[] = [];
+        const result: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
             const entry = rows[i];
             const timestamp = this.safeInteger (entry, 'createTime');
@@ -4328,12 +4399,13 @@ export default class phemex extends Exchange {
         return result as FundingHistory[];
     }
 
-    parseFundingFeeToPrecision (value: any, market: Market = undefined, currencyCode: Str = undefined) {
+    parseFundingFeeToPrecision (value: Str, market: Market = undefined, currencyCode: Str = undefined): Str {
         if (value === undefined || currencyCode === undefined || market === undefined) {
             return value;
         }
         // it was confirmed by phemex support, that USDT contracts use direct amounts in funding fees, while USD & INVERSE needs 'valueScale'
-        const isStableSettled = market['settle'] === 'USDT' || market['settle'] === 'USDC';
+        const marketSettle = this.safeString (market, 'settle');
+        const isStableSettled = marketSettle === 'USDT' || marketSettle === 'USDC';
         if (isStableSettled) {
             return value;
         }
@@ -4356,18 +4428,18 @@ export default class phemex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['swap'] !== true) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict = {};
-        if (market['linear'] !== true) {
-            response = await this.v1GetMdTicker24hr (this.extend (request, params));
-        } else {
-            response = await this.v2GetMdV2Ticker24hr (this.extend (request, params));
+        if (!market['linear']) {
+            const v1Response = await this.v1GetMdTicker24hr (this.extend (request, params));
+            const v1Result = this.safeDict (v1Response, 'result', {});
+            return this.parseFundingRate (v1Result, market);
         }
+        const response = await this.v2GetMdV2Ticker24hr (this.extend (request, params));
         //
         //     {
         //         "error": null,
@@ -4395,7 +4467,7 @@ export default class phemex extends Exchange {
         return this.parseFundingRate (result, market);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         //     {
         //         "askEp": 2332500,
@@ -4443,16 +4515,16 @@ export default class phemex extends Exchange {
         return {
             'info': contract,
             'symbol': symbol,
-            'markPrice': this.safeNumber (contract, 'markPriceRp', markEp),
-            'indexPrice': this.safeNumber (contract, 'indexPriceRp', indexEp),
+            'markPrice': this.safeNumber (contract, 'markPriceRp', this.parseNumber (markEp)),
+            'indexPrice': this.safeNumber (contract, 'indexPriceRp', this.parseNumber (indexEp)),
             'interestRate': undefined,
             'estimatedSettlePrice': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'fundingRate': this.safeNumber (contract, 'fundingRateRr', fundingRateEr),
+            'fundingRate': this.safeNumber (contract, 'fundingRateRr', this.parseNumber (fundingRateEr)),
             'fundingTimestamp': undefined,
             'fundingDatetime': undefined,
-            'nextFundingRate': this.safeNumber (contract, 'predFundingRateRr', nextFundingRateEr),
+            'nextFundingRate': this.safeNumber (contract, 'predFundingRateRr', this.parseNumber (nextFundingRateEr)),
             'nextFundingTimestamp': undefined,
             'nextFundingDatetime': undefined,
             'previousFundingRate': undefined,
@@ -4510,8 +4582,8 @@ export default class phemex extends Exchange {
         //     }
         //
         const marketResolved: Market = this.safeMarket (undefined, market);
-        const inverse = this.safeBool (marketResolved, 'inverse');
-        const codeCurrency = (inverse === true) ? 'base' : 'quote';
+        const inverse = this.safeBool (marketResolved, 'inverse', false);
+        const codeCurrency = inverse ? 'base' : 'quote';
         return {
             'info': data,
             'symbol': this.safeSymbol (undefined, marketResolved),
@@ -4536,7 +4608,7 @@ export default class phemex extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -4544,7 +4616,7 @@ export default class phemex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['swap'] !== true) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' setMarginMode() supports swap contracts only');
         }
         const marginModeValue: string = marginMode.toLowerCase ();
@@ -4584,7 +4656,7 @@ export default class phemex extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}) {
+    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         this.checkRequiredArgument ('setPositionMode', symbol, 'symbol');
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -4707,7 +4779,7 @@ export default class phemex extends Exchange {
         return this.parseLeverageTiers (riskLimits, symbols, 'symbol');
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
         /**
          * @param {object} info Exchange market response for 1 market
          * @param {object} market CCXT market
@@ -4725,11 +4797,11 @@ export default class phemex extends Exchange {
         //
         const marketId = this.safeString (info, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const riskLimits = (marketResolved['info']['riskLimits']);
+        const riskLimits = this.safeList (marketResolved['info'], 'riskLimits', []);
         const tiers: LeverageTier[] = [];
         let minNotional: Int = 0;
         for (let i = 0; i < riskLimits.length; i++) {
-            const tier = this.safeDict (riskLimits, i);
+            const tier = this.safeDict (riskLimits, i, {});
             const maxNotional = this.safeInteger (tier, 'limit');
             const minNotionalResponse = minNotional; // java req
             tiers.push ({
@@ -4747,11 +4819,11 @@ export default class phemex extends Exchange {
         return tiers as LeverageTier[];
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
         const query = this.omit (params, this.extractParams (path));
-        const requestPath = '/' + this.implodeParams (path, params);
-        let url = requestPath;
+        const requestPath: string = '/' + this.implodeParams (path, params);
+        let url: string = requestPath;
         let queryString = '';
         if ((method === 'GET') || (method === 'DELETE') || (method === 'PUT') || (url === '/positions/assign')) {
             if (Object.keys (query).length > 0) {
@@ -4760,27 +4832,25 @@ export default class phemex extends Exchange {
             }
         }
         let requestBody: Str = undefined;
-        let privateHeaders: NullableDict = undefined;
+        const privateHeaders: Dict = {};
         if (apiName === 'private') {
             this.checkRequiredCredentials ();
             const timestamp = this.seconds ();
             const xPhemexRequestExpiry = this.safeInteger (this.options, 'x-phemex-request-expiry', 60);
-            const expiry = this.sum (timestamp, xPhemexRequestExpiry);
+            const expiry: int = this.sum (timestamp, xPhemexRequestExpiry);
             const expiryString = expiry.toString ();
-            privateHeaders = {
-                'x-phemex-access-token': this.apiKey,
-                'x-phemex-request-expiry': expiryString,
-            };
+            privateHeaders['x-phemex-access-token'] = this.apiKey;
+            privateHeaders['x-phemex-request-expiry'] = expiryString;
             let payload = '';
             if (method === 'POST') {
+                payload = this.json (params);
                 const isOrderPlacement = (path === 'g-orders') || (path === 'spot/orders') || (path === 'orders');
                 if (isOrderPlacement) {
                     if (this.safeString (params, 'clOrdID') === undefined) {
                         const id = this.safeString (this.options, 'brokerId', 'CCXT123456');
-                        params['clOrdID'] = id + this.uuid16 ();
+                        payload = this.json (this.extend (params, { 'clOrdID': id + this.uuid16 () }));
                     }
                 }
-                payload = this.json (params);
                 requestBody = payload;
                 privateHeaders['Content-Type'] = 'application/json';
             }
@@ -4814,7 +4884,7 @@ export default class phemex extends Exchange {
      * @param {float} [params.shortLeverageRr] *hedged mode only* set the leverage for short positions
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         // WARNING: THIS WILL INCREASE LIQUIDATION PRICE FOR OPEN ISOLATED LONG POSITIONS
         // AND DECREASE LIQUIDATION PRICE FOR OPEN ISOLATED SHORT POSITIONS
         if (symbol === undefined) {
@@ -4833,9 +4903,9 @@ export default class phemex extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict;
-        if (market['settle'] === 'USDT' || market['settle'] === 'USDC') {
-            if ((isHedged !== true) && longLeverageRr === undefined && shortLeverageRr === undefined) {
+        const marketSettle = this.safeString (market, 'settle');
+        if (marketSettle === 'USDT' || marketSettle === 'USDC') {
+            if ((!isHedged) && longLeverageRr === undefined && shortLeverageRr === undefined) {
                 request['leverageRr'] = leverage;
             } else {
                 const longVar = (longLeverageRr !== undefined) ? longLeverageRr : leverage;
@@ -4843,12 +4913,10 @@ export default class phemex extends Exchange {
                 request['longLeverageRr'] = longVar;
                 request['shortLeverageRr'] = shortVar;
             }
-            response = await this.privatePutGPositionsLeverage (this.extend (request, params));
-        } else {
-            request['leverage'] = leverage;
-            response = await this.privatePutPositionsLeverage (this.extend (request, params));
+            return await this.privatePutGPositionsLeverage (this.extend (request, params));
         }
-        return response;
+        request['leverage'] = leverage;
+        return await this.privatePutPositionsLeverage (this.extend (request, params));
     }
 
     /**
@@ -4870,10 +4938,10 @@ export default class phemex extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
-        const scaledAmmount = this.toEv (amount, currency);
+        const scaledAmmount = this.toEn (amount, this.safeInteger (currency, 'valueScale'));
         let direction: Int = undefined;
         let transfer: TransferEntry | undefined = undefined;
         if (fromId === 'spot' && toId === 'future') {
@@ -4922,21 +4990,23 @@ export default class phemex extends Exchange {
             //
             transfer = this.parseTransfer (response);
         }
-        const transferOptions = this.safeDict (this.options, 'transfer', {});
+        const transferOptions: Dict = this.options['transfer'];
         const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
-        if (fillResponseFromRequest === true) {
-            if (transfer['fromAccount'] === undefined) {
-                transfer['fromAccount'] = fromAccount;
+        if (fillResponseFromRequest) {
+            const transferOverrides: Dict = {};
+            if (this.safeString (transfer, 'fromAccount') === undefined) {
+                transferOverrides['fromAccount'] = fromAccount;
             }
-            if (transfer['toAccount'] === undefined) {
-                transfer['toAccount'] = toAccount;
+            if (this.safeString (transfer, 'toAccount') === undefined) {
+                transferOverrides['toAccount'] = toAccount;
             }
-            if (transfer['amount'] === undefined) {
-                transfer['amount'] = amount;
+            if (this.safeString (transfer, 'amount') === undefined) {
+                transferOverrides['amount'] = amount;
             }
-            if (transfer['currency'] === undefined) {
-                transfer['currency'] = code;
+            if (this.safeString (transfer, 'currency') === undefined) {
+                transferOverrides['currency'] = code;
             }
+            return this.extend (transfer, transferOverrides) as TransferEntry;
         }
         return transfer;
     }
@@ -5044,7 +5114,7 @@ export default class phemex extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'currency': code,
-            'amount': amountTransfered,
+            'amount': this.parseNumber (amountTransfered),
             'fromAccount': fromId,
             'toAccount': toId,
             'status': this.parseTransferStatus (status),
@@ -5082,19 +5152,20 @@ export default class phemex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const isUsdtSettled = market['settle'] === 'USDT' || market['settle'] === 'USDC';
-        if (market['swap'] !== true) {
+        const marketSettle = this.safeString (market, 'settle');
+        const isUsdtSettled = marketSettle === 'USDT' || marketSettle === 'USDC';
+        if (!market['swap']) {
             throw new BadRequest (this.id + ' fetchFundingRateHistory() supports swap contracts only');
         }
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchFundingRateHistory', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate, 100) as FundingRateHistory[];
+            return await this.fetchPaginatedCallDynamic ('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 100) as FundingRateHistory[];
         }
         let customSymbol: Str = undefined;
         if (isUsdtSettled) {
-            customSymbol = '.' + market['id'] + 'FR8H'; // phemex requires a custom symbol for funding rate history
+            customSymbol = '.' + this.safeString (market, 'id', '') + 'FR8H'; // phemex requires a custom symbol for funding rate history
         } else {
-            customSymbol = '.' + market['baseId'] + 'FR8H';
+            customSymbol = '.' + this.safeString (market, 'baseId', '') + 'FR8H';
         }
         const request: Dict = {
             'symbol': customSymbol,
@@ -5106,12 +5177,11 @@ export default class phemex extends Exchange {
             request['limit'] = limit;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
-        let response: Dict;
         if (isUsdtSettled) {
-            response = await this.v2GetApiDataPublicDataFundingRateHistory (this.extend (requestUntil, paramsUntil));
-        } else {
-            response = await this.v1GetApiDataPublicDataFundingRateHistory (this.extend (requestUntil, paramsUntil));
+            const v2Response = await this.v2GetApiDataPublicDataFundingRateHistory (this.extend (requestUntil, paramsUntil));
+            return this.parseFundingRateHistoryResponse (v2Response, symbol, since, limit);
         }
+        const response = await this.v1GetApiDataPublicDataFundingRateHistory (this.extend (requestUntil, paramsUntil));
         //
         //    {
         //        "code":"0",
@@ -5128,8 +5198,12 @@ export default class phemex extends Exchange {
         //        }
         //    }
         //
+        return this.parseFundingRateHistoryResponse (response, symbol, since, limit);
+    }
+
+    parseFundingRateHistoryResponse (response: Dict, symbol: Str, since: Int, limit: Int): FundingRateHistory[] {
         const data = this.safeDict (response, 'data', {});
-        const rates = this.safeValue (data, 'rows');
+        const rates: Dict[] = this.safeList (data, 'rows', []);
         const result: FundingRateHistory[] = [];
         for (let i = 0; i < rates.length; i++) {
             const item = rates[i];
@@ -5171,10 +5245,10 @@ export default class phemex extends Exchange {
         if (networkCode !== undefined) {
             networkId = this.networkCodeToId (networkCode, code);
         }
-        const stableCoins = this.safeValue (this.options, 'stableCoins');
+        const stableCoins = this.safeList (this.options, 'stableCoins', []);
         if (networkId === undefined) {
             if (!(this.inArray (code, stableCoins))) {
-                networkId = currency['id'];
+                networkId = this.safeString (currency, 'id', currency['id']);
             } else {
                 throw new ArgumentsRequired (this.id + ' withdraw () requires an extra argument params["network"]');
             }
@@ -5234,7 +5308,7 @@ export default class phemex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['contract'] !== true) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchOpenInterest is only supported for contract markets.');
         }
         const request: Dict = {
@@ -5266,7 +5340,7 @@ export default class phemex extends Exchange {
         return this.parseOpenInterest (result, market);
     }
 
-    override parseOpenInterest (interest: any, market: Market = undefined): OpenInterest {
+    override parseOpenInterest (interest: NullableDict, market: Market = undefined): OpenInterest {
         //
         //    {
         //        closeRp: '67550.1',
@@ -5284,7 +5358,11 @@ export default class phemex extends Exchange {
         //        volumeRq: '3388.5600312'
         //    }
         //
-        const timestamp = (this.safeInteger (interest, 'timestamp') as number) / 1000000;
+        const timestampNs = this.safeInteger (interest, 'timestamp');
+        let timestamp: Int = undefined;
+        if (timestampNs !== undefined) {
+            timestamp = this.parseToInt (timestampNs / 1000000);
+        }
         const id = this.safeString (interest, 'symbol');
         return this.safeOpenInterest ({
             'info': interest,
@@ -5553,7 +5631,7 @@ export default class phemex extends Exchange {
         if (firstSymbol !== undefined) {
             market = this.market (firstSymbol);
             settle = this.safeString (market, 'settle');
-            code = market['settle'];
+            code = this.safeString (market, 'settle');
         } else {
             [ settle, paramsSettle ] = this.handleOptionStringAndParams (paramsOmitted, 'fetchPositionsADLRank', 'settle', code);
         }
@@ -5570,14 +5648,13 @@ export default class phemex extends Exchange {
         const request: Dict = {
             'currency': currency['id'],
         };
-        let response: Dict;
         if (isUSDTSettled) {
             const [ method, paramsMethod ] = this.handleOptionStringAndParams (paramsSubType, 'fetchPositionsADLRank', 'method', 'privateGetGAccountsAccountPositions');
             if (method === 'privateGetGAccountsAccountPositions') {
-                response = await this.privateGetGAccountsAccountPositions (this.extend (request, paramsMethod));
-            } else {
-                response = await this.privateGetGAccountsPositions (this.extend (request, paramsMethod));
+                const accountPositionsResponse = await this.privateGetGAccountsAccountPositions (this.extend (request, paramsMethod));
+                return this.parsePositionsADLRankResponse (accountPositionsResponse, symbolsNormalized);
             }
+            const gPositionsResponse = await this.privateGetGAccountsPositions (this.extend (request, paramsMethod));
             //
             //     {
             //         "code": 0,
@@ -5644,98 +5721,101 @@ export default class phemex extends Exchange {
             //         }
             //     }
             //
-        } else {
-            response = await this.privateGetAccountsAccountPositions (this.extend (request, paramsSubType));
-            //
-            //     {
-            //         "code": 0,
-            //         "msg": "",
-            //         "data": {
-            //             "account": {
-            //                 "userID": 940666,
-            //                 "accountId": 9406660001,
-            //                 "currency": "BTC",
-            //                 "accountBalanceEv": 50050270,
-            //                 "totalUsedBalanceEv": 58,
-            //                 "bonusBalanceEv": 0
-            //             },
-            //             "positions": [
-            //                 {
-            //                     "userID": 940666,
-            //                     "accountID": 9406660001,
-            //                     "symbol": "BTCUSD",
-            //                     "currency": "BTC",
-            //                     "side": "Buy",
-            //                     "positionStatus": "Normal",
-            //                     "crossMargin": false,
-            //                     "leverageEr": -2000000000,
-            //                     "leverage": -20.00000000,
-            //                     "initMarginReqEr": 5000000,
-            //                     "initMarginReq": 0.05000000,
-            //                     "maintMarginReqEr": 500000,
-            //                     "maintMarginReq": 0.00500000,
-            //                     "riskLimitEv": 150000000000,
-            //                     "riskLimit": 1500.00000000,
-            //                     "size": 1,
-            //                     "value": 0.00001128,
-            //                     "valueEv": 1128,
-            //                     "avgEntryPriceEp": 886524823,
-            //                     "avgEntryPrice": 88652.48230000,
-            //                     "posCostEv": 58,
-            //                     "posCost": 5.8E-7,
-            //                     "assignedPosBalanceEv": 58,
-            //                     "assignedPosBalance": 5.8E-7,
-            //                     "bankruptCommEv": 1,
-            //                     "bankruptComm": 1E-8,
-            //                     "bankruptPriceEp": 100000,
-            //                     "bankruptPrice": 10.00000000,
-            //                     "positionMarginEv": 57,
-            //                     "positionMargin": 5.7E-7,
-            //                     "liquidationPriceEp": 100000,
-            //                     "liquidationPrice": 10.00000000,
-            //                     "deleveragePercentileEr": 0,
-            //                     "deleveragePercentile": 0E-8,
-            //                     "buyValueToCostEr": 5123000,
-            //                     "buyValueToCost": 0.05123000,
-            //                     "sellValueToCostEr": 5117000,
-            //                     "sellValueToCost": 0.05117000,
-            //                     "markPriceEp": 886028000,
-            //                     "markPrice": 88602.80000000,
-            //                     "estimatedOrdLossEv": 0,
-            //                     "estimatedOrdLoss": 0E-8,
-            //                     "usedBalanceEv": 58,
-            //                     "usedBalance": 5.8E-7,
-            //                     "cumClosedPnlEv": 127,
-            //                     "cumFundingFeeEv": -146,
-            //                     "cumTransactFeeEv": 3,
-            //                     "transactTimeNs": 1767177964554892106,
-            //                     "takerFeeRateEr": 60000,
-            //                     "makerFeeRateEr": 10000,
-            //                     "term": 2,
-            //                     "lastTermEndTimeNs": 1716225275381802994,
-            //                     "lastFundingTimeNs": 1767168000000000000,
-            //                     "curTermRealisedPnlEv": -1,
-            //                     "execSeq": 1104909332,
-            //                     "freeQty": -1,
-            //                     "freeCostEv": 0,
-            //                     "buyLeavesValueEv": 0,
-            //                     "sellLeavesValueEv": 0,
-            //                     "buyLeavesQty": 0,
-            //                     "sellLeavesQty": 0
-            //                 }
-            //             ]
-            //         }
-            //     }
-            //
+            return this.parsePositionsADLRankResponse (gPositionsResponse, symbolsNormalized);
         }
+        const response = await this.privateGetAccountsAccountPositions (this.extend (request, paramsSubType));
+        //
+        //     {
+        //         "code": 0,
+        //         "msg": "",
+        //         "data": {
+        //             "account": {
+        //                 "userID": 940666,
+        //                 "accountId": 9406660001,
+        //                 "currency": "BTC",
+        //                 "accountBalanceEv": 50050270,
+        //                 "totalUsedBalanceEv": 58,
+        //                 "bonusBalanceEv": 0
+        //             },
+        //             "positions": [
+        //                 {
+        //                     "userID": 940666,
+        //                     "accountID": 9406660001,
+        //                     "symbol": "BTCUSD",
+        //                     "currency": "BTC",
+        //                     "side": "Buy",
+        //                     "positionStatus": "Normal",
+        //                     "crossMargin": false,
+        //                     "leverageEr": -2000000000,
+        //                     "leverage": -20.00000000,
+        //                     "initMarginReqEr": 5000000,
+        //                     "initMarginReq": 0.05000000,
+        //                     "maintMarginReqEr": 500000,
+        //                     "maintMarginReq": 0.00500000,
+        //                     "riskLimitEv": 150000000000,
+        //                     "riskLimit": 1500.00000000,
+        //                     "size": 1,
+        //                     "value": 0.00001128,
+        //                     "valueEv": 1128,
+        //                     "avgEntryPriceEp": 886524823,
+        //                     "avgEntryPrice": 88652.48230000,
+        //                     "posCostEv": 58,
+        //                     "posCost": 5.8E-7,
+        //                     "assignedPosBalanceEv": 58,
+        //                     "assignedPosBalance": 5.8E-7,
+        //                     "bankruptCommEv": 1,
+        //                     "bankruptComm": 1E-8,
+        //                     "bankruptPriceEp": 100000,
+        //                     "bankruptPrice": 10.00000000,
+        //                     "positionMarginEv": 57,
+        //                     "positionMargin": 5.7E-7,
+        //                     "liquidationPriceEp": 100000,
+        //                     "liquidationPrice": 10.00000000,
+        //                     "deleveragePercentileEr": 0,
+        //                     "deleveragePercentile": 0E-8,
+        //                     "buyValueToCostEr": 5123000,
+        //                     "buyValueToCost": 0.05123000,
+        //                     "sellValueToCostEr": 5117000,
+        //                     "sellValueToCost": 0.05117000,
+        //                     "markPriceEp": 886028000,
+        //                     "markPrice": 88602.80000000,
+        //                     "estimatedOrdLossEv": 0,
+        //                     "estimatedOrdLoss": 0E-8,
+        //                     "usedBalanceEv": 58,
+        //                     "usedBalance": 5.8E-7,
+        //                     "cumClosedPnlEv": 127,
+        //                     "cumFundingFeeEv": -146,
+        //                     "cumTransactFeeEv": 3,
+        //                     "transactTimeNs": 1767177964554892106,
+        //                     "takerFeeRateEr": 60000,
+        //                     "makerFeeRateEr": 10000,
+        //                     "term": 2,
+        //                     "lastTermEndTimeNs": 1716225275381802994,
+        //                     "lastFundingTimeNs": 1767168000000000000,
+        //                     "curTermRealisedPnlEv": -1,
+        //                     "execSeq": 1104909332,
+        //                     "freeQty": -1,
+        //                     "freeCostEv": 0,
+        //                     "buyLeavesValueEv": 0,
+        //                     "sellLeavesValueEv": 0,
+        //                     "buyLeavesQty": 0,
+        //                     "sellLeavesQty": 0
+        //                 }
+        //             ]
+        //         }
+        //     }
+        //
+        return this.parsePositionsADLRankResponse (response, symbolsNormalized);
+    }
+
+    parsePositionsADLRankResponse (response: Dict, symbols: Strings): ADL[] {
         const data = this.safeDict (response, 'data', {});
         const ranks: Dict[] = this.safeList (data, 'positions', []);
         const result: ADL[] = [];
         for (let i = 0; i < ranks.length; i++) {
-            const rank = ranks[i];
-            result.push (this.parseADLRank (rank));
+            result.push (this.parseADLRank (this.extend ({}, ranks[i])));
         }
-        return this.filterByArrayADLRanks (result, 'symbol', symbolsNormalized, false);
+        return this.filterByArrayADLRanks (result, 'symbol', symbols);
     }
 
     override parseADLRank (info: Dict, market: Market = undefined): ADL {
@@ -5867,8 +5947,8 @@ export default class phemex extends Exchange {
         } as ADL;
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
-        if (response === undefined) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
+        if ((response === undefined) || (response === null) || Array.isArray (response)) {
             return undefined; // fallback to default error handler
         }
         //

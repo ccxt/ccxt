@@ -1,5 +1,5 @@
 import Exchange from './abstract/coinbase.js';
-import type { Int, OrderSide, OrderType, Order, Trade, OHLCV, Ticker, OrderBook, Str, Transaction, Balances, Tickers, Strings, Market, Currency, Num, Account, Currencies, Conversion, Dict, int, TradingFees, LedgerEntry, DepositAddress, Position, TransferEntry, DepositAddresses } from './base/types.js';
+import type { Int, OrderSide, OrderType, Order, Trade, OHLCV, Ticker, OrderBook, Str, Transaction, Balances, Tickers, Strings, Market, Currency, Num, Account, Currencies, Conversion, Dict, NullableDict, List, int, TradingFees, LedgerEntry, DepositAddress, Position, Bool, TransferEntry, DepositAddresses } from './base/types.js';
 /**
  * @class coinbase
  * @augments Exchange
@@ -22,7 +22,7 @@ import type { Int, OrderSide, OrderType, Order, Trade, OHLCV, Ticker, OrderBook,
  * signature - pass the PEM exactly as issued.
  */
 export default class coinbase extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name coinbase#fetchTime
@@ -94,6 +94,7 @@ export default class coinbase extends Exchange {
      */
     fetchMyBuys(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     fetchTransactionsWithMethod(method: string, code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
+    requestAccountTransactions(method: string, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name coinbase#fetchWithdrawals
@@ -151,9 +152,10 @@ export default class coinbase extends Exchange {
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
     fetchMarketsV2(params?: Dict): Promise<Market[]>;
+    requestContractProducts(params?: Dict): Promise<Dict>;
     fetchMarketsV3(params?: Dict): Promise<Market[]>;
     parseSpotMarket(market: Dict, feeTier: Dict): Market;
-    parseContractMarket(market: Dict, feeTier: Dict): Market;
+    parseContractMarket(market: Dict, feeTier?: NullableDict): Market;
     fetchCurrenciesFromCache(params?: Dict): Promise<Dict>;
     /**
      * @method
@@ -179,6 +181,7 @@ export default class coinbase extends Exchange {
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
     fetchTickersV2(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    requestTickerProducts(request: Dict, params?: Dict): Promise<Dict>;
     fetchTickersV3(symbols?: Strings, params?: Dict): Promise<Tickers>;
     /**
      * @method
@@ -194,6 +197,7 @@ export default class coinbase extends Exchange {
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
     fetchTickerV2(symbol: string, params?: Dict): Promise<Ticker>;
+    requestProductTrades(method: string, request: Dict, params?: Dict): Promise<Dict>;
     fetchTickerV3(symbol: string, params?: Dict): Promise<Ticker>;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     parseCustomBalance(response: Dict, params?: Dict): Balances;
@@ -203,7 +207,7 @@ export default class coinbase extends Exchange {
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/accounts/list-accounts
      * @see https://docs.cdp.coinbase.com/coinbase-app/track-apis/accounts
-     * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/us-derivatives/get-futures-balance-summary
+     * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/get-futures-balance-summary
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.v3] default false, set true to use v3 api endpoint
      * @param {string} [params.type] "spot" (default) or "swap" or "future"
@@ -271,6 +275,7 @@ export default class coinbase extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitBrokerageOrder(request: Dict, params?: Dict): Promise<Dict>;
     parseOrder(order: Dict, market?: Market): Order;
     parseOrderStatus(status: Str): Str;
     parseOrderType(type: Str): Str;
@@ -396,7 +401,7 @@ export default class coinbase extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name coinbase#fetchTrades
@@ -438,6 +443,7 @@ export default class coinbase extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    requestProductBook(request: Dict, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name coinbase#fetchBidsAsks
@@ -592,11 +598,9 @@ export default class coinbase extends Exchange {
      * @method
      * @name coinbase#fetchPositions
      * @description fetch all open positions
-     * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/us-derivatives/list-futures-positions
-     * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/international-derivatives/list-perpetuals-positions
+     * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/list-futures-positions
      * @param {string[]} [symbols] list of unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.portfolio] the portfolio UUID to fetch positions for
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     fetchPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
@@ -604,15 +608,20 @@ export default class coinbase extends Exchange {
      * @method
      * @name coinbase#fetchPosition
      * @description fetch data on a single open contract trade position
-     * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/international-derivatives/get-perpetuals-position
-     * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/us-derivatives/get-futures-position
-     * @param {string} symbol unified market symbol of the market the position is held in, default is undefined
+     * @see https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/get-futures-position
+     * @param {string} symbol unified market symbol of the market the position is held in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.product_id] *futures only* the product id of the position to fetch, required for futures markets only
-     * @param {string} [params.portfolio] *perpetual/swaps only* the portfolio UUID to fetch the position for, required for perpetual/swaps markets only
      * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     fetchPosition(symbol: string, params?: Dict): Promise<Position>;
+    /**
+     * @ignore
+     * @method
+     * @description throws a NotSupported error pointing to coinbaseinternational when an INTX perpetuals portfolio is requested
+     * @param {string} methodName the name of the calling method
+     * @param {object} params the parameters passed to the calling method
+     */
+    checkIntxPortfolioParam(methodName: string, params: Dict): void;
     parsePosition(position: Dict, market?: Market): Position;
     /**
      * @method
@@ -633,12 +642,20 @@ export default class coinbase extends Exchange {
      * @param {Dict} [params] Extra parameters specific to the exchange API endpoint
      * @returns {any[]} An account structure <https://docs.ccxt.com/?id=account-structure>
      */
-    fetchPortfolioDetails(portfolioUuid: string, params?: Dict): Promise<any[]>;
+    fetchPortfolioDetails(portfolioUuid: string, params?: Dict): Promise<Dict[]>;
     parsePortfolioDetails(portfolioData: Dict): Dict[];
-    createAuthToken(seconds: Int, method?: Str, url?: Str, useEddsa?: boolean): string;
-    nonce(): number;
+    /**
+     * @method
+     * @name coinbase#isEddsaApiKey
+     * @ignore
+     * @description checks whether the secret is a v2 (Ed25519) CDP api key secret
+     * @returns {boolean} true if the secret is an Ed25519 key
+     */
+    isEddsaApiKey(): boolean;
+    createAuthToken(seconds: int, url: string, method?: Str, useEddsa?: boolean): string;
+    nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @method
      * @name coinbase#fetchDepositAddresses

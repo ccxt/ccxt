@@ -7,167 +7,179 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testExtend()
+    public void testExtend()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "regirock",
+        });
+        Dictionary<string, object> obj1 = new Dictionary<string, object> {
+            ["a"] = 1,
+            ["b"] = new List<object> {1, 2},
+            ["c"] = new List<object> {new Dictionary<string, object> {
+                ["test1"] = 1,
+                ["test2"] = 1,
+            }},
+            ["d"] = null,
+            ["e"] = "not_undefined",
+            ["sub"] = new Dictionary<string, object> {
+                ["a"] = 1,
+                ["b"] = new List<object> {1, 2},
+                ["c"] = new List<object> {new Dictionary<string, object> {
+                    ["test1"] = 1,
+                    ["test2"] = 2,
+                }},
+                ["d"] = null,
+                ["e"] = "not_undefined",
+                ["other1"] = "x",
+            },
+            ["other1"] = "x",
+        };
+        Dictionary<string, object> obj2 = new Dictionary<string, object> {
+            ["a"] = 2,
+            ["b"] = new List<object> {3, 4},
+            ["c"] = new List<object> {new Dictionary<string, object> {
+                ["test1"] = 2,
+                ["test3"] = 3,
+            }},
+            ["d"] = "not_undefined",
+            ["e"] = null,
+            ["sub"] = new Dictionary<string, object> {
+                ["a"] = 2,
+                ["b"] = new List<object> {3, 4},
+                ["c"] = new List<object> {new Dictionary<string, object> {
+                    ["test1"] = 2,
+                    ["test3"] = 3,
+                }},
+                ["d"] = "not_undefined",
+                ["e"] = null,
+                ["other2"] = "y",
+            },
+            ["other2"] = "y",
+        };
+        // snapshot originals for mutation checks
+        object obj1SnapshotA = (obj1?.TryGetValue("a", out var item1) == true ? item1 : null);
+        List<object> obj1BeforeB = exchange.safeList(obj1, "b", new List<object> {});
+        object obj1SnapshotB0 = obj1BeforeB?.ElementAtOrDefault(0);
+        object obj1SnapshotOther1 = (obj1?.TryGetValue("other1", out var item2) == true ? item2 : null);
+        object obj2SnapshotA = (obj2?.TryGetValue("a", out var item3) == true ? item3 : null);
+        List<object> obj2BeforeB = exchange.safeList(obj2, "b", new List<object> {});
+        object obj2SnapshotB0 = obj2BeforeB?.ElementAtOrDefault(0);
+        object obj2SnapshotOther2 = (obj2?.TryGetValue("other2", out var item4) == true ? item4 : null);
+        // --- test 1: basic extend ---
+        Dictionary<string, object> extended = exchange.extend(obj1, obj2);
+        List<object> extendedB = exchange.safeList(extended, "b", new List<object> {});
+        List<object> extendedC = exchange.safeList(extended, "c", new List<object> {});
+        IDictionary<string, object> extendedC0 = exchange.safeDict(extendedC, 0, new Dictionary<string, object>());
+        tbfeCheckExtended(extended, true, extendedB, extendedC0);
+        // --- mutation check: obj1 must NOT be mutated ---
+        Assert(EqualityComparer<object>.Default.Equals((obj1?.TryGetValue("a", out var item5) == true ? item5 : null), obj1SnapshotA), "obj1.a was mutated after extend");
+        List<object> obj1AfterB = exchange.safeList(obj1, "b", new List<object> {});
+        Assert(EqualityComparer<object>.Default.Equals(obj1AfterB?.ElementAtOrDefault(0), obj1SnapshotB0), "obj1.b[0] was mutated after extend");
+        Assert(EqualityComparer<object>.Default.Equals((obj1?.TryGetValue("other1", out var item6) == true ? item6 : null), obj1SnapshotOther1), "obj1['other1'] was mutated after extend");
+        // --- mutation check: obj2 must NOT be mutated ---
+        Assert(EqualityComparer<object>.Default.Equals((obj2?.TryGetValue("a", out var item7) == true ? item7 : null), obj2SnapshotA), "obj2.a was mutated after extend");
+        List<object> obj2AfterB = exchange.safeList(obj2, "b", new List<object> {});
+        Assert(EqualityComparer<object>.Default.Equals(obj2AfterB?.ElementAtOrDefault(0), obj2SnapshotB0), "obj2.b[0] was mutated after extend");
+        Assert(EqualityComparer<object>.Default.Equals((obj2?.TryGetValue("other2", out var item8) == true ? item8 : null), obj2SnapshotOther2), "obj2['other2'] was mutated after extend");
+        // --- test 2: multi-step extend – apply a third patch on top of the first result ---
+        Dictionary<string, object> obj3 = new Dictionary<string, object> {
+            ["a"] = 3,
+            ["b"] = new List<object> {5, 6},
+            ["c"] = new List<object> {new Dictionary<string, object> {
+                ["test1"] = 3,
+                ["test4"] = 4,
+            }},
+            ["d"] = "step3",
+            ["e"] = "back_to_string",
+            ["other3"] = "z",
+        };
+        Dictionary<string, object> extended2 = exchange.extend(extended, obj3);
+        Assert(((extended2?.TryGetValue("a", out var item9) == true ? item9 : null) is 3 or 3L or 3.0 or 3m), "step2: a");
+        List<object> extended2B = exchange.safeList(extended2, "b", new List<object> {});
+        Assert((extended2B?.ElementAtOrDefault(0) is 5 or 5L or 5.0 or 5m), "step2: b[0]");
+        Assert((extended2B?.ElementAtOrDefault(1) is 6 or 6L or 6.0 or 6m), "step2: b[1]");
+        List<object> extended2C = exchange.safeList(extended2, "c", new List<object> {});
+        IDictionary<string, object> extended2C0 = exchange.safeDict(extended2C, 0, new Dictionary<string, object>());
+        Assert(((extended2C0?.TryGetValue("test1", out var item10) == true ? item10 : null) is 3 or 3L or 3.0 or 3m), "step2: c[0].test1");
+        Assert(!((extended2C0?.ContainsKey("test2") == true)), "step2: c[0] should not have test2");
+        Assert(!((extended2C0?.ContainsKey("test3") == true)), "step2: c[0] should not have test3");
+        Assert(((extended2C0?.TryGetValue("test4", out var item11) == true ? item11 : null) is 4 or 4L or 4.0 or 4m), "step2: c[0].test4");
+        Assert(((extended2?.TryGetValue("d", out var item12) == true ? item12 : null) is "step3"), "step2: d");
+        Assert(((extended2?.TryGetValue("e", out var item13) == true ? item13 : null) is "back_to_string"), "step2: e");
+        Assert(((extended2?.TryGetValue("other1", out var item14) == true ? item14 : null) is "x"), "step2: extended2['other1'] preserved");
+        Assert(((extended2?.TryGetValue("other2", out var item15) == true ? item15 : null) is "y"), "step2: extended2['other2'] preserved");
+        Assert(((extended2?.TryGetValue("other3", out var item16) == true ? item16 : null) is "z"), "step2: extended2['other3'] added");
+        // --- mutation check: first result must NOT be mutated by second extend ---
+        Assert(((extended?.TryGetValue("a", out var item17) == true ? item17 : null) is 2 or 2L or 2.0 or 2m), "extended['a'] was mutated by second extend");
+        List<object> extendedAfterB = exchange.safeList(extended, "b", new List<object> {});
+        Assert((extendedAfterB?.ElementAtOrDefault(0) is 3 or 3L or 3.0 or 3m), "extended['b'][0] was mutated by second extend");
+        Assert(!((extended?.ContainsKey("other3") == true)), "extended['other3'] should not exist after second extend");
+        // --- test 3: four-step chained extend on same base object ---
+        Dictionary<string, object> @base = new Dictionary<string, object> {
+            ["x"] = 0,
+            ["keep"] = "yes",
+        };
+        Dictionary<string, object> patch1 = new Dictionary<string, object> {
+            ["x"] = 1,
+            ["p1"] = true,
+        };
+        Dictionary<string, object> patch2 = new Dictionary<string, object> {
+            ["x"] = 2,
+            ["p2"] = true,
+        };
+        Dictionary<string, object> patch3 = new Dictionary<string, object> {
+            ["x"] = 3,
+            ["p3"] = true,
+        };
+        Dictionary<string, object> r1 = exchange.extend(@base, patch1);
+        Dictionary<string, object> r2 = exchange.extend(r1, patch2);
+        Dictionary<string, object> r3 = exchange.extend(r2, patch3);
+        Assert(((r3?.TryGetValue("x", out var item18) == true ? item18 : null) is 3 or 3L or 3.0 or 3m), "chain: r3['x'] should be 3 after 3 patches");
+        Assert(((r3?.TryGetValue("keep", out var item19) == true ? item19 : null) is "yes"), "chain: r3['keep'] should be preserved");
+        Assert(((r3?.TryGetValue("p1", out var item20) == true ? item20 : null) is true), "chain: r3['p1'] should be present");
+        Assert(((r3?.TryGetValue("p2", out var item21) == true ? item21 : null) is true), "chain: r3['p2'] should be present");
+        Assert(((r3?.TryGetValue("p3", out var item22) == true ? item22 : null) is true), "chain: r3['p3'] should be present");
+        // --- mutation check: each intermediate must be unaffected ---
+        Assert(((@base?.TryGetValue("x", out var item23) == true ? item23 : null) is 0 or 0L or 0.0 or 0m), "base['x'] was mutated during chain");
+        Assert(((r1?.TryGetValue("x", out var item24) == true ? item24 : null) is 1 or 1L or 1.0 or 1m), "r1['x'] was mutated during chain");
+        Assert(((r2?.TryGetValue("x", out var item25) == true ? item25 : null) is 2 or 2L or 2.0 or 2m), "r2['x'] was mutated during chain");
+        Assert(!((r1?.ContainsKey("p3") == true)), "r1['p3'] leaked into r1");
+        Assert(!((@base?.ContainsKey("p2") == true)), "base['p2'] leaked into base");
+        // --- test 4: extend with undefined values does NOT overwrite existing keys ---
+        Dictionary<string, object> withValues = new Dictionary<string, object> {
+            ["keep1"] = "A",
+            ["keep2"] = "B",
+        };
+        Dictionary<string, object> withUndefs = new Dictionary<string, object> {
+            ["keep1"] = null,
+            ["keep2"] = null,
+            ["newKey"] = "C",
+        };
+        Dictionary<string, object> extUndef = exchange.extend(withValues, withUndefs);
+        // extend() merges ALL keys (including undefined ones), so undefined wins over previous value
+        Assert(((extUndef?.TryGetValue("keep1", out var item26) == true ? item26 : null) == null), "extend: extUndef['keep1'] should be undefined");
+        Assert(((extUndef?.TryGetValue("keep2", out var item27) == true ? item27 : null) == null), "extend: extUndef['keep2'] should be undefined");
+        Assert(((extUndef?.TryGetValue("newKey", out var item28) == true ? item28 : null) is "C"), "extend: extUndef['newKey'] should be added");
+        // original must not be touched
+        Assert(((withValues?.TryGetValue("keep1", out var item29) == true ? item29 : null) is "A"), "withValues['keep1'] was mutated");
+        Assert(((withValues?.TryGetValue("keep2", out var item30) == true ? item30 : null) is "B"), "withValues['keep2'] was mutated");
+    }
+
+    public void tbfeCheckExtended(object extended, bool hasSub, object extendedB, object extendedC0)
+    {
+        Assert((((extended as IDictionary<string, object>)?.TryGetValue("a", out var item1) == true ? item1 : null) is 2 or 2L or 2.0 or 2m));
+        Assert(((((System.Collections.IList)extendedB)?.Count > 0 ? ((System.Collections.IList)extendedB)[0] : null) is 3 or 3L or 3.0 or 3m));
+        Assert(((((System.Collections.IList)extendedB)?.Count > 1 ? ((System.Collections.IList)extendedB)[1] : null) is 4 or 4L or 4.0 or 4m));
+        Assert((((extendedC0 as IDictionary<string, object>)?.TryGetValue("test1", out var item2) == true ? item2 : null) is 2 or 2L or 2.0 or 2m));
+        Assert(!(((extendedC0 as IDictionary<string, object>)?.ContainsKey("test2") == true)));
+        Assert((((extendedC0 as IDictionary<string, object>)?.TryGetValue("test3", out var item3) == true ? item3 : null) is 3 or 3L or 3.0 or 3m));
+        Assert((((extended as IDictionary<string, object>)?.TryGetValue("d", out var item4) == true ? item4 : null) is "not_undefined"));
+        Assert((((extended as IDictionary<string, object>)?.TryGetValue("e", out var item5) == true ? item5 : null) == null));
+        Assert((((extended as IDictionary<string, object>)?.TryGetValue("other1", out var item6) == true ? item6 : null) is "x"));
+        Assert((((extended as IDictionary<string, object>)?.TryGetValue("other2", out var item7) == true ? item7 : null) is "y"));
+        if (hasSub)
         {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "regirock" },
-            });
-            Dictionary<string, object> obj1 = new Dictionary<string, object>() {
-                { "a", 1 },
-                { "b", new List<object>() {1, 2} },
-                { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 1 },
-            { "test2", 1 },
-        }} },
-                { "d", null },
-                { "e", "not_undefined" },
-                { "sub", new Dictionary<string, object>() {
-                    { "a", 1 },
-                    { "b", new List<object>() {1, 2} },
-                    { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 1 },
-            { "test2", 2 },
-        }} },
-                    { "d", null },
-                    { "e", "not_undefined" },
-                    { "other1", "x" },
-                } },
-                { "other1", "x" },
-            };
-            Dictionary<string, object> obj2 = new Dictionary<string, object>() {
-                { "a", 2 },
-                { "b", new List<object>() {3, 4} },
-                { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 2 },
-            { "test3", 3 },
-        }} },
-                { "d", "not_undefined" },
-                { "e", null },
-                { "sub", new Dictionary<string, object>() {
-                    { "a", 2 },
-                    { "b", new List<object>() {3, 4} },
-                    { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 2 },
-            { "test3", 3 },
-        }} },
-                    { "d", "not_undefined" },
-                    { "e", null },
-                    { "other2", "y" },
-                } },
-                { "other2", "y" },
-            };
-            // snapshot originals for mutation checks
-            object obj1SnapshotA = ((IDictionary<string,object>)obj1)["a"];
-            object obj1SnapshotB0 = getValue(((IDictionary<string,object>)obj1)["b"], 0);
-            object obj1SnapshotOther1 = ((IDictionary<string,object>)obj1)["other1"];
-            object obj2SnapshotA = ((IDictionary<string,object>)obj2)["a"];
-            object obj2SnapshotB0 = getValue(((IDictionary<string,object>)obj2)["b"], 0);
-            object obj2SnapshotOther2 = ((IDictionary<string,object>)obj2)["other2"];
-            // --- test 1: basic extend ---
-            Dictionary<string, object> extended = exchange.extend(obj1, obj2);
-            tbfeCheckExtended(extended, true);
-            // --- mutation check: obj1 must NOT be mutated ---
-            Assert(isEqual(((IDictionary<string,object>)obj1)["a"], obj1SnapshotA), "obj1.a was mutated after extend");
-            Assert(isEqual(getValue(((IDictionary<string,object>)obj1)["b"], 0), obj1SnapshotB0), "obj1.b[0] was mutated after extend");
-            Assert(isEqual(((IDictionary<string,object>)obj1)["other1"], obj1SnapshotOther1), "obj1['other1'] was mutated after extend");
-            // --- mutation check: obj2 must NOT be mutated ---
-            Assert(isEqual(((IDictionary<string,object>)obj2)["a"], obj2SnapshotA), "obj2.a was mutated after extend");
-            Assert(isEqual(getValue(((IDictionary<string,object>)obj2)["b"], 0), obj2SnapshotB0), "obj2.b[0] was mutated after extend");
-            Assert(isEqual(((IDictionary<string,object>)obj2)["other2"], obj2SnapshotOther2), "obj2['other2'] was mutated after extend");
-            // --- test 2: multi-step extend – apply a third patch on top of the first result ---
-            Dictionary<string, object> obj3 = new Dictionary<string, object>() {
-                { "a", 3 },
-                { "b", new List<object>() {5, 6} },
-                { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 3 },
-            { "test4", 4 },
-        }} },
-                { "d", "step3" },
-                { "e", "back_to_string" },
-                { "other3", "z" },
-            };
-            Dictionary<string, object> extended2 = exchange.extend(extended, obj3);
-            Assert(isEqual((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("a") ? ((IDictionary<string, object>)extended2)["a"] : null), 3), "step2: a");
-            Assert(isEqual(getValue((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("b") ? ((IDictionary<string, object>)extended2)["b"] : null), 0), 5), "step2: b[0]");
-            Assert(isEqual(getValue((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("b") ? ((IDictionary<string, object>)extended2)["b"] : null), 1), 6), "step2: b[1]");
-            Assert(isEqual(getValue(getValue((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("c") ? ((IDictionary<string, object>)extended2)["c"] : null), 0), "test1"), 3), "step2: c[0].test1");
-            Assert(!(inOp(getValue((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("c") ? ((IDictionary<string, object>)extended2)["c"] : null), 0), "test2")), "step2: c[0] should not have test2");
-            Assert(!(inOp(getValue((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("c") ? ((IDictionary<string, object>)extended2)["c"] : null), 0), "test3")), "step2: c[0] should not have test3");
-            Assert(isEqual(getValue(getValue((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("c") ? ((IDictionary<string, object>)extended2)["c"] : null), 0), "test4"), 4), "step2: c[0].test4");
-            Assert(isEqual((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("d") ? ((IDictionary<string, object>)extended2)["d"] : null), "step3"), "step2: d");
-            Assert(isEqual((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("e") ? ((IDictionary<string, object>)extended2)["e"] : null), "back_to_string"), "step2: e");
-            Assert(isEqual((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("other1") ? ((IDictionary<string, object>)extended2)["other1"] : null), "x"), "step2: extended2['other1'] preserved");
-            Assert(isEqual((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("other2") ? ((IDictionary<string, object>)extended2)["other2"] : null), "y"), "step2: extended2['other2'] preserved");
-            Assert(isEqual((extended2 != null && ((IDictionary<string, object>)extended2).ContainsKey("other3") ? ((IDictionary<string, object>)extended2)["other3"] : null), "z"), "step2: extended2['other3'] added");
-            // --- mutation check: first result must NOT be mutated by second extend ---
-            Assert(isEqual((extended != null && ((IDictionary<string, object>)extended).ContainsKey("a") ? ((IDictionary<string, object>)extended)["a"] : null), 2), "extended['a'] was mutated by second extend");
-            Assert(isEqual(getValue((extended != null && ((IDictionary<string, object>)extended).ContainsKey("b") ? ((IDictionary<string, object>)extended)["b"] : null), 0), 3), "extended['b'][0] was mutated by second extend");
-            Assert(!(extended.ContainsKey("other3")), "extended['other3'] should not exist after second extend");
-            // --- test 3: four-step chained extend on same base object ---
-            Dictionary<string, object> bs = new Dictionary<string, object>() {
-                { "x", 0 },
-                { "keep", "yes" },
-            };
-            Dictionary<string, object> patch1 = new Dictionary<string, object>() {
-                { "x", 1 },
-                { "p1", true },
-            };
-            Dictionary<string, object> patch2 = new Dictionary<string, object>() {
-                { "x", 2 },
-                { "p2", true },
-            };
-            Dictionary<string, object> patch3 = new Dictionary<string, object>() {
-                { "x", 3 },
-                { "p3", true },
-            };
-            Dictionary<string, object> r1 = exchange.extend(bs, patch1);
-            Dictionary<string, object> r2 = exchange.extend(r1, patch2);
-            Dictionary<string, object> r3 = exchange.extend(r2, patch3);
-            Assert(isEqual((r3 != null && ((IDictionary<string, object>)r3).ContainsKey("x") ? ((IDictionary<string, object>)r3)["x"] : null), 3), "chain: r3['x'] should be 3 after 3 patches");
-            Assert(isEqual((r3 != null && ((IDictionary<string, object>)r3).ContainsKey("keep") ? ((IDictionary<string, object>)r3)["keep"] : null), "yes"), "chain: r3['keep'] should be preserved");
-            Assert(isEqual((r3 != null && ((IDictionary<string, object>)r3).ContainsKey("p1") ? ((IDictionary<string, object>)r3)["p1"] : null), true), "chain: r3['p1'] should be present");
-            Assert(isEqual((r3 != null && ((IDictionary<string, object>)r3).ContainsKey("p2") ? ((IDictionary<string, object>)r3)["p2"] : null), true), "chain: r3['p2'] should be present");
-            Assert(isEqual((r3 != null && ((IDictionary<string, object>)r3).ContainsKey("p3") ? ((IDictionary<string, object>)r3)["p3"] : null), true), "chain: r3['p3'] should be present");
-            // --- mutation check: each intermediate must be unaffected ---
-            Assert(isEqual(((IDictionary<string,object>)bs)["x"], 0), "base['x'] was mutated during chain");
-            Assert(isEqual((r1 != null && ((IDictionary<string, object>)r1).ContainsKey("x") ? ((IDictionary<string, object>)r1)["x"] : null), 1), "r1['x'] was mutated during chain");
-            Assert(isEqual((r2 != null && ((IDictionary<string, object>)r2).ContainsKey("x") ? ((IDictionary<string, object>)r2)["x"] : null), 2), "r2['x'] was mutated during chain");
-            Assert(!(r1.ContainsKey("p3")), "r1['p3'] leaked into r1");
-            Assert(!(bs.ContainsKey("p2")), "base['p2'] leaked into base");
-            // --- test 4: extend with undefined values does NOT overwrite existing keys ---
-            Dictionary<string, object> withValues = new Dictionary<string, object>() {
-                { "keep1", "A" },
-                { "keep2", "B" },
-            };
-            Dictionary<string, object> withUndefs = new Dictionary<string, object>() {
-                { "keep1", null },
-                { "keep2", null },
-                { "newKey", "C" },
-            };
-            Dictionary<string, object> extUndef = exchange.extend(withValues, withUndefs);
-            // extend() merges ALL keys (including undefined ones), so undefined wins over previous value
-            Assert(isEqual((extUndef != null && ((IDictionary<string, object>)extUndef).ContainsKey("keep1") ? ((IDictionary<string, object>)extUndef)["keep1"] : null), null), "extend: extUndef['keep1'] should be undefined");
-            Assert(isEqual((extUndef != null && ((IDictionary<string, object>)extUndef).ContainsKey("keep2") ? ((IDictionary<string, object>)extUndef)["keep2"] : null), null), "extend: extUndef['keep2'] should be undefined");
-            Assert(isEqual((extUndef != null && ((IDictionary<string, object>)extUndef).ContainsKey("newKey") ? ((IDictionary<string, object>)extUndef)["newKey"] : null), "C"), "extend: extUndef['newKey'] should be added");
-            // original must not be touched
-            Assert(((((IDictionary<string,object>)withValues)["keep1"] as string) == "A"), "withValues['keep1'] was mutated");
-            Assert(((((IDictionary<string,object>)withValues)["keep2"] as string) == "B"), "withValues['keep2'] was mutated");
+            Assert(((extended as IDictionary<string, object>)?.ContainsKey("sub") == true));
         }
-        public void tbfeCheckExtended(object extended, object hasSub)
-        {
-            Assert(isEqual(getValue(extended, "a"), 2));
-            Assert(isEqual(getValue(getValue(extended, "b"), 0), 3));
-            Assert(isEqual(getValue(getValue(extended, "b"), 1), 4));
-            Assert(isEqual(getValue(getValue(getValue(extended, "c"), 0), "test1"), 2));
-            Assert(!(inOp(getValue(getValue(extended, "c"), 0), "test2")));
-            Assert(isEqual(getValue(getValue(getValue(extended, "c"), 0), "test3"), 3));
-            Assert(isEqual(getValue(extended, "d"), "not_undefined"));
-            Assert(isEqual(getValue(extended, "e"), null));
-            Assert(isEqual(getValue(extended, "other1"), "x"));
-            Assert(isEqual(getValue(extended, "other2"), "y"));
-            if (isTrue(hasSub))
-            {
-                Assert(inOp(extended, "sub"));
-            }
-        }
+    }
 }

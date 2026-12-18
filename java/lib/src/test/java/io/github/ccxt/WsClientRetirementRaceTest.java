@@ -42,12 +42,12 @@ class WsClientRetirementRaceTest {
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> clientsMap(Exchange ex) {
-        return (Map<String, Object>) ex.clients;
+        return (Map<String, Object>) (Map<String, ?>) ex.clients;
     }
 
     @SuppressWarnings("unchecked")
     private static Map<String, Future> futuresOf(Client client) {
-        return (Map<String, Future>) client.futures;
+        return client.futures;
     }
 
     private static void assertRetired(Client client, String who) {

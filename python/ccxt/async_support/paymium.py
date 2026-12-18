@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.paymium import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Trade, TransferEntry
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Trade, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
@@ -14,7 +14,7 @@ from ccxt.base.precise import Precise
 
 class paymium(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(paymium, self).describe(), {
             'id': 'paymium',
             'name': 'Paymium',
@@ -67,44 +67,103 @@ class paymium(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'countries': {'cost': 1},
-                        'currencies': {'cost': 1},
-                        'data/{currency}/ticker': {'cost': 1},
-                        'data/{currency}/trades': {'cost': 1},
-                        'data/{currency}/depth': {'cost': 1},
-                        'bitcoin_charts/{id}/trades': {'cost': 1},
-                        'bitcoin_charts/{id}/depth': {'cost': 1},
+                        'countries': {
+                            'cost': 1,
+                        },
+                        'currencies': {
+                            'cost': 1,
+                        },
+                        'data/{currency}/ticker': {
+                            'cost': 1,
+                        },
+                        'data/{currency}/trades': {
+                            'cost': 1,
+                        },
+                        'data/{currency}/depth': {
+                            'cost': 1,
+                        },
+                        'bitcoin_charts/{id}/trades': {
+                            'cost': 1,
+                        },
+                        'bitcoin_charts/{id}/depth': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'user': {'cost': 1},
-                        'user/addresses': {'cost': 1},
-                        'user/addresses/{address}': {'cost': 1},
-                        'user/orders': {'cost': 1},
-                        'user/orders/{uuid}': {'cost': 1},
-                        'user/price_alerts': {'cost': 1},
-                        'user/withdrawals': {'cost': 1},
-                        'merchant/get_payment/{uuid}': {'cost': 1},
+                        'user': {
+                            'cost': 1,
+                        },
+                        'user/addresses': {
+                            'cost': 1,
+                        },
+                        'user/addresses/{address}': {
+                            'cost': 1,
+                        },
+                        'user/orders': {
+                            'cost': 1,
+                        },
+                        'user/orders/{uuid}': {
+                            'cost': 1,
+                        },
+                        'user/price_alerts': {
+                            'cost': 1,
+                        },
+                        'user/withdrawals': {
+                            'cost': 1,
+                        },
+                        'merchant/get_payment/{uuid}': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'user/addresses': {'cost': 1},
-                        'user/orders': {'cost': 1},
-                        'user/withdrawals': {'cost': 1},
-                        'user/email_transfers': {'cost': 1},
-                        'user/payment_requests': {'cost': 1},
-                        'user/price_alerts': {'cost': 1},
-                        'merchant/create_payment': {'cost': 1},
+                        'user/addresses': {
+                            'cost': 1,
+                        },
+                        'user/orders': {
+                            'cost': 1,
+                        },
+                        'user/withdrawals': {
+                            'cost': 1,
+                        },
+                        'user/email_transfers': {
+                            'cost': 1,
+                        },
+                        'user/payment_requests': {
+                            'cost': 1,
+                        },
+                        'user/price_alerts': {
+                            'cost': 1,
+                        },
+                        'merchant/create_payment': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'user/orders/{uuid}': {'cost': 1},
-                        'user/orders/{uuid}/cancel': {'cost': 1},
-                        'user/price_alerts/{id}': {'cost': 1},
+                        'user/orders/{uuid}': {
+                            'cost': 1,
+                        },
+                        'user/orders/{uuid}/cancel': {
+                            'cost': 1,
+                        },
+                        'user/price_alerts/{id}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
             'markets': {
-                'BTC/EUR': self.safe_market_structure({'id': 'eur', 'symbol': 'BTC/EUR', 'base': 'BTC', 'quote': 'EUR', 'baseId': 'btc', 'quoteId': 'eur', 'type': 'spot', 'spot': True}),
+                'BTC/EUR': self.safe_market_structure({
+                    'id': 'eur',
+                    'symbol': 'BTC/EUR',
+                    'base': 'BTC',
+                    'quote': 'EUR',
+                    'baseId': 'btc',
+                    'quoteId': 'eur',
+                    'type': 'spot',
+                    'spot': True,
+                }),
             },
             'fees': {
                 'trading': {
@@ -133,18 +192,18 @@ class paymium(Exchange, ImplicitAPI):
                         'hedged': False,
                         'trailing': False,
                         'leverage': False,
-                        'marketBuyByCost': True,  # todo
+                        'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
                         'selfTradePrevention': False,
                         'iceberg': False,
                     },
                     'createOrders': None,
                     'fetchMyTrades': None,
-                    'fetchOrder': None,  # todo
-                    'fetchOpenOrders': None,  # todo
-                    'fetchOrders': None,  # todo
-                    'fetchClosedOrders': None,  # todo
-                    'fetchOHLCV': None,  # todo
+                    'fetchOrder': None,
+                    'fetchOpenOrders': None,
+                    'fetchOrders': None,
+                    'fetchClosedOrders': None,
+                    'fetchOHLCV': None,
                 },
                 'swap': {
                     'linear': None,
@@ -157,19 +216,20 @@ class paymium(Exchange, ImplicitAPI):
             },
         })
 
-    def parse_balance(self, response: object) -> Balances:
-        result = {'info': response}
+    def parse_balance(self, response: dict) -> Balances:
+        result = {
+            'info': response,
+        }
         currencies = list(self.currencies.keys())
         for i in range(0, len(currencies)):
             code = currencies[i]
             currency = self.currency(code)
             currencyId = currency['id']
-            free = 'balance_' + currencyId
-            if free in response:
+            freeAmount = self.safe_string(response, 'balance_' + currencyId)
+            if freeAmount is not None:
                 account = self.account()
-                used = 'locked_' + currencyId
-                account['free'] = self.safe_string(response, free)
-                account['used'] = self.safe_string(response, used)
+                account['free'] = freeAmount
+                account['used'] = self.safe_string(response, 'locked_' + currencyId)
                 result[code] = account
         return self.safe_balance(result)
 
@@ -189,7 +249,7 @@ class paymium(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://paymium.github.io/api-documentation/#tag/Public-data/operation/get-market-depth
 
@@ -298,7 +358,8 @@ class paymium(Exchange, ImplicitAPI):
         marketResolved = self.safe_market(None, market)
         side = self.safe_string(trade, 'side')
         price = self.safe_string(trade, 'price')
-        amountField = 'traded_' + marketResolved['base'].lower()
+        baseId = self.safe_string(marketResolved, 'base', '')
+        amountField = 'traded_' + baseId.lower()
         amount = self.safe_string(trade, amountField)
         return self.safe_trade({
             'info': trade,
@@ -362,7 +423,7 @@ class paymium(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://paymium.github.io/api-documentation/#tag/User/operation/get-deposit-address
 
@@ -468,7 +529,7 @@ class paymium(Exchange, ImplicitAPI):
         https://paymium.github.io/api-documentation/#tag/Order/operation/cancel-order
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -504,7 +565,6 @@ class paymium(Exchange, ImplicitAPI):
             'currency': currency['id'],
             'amount': self.currency_to_precision(code, amount),
             'email': toAccount,
-            # 'comment': 'a small note explaining the transfer'
         }
         response = await self.privatePostUserEmailTransfers(self.extend(request, params))
         #
@@ -595,23 +655,23 @@ class paymium(Exchange, ImplicitAPI):
     def parse_transfer_status(self, status: Str) -> Str:
         statuses = {
             'executed': 'ok',
-            # what are the other statuses?
         }
         return self.safe_string(statuses, status, status)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         # the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
         return self.milliseconds()
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
-        baseApiUrl = self.safe_string(self.urls['api'], 'rest')
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        baseApiUrl = self.urls['api']['rest']
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         baseUrl = baseApiUrl
         url = baseUrl + '/' + self.version + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
+        hasQuery = len(query) > 0
         if api[0] == 'public':
-            if len(query) > 0:
+            if hasQuery:
                 url += '?' + self.urlencode(query)
         else:
             self.check_required_credentials()
@@ -622,27 +682,34 @@ class paymium(Exchange, ImplicitAPI):
                 'Api-Key': self.apiKey,
                 'Api-Nonce': nonce,
             }
-            hasQuery = len(query) > 0
-            signedBody = None
+            signedBody = ''
             if method == 'POST' and hasQuery:
                 signedBody = self.json(query)
             if method == 'POST':
                 if hasQuery:
                     auth += signedBody
                     signedHeaders['Content-Type'] = 'application/json'
-            else:
-                if hasQuery:
-                    queryString = self.urlencode(query)
-                    auth += queryString
-                    url += '?' + queryString
+            elif hasQuery:
+                queryString = self.urlencode(query)
+                auth = nonce + url + queryString
+                url += '?' + queryString
             signedHeaders['Api-Signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
-            return {'url': url, 'method': method, 'body': signedBody, 'headers': signedHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': signedBody,
+                'headers': signedHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
-        errors = self.safe_value(response, 'errors')
-        if errors is not None:
+        if (self.safe_list(response, 'errors') is not None) or (self.safe_dict(response, 'errors') is not None) or (self.safe_string(response, 'errors') is not None):
             raise ExchangeError(self.id + ' ' + self.json(response))
         return None

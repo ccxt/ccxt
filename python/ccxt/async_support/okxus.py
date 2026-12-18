@@ -9,7 +9,7 @@ from ccxt.abstract.okxus import ImplicitAPI
 
 class okxus(okx, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(okxus, self).describe(), {
             'id': 'okxus',
             'name': 'OKX (US)',
@@ -48,7 +48,7 @@ class okxus(okx, ImplicitAPI):
             },
             'options': {
                 'fetchMarkets': {
-                    'types': ['spot'],  # only spot supported for now
+                    'types': ['spot'],
                 },
             },
         })

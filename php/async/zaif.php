@@ -12,21 +12,24 @@ use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 
+use const ccxt\DECIMAL_PLACES;
+use const ccxt\PAD_WITH_ZERO;
+use const ccxt\ROUND;
 use const ccxt\TICK_SIZE;
 
 class zaif extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'zaif',
             'name' => 'Zaif',
-            'countries' => array( 'JP' ),
+            'countries' => array('JP'),
             // 10 requests per second = 1000ms / 10 = 100ms between requests (public market endpoints)
             'rateLimit' => 100,
             'version' => '1',
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
-                'margin' => null, // has but unimplemented
+                'margin' => null,
                 'swap' => false,
                 'future' => false,
                 'option' => false,
@@ -107,74 +110,147 @@ class zaif extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'depth/{pair}' => array( 'cost' => 1 ),
-                        'currencies/{pair}' => array( 'cost' => 1 ),
-                        'currencies/all' => array( 'cost' => 1 ),
-                        'currency_pairs/{pair}' => array( 'cost' => 1 ),
-                        'currency_pairs/all' => array( 'cost' => 1 ),
-                        'last_price/{pair}' => array( 'cost' => 1 ),
-                        'ticker/{pair}' => array( 'cost' => 1 ),
-                        'trades/{pair}' => array( 'cost' => 1 ),
-                        'vasp_info/{vasp_master_id}' => array( 'cost' => 1 ),
-                        'country_info/{code}' => array( 'cost' => 1 ),
-                        'corp_type_id_info/{id}' => array( 'cost' => 1 ),
+                        'depth/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'currencies/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'currencies/all' => array(
+                            'cost' => 1,
+                        ),
+                        'currency_pairs/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'currency_pairs/all' => array(
+                            'cost' => 1,
+                        ),
+                        'last_price/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'vasp_info/{vasp_master_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'country_info/{code}' => array(
+                            'cost' => 1,
+                        ),
+                        'corp_type_id_info/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'active_orders' => array( 'cost' => 5 ), // 10 in 5 seconds = 2 per second => cost = 10 / 2 = 5
-                        'cancel_order' => array( 'cost' => 5 ),
-                        'deposit_history' => array( 'cost' => 5 ),
-                        'get_id_info' => array( 'cost' => 5 ),
-                        'get_info' => array( 'cost' => 10 ), // 10 in 10 seconds = 1 per second => cost = 10 / 1 = 10
-                        'get_info2' => array( 'cost' => 5 ), // 20 in 10 seconds = 2 per second => cost = 10 / 2 = 5
-                        'get_personal_info' => array( 'cost' => 5 ),
-                        'trade' => array( 'cost' => 5 ),
-                        'trade_history' => array( 'cost' => 50 ), // 12 in 60 seconds = 0.2 per second => cost = 10 / 0.2 = 50
-                        'withdraw' => array( 'cost' => 5 ),
-                        'withdraw_history' => array( 'cost' => 5 ),
+                        'active_orders' => array(
+                            'cost' => 5,
+                        ),
+                        'cancel_order' => array(
+                            'cost' => 5,
+                        ),
+                        'deposit_history' => array(
+                            'cost' => 5,
+                        ),
+                        'get_id_info' => array(
+                            'cost' => 5,
+                        ),
+                        'get_info' => array(
+                            'cost' => 10,
+                        ),
+                        'get_info2' => array(
+                            'cost' => 5,
+                        ),
+                        'get_personal_info' => array(
+                            'cost' => 5,
+                        ),
+                        'trade' => array(
+                            'cost' => 5,
+                        ),
+                        'trade_history' => array(
+                            'cost' => 50,
+                        ),
+                        'withdraw' => array(
+                            'cost' => 5,
+                        ),
+                        'withdraw_history' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
                 'ecapi' => array(
                     'post' => array(
-                        'createInvoice' => array( 'cost' => 1 ), // unverified
-                        'getInvoice' => array( 'cost' => 1 ),
-                        'getInvoiceIdsByOrderNumber' => array( 'cost' => 1 ),
-                        'cancelInvoice' => array( 'cost' => 1 ),
+                        'createInvoice' => array(
+                            'cost' => 1,
+                        ),
+                        'getInvoice' => array(
+                            'cost' => 1,
+                        ),
+                        'getInvoiceIdsByOrderNumber' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelInvoice' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'tlapi' => array(
                     'post' => array(
-                        'get_positions' => array( 'cost' => 66 ), // 10 in 60 seconds = 0.166 per second => cost = 10 / 0.166 = 66
-                        'position_history' => array( 'cost' => 66 ), // 10 in 60 seconds
-                        'active_positions' => array( 'cost' => 5 ), // 20 in 10 seconds
-                        'create_position' => array( 'cost' => 33 ), // 3 in 10 seconds = 0.3 per second => cost = 10 / 0.3 = 33
-                        'change_position' => array( 'cost' => 33 ), // 3 in 10 seconds
-                        'cancel_position' => array( 'cost' => 33 ), // 3 in 10 seconds
+                        'get_positions' => array(
+                            'cost' => 66,
+                        ),
+                        'position_history' => array(
+                            'cost' => 66,
+                        ),
+                        'active_positions' => array(
+                            'cost' => 5,
+                        ),
+                        'create_position' => array(
+                            'cost' => 33,
+                        ),
+                        'change_position' => array(
+                            'cost' => 33,
+                        ),
+                        'cancel_position' => array(
+                            'cost' => 33,
+                        ),
                     ),
                 ),
                 'fapi' => array(
                     'get' => array(
-                        'groups/{group_id}' => array( 'cost' => 1 ), // testing
-                        'last_price/{group_id}/{pair}' => array( 'cost' => 1 ),
-                        'ticker/{group_id}/{pair}' => array( 'cost' => 1 ),
-                        'trades/{group_id}/{pair}' => array( 'cost' => 1 ),
-                        'depth/{group_id}/{pair}' => array( 'cost' => 1 ),
+                        'groups/{group_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'last_price/{group_id}/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/{group_id}/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/{group_id}/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'depth/{group_id}/{pair}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
-            'options' => array(
-            ),
+            'options' => array(),
             'features' => array(
                 'spot' => array(
                     'sandbox' => false,
                     'createOrder' => array(
-                        'marginMode' => true, // todo
-                        'triggerPrice' => true, // todo implement
+                        'marginMode' => true,
+                        'triggerPrice' => true,
                         'triggerDirection' => false,
                         'triggerPriceType' => null,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => false,
@@ -184,29 +260,29 @@ class zaif extends Exchange {
                         ),
                         'hedged' => false,
                         'trailing' => false,
-                        'leverage' => true, // todo implement
+                        'leverage' => true,
                         'marketBuyByCost' => false,
                         'marketBuyRequiresPrice' => false,
                         'selfTradePrevention' => false,
                         'iceberg' => false,
                     ),
                     'createOrders' => null,
-                    'fetchMyTrades' => null, // todo
+                    'fetchMyTrades' => null,
                     'fetchOrder' => null,
                     'fetchOpenOrders' => array(
-                        'marginMode' => true, // todo
+                        'marginMode' => true,
                         'limit' => null,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
-                    'fetchOrders' => null, // todo
+                    'fetchOrders' => null,
                     'fetchClosedOrders' => array(
-                        'marginMode' => true, // todo
+                        'marginMode' => true,
                         'limit' => 1000,
-                        'daysBack' => 100000, // todo
-                        'daysBackCanceled' => 1, // todo
-                        'untilDays' => 100000, // todo
+                        'daysBack' => 100000,
+                        'daysBackCanceled' => 1,
+                        'untilDays' => 100000,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -225,10 +301,9 @@ class zaif extends Exchange {
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    'unsupported currency_pair' => '\\ccxt\\BadRequest', // {"error": "unsupported currency_pair"}
+                    'unsupported currency_pair' => '\\ccxt\\BadRequest',
                 ),
-                'broad' => array(
-                ),
+                'broad' => array(),
             ),
         ));
     }
@@ -239,10 +314,9 @@ class zaif extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/PublicAPI.html#id12
          *
-         * retrieves data on all $markets for zaif
+         * retrieves data on all markets for zaif
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
@@ -271,13 +345,15 @@ class zaif extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'currency_pair');
         $name = $this->safe_string($market, 'name');
         if ($name === null) {
             throw new ExchangeError($this->id . ' parseMarket() missing name');
         }
-        list($baseId, $quoteId) = explode('/', $name);
+        $nameParts = explode('/', $name);
+        $baseId = $this->safe_string($nameParts, 0);
+        $quoteId = $this->safe_string($nameParts, 1);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
         if (($base === null) || ($quote === null)) {
@@ -299,7 +375,7 @@ class zaif extends Exchange {
             'swap' => false,
             'future' => false,
             'option' => false,
-            'active' => null, // can trade or not
+            'active' => null,
             'contract' => false,
             'linear' => null,
             'inverse' => null,
@@ -335,7 +411,7 @@ class zaif extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_dict($response, 'return', array());
         $deposit = $this->safe_dict($balances, 'deposit');
         $result = array(
@@ -344,7 +420,7 @@ class zaif extends Exchange {
             'datetime' => null,
         );
         $funds = $this->safe_dict($balances, 'funds', array());
-        $currencyIds = is_array($funds) ? array_keys($funds) : array();
+        $currencyIds = (is_array($funds) ? array_keys($funds) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             $code = $this->safe_currency_code($currencyId);
@@ -370,12 +446,11 @@ class zaif extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/TradingAPI.html#id10
          *
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -390,14 +465,13 @@ class zaif extends Exchange {
 
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/PublicAPI.html#id34
          *
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -457,13 +531,12 @@ class zaif extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/PublicAPI.html#id22
          *
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -531,15 +604,14 @@ class zaif extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/PublicAPI.html#id28
          *
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -578,17 +650,16 @@ class zaif extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/MarginTradingAPI.html#id23
          *
          * create a trade order
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -597,9 +668,10 @@ class zaif extends Exchange {
             throw new ExchangeError($this->id . ' createOrder() allows limit orders only');
         }
         $market = $this->market($symbol);
+        $action = ($side === 'buy') ? 'bid' : 'ask';
         $request = array(
             'currency_pair' => $market['id'],
-            'action' => ($side === 'buy') ? 'bid' : 'ask',
+            'action' => $action,
             'amount' => $amount,
             'price' => $price,
         );
@@ -607,7 +679,7 @@ class zaif extends Exchange {
         $data = $this->safe_dict($response, 'return', array());
         return $this->safe_order(array(
             'info' => $response,
-            'id' => (string) $data['order_id'],
+            'id' => $this->number_to_string($data['order_id']),
         ), $market);
     }
 
@@ -617,14 +689,13 @@ class zaif extends Exchange {
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/TradingAPI.html#id37
          *
          * cancels an open order
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
             'order_id' => $id,
@@ -710,31 +781,27 @@ class zaif extends Exchange {
 
     private function do_fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/MarginTradingAPI.html#id28
          *
          * fetch all unfilled currently open orders
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = null;
-        $request = array(
-            // 'is_token': false,
-            // 'is_token_both': false,
-        );
+        $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['currency_pair'] = $market['id'];
         }
         $response = Async\await($this->privatePostActiveOrders($this->extend($request, $params)));
         $data = $this->safe_dict($response, 'return', array());
-        return $this->parse_orders($data, $market, $since, $limit);
+        return $this->parse_orders($this->add_key_in_array_items($data, 'id'), $market, $since, $limit);
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -743,30 +810,20 @@ class zaif extends Exchange {
 
     private function do_fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/TradingAPI.html#id24
          *
          * fetches information on multiple closed orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = null;
-        $request = array(
-            // 'from': 0,
-            // 'count': 1000,
-            // 'from_id': 0,
-            // 'end_id': 1000,
-            // 'order': 'DESC',
-            // 'since': 1503821051,
-            // 'end': 1503821051,
-            // 'is_token': false,
-        );
+        $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['currency_pair'] = $market['id'];
@@ -779,7 +836,7 @@ class zaif extends Exchange {
         }
         $response = Async\await($this->privatePostTradeHistory($this->extend($request, $params)));
         $data = $this->safe_dict($response, 'return', array());
-        return $this->parse_orders($data, $market, $since, $limit);
+        return $this->parse_orders($this->add_key_in_array_items($data, 'id'), $market, $since, $limit);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
@@ -788,16 +845,15 @@ class zaif extends Exchange {
 
     private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
-         *
          * @see https://zaif-api-document.readthedocs.io/ja/latest/TradingAPI.html#id41
          *
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -812,8 +868,6 @@ class zaif extends Exchange {
             'currency' => $currency['id'],
             'amount' => $amount,
             'address' => $address,
-            // 'message': 'Hi!', // XEM and others
-            // 'opt_fee': 0.003, // BTC and MONA only
         );
         if ($tagWithdrawTag !== null) {
             $request['message'] = $tagWithdrawTag;
@@ -886,15 +940,13 @@ class zaif extends Exchange {
         );
     }
 
-    public function custom_nonce() {
-        $num = $this->number_to_string($this->milliseconds() / 1000);
-        $nonce = floatval($num);
-        return sprintf('%.8f', $nonce);
+    public function custom_nonce(): string {
+        return $this->decimal_to_precision($this->milliseconds() / 1000, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
-        $baseApiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $baseApiUrl = $this->urls['api']['rest'];
         if ($baseApiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -923,12 +975,22 @@ class zaif extends Exchange {
                 'Key' => $this->apiKey,
                 'Sign' => $this->hmac($this->encode($bodyEncoded), $this->encode($this->secret), 'sha512'),
             );
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodyEncoded, 'headers' => $headersSigned );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodyEncoded,
+                'headers' => $headersSigned,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -943,7 +1005,7 @@ class zaif extends Exchange {
             throw new ExchangeError($feedback); // unknown message
         }
         $success = $this->safe_bool($response, 'success', true);
-        if ($success !== true) {
+        if (!$success) {
             throw new ExchangeError($feedback);
         }
         return null;

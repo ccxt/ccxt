@@ -9,11 +9,11 @@ use Exception; // a common import
 use ccxt\abstract\deribit as Exchange;
 
 class deribit extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'deribit',
             'name' => 'Deribit',
-            'countries' => array( 'NL' ), // Netherlands
+            'countries' => array('NL'),
             'version' => 'v2',
             'userAgent' => null,
             // 20 requests per second for non-matching-engine endpoints, 1000ms / 20 = 50ms between requests
@@ -121,10 +121,7 @@ class deribit extends Exchange {
                     'rest' => 'https://www.deribit.com',
                 ),
                 'www' => 'https://www.deribit.com',
-                'doc' => array(
-                    'https://docs.deribit.com/v2',
-                    'https://github.com/deribit',
-                ),
+                'doc' => array('https://docs.deribit.com', 'https://github.com/deribit'),
                 'fees' => 'https://www.deribit.com/pages/information/fees',
                 'referral' => array(
                     'url' => 'https://www.deribit.com/reg-1189.4038',
@@ -135,169 +132,463 @@ class deribit extends Exchange {
                 'public' => array(
                     'get' => array(
                         // Authentication
-                        'auth' => array( 'cost' => 1 ),
-                        'exchange_token' => array( 'cost' => 1 ),
-                        'fork_token' => array( 'cost' => 1 ),
+                        'auth' => array(
+                            'cost' => 1,
+                        ),
+                        'exchange_token' => array(
+                            'cost' => 1,
+                        ),
+                        'fork_token' => array(
+                            'cost' => 1,
+                        ),
                         // Session management
-                        'set_heartbeat' => array( 'cost' => 1 ),
-                        'disable_heartbeat' => array( 'cost' => 1 ),
+                        'set_heartbeat' => array(
+                            'cost' => 1,
+                        ),
+                        'disable_heartbeat' => array(
+                            'cost' => 1,
+                        ),
                         // Supporting
-                        'get_time' => array( 'cost' => 1 ),
-                        'hello' => array( 'cost' => 1 ),
-                        'status' => array( 'cost' => 1 ),
-                        'test' => array( 'cost' => 1 ),
+                        'get_time' => array(
+                            'cost' => 1,
+                        ),
+                        'hello' => array(
+                            'cost' => 1,
+                        ),
+                        'status' => array(
+                            'cost' => 1,
+                        ),
+                        'test' => array(
+                            'cost' => 1,
+                        ),
                         // Subscription management
-                        'subscribe' => array( 'cost' => 1 ),
-                        'unsubscribe' => array( 'cost' => 1 ),
-                        'unsubscribe_all' => array( 'cost' => 1 ),
+                        'subscribe' => array(
+                            'cost' => 1,
+                        ),
+                        'unsubscribe' => array(
+                            'cost' => 1,
+                        ),
+                        'unsubscribe_all' => array(
+                            'cost' => 1,
+                        ),
                         // Account management
-                        'get_announcements' => array( 'cost' => 1 ),
+                        'get_announcements' => array(
+                            'cost' => 1,
+                        ),
                         // Market data
-                        'get_apr_history' => array( 'cost' => 1 ),
-                        'get_book_summary_by_currency' => array( 'cost' => 1 ),
-                        'get_book_summary_by_instrument' => array( 'cost' => 1 ),
-                        'get_contract_size' => array( 'cost' => 1 ),
-                        'get_currencies' => array( 'cost' => 1 ),
-                        'get_delivery_prices' => array( 'cost' => 1 ),
-                        'get_expirations' => array( 'cost' => 1 ),
-                        'get_funding_chart_data' => array( 'cost' => 1 ),
-                        'get_funding_rate_history' => array( 'cost' => 1 ),
-                        'get_funding_rate_value' => array( 'cost' => 1 ),
-                        'get_historical_volatility' => array( 'cost' => 1 ),
-                        'get_index' => array( 'cost' => 1 ),
-                        'get_index_chart_data' => array( 'cost' => 1 ),
-                        'get_index_price' => array( 'cost' => 1 ),
-                        'get_index_price_names' => array( 'cost' => 1 ),
-                        'get_instrument' => array( 'cost' => 1 ),
-                        'get_instruments' => array( 'cost' => 1 ),
-                        'get_last_settlements_by_currency' => array( 'cost' => 1 ),
-                        'get_last_settlements_by_instrument' => array( 'cost' => 1 ),
-                        'get_last_trades_by_currency' => array( 'cost' => 1 ),
-                        'get_last_trades_by_currency_and_time' => array( 'cost' => 1 ),
-                        'get_last_trades_by_instrument' => array( 'cost' => 1 ),
-                        'get_last_trades_by_instrument_and_time' => array( 'cost' => 1 ),
-                        'get_mark_price_history' => array( 'cost' => 1 ),
-                        'get_order_book' => array( 'cost' => 1 ),
-                        'get_supported_index_names' => array( 'cost' => 1 ),
-                        'get_trade_volumes' => array( 'cost' => 1 ),
-                        'get_tradingview_chart_data' => array( 'cost' => 1 ),
-                        'get_volatility_index_data' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
+                        'get_apr_history' => array(
+                            'cost' => 1,
+                        ),
+                        'get_book_summary_by_currency' => array(
+                            'cost' => 1,
+                        ),
+                        'get_book_summary_by_instrument' => array(
+                            'cost' => 1,
+                        ),
+                        'get_contract_size' => array(
+                            'cost' => 1,
+                        ),
+                        'get_currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'get_delivery_prices' => array(
+                            'cost' => 1,
+                        ),
+                        'get_expirations' => array(
+                            'cost' => 1,
+                        ),
+                        'get_funding_chart_data' => array(
+                            'cost' => 1,
+                        ),
+                        'get_funding_rate_history' => array(
+                            'cost' => 1,
+                        ),
+                        'get_funding_rate_value' => array(
+                            'cost' => 1,
+                        ),
+                        'get_historical_volatility' => array(
+                            'cost' => 1,
+                        ),
+                        'get_index' => array(
+                            'cost' => 1,
+                        ),
+                        'get_index_chart_data' => array(
+                            'cost' => 1,
+                        ),
+                        'get_index_price' => array(
+                            'cost' => 1,
+                        ),
+                        'get_index_price_names' => array(
+                            'cost' => 1,
+                        ),
+                        'get_instrument' => array(
+                            'cost' => 1,
+                        ),
+                        'get_instruments' => array(
+                            'cost' => 1,
+                        ),
+                        'get_last_settlements_by_currency' => array(
+                            'cost' => 1,
+                        ),
+                        'get_last_settlements_by_instrument' => array(
+                            'cost' => 1,
+                        ),
+                        'get_last_trades_by_currency' => array(
+                            'cost' => 1,
+                        ),
+                        'get_last_trades_by_currency_and_time' => array(
+                            'cost' => 1,
+                        ),
+                        'get_last_trades_by_instrument' => array(
+                            'cost' => 1,
+                        ),
+                        'get_last_trades_by_instrument_and_time' => array(
+                            'cost' => 1,
+                        ),
+                        'get_mark_price_history' => array(
+                            'cost' => 1,
+                        ),
+                        'get_order_book' => array(
+                            'cost' => 1,
+                        ),
+                        'get_supported_index_names' => array(
+                            'cost' => 1,
+                        ),
+                        'get_trade_volumes' => array(
+                            'cost' => 1,
+                        ),
+                        'get_tradingview_chart_data' => array(
+                            'cost' => 1,
+                        ),
+                        'get_volatility_index_data' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
                         // Authentication
-                        'logout' => array( 'cost' => 1 ),
+                        'logout' => array(
+                            'cost' => 1,
+                        ),
                         // Session management
-                        'enable_cancel_on_disconnect' => array( 'cost' => 1 ),
-                        'disable_cancel_on_disconnect' => array( 'cost' => 1 ),
-                        'get_cancel_on_disconnect' => array( 'cost' => 1 ),
+                        'enable_cancel_on_disconnect' => array(
+                            'cost' => 1,
+                        ),
+                        'disable_cancel_on_disconnect' => array(
+                            'cost' => 1,
+                        ),
+                        'get_cancel_on_disconnect' => array(
+                            'cost' => 1,
+                        ),
                         // Subscription management
-                        'subscribe' => array( 'cost' => 1 ),
-                        'unsubscribe' => array( 'cost' => 1 ),
-                        'unsubscribe_all' => array( 'cost' => 1 ),
+                        'subscribe' => array(
+                            'cost' => 1,
+                        ),
+                        'unsubscribe' => array(
+                            'cost' => 1,
+                        ),
+                        'unsubscribe_all' => array(
+                            'cost' => 1,
+                        ),
                         // Account management
-                        'change_api_key_name' => array( 'cost' => 1 ),
-                        'change_scope_in_api_key' => array( 'cost' => 1 ),
-                        'change_subaccount_name' => array( 'cost' => 1 ),
-                        'create_api_key' => array( 'cost' => 1 ),
-                        'create_subaccount' => array( 'cost' => 1 ),
-                        'disable_api_key' => array( 'cost' => 1 ),
-                        'disable_tfa_for_subaccount' => array( 'cost' => 1 ),
-                        'enable_affiliate_program' => array( 'cost' => 1 ),
-                        'enable_api_key' => array( 'cost' => 1 ),
-                        'get_access_log' => array( 'cost' => 1 ),
-                        'get_account_summary' => array( 'cost' => 1 ),
-                        'get_account_summaries' => array( 'cost' => 1 ),
-                        'get_affiliate_program_info' => array( 'cost' => 1 ),
-                        'get_currencies' => array( 'cost' => 1 ),
-                        'get_email_language' => array( 'cost' => 1 ),
-                        'get_new_announcements' => array( 'cost' => 1 ),
-                        'get_portfolio_margins' => array( 'cost' => 1 ),
-                        'get_position' => array( 'cost' => 1 ),
-                        'get_positions' => array( 'cost' => 1 ),
-                        'get_subaccounts' => array( 'cost' => 1 ),
-                        'get_subaccounts_details' => array( 'cost' => 1 ),
-                        'get_transaction_log' => array( 'cost' => 1 ),
-                        'list_api_keys' => array( 'cost' => 1 ),
-                        'remove_api_key' => array( 'cost' => 1 ),
-                        'remove_subaccount' => array( 'cost' => 1 ),
-                        'reset_api_key' => array( 'cost' => 1 ),
-                        'set_announcement_as_read' => array( 'cost' => 1 ),
-                        'set_api_key_as_default' => array( 'cost' => 1 ),
-                        'set_disabled_trading_products' => array( 'cost' => 1 ),
-                        'set_email_for_subaccount' => array( 'cost' => 1 ),
-                        'set_email_language' => array( 'cost' => 1 ),
-                        'set_password_for_subaccount' => array( 'cost' => 1 ),
-                        'simulate_portfolio' => array( 'cost' => 1 ),
-                        'toggle_notifications_from_subaccount' => array( 'cost' => 1 ),
-                        'toggle_subaccount_login' => array( 'cost' => 1 ),
+                        'change_api_key_name' => array(
+                            'cost' => 1,
+                        ),
+                        'change_scope_in_api_key' => array(
+                            'cost' => 1,
+                        ),
+                        'change_subaccount_name' => array(
+                            'cost' => 1,
+                        ),
+                        'create_api_key' => array(
+                            'cost' => 1,
+                        ),
+                        'create_subaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'disable_api_key' => array(
+                            'cost' => 1,
+                        ),
+                        'disable_tfa_for_subaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'enable_affiliate_program' => array(
+                            'cost' => 1,
+                        ),
+                        'enable_api_key' => array(
+                            'cost' => 1,
+                        ),
+                        'get_access_log' => array(
+                            'cost' => 1,
+                        ),
+                        'get_account_summary' => array(
+                            'cost' => 1,
+                        ),
+                        'get_account_summaries' => array(
+                            'cost' => 1,
+                        ),
+                        'get_affiliate_program_info' => array(
+                            'cost' => 1,
+                        ),
+                        'get_currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'get_email_language' => array(
+                            'cost' => 1,
+                        ),
+                        'get_new_announcements' => array(
+                            'cost' => 1,
+                        ),
+                        'get_portfolio_margins' => array(
+                            'cost' => 1,
+                        ),
+                        'get_position' => array(
+                            'cost' => 1,
+                        ),
+                        'get_positions' => array(
+                            'cost' => 1,
+                        ),
+                        'get_subaccounts' => array(
+                            'cost' => 1,
+                        ),
+                        'get_subaccounts_details' => array(
+                            'cost' => 1,
+                        ),
+                        'get_transaction_log' => array(
+                            'cost' => 1,
+                        ),
+                        'list_api_keys' => array(
+                            'cost' => 1,
+                        ),
+                        'remove_api_key' => array(
+                            'cost' => 1,
+                        ),
+                        'remove_subaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'reset_api_key' => array(
+                            'cost' => 1,
+                        ),
+                        'set_announcement_as_read' => array(
+                            'cost' => 1,
+                        ),
+                        'set_api_key_as_default' => array(
+                            'cost' => 1,
+                        ),
+                        'set_disabled_trading_products' => array(
+                            'cost' => 1,
+                        ),
+                        'set_email_for_subaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'set_email_language' => array(
+                            'cost' => 1,
+                        ),
+                        'set_password_for_subaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'simulate_portfolio' => array(
+                            'cost' => 1,
+                        ),
+                        'toggle_notifications_from_subaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'toggle_subaccount_login' => array(
+                            'cost' => 1,
+                        ),
                         // Block Trade
-                        'approve_block_trade' => array( 'cost' => 1 ),
-                        'execute_block_trade' => array( 'cost' => 4 ),
-                        'get_block_trade' => array( 'cost' => 1 ),
-                        'get_block_trade_requests' => array( 'cost' => 1 ),
-                        'get_block_trades' => array( 'cost' => 1 ),
-                        'get_last_block_trades_by_currency' => array( 'cost' => 1 ),
-                        'invalidate_block_trade_signature' => array( 'cost' => 1 ),
-                        'reject_block_trade' => array( 'cost' => 1 ),
-                        'simulate_block_trade' => array( 'cost' => 4 ),
-                        'verify_block_trade' => array( 'cost' => 4 ),
+                        'approve_block_trade' => array(
+                            'cost' => 1,
+                        ),
+                        'execute_block_trade' => array(
+                            'cost' => 4,
+                        ),
+                        'get_block_trade' => array(
+                            'cost' => 1,
+                        ),
+                        'get_block_trade_requests' => array(
+                            'cost' => 1,
+                        ),
+                        'get_block_trades' => array(
+                            'cost' => 1,
+                        ),
+                        'get_last_block_trades_by_currency' => array(
+                            'cost' => 1,
+                        ),
+                        'invalidate_block_trade_signature' => array(
+                            'cost' => 1,
+                        ),
+                        'reject_block_trade' => array(
+                            'cost' => 1,
+                        ),
+                        'simulate_block_trade' => array(
+                            'cost' => 4,
+                        ),
+                        'verify_block_trade' => array(
+                            'cost' => 4,
+                        ),
                         // Trading
-                        'buy' => array( 'cost' => 4 ),
-                        'sell' => array( 'cost' => 4 ),
-                        'edit' => array( 'cost' => 4 ),
-                        'edit_by_label' => array( 'cost' => 4 ),
-                        'cancel' => array( 'cost' => 4 ),
-                        'cancel_all' => array( 'cost' => 4 ),
-                        'cancel_all_by_currency' => array( 'cost' => 4 ),
-                        'cancel_all_by_instrument' => array( 'cost' => 4 ),
-                        'cancel_by_label' => array( 'cost' => 4 ),
-                        'cancel_quotes' => array( 'cost' => 4 ),
-                        'close_position' => array( 'cost' => 4 ),
-                        'get_margins' => array( 'cost' => 1 ),
-                        'get_mmp_config' => array( 'cost' => 1 ),
-                        'get_mmp_status' => array( 'cost' => 1 ),
-                        'get_open_orders' => array( 'cost' => 1 ),
-                        'get_open_orders_by_currency' => array( 'cost' => 1 ),
-                        'get_open_orders_by_instrument' => array( 'cost' => 1 ),
-                        'get_open_orders_by_label' => array( 'cost' => 1 ),
-                        'get_order_history_by_currency' => array( 'cost' => 1 ),
-                        'get_order_history_by_instrument' => array( 'cost' => 1 ),
-                        'get_order_margin_by_ids' => array( 'cost' => 1 ),
-                        'get_order_state' => array( 'cost' => 1 ),
-                        'get_order_state_by_label' => array( 'cost' => 1 ),
-                        'get_stop_order_history' => array( 'cost' => 1 ), // deprecated
-                        'get_trigger_order_history' => array( 'cost' => 1 ),
-                        'get_user_trades_by_currency' => array( 'cost' => 1 ),
-                        'get_user_trades_by_currency_and_time' => array( 'cost' => 1 ),
-                        'get_user_trades_by_instrument' => array( 'cost' => 1 ),
-                        'get_user_trades_by_instrument_and_time' => array( 'cost' => 1 ),
-                        'get_user_trades_by_order' => array( 'cost' => 1 ),
-                        'mass_quote' => array( 'cost' => 4 ),
-                        'move_positions' => array( 'cost' => 4 ),
-                        'reset_mmp' => array( 'cost' => 1 ),
-                        'set_mmp_config' => array( 'cost' => 1 ),
-                        'get_settlement_history_by_instrument' => array( 'cost' => 1 ),
-                        'get_settlement_history_by_currency' => array( 'cost' => 1 ),
+                        'buy' => array(
+                            'cost' => 4,
+                        ),
+                        'sell' => array(
+                            'cost' => 4,
+                        ),
+                        'edit' => array(
+                            'cost' => 4,
+                        ),
+                        'edit_by_label' => array(
+                            'cost' => 4,
+                        ),
+                        'cancel' => array(
+                            'cost' => 4,
+                        ),
+                        'cancel_all' => array(
+                            'cost' => 4,
+                        ),
+                        'cancel_all_by_currency' => array(
+                            'cost' => 4,
+                        ),
+                        'cancel_all_by_instrument' => array(
+                            'cost' => 4,
+                        ),
+                        'cancel_by_label' => array(
+                            'cost' => 4,
+                        ),
+                        'cancel_quotes' => array(
+                            'cost' => 4,
+                        ),
+                        'close_position' => array(
+                            'cost' => 4,
+                        ),
+                        'get_margins' => array(
+                            'cost' => 1,
+                        ),
+                        'get_mmp_config' => array(
+                            'cost' => 1,
+                        ),
+                        'get_mmp_status' => array(
+                            'cost' => 1,
+                        ),
+                        'get_open_orders' => array(
+                            'cost' => 1,
+                        ),
+                        'get_open_orders_by_currency' => array(
+                            'cost' => 1,
+                        ),
+                        'get_open_orders_by_instrument' => array(
+                            'cost' => 1,
+                        ),
+                        'get_open_orders_by_label' => array(
+                            'cost' => 1,
+                        ),
+                        'get_order_history_by_currency' => array(
+                            'cost' => 1,
+                        ),
+                        'get_order_history_by_instrument' => array(
+                            'cost' => 1,
+                        ),
+                        'get_order_margin_by_ids' => array(
+                            'cost' => 1,
+                        ),
+                        'get_order_state' => array(
+                            'cost' => 1,
+                        ),
+                        'get_order_state_by_label' => array(
+                            'cost' => 1,
+                        ),
+                        'get_stop_order_history' => array(
+                            'cost' => 1,
+                        ),
+                        'get_trigger_order_history' => array(
+                            'cost' => 1,
+                        ),
+                        'get_user_trades_by_currency' => array(
+                            'cost' => 1,
+                        ),
+                        'get_user_trades_by_currency_and_time' => array(
+                            'cost' => 1,
+                        ),
+                        'get_user_trades_by_instrument' => array(
+                            'cost' => 1,
+                        ),
+                        'get_user_trades_by_instrument_and_time' => array(
+                            'cost' => 1,
+                        ),
+                        'get_user_trades_by_order' => array(
+                            'cost' => 1,
+                        ),
+                        'mass_quote' => array(
+                            'cost' => 4,
+                        ),
+                        'move_positions' => array(
+                            'cost' => 4,
+                        ),
+                        'reset_mmp' => array(
+                            'cost' => 1,
+                        ),
+                        'set_mmp_config' => array(
+                            'cost' => 1,
+                        ),
+                        'get_settlement_history_by_instrument' => array(
+                            'cost' => 1,
+                        ),
+                        'get_settlement_history_by_currency' => array(
+                            'cost' => 1,
+                        ),
                         // Wallet
-                        'add_to_address_book' => array( 'cost' => 1 ),
-                        'cancel_transfer_by_id' => array( 'cost' => 1 ),
-                        'cancel_withdrawal' => array( 'cost' => 1 ),
-                        'create_deposit_address' => array( 'cost' => 1 ),
-                        'get_address_book' => array( 'cost' => 1 ),
-                        'get_current_deposit_address' => array( 'cost' => 1 ),
-                        'get_deposits' => array( 'cost' => 1 ),
-                        'get_reward_eligibility' => array( 'cost' => 1 ),
-                        'get_transfers' => array( 'cost' => 1 ),
-                        'get_withdrawals' => array( 'cost' => 1 ),
-                        'remove_from_address_book' => array( 'cost' => 1 ),
-                        'set_clearance_originator' => array( 'cost' => 1 ),
-                        'submit_transfer_to_subaccount' => array( 'cost' => 1 ),
-                        'submit_transfer_to_user' => array( 'cost' => 1 ),
-                        'update_in_address_book' => array( 'cost' => 1 ),
-                        'withdraw' => array( 'cost' => 1 ),
+                        'add_to_address_book' => array(
+                            'cost' => 1,
+                        ),
+                        'cancel_transfer_by_id' => array(
+                            'cost' => 1,
+                        ),
+                        'cancel_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'create_deposit_address' => array(
+                            'cost' => 1,
+                        ),
+                        'get_address_book' => array(
+                            'cost' => 1,
+                        ),
+                        'get_current_deposit_address' => array(
+                            'cost' => 1,
+                        ),
+                        'get_deposits' => array(
+                            'cost' => 1,
+                        ),
+                        'get_reward_eligibility' => array(
+                            'cost' => 1,
+                        ),
+                        'get_transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'get_withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'remove_from_address_book' => array(
+                            'cost' => 1,
+                        ),
+                        'set_clearance_originator' => array(
+                            'cost' => 1,
+                        ),
+                        'submit_transfer_to_subaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'submit_transfer_to_user' => array(
+                            'cost' => 1,
+                        ),
+                        'update_in_address_book' => array(
+                            'cost' => 1,
+                        ),
+                        'withdraw' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -306,7 +597,7 @@ class deribit extends Exchange {
                     'sandbox' => true,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true, // todo
+                        'triggerPrice' => true,
                         // todo implement
                         'triggerPriceType' => array(
                             'last' => true,
@@ -314,8 +605,8 @@ class deribit extends Exchange {
                             'index' => true,
                         ),
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -325,32 +616,32 @@ class deribit extends Exchange {
                         ),
                         'hedged' => false,
                         'selfTradePrevention' => false,
-                        'trailing' => true, // todo
+                        'trailing' => true,
                         'leverage' => false,
-                        'marketBuyByCost' => true, // todo
+                        'marketBuyByCost' => true,
                         'marketBuyRequiresPrice' => false,
-                        'iceberg' => true, // todo
+                        'iceberg' => true,
                     ),
                     'createOrders' => null,
                     'fetchMyTrades' => array(
                         'marginMode' => false,
-                        'limit' => 100, // todo: revise
+                        'limit' => 100,
                         'daysBack' => 100000,
                         'untilDays' => 100000,
-                        'symbolRequired' => true, // todo
+                        'symbolRequired' => true,
                     ),
                     'fetchOrder' => array(
                         'marginMode' => false,
                         'trigger' => false,
                         'trailing' => false,
-                        'symbolRequired' => true, // todo
+                        'symbolRequired' => true,
                     ),
                     'fetchOpenOrders' => array(
                         'marginMode' => false,
                         'limit' => null,
                         'trigger' => false,
                         'trailing' => false,
-                        'symbolRequired' => true, // todo
+                        'symbolRequired' => true,
                     ),
                     'fetchOrders' => null,
                     'fetchClosedOrders' => array(
@@ -361,10 +652,10 @@ class deribit extends Exchange {
                         'untilDays' => 100000,
                         'trigger' => false,
                         'trailing' => false,
-                        'symbolRequired' => true, // todo
+                        'symbolRequired' => true,
                     ),
                     'fetchOHLCV' => array(
-                        'limit' => 1000, // todo: recheck
+                        'limit' => 1000,
                     ),
                 ),
                 'spot' => array(
@@ -389,118 +680,118 @@ class deribit extends Exchange {
             ),
             'exceptions' => array(
                 // 0 or absent Success, No error.
-                '9999' => '\\ccxt\\PermissionDenied', // 'api_not_enabled' User didn't enable API for the Account.
-                '10000' => '\\ccxt\\AuthenticationError', // 'authorization_required' Authorization issue, invalid or absent signature etc.
-                '10001' => '\\ccxt\\ExchangeError', // 'error' Some general failure, no public information available.
-                '10002' => '\\ccxt\\InvalidOrder', // 'qty_too_low' Order quantity is too low.
-                '10003' => '\\ccxt\\InvalidOrder', // 'order_overlap' Rejection, order overlap is found and self-trading is not enabled.
-                '10004' => '\\ccxt\\OrderNotFound', // 'order_not_found' Attempt to operate with order that can't be found by specified id.
-                '10005' => '\\ccxt\\InvalidOrder', // 'price_too_low <Limit>' Price is too low, <Limit> defines current limit for the operation.
-                '10006' => '\\ccxt\\InvalidOrder', // 'price_too_low4idx <Limit>' Price is too low for current index, <Limit> defines current bottom limit for the operation.
-                '10007' => '\\ccxt\\InvalidOrder', // 'price_too_high <Limit>' Price is too high, <Limit> defines current up limit for the operation.
-                '10008' => '\\ccxt\\InvalidOrder', // 'price_too_high4idx <Limit>' Price is too high for current index, <Limit> defines current up limit for the operation.
-                '10009' => '\\ccxt\\InsufficientFunds', // 'not_enough_funds' Account has not enough funds for the operation.
-                '10010' => '\\ccxt\\OrderNotFound', // 'already_closed' Attempt of doing something with closed order.
-                '10011' => '\\ccxt\\InvalidOrder', // 'price_not_allowed' This price is not allowed for some reason.
-                '10012' => '\\ccxt\\InvalidOrder', // 'book_closed' Operation for instrument which order book had been closed.
-                '10013' => '\\ccxt\\PermissionDenied', // 'pme_max_total_open_orders <Limit>' Total limit of open orders has been exceeded, it is applicable for PME users.
-                '10014' => '\\ccxt\\PermissionDenied', // 'pme_max_future_open_orders <Limit>' Limit of count of futures' open orders has been exceeded, it is applicable for PME users.
-                '10015' => '\\ccxt\\PermissionDenied', // 'pme_max_option_open_orders <Limit>' Limit of count of options' open orders has been exceeded, it is applicable for PME users.
-                '10016' => '\\ccxt\\PermissionDenied', // 'pme_max_future_open_orders_size <Limit>' Limit of size for futures has been exceeded, it is applicable for PME users.
-                '10017' => '\\ccxt\\PermissionDenied', // 'pme_max_option_open_orders_size <Limit>' Limit of size for options has been exceeded, it is applicable for PME users.
-                '10018' => '\\ccxt\\PermissionDenied', // 'non_pme_max_future_position_size <Limit>' Limit of size for futures has been exceeded, it is applicable for non-PME users.
-                '10019' => '\\ccxt\\PermissionDenied', // 'locked_by_admin' Trading is temporary locked by admin.
-                '10020' => '\\ccxt\\ExchangeError', // 'invalid_or_unsupported_instrument' Instrument name is not valid.
-                '10021' => '\\ccxt\\InvalidOrder', // 'invalid_amount' Amount is not valid.
-                '10022' => '\\ccxt\\InvalidOrder', // 'invalid_quantity' quantity was not recognized as a valid number (for API v1).
-                '10023' => '\\ccxt\\InvalidOrder', // 'invalid_price' price was not recognized as a valid number.
-                '10024' => '\\ccxt\\InvalidOrder', // 'invalid_max_show' max_show parameter was not recognized as a valid number.
-                '10025' => '\\ccxt\\InvalidOrder', // 'invalid_order_id' Order id is missing or its format was not recognized as valid.
-                '10026' => '\\ccxt\\InvalidOrder', // 'price_precision_exceeded' Extra precision of the price is not supported.
-                '10027' => '\\ccxt\\InvalidOrder', // 'non_integer_contract_amount' Futures contract amount was not recognized as integer.
-                '10028' => '\\ccxt\\DDoSProtection', // 'too_many_requests' Allowed request rate has been exceeded.
-                '10029' => '\\ccxt\\OrderNotFound', // 'not_owner_of_order' Attempt to operate with not own order.
-                '10030' => '\\ccxt\\ExchangeError', // 'must_be_websocket_request' REST request where Websocket is expected.
-                '10031' => '\\ccxt\\ExchangeError', // 'invalid_args_for_instrument' Some of arguments are not recognized as valid.
-                '10032' => '\\ccxt\\InvalidOrder', // 'whole_cost_too_low' Total cost is too low.
-                '10033' => '\\ccxt\\NotSupported', // 'not_implemented' Method is not implemented yet.
-                '10034' => '\\ccxt\\InvalidOrder', // 'stop_price_too_high' Stop price is too high.
-                '10035' => '\\ccxt\\InvalidOrder', // 'stop_price_too_low' Stop price is too low.
-                '10036' => '\\ccxt\\InvalidOrder', // 'invalid_max_show_amount' Max Show Amount is not valid.
-                '10040' => '\\ccxt\\ExchangeNotAvailable', // 'retry' Request can't be processed right now and should be retried.
-                '10041' => '\\ccxt\\OnMaintenance', // 'settlement_in_progress' Settlement is in progress. Every day at settlement time for several seconds, the system calculates user profits and updates balances. That time trading is paused for several seconds till the calculation is completed.
-                '10043' => '\\ccxt\\InvalidOrder', // 'price_wrong_tick' Price has to be rounded to a certain tick size.
-                '10044' => '\\ccxt\\InvalidOrder', // 'stop_price_wrong_tick' Stop Price has to be rounded to a certain tick size.
-                '10045' => '\\ccxt\\InvalidOrder', // 'can_not_cancel_liquidation_order' Liquidation order can't be canceled.
-                '10046' => '\\ccxt\\InvalidOrder', // 'can_not_edit_liquidation_order' Liquidation order can't be edited.
-                '10047' => '\\ccxt\\DDoSProtection', // 'matching_engine_queue_full' Reached limit of pending Matching Engine requests for user.
-                '10048' => '\\ccxt\\ExchangeError', // 'not_on_this_server' The requested operation is not available on this server.
-                '11008' => '\\ccxt\\InvalidOrder', // 'already_filled' This request is not allowed in regards to the filled order.
-                '11029' => '\\ccxt\\BadRequest', // 'invalid_arguments' Some invalid input has been detected.
-                '11030' => '\\ccxt\\ExchangeError', // 'other_reject <Reason>' Some rejects which are not considered as very often, more info may be specified in <Reason>.
-                '11031' => '\\ccxt\\ExchangeError', // 'other_error <Error>' Some errors which are not considered as very often, more info may be specified in <Error>.
-                '11035' => '\\ccxt\\DDoSProtection', // 'no_more_stops <Limit>' Allowed amount of stop orders has been exceeded.
-                '11036' => '\\ccxt\\InvalidOrder', // 'invalid_stoppx_for_index_or_last' Invalid StopPx (too high or too low) as to current index or market.
-                '11037' => '\\ccxt\\BadRequest', // 'outdated_instrument_for_IV_order' Instrument already not available for trading.
-                '11038' => '\\ccxt\\InvalidOrder', // 'no_adv_for_futures' Advanced orders are not available for futures.
-                '11039' => '\\ccxt\\InvalidOrder', // 'no_adv_postonly' Advanced post-only orders are not supported yet.
-                '11041' => '\\ccxt\\InvalidOrder', // 'not_adv_order' Advanced order properties can't be set if the order is not advanced.
-                '11042' => '\\ccxt\\PermissionDenied', // 'permission_denied' Permission for the operation has been denied.
-                '11043' => '\\ccxt\\BadRequest', // 'bad_argument' Bad argument has been passed.
-                '11044' => '\\ccxt\\InvalidOrder', // 'not_open_order' Attempt to do open order operations with the not open order.
-                '11045' => '\\ccxt\\BadRequest', // 'invalid_event' Event name has not been recognized.
-                '11046' => '\\ccxt\\BadRequest', // 'outdated_instrument' At several minutes to instrument expiration, corresponding advanced implied volatility orders are not allowed.
-                '11047' => '\\ccxt\\BadRequest', // 'unsupported_arg_combination' The specified combination of arguments is not supported.
-                '11048' => '\\ccxt\\ExchangeError', // 'wrong_max_show_for_option' Wrong Max Show for options.
-                '11049' => '\\ccxt\\BadRequest', // 'bad_arguments' Several bad arguments have been passed.
-                '11050' => '\\ccxt\\BadRequest', // 'bad_request' Request has not been parsed properly.
-                '11051' => '\\ccxt\\OnMaintenance', // 'system_maintenance' System is under maintenance.
-                '11052' => '\\ccxt\\ExchangeError', // 'subscribe_error_unsubscribed' Subscription error. However, subscription may fail without this error, please check list of subscribed channels returned, as some channels can be not subscribed due to wrong input or lack of permissions.
-                '11053' => '\\ccxt\\ExchangeError', // 'transfer_not_found' Specified transfer is not found.
-                '11090' => '\\ccxt\\InvalidAddress', // 'invalid_addr' Invalid address.
-                '11091' => '\\ccxt\\InvalidAddress', // 'invalid_transfer_address' Invalid addres for the transfer.
-                '11092' => '\\ccxt\\InvalidAddress', // 'address_already_exist' The address already exists.
-                '11093' => '\\ccxt\\DDoSProtection', // 'max_addr_count_exceeded' Limit of allowed addresses has been reached.
-                '11094' => '\\ccxt\\ExchangeError', // 'internal_server_error' Some unhandled error on server. Please report to admin. The details of the request will help to locate the problem.
-                '11095' => '\\ccxt\\ExchangeError', // 'disabled_deposit_address_creation' Deposit address creation has been disabled by admin.
-                '11096' => '\\ccxt\\ExchangeError', // 'address_belongs_to_user' Withdrawal instead of transfer.
-                '12000' => '\\ccxt\\AuthenticationError', // 'bad_tfa' Wrong TFA code
-                '12001' => '\\ccxt\\DDoSProtection', // 'too_many_subaccounts' Limit of subbacounts is reached.
-                '12002' => '\\ccxt\\ExchangeError', // 'wrong_subaccount_name' The input is not allowed as name of subaccount.
-                '12998' => '\\ccxt\\AuthenticationError', // 'tfa_over_limit' The number of failed TFA attempts is limited.
-                '12003' => '\\ccxt\\AuthenticationError', // 'login_over_limit' The number of failed login attempts is limited.
-                '12004' => '\\ccxt\\AuthenticationError', // 'registration_over_limit' The number of registration requests is limited.
-                '12005' => '\\ccxt\\AuthenticationError', // 'country_is_banned' The country is banned (possibly via IP check).
-                '12100' => '\\ccxt\\ExchangeError', // 'transfer_not_allowed' Transfer is not allowed. Possible wrong direction or other mistake.
-                '12999' => '\\ccxt\\AuthenticationError', // 'tfa_used' TFA code is correct but it is already used. Please, use next code.
-                '13000' => '\\ccxt\\AuthenticationError', // 'invalid_login' Login name is invalid (not allowed or it contains wrong characters).
-                '13001' => '\\ccxt\\AuthenticationError', // 'account_not_activated' Account must be activated.
-                '13002' => '\\ccxt\\PermissionDenied', // 'account_blocked' Account is blocked by admin.
-                '13003' => '\\ccxt\\AuthenticationError', // 'tfa_required' This action requires TFA authentication.
-                '13004' => '\\ccxt\\AuthenticationError', // 'invalid_credentials' Invalid credentials has been used.
-                '13005' => '\\ccxt\\AuthenticationError', // 'pwd_match_error' Password confirmation error.
-                '13006' => '\\ccxt\\AuthenticationError', // 'security_error' Invalid Security Code.
-                '13007' => '\\ccxt\\AuthenticationError', // 'user_not_found' User's security code has been changed or wrong.
-                '13008' => '\\ccxt\\ExchangeError', // 'request_failed' Request failed because of invalid input or internal failure.
-                '13009' => '\\ccxt\\AuthenticationError', // 'unauthorized' Wrong or expired authorization token or bad signature. For example, please check scope of the token, 'connection' scope can't be reused for other connections.
-                '13010' => '\\ccxt\\BadRequest', // 'value_required' Invalid input, missing value.
-                '13011' => '\\ccxt\\BadRequest', // 'value_too_short' Input is too short.
-                '13012' => '\\ccxt\\PermissionDenied', // 'unavailable_in_subaccount' Subaccount restrictions.
-                '13013' => '\\ccxt\\BadRequest', // 'invalid_phone_number' Unsupported or invalid phone number.
-                '13014' => '\\ccxt\\BadRequest', // 'cannot_send_sms' SMS sending failed -- phone number is wrong.
-                '13015' => '\\ccxt\\BadRequest', // 'invalid_sms_code' Invalid SMS code.
-                '13016' => '\\ccxt\\BadRequest', // 'invalid_input' Invalid input.
-                '13017' => '\\ccxt\\ExchangeError', // 'subscription_failed' Subscription hailed, invalid subscription parameters.
-                '13018' => '\\ccxt\\ExchangeError', // 'invalid_content_type' Invalid content type of the request.
-                '13019' => '\\ccxt\\ExchangeError', // 'orderbook_closed' Closed, expired order book.
-                '13020' => '\\ccxt\\ExchangeError', // 'not_found' Instrument is not found, invalid instrument name.
-                '13021' => '\\ccxt\\PermissionDenied', // 'forbidden' Not enough permissions to execute the request, forbidden.
-                '13025' => '\\ccxt\\ExchangeError', // 'method_switched_off_by_admin' API method temporarily switched off by administrator.
-                '-32602' => '\\ccxt\\BadRequest', // 'Invalid params' see JSON-RPC spec.
-                '-32601' => '\\ccxt\\BadRequest', // 'Method not found' see JSON-RPC spec.
-                '-32700' => '\\ccxt\\BadRequest', // 'Parse error' see JSON-RPC spec.
-                '-32000' => '\\ccxt\\BadRequest', // 'Missing params' see JSON-RPC spec.
-                '11054' => '\\ccxt\\InvalidOrder', // 'post_only_reject' post order would be filled immediately
+                '9999' => '\\ccxt\\PermissionDenied',
+                '10000' => '\\ccxt\\AuthenticationError',
+                '10001' => '\\ccxt\\ExchangeError',
+                '10002' => '\\ccxt\\InvalidOrder',
+                '10003' => '\\ccxt\\InvalidOrder',
+                '10004' => '\\ccxt\\OrderNotFound',
+                '10005' => '\\ccxt\\InvalidOrder',
+                '10006' => '\\ccxt\\InvalidOrder',
+                '10007' => '\\ccxt\\InvalidOrder',
+                '10008' => '\\ccxt\\InvalidOrder',
+                '10009' => '\\ccxt\\InsufficientFunds',
+                '10010' => '\\ccxt\\OrderNotFound',
+                '10011' => '\\ccxt\\InvalidOrder',
+                '10012' => '\\ccxt\\InvalidOrder',
+                '10013' => '\\ccxt\\PermissionDenied',
+                '10014' => '\\ccxt\\PermissionDenied',
+                '10015' => '\\ccxt\\PermissionDenied',
+                '10016' => '\\ccxt\\PermissionDenied',
+                '10017' => '\\ccxt\\PermissionDenied',
+                '10018' => '\\ccxt\\PermissionDenied',
+                '10019' => '\\ccxt\\PermissionDenied',
+                '10020' => '\\ccxt\\ExchangeError',
+                '10021' => '\\ccxt\\InvalidOrder',
+                '10022' => '\\ccxt\\InvalidOrder',
+                '10023' => '\\ccxt\\InvalidOrder',
+                '10024' => '\\ccxt\\InvalidOrder',
+                '10025' => '\\ccxt\\InvalidOrder',
+                '10026' => '\\ccxt\\InvalidOrder',
+                '10027' => '\\ccxt\\InvalidOrder',
+                '10028' => '\\ccxt\\DDoSProtection',
+                '10029' => '\\ccxt\\OrderNotFound',
+                '10030' => '\\ccxt\\ExchangeError',
+                '10031' => '\\ccxt\\ExchangeError',
+                '10032' => '\\ccxt\\InvalidOrder',
+                '10033' => '\\ccxt\\NotSupported',
+                '10034' => '\\ccxt\\InvalidOrder',
+                '10035' => '\\ccxt\\InvalidOrder',
+                '10036' => '\\ccxt\\InvalidOrder',
+                '10040' => '\\ccxt\\ExchangeNotAvailable',
+                '10041' => '\\ccxt\\OnMaintenance',
+                '10043' => '\\ccxt\\InvalidOrder',
+                '10044' => '\\ccxt\\InvalidOrder',
+                '10045' => '\\ccxt\\InvalidOrder',
+                '10046' => '\\ccxt\\InvalidOrder',
+                '10047' => '\\ccxt\\DDoSProtection',
+                '10048' => '\\ccxt\\ExchangeError',
+                '11008' => '\\ccxt\\InvalidOrder',
+                '11029' => '\\ccxt\\BadRequest',
+                '11030' => '\\ccxt\\ExchangeError',
+                '11031' => '\\ccxt\\ExchangeError',
+                '11035' => '\\ccxt\\DDoSProtection',
+                '11036' => '\\ccxt\\InvalidOrder',
+                '11037' => '\\ccxt\\BadRequest',
+                '11038' => '\\ccxt\\InvalidOrder',
+                '11039' => '\\ccxt\\InvalidOrder',
+                '11041' => '\\ccxt\\InvalidOrder',
+                '11042' => '\\ccxt\\PermissionDenied',
+                '11043' => '\\ccxt\\BadRequest',
+                '11044' => '\\ccxt\\InvalidOrder',
+                '11045' => '\\ccxt\\BadRequest',
+                '11046' => '\\ccxt\\BadRequest',
+                '11047' => '\\ccxt\\BadRequest',
+                '11048' => '\\ccxt\\ExchangeError',
+                '11049' => '\\ccxt\\BadRequest',
+                '11050' => '\\ccxt\\BadRequest',
+                '11051' => '\\ccxt\\OnMaintenance',
+                '11052' => '\\ccxt\\ExchangeError',
+                '11053' => '\\ccxt\\ExchangeError',
+                '11090' => '\\ccxt\\InvalidAddress',
+                '11091' => '\\ccxt\\InvalidAddress',
+                '11092' => '\\ccxt\\InvalidAddress',
+                '11093' => '\\ccxt\\DDoSProtection',
+                '11094' => '\\ccxt\\ExchangeError',
+                '11095' => '\\ccxt\\ExchangeError',
+                '11096' => '\\ccxt\\ExchangeError',
+                '12000' => '\\ccxt\\AuthenticationError',
+                '12001' => '\\ccxt\\DDoSProtection',
+                '12002' => '\\ccxt\\ExchangeError',
+                '12998' => '\\ccxt\\AuthenticationError',
+                '12003' => '\\ccxt\\AuthenticationError',
+                '12004' => '\\ccxt\\AuthenticationError',
+                '12005' => '\\ccxt\\AuthenticationError',
+                '12100' => '\\ccxt\\ExchangeError',
+                '12999' => '\\ccxt\\AuthenticationError',
+                '13000' => '\\ccxt\\AuthenticationError',
+                '13001' => '\\ccxt\\AuthenticationError',
+                '13002' => '\\ccxt\\PermissionDenied',
+                '13003' => '\\ccxt\\AuthenticationError',
+                '13004' => '\\ccxt\\AuthenticationError',
+                '13005' => '\\ccxt\\AuthenticationError',
+                '13006' => '\\ccxt\\AuthenticationError',
+                '13007' => '\\ccxt\\AuthenticationError',
+                '13008' => '\\ccxt\\ExchangeError',
+                '13009' => '\\ccxt\\AuthenticationError',
+                '13010' => '\\ccxt\\BadRequest',
+                '13011' => '\\ccxt\\BadRequest',
+                '13012' => '\\ccxt\\PermissionDenied',
+                '13013' => '\\ccxt\\BadRequest',
+                '13014' => '\\ccxt\\BadRequest',
+                '13015' => '\\ccxt\\BadRequest',
+                '13016' => '\\ccxt\\BadRequest',
+                '13017' => '\\ccxt\\ExchangeError',
+                '13018' => '\\ccxt\\ExchangeError',
+                '13019' => '\\ccxt\\ExchangeError',
+                '13020' => '\\ccxt\\ExchangeError',
+                '13021' => '\\ccxt\\PermissionDenied',
+                '13025' => '\\ccxt\\ExchangeError',
+                '-32602' => '\\ccxt\\BadRequest',
+                '-32601' => '\\ccxt\\BadRequest',
+                '-32700' => '\\ccxt\\BadRequest',
+                '-32000' => '\\ccxt\\BadRequest',
+                '11054' => '\\ccxt\\InvalidOrder',
             ),
             'precisionMode' => TICK_SIZE,
             'options' => array(
@@ -509,7 +800,7 @@ class deribit extends Exchange {
                     'code' => 'BTC',
                 ),
                 'transfer' => array(
-                    'method' => 'privateGetSubmitTransferToSubaccount', // or 'privateGetSubmitTransferToUser'
+                    'method' => 'privateGetSubmitTransferToSubaccount',
                 ),
             ),
         ));
@@ -518,48 +809,53 @@ class deribit extends Exchange {
     public function create_expired_option_market(string $symbol): array {
         // support expired option contracts
         $quote = 'USD';
-        $settle = null;
+        $settle = '';
         $optionParts = explode('-', $symbol);
         $symbolBase = explode('/', $symbol);
+        $hasSlash = mb_strpos($symbol, '/') !== false;
+        $hasUsdc = mb_strpos($symbol, 'USDC') !== false;
         $base = null;
         $expiry = null;
-        if (mb_strpos($symbol, '/') > -1) {
-            $base = $this->safe_string($symbolBase, 0);
+        if ($hasSlash) {
+            $base = $this->safe_string($symbolBase, 0, '');
             $expiry = $this->safe_string($optionParts, 1);
-            if (mb_strpos($symbol, 'USDC') > -1) {
-                $base = $base . '_USDC';
-            }
         } else {
-            $base = $this->safe_string($optionParts, 0);
+            $base = $this->safe_string($optionParts, 0, '');
             $expiry = $this->convert_market_id_expire_date($this->safe_string($optionParts, 1));
         }
-        if (mb_strpos($symbol, 'USDC') > -1) {
+        if (($base === null) || ($expiry === null)) {
+            throw new ExchangeError($this->id . ' createExpiredOptionMarket() missing base or expiry');
+        }
+        // the slash form of a usdc instrument carries its settlement currency in the base
+        $baseSuffix = '';
+        if ($hasSlash && $hasUsdc) {
+            $baseSuffix = '_USDC';
+        }
+        $baseResolved = $base . $baseSuffix;
+        if ($hasUsdc) {
             $quote = 'USDC';
             $settle = 'USDC';
         } else {
-            $settle = $base;
+            // no usdc suffix on this path, so the resolved base is the settle currency
+            $settle = $baseResolved;
         }
-        $splitBase = $base;
-        if ($base === null) {
-            throw new ExchangeError($this->id . ' createExpiredOptionMarket() missing base');
-        }
-        if (mb_strpos($base, '_') > -1) {
-            $splitSymbol = explode('_', $base);
-            $splitBase = $this->safe_string($splitSymbol, 0);
-        }
-        $strike = $this->safe_string($optionParts, 2);
-        $optionType = $this->safe_string($optionParts, 3);
+        // the part of the base before the first underscore, or the whole base when it has none
+        $splitBase = $this->safe_string(explode('_', $baseResolved), 0, '');
+        $strike = $this->safe_string($optionParts, 2, '');
+        $optionType = $this->safe_string($optionParts, 3, '');
         $datetime = $this->convert_expire_date($expiry);
-        $timestamp = $this->parse8601($datetime);
-        $id = $base . '-' . $this->convert_expire_date_to_market_id_date($expiry) . '-' . $strike . '-' . $optionType;
-        $symbolExpired = $splitBase . '/' . $quote . ':' . $settle . '-' . $expiry . '-' . $strike . '-' . $optionType;
+        $idDate = $this->convert_expire_date_to_market_id_date($expiry);
+        if ($idDate === null) {
+            throw new ExchangeError($this->id . ' createExpiredOptionMarket() could not convert the expiry');
+        }
+        $optionTypeValue = ($optionType === 'C') ? 'call' : 'put';
         return array(
-            'id' => $id,
-            'symbol' => $symbolExpired,
-            'base' => $base,
+            'id' => $baseResolved . '-' . $idDate . ('-' . $strike . '-' . $optionType),
+            'symbol' => $splitBase . '/' . $quote . ':' . $settle . '-' . $expiry . ('-' . $strike . '-' . $optionType),
+            'base' => $baseResolved,
             'quote' => $quote,
             'settle' => $settle,
-            'baseId' => $base,
+            'baseId' => $baseResolved,
             'quoteId' => $quote,
             'settleId' => $settle,
             'active' => false,
@@ -573,9 +869,9 @@ class deribit extends Exchange {
             'margin' => false,
             'contract' => true,
             'contractSize' => null,
-            'expiry' => $timestamp,
+            'expiry' => $this->parse8601($datetime),
             'expiryDatetime' => $datetime,
-            'optionType' => ($optionType === 'C') ? 'call' : 'put',
+            'optionType' => $optionTypeValue,
             'strike' => $this->parse_number($strike),
             'precision' => array(
                 'amount' => null,
@@ -601,7 +897,7 @@ class deribit extends Exchange {
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
         $isOption = ($marketId !== null) && ((str_ends_with($marketId, '-C')) || (str_ends_with($marketId, '-P')));
-        if ($isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
+        if (($marketId !== null) && $isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
             // handle expired option contracts
             return $this->create_expired_option_market($marketId);
         }
@@ -612,7 +908,7 @@ class deribit extends Exchange {
         /**
          * fetches the current integer timestamp in milliseconds from the exchange server
          *
-         * @see https://docs.deribit.com/#public-get_time
+         * @see https://docs.deribit.com/api-reference/supporting/public-get_time
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int} the current integer timestamp in milliseconds from the exchange server
@@ -635,7 +931,7 @@ class deribit extends Exchange {
         /**
          * fetches all available currencies on an exchange
          *
-         * @see https://docs.deribit.com/#public-get_currencies
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_currencies
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an associative dictionary of currencies
@@ -712,10 +1008,10 @@ class deribit extends Exchange {
         /**
          * the latest known information on the availability of the exchange API
          *
-         * @see https://docs.deribit.com/#public-status
+         * @see https://docs.deribit.com/api-reference/supporting/public-status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = $this->publicGetStatus($params);
         //
@@ -733,8 +1029,9 @@ class deribit extends Exchange {
         $result = $this->safe_dict($response, 'result');
         $locked = $this->safe_string($result, 'locked');
         $updateTime = $this->safe_integer_product($response, 'usIn', 0.001, $this->milliseconds());
+        $status = ($locked === 'false') ? 'ok' : 'maintenance';
         return array(
-            'status' => ($locked === 'false') ? 'ok' : 'maintenance',
+            'status' => $status,
             'updated' => $updateTime,
             'eta' => null,
             'url' => null,
@@ -746,10 +1043,10 @@ class deribit extends Exchange {
         /**
          * fetch all the accounts associated with a profile
          *
-         * @see https://docs.deribit.com/#private-get_subaccounts
+         * @see https://docs.deribit.com/api-reference/account-management/private-get_subaccounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -820,11 +1117,11 @@ class deribit extends Exchange {
         /**
          * retrieves data on all markets for deribit
          *
-         * @see https://docs.deribit.com/#public-get_currencies
-         * @see https://docs.deribit.com/#public-get_instruments
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_currencies
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_instruments
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $instrumentsResponses = array();
         $result = array();
@@ -989,15 +1286,21 @@ class deribit extends Exchange {
                 if ($isSpot) {
                     $symbol = $base . '/' . $quote;
                 } elseif (!$isComboMarket) {
-                    $symbol = $base . '/' . $quote . ':' . $settle;
+                    $symbolSuffix = '';
                     if ($option || $future) {
-                        $symbol = $symbol . '-' . $this->yymmdd($expiry, '');
+                        $symbolSuffix = '-' . $this->yymmdd($expiry, '');
                         if ($option) {
                             $strike = $this->safe_number($market, 'strike');
                             $optionType = $this->safe_string($market, 'option_type');
                             $letter = ($optionType === 'call') ? 'C' : 'P';
-                            $symbol = $symbol . '-' . $this->number_to_string($strike) . '-' . $letter;
+                            $strikeString = $this->number_to_string($strike);
+                            if ($strikeString !== null) {
+                                $symbolSuffix = $symbolSuffix . '-' . $strikeString . '-' . $letter;
+                            }
                         }
+                    }
+                    if ($settle !== null) {
+                        $symbol = $base . '/' . $quote . ':' . $settle . $symbolSuffix;
                     }
                     $inverse = ($quote !== $settle);
                     $linear = ($settle === $quote);
@@ -1067,15 +1370,15 @@ class deribit extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $balance): array {
+    public function parse_balance(array $balance): array {
         $result = array(
             'info' => $balance,
         );
         $summaries = array();
-        if (is_array($balance) && array_key_exists('summaries' ?? '', $balance)) {
+        if (is_array($balance) && array_key_exists('summaries', $balance)) {
             $summaries = $this->safe_list($balance, 'summaries', array());
         } else {
-            $summaries = array( $balance );
+            $summaries = array($balance);
         }
         for ($i = 0; $i < count($summaries); $i++) {
             $data = $this->safe_dict($summaries, $i);
@@ -1096,29 +1399,23 @@ class deribit extends Exchange {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
          *
-         * @see https://docs.deribit.com/#private-get_account_summary
-         * @see https://docs.deribit.com/#private-get_account_summaries
+         * @see https://docs.deribit.com/api-reference/account-management/private-get_account_summary
+         * @see https://docs.deribit.com/api-reference/account-management/private-get_account_summaries
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->code] unified currency $code of the currency for the balance, if defined 'privateGetGetAccountSummary' will be used, otherwise 'privateGetGetAccountSummaries' will be used
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.code] unified currency code of the currency for the balance, if defined 'privateGetGetAccountSummary' will be used, otherwise 'privateGetGetAccountSummaries' will be used
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $code = $this->safe_string($params, 'code');
         $paramsOmitted = $this->omit($params, 'code');
-        $request = array(
-        );
+        $request = array();
         if ($code !== null) {
             $request['currency'] = $this->currency_id($code);
         }
-        $response = null;
-        if ($code === null) {
-            $response = $this->privateGetGetAccountSummaries($paramsOmitted);
-        } else {
-            $response = $this->privateGetGetAccountSummary($this->extend($request, $paramsOmitted));
-        }
+        $response = ($code === null) ? $this->privateGetGetAccountSummaries($paramsOmitted) : $this->privateGetGetAccountSummary($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1167,13 +1464,13 @@ class deribit extends Exchange {
 
     public function create_deposit_address(string $code, $params = array()): array {
         /**
-         * create a $currency deposit $address
+         * create a currency deposit address
          *
-         * @see https://docs.deribit.com/#private-create_deposit_address
+         * @see https://docs.deribit.com/api-reference/wallet/private-create_deposit_address
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit $address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1209,13 +1506,13 @@ class deribit extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit $address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
-         * @see https://docs.deribit.com/#private-get_current_deposit_address
+         * @see https://docs.deribit.com/api-reference/wallet/private-get_current_deposit_address
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1334,13 +1631,13 @@ class deribit extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://docs.deribit.com/#public-ticker
+         * @see https://docs.deribit.com/api-reference/market-data/public-ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1384,14 +1681,14 @@ class deribit extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://docs.deribit.com/#public-get_book_summary_by_currency
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_book_summary_by_currency
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->code] *required* the $currency $code to fetch the $tickers for, eg. 'BTC', 'ETH'
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @param {string} [$params.code] *required* the currency code to fetch the tickers for, eg. 'BTC', 'ETH'
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1399,37 +1696,34 @@ class deribit extends Exchange {
         $symbolsNormalized = $this->market_symbols($symbols);
         $code = $this->safe_string_2($params, 'code', 'currency');
         $type = null;
-        $paramsOmitted = $this->omit($params, array( 'code' ));
+        $paramsOmitted = $this->omit($params, array('code'));
         if ($symbolsNormalized !== null) {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $market = $this->market($symbolsNormalized[$i]);
-                if ($code !== null && $code !== $market['base']) {
-                    throw new BadRequest($this->id . ' fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here => https://docs.deribit.com/#public-get_book_summary_by_currency');
+                $marketBase = $market['base'];
+                if ($code !== null && $code !== $marketBase) {
+                    throw new BadRequest($this->id . ' fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here: https://docs.deribit.com/api-reference/market-data/public-get_book_summary_by_currency');
                 }
                 if ($code === null) {
-                    $code = $this->safe_string($market, 'base');
-                    $type = $this->safe_string($market, 'type');
+                    $code = $market['base'];
+                    $type = $market['type'];
                 }
             }
         }
         if ($code === null) {
-            throw new ArgumentsRequired($this->id . ' fetchTickers requires a currency/code (eg => BTC/ETH/USDT) parameter to fetch tickers for');
+            throw new ArgumentsRequired($this->id . ' fetchTickers requires a currency/code (eg: BTC/ETH/USDT) parameter to fetch tickers for');
         }
         $currency = $this->currency($code);
         $request = array(
             'currency' => $currency['id'],
         );
         if ($type !== null) {
-            $requestType = null;
             if ($type === 'spot') {
-                $requestType = 'spot';
+                $request['kind'] = 'spot';
             } elseif ($type === 'future' || ($type === 'contract')) {
-                $requestType = 'future';
+                $request['kind'] = 'future';
             } elseif ($type === 'option') {
-                $requestType = 'option';
-            }
-            if ($requestType !== null) {
-                $request['kind'] = $requestType;
+                $request['kind'] = 'option';
             }
         }
         $response = $this->publicGetGetBookSummaryByCurrency($this->extend($request, $paramsOmitted));
@@ -1466,7 +1760,7 @@ class deribit extends Exchange {
         $result = $this->safe_list($response, 'result', array());
         $tickers = array();
         for ($i = 0; $i < count($result); $i++) {
-            $ticker = $this->parse_ticker($result[$i]);
+            $ticker = $this->parse_ticker($this->safe_dict($result, $i, array()));
             $symbol = $ticker['symbol'];
             if ($symbol !== null) {
                 $tickers[$symbol] = $ticker;
@@ -1477,17 +1771,17 @@ class deribit extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://docs.deribit.com/#public-get_tradingview_chart_data
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_tradingview_chart_data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] whether to $paginate the results, set to false by default
-         * @param {int} [$params->until] the latest time in ms to fetch ohlcv for
+         * @param {boolean} [$params.paginate] whether to paginate the results, set to false by default
+         * @param {int} [$params.until] the latest time in ms to fetch ohlcv for
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1505,9 +1799,13 @@ class deribit extends Exchange {
         $duration = $this->parse_timeframe($timeframe);
         $now = $this->milliseconds();
         // at max, it provides 5000 bars, but we set generous default here
-        $windowLimit = ($limit === null) ? 1000 : $limit;
-        $limitResolved = ($since === null) ? $windowLimit : $limit;
-        $sinceResolved = ($since === null) ? null : max($since - 1, 0);
+        $defaultLimit = 1000;
+        $windowLimit = ($limit === null) ? $defaultLimit : $limit;
+        $limitResolved = (($since === null) && ($limit === null)) ? $defaultLimit : $limit;
+        $sinceResolved = null;
+        if ($since !== null) {
+            $sinceResolved = max($since - 1, 0);
+        }
         if ($since === null) {
             $request['start_timestamp'] = $now - ($windowLimit - 1) * $duration * 1000;
             $request['end_timestamp'] = $now;
@@ -1516,7 +1814,7 @@ class deribit extends Exchange {
             if ($limit === null) {
                 $request['end_timestamp'] = $now;
             } else {
-                $request['end_timestamp'] = $this->sum($sinceResolved, $limit * $duration * 1000);
+                $request['end_timestamp'] = (($sinceResolved ?? 0) + ($limit * $duration * 1000));
             }
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
@@ -1603,7 +1901,7 @@ class deribit extends Exchange {
         // For options amount and linear is in corresponding cryptocurrency contracts, e.g., BTC or ETH
         $amount = $this->safe_string($trade, 'amount');
         $cost = Precise::string_mul($amount, $priceString);
-        if ($marketResolved['inverse'] === true) {
+        if ($marketResolved['inverse']) {
             $cost = Precise::string_div($amount, $priceString);
         }
         $liquidity = $this->safe_string($trade, 'liquidity');
@@ -1641,17 +1939,16 @@ class deribit extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_last_trades_by_instrument
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_last_trades_by_instrument_and_time
          *
-         * @see https://docs.deribit.com/#public-get_last_trades_by_instrument
-         * @see https://docs.deribit.com/#public-get_last_trades_by_instrument_and_time
-         *
-         * get the list of most recent $trades for a particular $symbol->
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol.
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $trades for
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch trades for
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1668,16 +1965,15 @@ class deribit extends Exchange {
             $request['count'] = min($limit, 1000); // default 10
         }
         $until = $this->safe_integer_2($params, 'until', 'end_timestamp');
-        $paramsOmitted = ($until !== null) ? $this->omit($params, array( 'until' )) : $params;
+        $paramsOmitted = $this->omit($params, array());
+        if ($until !== null) {
+            $paramsOmitted = $this->omit($params, array('until'));
+        }
         if ($until !== null) {
             $request['end_timestamp'] = $until;
         }
-        $response = null;
-        if (($since === null) && !(is_array($request) && array_key_exists('end_timestamp' ?? '', $request))) {
-            $response = $this->publicGetGetLastTradesByInstrument($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->publicGetGetLastTradesByInstrumentAndTime($this->extend($request, $paramsOmitted));
-        }
+        $query = $this->extend($request, $paramsOmitted);
+        $response = (($since === null) && !(is_array($request) && array_key_exists('end_timestamp', $request))) ? $this->publicGetGetLastTradesByInstrument($query) : $this->publicGetGetLastTradesByInstrumentAndTime($query);
         //
         //      {
         //          "jsonrpc":"2.0",
@@ -1710,12 +2006,12 @@ class deribit extends Exchange {
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
-         * @see https://docs.deribit.com/#private-get_account_summary
+         * @see https://docs.deribit.com/api-reference/account-management/private-get_account_summary
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by $market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1782,25 +2078,25 @@ class deribit extends Exchange {
         $futureFee = array();
         $optionFee = array();
         for ($i = 0; $i < count($fees); $i++) {
-            $fee = $fees[$i];
-            $instrumentType = $this->safe_string($fee, 'instrument_type');
+            $feeEntry = $fees[$i];
+            $instrumentType = $this->safe_string($feeEntry, 'instrument_type');
             if ($instrumentType === 'future') {
                 $futureFee = array(
-                    'info' => $fee,
-                    'maker' => $this->safe_number($fee, 'maker_fee'),
-                    'taker' => $this->safe_number($fee, 'taker_fee'),
+                    'info' => $feeEntry,
+                    'maker' => $this->safe_number($feeEntry, 'maker_fee'),
+                    'taker' => $this->safe_number($feeEntry, 'taker_fee'),
                 );
             } elseif ($instrumentType === 'perpetual') {
                 $perpetualFee = array(
-                    'info' => $fee,
-                    'maker' => $this->safe_number($fee, 'maker_fee'),
-                    'taker' => $this->safe_number($fee, 'taker_fee'),
+                    'info' => $feeEntry,
+                    'maker' => $this->safe_number($feeEntry, 'maker_fee'),
+                    'taker' => $this->safe_number($feeEntry, 'taker_fee'),
                 );
             } elseif ($instrumentType === 'option') {
                 $optionFee = array(
-                    'info' => $fee,
-                    'maker' => $this->safe_number($fee, 'maker_fee'),
-                    'taker' => $this->safe_number($fee, 'taker_fee'),
+                    'info' => $feeEntry,
+                    'maker' => $this->safe_number($feeEntry, 'maker_fee'),
+                    'taker' => $this->safe_number($feeEntry, 'taker_fee'),
                 );
             }
         }
@@ -1817,11 +2113,11 @@ class deribit extends Exchange {
                 'maker' => $market['maker'],
                 'taker' => $market['taker'],
             );
-            if ($market['swap'] === true) {
+            if ($market['swap']) {
                 $fee = $this->extend($fee, $perpetualFee);
-            } elseif ($market['future'] === true) {
+            } elseif ($market['future']) {
                 $fee = $this->extend($fee, $futureFee);
-            } elseif ($market['option'] === true) {
+            } elseif ($market['option']) {
                 $fee = $this->extend($fee, $optionFee);
             }
             $parsedFees[$symbol] = $fee;
@@ -1833,12 +2129,12 @@ class deribit extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.deribit.com/#public-get_order_book
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_order_book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1898,7 +2194,7 @@ class deribit extends Exchange {
         return $orderbook;
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'open' => 'open',
             'cancelled' => 'canceled',
@@ -1909,7 +2205,7 @@ class deribit extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_time_in_force(?string $timeInForce) {
+    public function parse_time_in_force(?string $timeInForce): ?string {
         $timeInForces = array(
             'good_til_cancelled' => 'GTC',
             'fill_or_kill' => 'FOK',
@@ -1971,7 +2267,7 @@ class deribit extends Exchange {
         $filledString = $this->safe_string($order, 'filled_amount');
         $amount = $this->safe_string($order, 'amount');
         $cost = Precise::string_mul($filledString, $averageString);
-        if ($this->safe_bool($marketResolved, 'inverse', false)) {
+        if ($marketResolved['inverse']) {
             if ($averageString !== '0') {
                 $cost = Precise::string_div($amount, $averageString);
             }
@@ -2029,12 +2325,12 @@ class deribit extends Exchange {
         /**
          * fetches information on an order made by the user
          *
-         * @see https://docs.deribit.com/#private-get_order_state
+         * @see https://docs.deribit.com/api-reference/trading/private-get_order_state
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2076,25 +2372,25 @@ class deribit extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://docs.deribit.com/#private-buy
-         * @see https://docs.deribit.com/#private-sell
+         * @see https://docs.deribit.com/api-reference/trading/private-buy
+         * @see https://docs.deribit.com/api-reference/trading/private-sell
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency. For perpetual and inverse futures the $amount is in USD units. For options it is in the underlying assets base currency.
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} $amount how much you want to trade in units of the base currency. For perpetual and inverse futures the amount is in USD units. For options it is in the underlying assets base currency.
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->trigger] the $trigger $type 'index_price', 'mark_price', or 'last_price', default is 'last_price'
-         * @param {float} [$params->trailingAmount] the quote $amount to trail away from the current $market $price
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.trigger] the trigger type 'index_price', 'mark_price', or 'last_price', default is 'last_price'
+         * @param {float} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2103,25 +2399,15 @@ class deribit extends Exchange {
         $request = array(
             'instrument_name' => $market['id'],
             'amount' => $this->amount_to_precision($symbol, $amount),
-            'type' => $type, // limit, stop_limit, market, stop_market, default is limit
-            // 'label': 'string', // user-defined label for the order (maximum 64 characters)
-            // 'price': this.priceToPrecision (symbol, 123.45), // only for limit and stop_limit orders
-            // 'time_in_force' : 'good_til_cancelled', // fill_or_kill, immediate_or_cancel
-            // 'max_show': 123.45, // max amount within an order to be shown to other customers, 0 for invisible order
-            // 'post_only': false, // if the new price would cause the order to be filled immediately (as taker), the price will be changed to be just below the spread.
-            // 'reject_post_only': false, // if true the order is put to order book unmodified or request is rejected
-            // 'reduce_only': false, // if true, the order is intended to only reduce a current position
-            // 'stop_price': false, // stop price, required for stop_limit orders
-            // 'trigger': 'index_price', // mark_price, last_price, required for stop_limit orders
-            // 'advanced': 'usd', // 'implv', advanced option order type, options only
+            'type' => $type,
         );
         $trigger = $this->safe_string($params, 'trigger', 'last_price');
         $timeInForce = $this->safe_string_upper($params, 'timeInForce');
         $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
         // only stop loss sell orders are allowed when price crossed from above
-        $stopLossPrice = $this->safe_value($params, 'stopLossPrice');
+        $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
         // only take profit buy orders are allowed when price crossed from below
-        $takeProfitPrice = $this->safe_value($params, 'takeProfitPrice');
+        $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
         $trailingAmount = $this->safe_string_2($params, 'trailingAmount', 'trigger_offset');
         $isTrailingAmountOrder = $trailingAmount !== null;
         $isStopLimit = $type === 'stop_limit';
@@ -2136,8 +2422,8 @@ class deribit extends Exchange {
         $isStopOrder = $isStopLossOrder || $isTakeProfitOrder;
         $isLimitOrder = ($type === 'limit') || $isStopLimit || $isTakeLimit;
         $isMarketOrder = ($type === 'market') || $isStopMarket || $isTakeMarket;
-        $exchangeSpecificPostOnly = $this->safe_value($params, 'post_only');
-        $postOnly = $this->is_post_only($isMarketOrder, $exchangeSpecificPostOnly, $params);
+        $exchangeSpecificPostOnly = $this->safe_bool($params, 'post_only');
+        $postOnly = $this->is_post_only($isMarketOrder, $exchangeSpecificPostOnly === true, $params);
         if ($isLimitOrder) {
             $request['type'] = 'limit';
             $request['price'] = $this->price_to_precision($symbol, $price);
@@ -2160,14 +2446,12 @@ class deribit extends Exchange {
                     // stop_limit (sell only)
                     $request['type'] = 'stop_limit';
                 }
+            } elseif ($isMarketOrder) {
+                // take_market (buy only)
+                $request['type'] = 'take_market';
             } else {
-                if ($isMarketOrder) {
-                    // take_market (buy only)
-                    $request['type'] = 'take_market';
-                } else {
-                    // take_limit (buy only)
-                    $request['type'] = 'take_limit';
-                }
+                // take_limit (buy only)
+                $request['type'] = 'take_limit';
             }
         }
         if ($reduceOnly === true) {
@@ -2188,13 +2472,9 @@ class deribit extends Exchange {
                 $request['time_in_force'] = 'fill_or_kill';
             }
         }
-        $paramsOmitted = $this->omit($params, array( 'timeInForce', 'stopLossPrice', 'takeProfitPrice', 'postOnly', 'reduceOnly', 'trailingAmount' ));
-        $response = null;
-        if ($this->capitalize($side) === 'Buy') {
-            $response = $this->privateGetBuy($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->privateGetSell($this->extend($request, $paramsOmitted));
-        }
+        $paramsOmitted = $this->omit($params, array('timeInForce', 'stopLossPrice', 'takeProfitPrice', 'postOnly', 'reduceOnly', 'trailingAmount'));
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($this->capitalize($side) === 'Buy') ? $this->privateGetBuy($query) : $this->privateGetSell($query);
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -2248,27 +2528,27 @@ class deribit extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        $order = $this->safe_value($result, 'order');
-        $trades = $this->safe_list($result, 'trades', array());
-        $order['trades'] = $trades;
+        $order = $this->extend($this->safe_dict($result, 'order'), array(
+            'trades' => $this->safe_list($result, 'trades', array()),
+        ));
         return $this->parse_order($order, $market);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         /**
-         * edit a trade $order
+         * edit a trade order
          *
-         * @see https://docs.deribit.com/#private-edit
+         * @see https://docs.deribit.com/api-reference/trading/private-edit
          *
-         * @param {string} $id edit $order $id
-         * @param {string} [$symbol] unified $symbol of the market to edit an $order in
+         * @param {string} $id edit order id
+         * @param {string} [$symbol] unified symbol of the market to edit an order in
          * @param {string} [$type] 'market' or 'limit'
          * @param {string} [$side] 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency. For perpetual and inverse futures the $amount is in USD units. For options it is in the underlying assets base currency.
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} $amount how much you want to trade in units of the base currency. For perpetual and inverse futures the amount is in USD units. For options it is in the underlying assets base currency.
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->trailingAmount] the quote $amount to trail away from the current market $price
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {float} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($amount === null) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument');
@@ -2279,29 +2559,24 @@ class deribit extends Exchange {
         $request = array(
             'order_id' => $id,
             'amount' => $this->amount_to_precision($symbol, $amount),
-            // 'post_only': false, // if the new price would cause the order to be filled immediately (as taker), the price will be changed to be just below the spread.
-            // 'reject_post_only': false, // if true the order is put to order book unmodified or request is rejected
-            // 'reduce_only': false, // if true, the order is intended to only reduce a current position
-            // 'stop_price': false, // stop price, required for stop_limit orders
-            // 'advanced': 'usd', // 'implv', advanced option order type, options only
         );
         if ($price !== null) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
         $trailingAmount = $this->safe_string_2($params, 'trailingAmount', 'trigger_offset');
         $isTrailingAmountOrder = $trailingAmount !== null;
-        $paramsOmitted = $params;
+        $paramsOmitted = $this->omit($params, array());
         if ($isTrailingAmountOrder) {
-            $paramsOmitted = $this->omit($params, 'trigger_offset');
+            $paramsOmitted = $this->omit($paramsOmitted, 'trigger_offset');
         }
         if ($isTrailingAmountOrder) {
             $request['trigger_offset'] = $this->parse_to_numeric($trailingAmount);
         }
         $response = $this->privateGetEdit($this->extend($request, $paramsOmitted));
         $result = $this->safe_dict($response, 'result', array());
-        $order = $this->safe_value($result, 'order');
-        $trades = $this->safe_list($result, 'trades', array());
-        $order['trades'] = $trades;
+        $order = $this->extend($this->safe_dict($result, 'order'), array(
+            'trades' => $this->safe_list($result, 'trades', array()),
+        ));
         return $this->parse_order($order);
     }
 
@@ -2309,12 +2584,12 @@ class deribit extends Exchange {
         /**
          * cancels an open order
          *
-         * @see https://docs.deribit.com/#private-cancel
+         * @see https://docs.deribit.com/api-reference/trading/private-cancel
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2324,32 +2599,30 @@ class deribit extends Exchange {
         );
         $response = $this->privateGetCancel($this->extend($request, $params));
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
          * cancel all open orders
          *
-         * @see https://docs.deribit.com/#private-cancel_all
-         * @see https://docs.deribit.com/#private-cancel_all_by_instrument
+         * @see https://docs.deribit.com/api-reference/trading/private-cancel_all
+         * @see https://docs.deribit.com/api-reference/trading/private-cancel_all_by_instrument
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $request = array();
-        $response = null;
-        if ($symbol === null) {
-            $response = $this->privateGetCancelAll($this->extend($request, $params));
-        } else {
+        if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['instrument_name'] = $market['id'];
-            $response = $this->privateGetCancelAllByInstrument($this->extend($request, $params));
         }
+        $query = $this->extend($request, $params);
+        $response = ($symbol === null) ? $this->privateGetCancelAll($query) : $this->privateGetCancelAllByInstrument($query);
         //
         //    {
         //        jsonrpc: '2.0',
@@ -2371,31 +2644,30 @@ class deribit extends Exchange {
         /**
          * fetch all unfilled currently open orders
          *
-         * @see https://docs.deribit.com/#private-get_open_orders_by_currency
-         * @see https://docs.deribit.com/#private-get_open_orders_by_instrument
+         * @see https://docs.deribit.com/api-reference/trading/private-get_open_orders_by_currency
+         * @see https://docs.deribit.com/api-reference/trading/private-get_open_orders_by_instrument
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $request = array();
         $market = null;
-        $response = null;
         if ($symbol === null) {
             $code = $this->code_from_options('fetchOpenOrders', $params);
             $currency = $this->currency($code);
             $request['currency'] = $currency['id'];
-            $response = $this->privateGetGetOpenOrdersByCurrency($this->extend($request, $params));
         } else {
             $market = $this->market($symbol);
             $request['instrument_name'] = $market['id'];
-            $response = $this->privateGetGetOpenOrdersByInstrument($this->extend($request, $params));
         }
+        $query = $this->extend($request, $params);
+        $response = ($symbol === null) ? $this->privateGetGetOpenOrdersByCurrency($query) : $this->privateGetGetOpenOrdersByInstrument($query);
         $result = $this->safe_list($response, 'result', array());
         return $this->parse_orders($result, $market, $since, $limit);
     }
@@ -2404,21 +2676,20 @@ class deribit extends Exchange {
         /**
          * fetches information on multiple closed orders made by the user
          *
-         * @see https://docs.deribit.com/#private-get_order_history_by_currency
-         * @see https://docs.deribit.com/#private-get_order_history_by_instrument
+         * @see https://docs.deribit.com/api-reference/trading/private-get_order_history_by_currency
+         * @see https://docs.deribit.com/api-reference/trading/private-get_order_history_by_instrument
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $request = array();
         $market = null;
-        $response = null;
         if ($limit !== null) {
             $request['count'] = $limit;
         } else {
@@ -2428,12 +2699,12 @@ class deribit extends Exchange {
             $code = $this->code_from_options('fetchClosedOrders', $params);
             $currency = $this->currency($code);
             $request['currency'] = $currency['id'];
-            $response = $this->privateGetGetOrderHistoryByCurrency($this->extend($request, $params));
         } else {
             $market = $this->market($symbol);
             $request['instrument_name'] = $market['id'];
-            $response = $this->privateGetGetOrderHistoryByInstrument($this->extend($request, $params));
         }
+        $query = $this->extend($request, $params);
+        $response = ($symbol === null) ? $this->privateGetGetOrderHistoryByCurrency($query) : $this->privateGetGetOrderHistoryByInstrument($query);
         $result = $this->safe_list($response, 'result', array());
         return $this->parse_orders($result, $market, $since, $limit);
     }
@@ -2442,14 +2713,14 @@ class deribit extends Exchange {
         /**
          * fetch all the trades made from a single order
          *
-         * @see https://docs.deribit.com/#private-get_user_trades_by_order
+         * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2497,18 +2768,18 @@ class deribit extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
-         * @see https://docs.deribit.com/#private-get_user_trades_by_currency
-         * @see https://docs.deribit.com/#private-get_user_trades_by_currency_and_time
-         * @see https://docs.deribit.com/#private-get_user_trades_by_instrument
-         * @see https://docs.deribit.com/#private-get_user_trades_by_instrument_and_time
+         * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_currency
+         * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_currency_and_time
+         * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
+         * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2520,27 +2791,18 @@ class deribit extends Exchange {
         if ($limit !== null) {
             $request['count'] = $limit; // default 10
         }
-        $response = null;
         if ($symbol === null) {
             $code = $this->code_from_options('fetchMyTrades', $params);
             $currency = $this->currency($code);
             $request['currency'] = $currency['id'];
-            if ($since === null) {
-                $response = $this->privateGetGetUserTradesByCurrency($this->extend($request, $params));
-            } else {
-                $request['start_timestamp'] = $since;
-                $response = $this->privateGetGetUserTradesByCurrencyAndTime($this->extend($request, $params));
-            }
         } else {
             $market = $this->market($symbol);
             $request['instrument_name'] = $market['id'];
-            if ($since === null) {
-                $response = $this->privateGetGetUserTradesByInstrument($this->extend($request, $params));
-            } else {
-                $request['start_timestamp'] = $since;
-                $response = $this->privateGetGetUserTradesByInstrumentAndTime($this->extend($request, $params));
-            }
         }
+        if ($since !== null) {
+            $request['start_timestamp'] = $since;
+        }
+        $response = $this->fetch_user_trades_by_market($symbol, $since, $this->extend($request, $params));
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -2579,17 +2841,30 @@ class deribit extends Exchange {
         return $this->parse_trades($trades, $market, $since, $limit);
     }
 
+    public function fetch_user_trades_by_market(?string $symbol, ?int $since, array $request): array {
+        if ($symbol === null) {
+            if ($since === null) {
+                return $this->privateGetGetUserTradesByCurrency($request);
+            }
+            return $this->privateGetGetUserTradesByCurrencyAndTime($request);
+        }
+        if ($since === null) {
+            return $this->privateGetGetUserTradesByInstrument($request);
+        }
+        return $this->privateGetGetUserTradesByInstrumentAndTime($request);
+    }
+
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all deposits made to an account
          *
-         * @see https://docs.deribit.com/#private-get_deposits
+         * @see https://docs.deribit.com/api-reference/wallet/private-get_deposits
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($code === null) {
             throw new ArgumentsRequired($this->id . ' fetchDeposits() requires a currency code argument');
@@ -2634,13 +2909,13 @@ class deribit extends Exchange {
         /**
          * fetch all withdrawals made from an account
          *
-         * @see https://docs.deribit.com/#private-get_withdrawals
+         * @see https://docs.deribit.com/api-reference/wallet/private-get_withdrawals
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($code === null) {
             throw new ArgumentsRequired($this->id . ' fetchWithdrawals() requires a currency code argument');
@@ -2685,7 +2960,7 @@ class deribit extends Exchange {
         return $this->parse_transactions($data, $currency, $since, $limit, $params);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'completed' => 'ok',
             'unconfirmed' => 'pending',
@@ -2792,8 +3067,7 @@ class deribit extends Exchange {
         //
         $contract = $this->safe_string($position, 'instrument_name');
         $marketResolved = $this->safe_market($contract, $market);
-        $side = $this->safe_string($position, 'direction');
-        $side = ($side === 'buy') ? 'long' : 'short';
+        $side = ($this->safe_string($position, 'direction') === 'buy') ? 'long' : 'short';
         $unrealizedPnl = $this->safe_string($position, 'floating_profit_loss');
         $initialMarginString = $this->safe_string($position, 'initial_margin');
         $notionalString = $this->safe_string($position, 'size_currency');
@@ -2835,11 +3109,11 @@ class deribit extends Exchange {
         /**
          * fetch data on a single open contract trade position
          *
-         * @see https://docs.deribit.com/#private-get_position
+         * @see https://docs.deribit.com/api-reference/account-management/private-get_position
          *
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in, default is null
+         * @param {string} $symbol unified market symbol of the market the position is held in, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2883,14 +3157,14 @@ class deribit extends Exchange {
         /**
          * fetch all open positions
          *
-         * @see https://docs.deribit.com/#private-get_positions
+         * @see https://docs.deribit.com/api-reference/account-management/private-get_positions
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->currency] $currency $code filter for positions
-         * @param {string} [$params->kind] market type filter for positions 'future', 'option', 'spot', 'future_combo' or 'option_combo'
-         * @param {int} [$params->subaccount_id] the user id for the subaccount
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.currency] currency code filter for positions
+         * @param {string} [$params.kind] market type filter for positions 'future', 'option', 'spot', 'future_combo' or 'option_combo'
+         * @param {int} [$params.subaccount_id] the user id for the subaccount
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2940,11 +3214,11 @@ class deribit extends Exchange {
         /**
          * fetch the historical volatility of an option market based on an underlying asset
          *
-         * @see https://docs.deribit.com/#public-get_historical_volatility
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_historical_volatility
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=volatility-structure volatility history objects~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=volatility-structure volatility history objects}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3003,15 +3277,15 @@ class deribit extends Exchange {
 
     public function fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch a history of internal $transfers made on an account
+         * fetch a history of internal transfers made on an account
          *
-         * @see https://docs.deribit.com/#private-get_transfers
+         * @see https://docs.deribit.com/api-reference/wallet/private-get_transfers
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
-         * @param {int} [$since] the earliest time in ms to fetch $transfers for
-         * @param {int} [$limit] the maximum number of  $transfers structures to retrieve
+         * @param {string} $code unified currency code of the currency transferred
+         * @param {int} [$since] the earliest time in ms to fetch transfers for
+         * @param {int} [$limit] the maximum number of  transfers structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($code === null) {
             throw new ArgumentsRequired($this->id . ' fetchTransfers() requires a currency code argument');
@@ -3067,17 +3341,17 @@ class deribit extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
-         * @see https://docs.deribit.com/#private-submit_transfer_to_user
-         * @see https://docs.deribit.com/#private-submit_transfer_to_subaccount
+         * @see https://docs.deribit.com/api-reference/wallet/private-submit_transfer_to_user
+         * @see https://docs.deribit.com/api-reference/wallet/private-submit_transfer_to_subaccount
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from
          * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3091,15 +3365,11 @@ class deribit extends Exchange {
         $method = $this->safe_string($params, 'method');
         $paramsOmitted = $this->omit($params, 'method');
         if ($method === null) {
-            $transferOptions = $this->safe_dict($this->options, 'transfer', array());
+            $transferOptions = $this->options['transfer'];
             $method = $this->safe_string($transferOptions, 'method', 'privateGetSubmitTransferToSubaccount');
         }
-        $response = null;
-        if ($method === 'privateGetSubmitTransferToUser') {
-            $response = $this->privateGetSubmitTransferToUser($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->privateGetSubmitTransferToSubaccount($this->extend($request, $paramsOmitted));
-        }
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($method === 'privateGetSubmitTransferToUser') ? $this->privateGetSubmitTransferToUser($query) : $this->privateGetSubmitTransferToSubaccount($query);
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -3140,14 +3410,21 @@ class deribit extends Exchange {
         $account = $this->safe_string($transfer, 'other_side');
         $direction = $this->safe_string($transfer, 'direction');
         $currencyId = $this->safe_string($transfer, 'currency');
+        $fromAccount = null;
+        $toAccount = null;
+        if ($direction === 'payment') {
+            $toAccount = $account;
+        } else {
+            $fromAccount = $account;
+        }
         return array(
             'info' => $transfer,
             'id' => $this->safe_string($transfer, 'id'),
             'status' => $this->parse_transfer_status($status),
             'amount' => $this->safe_number($transfer, 'amount'),
             'currency' => $this->safe_currency_code($currencyId, $currency),
-            'fromAccount' => $direction !== 'payment' ? $account : null,
-            'toAccount' => $direction === 'payment' ? $account : null,
+            'fromAccount' => $fromAccount,
+            'toAccount' => $toAccount,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
         );
@@ -3167,14 +3444,14 @@ class deribit extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://docs.deribit.com/#private-withdraw
+         * @see https://docs.deribit.com/api-reference/wallet/private-withdraw
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -3184,10 +3461,8 @@ class deribit extends Exchange {
         $currency = $this->currency($code);
         $request = array(
             'currency' => $currency['id'],
-            'address' => $address, // must be in the address book
+            'address' => $address,
             'amount' => $amount,
-            // 'priority': 'high', // low, mid, high, very_high, extreme_high, insane
-            // 'tfa': '123456', // if enabled
         );
         if ($this->twofa !== null) {
             $request['tfa'] = $this->totp($this->twofa);
@@ -3196,7 +3471,7 @@ class deribit extends Exchange {
         return $this->parse_transaction($response, $currency);
     }
 
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //
         //    {
         //      "withdrawal_priorities": [],
@@ -3227,11 +3502,11 @@ class deribit extends Exchange {
         /**
          * fetch deposit and withdraw fees
          *
-         * @see https://docs.deribit.com/#public-get_currencies
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_currencies
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3267,13 +3542,13 @@ class deribit extends Exchange {
         /**
          * fetch the current funding rate
          *
-         * @see https://docs.deribit.com/#public-get_funding_rate_value
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_funding_rate_value
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->start_timestamp] fetch funding rate starting from this timestamp
-         * @param {int} [$params->end_timestamp] fetch funding rate ending at this timestamp
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @param {int} [$params.start_timestamp] fetch funding rate starting from this timestamp
+         * @param {int} [$params.end_timestamp] fetch funding rate ending at this timestamp
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3282,7 +3557,7 @@ class deribit extends Exchange {
         $time = $this->milliseconds();
         $request = array(
             'instrument_name' => $market['id'],
-            'start_timestamp' => $time - (8 * 60 * 60 * 1000), // 8h ago,
+            'start_timestamp' => $time - (8 * 60 * 60 * 1000),
             'end_timestamp' => $time,
         );
         $response = $this->publicGetGetFundingRateValue($this->extend($request, $params));
@@ -3301,17 +3576,17 @@ class deribit extends Exchange {
 
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch the current funding $rate
+         * fetch the current funding rate
          *
-         * @see https://docs.deribit.com/#public-get_funding_rate_history
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_funding_rate_history
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest $time in ms to fetch funding $rate history for
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch funding rate history for
          * @param {int} [$limit] the maximum number of entries to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] fetch funding $rate ending at this timestamp
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-$rate-structure funding $rate structure~
+         * @param {int} [$params.until] fetch funding rate ending at this timestamp
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3322,26 +3597,31 @@ class deribit extends Exchange {
         $eachItemDuration = '1h';
         if ($paginate) {
             // fix for: https://github.com/ccxt/ccxt/issues/25040
-            $paginationParams = $this->extend($paramsPaginate, array( 'isDeribitPaginationCall' => true ));
+            $paginationParams = $this->extend($paramsPaginate, array(
+                'isDeribitPaginationCall' => true,
+            ));
             return $this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, $eachItemDuration, $paginationParams, $maxEntriesPerRequest);
         }
         $duration = $this->parse_timeframe($eachItemDuration) * 1000;
         $now = $this->milliseconds();
         $month = 30 * 24 * 60 * 60 * 1000;
-        $sinceResolved = ($since === null) ? $now - $month : $since;
-        $time = ($since === null) ? $now : $since . $month;
+        $sinceResolved = ($since === null) ? ($now - $month) : $since;
+        $time = $now;
+        if ($since !== null) {
+            $time = $this->parse_to_int($since + $month);
+        }
         $request = array(
             'instrument_name' => $market['id'],
             'start_timestamp' => $sinceResolved - 1,
         );
         $until = $this->safe_integer_2($paramsPaginate, 'until', 'end_timestamp');
-        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array( 'until' )) : $paramsPaginate;
+        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array('until')) : $paramsPaginate;
+        $endTimestamp = $time;
         if ($until !== null) {
-            $request['end_timestamp'] = $until;
-        } else {
-            $request['end_timestamp'] = $time;
+            $endTimestamp = $this->parse_to_int($until);
         }
-        $isPaginationCall = (is_array($paramsUntil) && array_key_exists('isDeribitPaginationCall' ?? '', $paramsUntil));
+        $request['end_timestamp'] = $endTimestamp;
+        $isPaginationCall = $this->safe_bool($paramsUntil, 'isDeribitPaginationCall', false);
         $paramsOmitted = $paramsUntil;
         if ($isPaginationCall) {
             $paramsOmitted = $this->omit($paramsUntil, 'isDeribitPaginationCall');
@@ -3350,8 +3630,8 @@ class deribit extends Exchange {
             if ($limit === null) {
                 throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a limit argument');
             }
-            $maxUntil = $this->sum($sinceResolved, $limit * $duration);
-            $request['end_timestamp'] = min($request['end_timestamp'], $maxUntil);
+            $maxUntil = $this->parse_to_int(($sinceResolved + ($limit * $duration)));
+            $request['end_timestamp'] = ($endTimestamp < $maxUntil) ? $endTimestamp : $maxUntil;
         }
         $response = $this->publicGetGetFundingRateHistory($this->extend($request, $paramsOmitted));
         //
@@ -3372,14 +3652,14 @@ class deribit extends Exchange {
         $rates = array();
         $result = $this->safe_list($response, 'result', array());
         for ($i = 0; $i < count($result); $i++) {
-            $fr = $this->safe_dict($result, $i);
+            $fr = $this->safe_dict($result, $i, array());
             $rate = $this->parse_funding_rate($fr, $market);
             $rates[] = $rate;
         }
         return $this->filter_by_symbol_since_limit($rates, $symbol, $sinceResolved, $limit);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //   {
         //       "jsonrpc":"2.0",
@@ -3427,14 +3707,14 @@ class deribit extends Exchange {
         /**
          * retrieves the public liquidations of a trading pair
          *
-         * @see https://docs.deribit.com/#public-get_last_settlements_by_currency
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_last_settlements_by_currency
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters for the deribit api endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3444,7 +3724,7 @@ class deribit extends Exchange {
             return $this->fetch_paginated_call_cursor('fetchLiquidations', $symbol, $since, $limit, $paramsPaginate, 'continuation', 'continuation', null);
         }
         $market = $this->market($symbol);
-        if ($market['spot'] === true) {
+        if ($market['spot']) {
             throw new NotSupported($this->id . ' fetchLiquidations() does not support ' . $market['type'] . ' markets');
         }
         $request = array(
@@ -3490,31 +3770,31 @@ class deribit extends Exchange {
     }
 
     public function add_pagination_cursor_to_result(?string $cursor, array $data): array {
-        if ($cursor !== null) {
-            $dataLength = count($data);
-            if ($dataLength > 0) {
-                $first = $data[0];
-                $last = $data[$dataLength - 1];
-                $first['continuation'] = $cursor;
-                $last['continuation'] = $cursor;
-                $data[0] = $first;
-                $data[$dataLength - 1] = $last;
+        $dataLength = count($data);
+        $withCursor = array();
+        for ($i = 0; $i < $dataLength; $i++) {
+            if (($cursor !== null) && (($i === 0) || ($i === $dataLength - 1))) {
+                $withCursor[] = $this->extend($this->safe_dict($data, $i, array()), array(
+                    'continuation' => $cursor,
+                ));
+            } else {
+                $withCursor[] = $this->safe_dict($data, $i, array());
             }
         }
-        return $data;
+        return $withCursor;
     }
 
     public function fetch_my_liquidations(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * retrieves the users liquidated positions
          *
-         * @see https://docs.deribit.com/#private-get_settlement_history_by_instrument
+         * @see https://docs.deribit.com/api-reference/trading/private-get_settlement_history_by_instrument
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters for the deribit api endpoint
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyLiquidations() requires a symbol argument');
@@ -3523,7 +3803,7 @@ class deribit extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['spot'] === true) {
+        if ($market['spot']) {
             throw new NotSupported($this->id . ' fetchMyLiquidations() does not support ' . $market['type'] . ' markets');
         }
         $request = array(
@@ -3597,11 +3877,11 @@ class deribit extends Exchange {
         /**
          * fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
          *
-         * @see https://docs.deribit.com/#public-ticker
+         * @see https://docs.deribit.com/api-reference/market-data/public-ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch greeks for
+         * @param {string} $symbol unified symbol of the market to fetch greeks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=greeks-structure greeks structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=greeks-structure greeks structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3730,13 +4010,13 @@ class deribit extends Exchange {
 
     public function fetch_option(string $symbol, $params = array()): array {
         /**
-         * fetches option data that is commonly found in an option $chain
+         * fetches option data that is commonly found in an option chain
          *
-         * @see https://docs.deribit.com/#public-get_book_summary_by_instrument
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_book_summary_by_instrument
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=option-$chain-structure option $chain structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=option-chain-structure option chain structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3787,11 +4067,11 @@ class deribit extends Exchange {
         /**
          * fetches data for an underlying asset that is commonly found in an option chain
          *
-         * @see https://docs.deribit.com/#public-get_book_summary_by_currency
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_book_summary_by_currency
          *
-         * @param {string} $code base $currency to fetch an option chain for
+         * @param {string} $code base currency to fetch an option chain for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=option-chain-structure option chain structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=option-chain-structure option chain structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3890,19 +4170,19 @@ class deribit extends Exchange {
 
     public function fetch_open_interest(string $symbol, $params = array()): array {
         /**
-         * Retrieves the open interest of a $symbol
+         * Retrieves the open interest of a symbol
          *
-         * @see https://docs.deribit.com/?shell#public-get_book_summary_by_instrument
+         * @see https://docs.deribit.com/api-reference/market-data/public-get_book_summary_by_instrument
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchOpenInterest() supports contract markets only');
         }
         $request = array(
@@ -3946,7 +4226,7 @@ class deribit extends Exchange {
         return $this->parse_open_interest($data, $market);
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     {
         //         "high": 93099.5,
@@ -3976,7 +4256,7 @@ class deribit extends Exchange {
         $openInterest = $this->safe_number($interest, 'open_interest');
         $openInterestAmount = null;
         $openInterestValue = null;
-        if (($marketResolved['option'] === true) || (($marketResolved['future'] === true) && ($marketResolved['linear'] === true))) {
+        if (($marketResolved['option']) || (($marketResolved['future']) && ($marketResolved['linear']))) {
             $openInterestAmount = $openInterest;
         } else {
             $openInterestValue = $openInterest;
@@ -3991,11 +4271,11 @@ class deribit extends Exchange {
         ), $marketResolved);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $request = '/' . 'api/' . $this->version . '/' . $apiName . '/' . $path;
         if ($apiName === 'public') {
@@ -4005,8 +4285,8 @@ class deribit extends Exchange {
         }
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
-            $timestamp = (string) $this->milliseconds();
+            $nonce = ((string) $this->nonce());
+            $timestamp = ((string) $this->milliseconds());
             $requestBody = '';
             if (count($params) > 0) {
                 $request .= '?' . $this->urlencode($params);
@@ -4017,22 +4297,32 @@ class deribit extends Exchange {
             $signedHeaders = array(
                 'Authorization' => 'deri-hmac-sha256 id=' . $this->apiKey . ',ts=' . $timestamp . ',sig=' . $signature . ',' . 'nonce=' . $nonce,
             );
-            $baseApiUrl = $this->safe_string($this->urls['api'], 'rest');
+            $baseApiUrl = $this->urls['api']['rest'];
             if ($baseApiUrl === null) {
                 throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
             }
             $signedUrl = $baseApiUrl . $request;
-            return array( 'url' => $signedUrl, 'method' => $method, 'body' => null, 'headers' => $signedHeaders );
+            return array(
+                'url' => $signedUrl,
+                'method' => $method,
+                'body' => null,
+                'headers' => $signedHeaders,
+            );
         }
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $url = $apiUrl . $request;
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             return null; // fallback to default error handler
         }

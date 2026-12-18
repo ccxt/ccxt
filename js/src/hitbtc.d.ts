@@ -1,12 +1,12 @@
 import Exchange from './abstract/hitbtc.js';
-import type { TransferEntry, Int, OrderSide, OrderType, FundingRateHistory, OHLCV, Ticker, Order, OrderBook, Dict, List, Position, Str, Trade, Balances, Transaction, MarginMode, Tickers, Strings, Market, Currency, CurrencyInterface, MarginModes, Leverage, Num, MarginModification, TradingFeeInterface, Currencies, TradingFees, int, FundingRate, FundingRates, DepositAddress, OrderBooks, OpenInterest, OpenInterests, DepositWithdrawFees } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, OrderType, FundingRateHistory, OHLCV, Ticker, Order, OrderBook, Dict, NullableDict, List, Position, Str, Trade, Balances, Transaction, MarginMode, Tickers, Strings, Market, Currency, CurrencyInterface, MarginModes, Leverage, Num, Bool, MarginModification, TradingFeeInterface, Currencies, TradingFees, int, FundingRate, FundingRates, DepositAddress, OrderBooks, OpenInterest, OpenInterests, DepositWithdrawFees } from './base/types.js';
 /**
  * @class hitbtc
  * @augments Exchange
  */
 export default class hitbtc extends Exchange {
-    describe(): any;
-    nonce(): number;
+    describe(): Dict;
+    nonce(): int;
     /**
      * @method
      * @name hitbtc#fetchMarkets
@@ -46,7 +46,7 @@ export default class hitbtc extends Exchange {
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
     fetchDepositAddress(code: string, params?: Dict): Promise<DepositAddress>;
-    parseBalance(response: any): Balances;
+    parseBalanceList(response: Dict[]): Balances;
     /**
      * @method
      * @name hitbtc#fetchBalance
@@ -107,9 +107,11 @@ export default class hitbtc extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     fetchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    prepareTradingRequest(methodName: string, market: Market, request: Dict, params?: Dict): [string, Dict];
+    fetchTradeHistoryByType(marketType: string, request: Dict): Promise<List>;
     parseTrade(trade: Dict, market?: Market): Trade;
-    fetchTransactionsHelper(types: Str, code: Str, since: Int, limit: Int, params: Dict): Promise<Transaction[]>;
-    parseTransactionStatus(status: Str): string | undefined;
+    fetchTransactionsHelper(types: Str, code: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
+    parseTransactionStatus(status: Str): Str;
     parseTransactionType(type: Str): Str;
     parseTransaction(transaction: Dict, currency?: Currency): Transaction;
     /**
@@ -210,7 +212,8 @@ export default class hitbtc extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    fetchCandlesByPrice(price: Str, request: Dict): Promise<List>;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name hitbtc#fetchClosedOrders
@@ -227,6 +230,7 @@ export default class hitbtc extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchClosedOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    fetchOrderHistoryByType(marketType: string, request: Dict): Promise<List>;
     /**
      * @method
      * @name hitbtc#fetchOrder
@@ -342,7 +346,7 @@ export default class hitbtc extends Exchange {
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
     createOrderRequest(market: Dict, marketType: string, type: OrderType, side: OrderSide, amount: Num, price?: Num, marginMode?: Str, params?: Dict): [Dict, Dict];
-    parseOrderStatus(status: Str): string | undefined;
+    parseOrderStatus(status: Str): Str;
     parseOrder(order: Dict, market?: Market): Order;
     /**
      * @method
@@ -369,8 +373,8 @@ export default class hitbtc extends Exchange {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     transfer(code: string, amount: number, fromAccount: string, toAccount: string, params?: Dict): Promise<TransferEntry>;
-    parseTransfer(transfer: Dict | List, currency?: Currency): TransferEntry;
-    convertCurrencyNetwork(code: string, amount: Num, fromNetwork: any, toNetwork: any, params?: Dict): Promise<Dict>;
+    parseTransfer(transfer: Dict, currency?: Currency): TransferEntry;
+    convertCurrencyNetwork(code: string, amount: Num, fromNetwork: string, toNetwork: string, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name hitbtc#withdraw
@@ -435,7 +439,7 @@ export default class hitbtc extends Exchange {
      */
     fetchPosition(symbol: string, params?: Dict): Promise<Position>;
     parsePosition(position: Dict, market?: Market): Position;
-    parseOpenInterest(interest: any, market?: Market): OpenInterest;
+    parseOpenInterest(interest: NullableDict, market?: Market): OpenInterest;
     /**
      * @method
      * @name hitbtc#fetchOpenInterests
@@ -466,8 +470,8 @@ export default class hitbtc extends Exchange {
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
     fetchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
-    modifyMarginHelper(symbol: string, amount: any, type: Str, params?: Dict): Promise<MarginModification>;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
+    modifyMarginHelper(symbol: string, amount: number, type: Str, params?: Dict): Promise<MarginModification>;
     parseMarginModification(data: Dict, market?: Market): MarginModification;
     /**
      * @method
@@ -532,7 +536,7 @@ export default class hitbtc extends Exchange {
      * @returns {object[]} a list of [fees structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
-    parseDepositWithdrawFee(fee: any, currency?: Currency): any;
+    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): Dict;
     /**
      * @method
      * @name hitbtc#closePosition
@@ -546,7 +550,8 @@ export default class hitbtc extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     closePosition(symbol: string, side?: Str, params?: Dict): Promise<Order>;
+    handleMarginModeAndParams(methodName: string, params: Dict, defaultValue: string): [string, Dict];
     handleMarginModeAndParams(methodName: string, params?: Dict, defaultValue?: Str): [Str, Dict];
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

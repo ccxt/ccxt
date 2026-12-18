@@ -1,13 +1,13 @@
 import Exchange from './abstract/bithumb.js';
-import type { Balances, Currency, Dict, Int, Market, MarketInterface, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, OrderRequest, DepositAddress } from './base/types.js';
+import type { Balances, Bool, Currency, Dict, Int, Market, MarketInterface, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, NullableDict, OrderRequest, List, DepositAddress } from './base/types.js';
 /**
  * @class bithumb
  * @augments Exchange
  */
 export default class bithumb extends Exchange {
-    describe(): any;
+    describe(): Dict;
     safeMarket(marketId?: Str, market?: Market, delimiter?: Str, marketType?: Str): MarketInterface;
-    amountToPrecision(symbol: Str, amount: any): Str;
+    amountToPrecision(symbol: Str, amount: string | number | undefined): Str;
     getGen2MarketId(market: Market): string;
     /**
      * @method
@@ -20,7 +20,7 @@ export default class bithumb extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
-    parseBalance(response: any): Balances;
+    parseBalanceList(response: Dict): Balances;
     /**
      * @method
      * @name bithumb#fetchBalance
@@ -70,7 +70,7 @@ export default class bithumb extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict | List, market?: Market): OHLCV;
     /**
      * @method
      * @name bithumb#fetchOHLCV
@@ -86,6 +86,8 @@ export default class bithumb extends Exchange {
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
+     * @param {int} [params.until] generation 2 only, timestamp in ms of the latest candle to fetch
+     * @param {boolean} [params.paginate] generation 2 only, default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
@@ -118,7 +120,7 @@ export default class bithumb extends Exchange {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
-    createOrderRequest(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Dict;
+    createOrderRequest(symbol: string, type: OrderType, side: OrderSide, amount: Num, price?: Num, params?: Dict): Dict;
     /**
      * @method
      * @name bithumb#createOrder
@@ -142,6 +144,7 @@ export default class bithumb extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitOrder(market: MarketInterface, symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num, params: Dict): Promise<Dict>;
     /**
      * @method
      * @name bithumb#createMarketBuyOrderWithCost
@@ -323,7 +326,7 @@ export default class bithumb extends Exchange {
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @returns {object[]} a list response from the exchange
      */
-    fetchWithdrawalWhitelist(params?: Dict): Promise<any>;
+    fetchWithdrawalWhitelist(params?: Dict): Promise<List>;
     /**
      * @method
      * @name bithumb#fetchWithdrawal
@@ -424,9 +427,9 @@ export default class bithumb extends Exchange {
      */
     fetchDepositAddresses(codes?: Strings, params?: Dict): Promise<DepositAddress[]>;
     parseDepositAddress(response: Dict, currency?: Currency): DepositAddress;
-    fixCommaNumber(numberStr: Str): string | undefined;
-    nonce(): number;
+    fixCommaNumber(numberStr: Str): Str;
+    nonce(): int;
     urlencodeWithArrayBrackets(query: Dict): string;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

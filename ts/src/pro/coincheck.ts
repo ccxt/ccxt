@@ -11,7 +11,7 @@ import type { WsOrderBook } from '../base/ws/OrderBook.js';
 //  ---------------------------------------------------------------------------
 
 export default class coincheck extends coincheckRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -63,17 +63,17 @@ export default class coincheck extends coincheckRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'type': 'subscribe',
-            'channel': market['id'] + '-orderbook',
+            'channel': this.safeString (market, 'id', '') + '-orderbook',
         };
         const message = this.extend (request, params);
         const orderbook: WsOrderBook = await this.watch (url, messageHash, message, messageHash);
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: any[]) {
+    handleOrderBook (client: Client, message: List): void {
         //
         //     [
         //         "btc_jpy",
@@ -94,18 +94,12 @@ export default class coincheck extends coincheckRest {
         //         }
         //     ]
         //
-        const symbol = this.symbol (this.safeString (message, 0));
+        const symbol = this.safeString (this.market (this.safeString (message, 0)), 'symbol', '');
         const data = this.safeDict (message, 1, {});
         const timestamp = this.safeTimestamp (data, 'last_update_at');
         const snapshot = this.parseOrderBook (data, symbol, timestamp);
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook (snapshot);
-            this.orderbooks[symbol] = orderbook;
-        } else {
-            orderbook = this.orderbooks[symbol];
-            orderbook.reset (snapshot);
-        }
+        const orderbook = this.orderBook (snapshot);
+        this.orderbooks[symbol] = orderbook;
         const messageHash = 'orderbook:' + symbol;
         client.resolve (orderbook, messageHash);
     }
@@ -126,23 +120,22 @@ export default class coincheck extends coincheckRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = market['symbol'];
         const messageHash = 'trade:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'type': 'subscribe',
-            'channel': market['id'] + '-trades',
+            'channel': this.safeString (market, 'id', '') + '-trades',
         };
         const message = this.extend (request, params);
         const trades: ArrayCache = await this.watch (url, messageHash, message, messageHash);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolValue, limit);
+            limitResolved = trades.getLimit (market['symbol'], limit);
         }
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: any[]) {
+    handleTrades (client: Client, message: List): void {
         //
         //     [
         //         [
@@ -158,15 +151,14 @@ export default class coincheck extends coincheckRest {
         //     ]
         //
         const first = this.safeList (message, 0, []);
-        const symbol = this.symbol (this.safeString (first, 2));
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        const symbol = this.safeString (this.market (this.safeString (first, 2)), 'symbol', '');
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         for (let i = 0; i < message.length; i++) {
-            const data = this.safeValue (message, i);
+            const data = this.safeList (message, i, []);
             const trade = this.parseWsTrade (data);
             stored.append (trade);
         }
@@ -209,9 +201,9 @@ export default class coincheck extends coincheckRest {
         }, market);
     }
 
-    override handleMessage (client: Client, message: any[]) {
-        const data = this.safeValue (message, 0);
-        if (!Array.isArray (data)) {
+    override handleListMessage (client: Client, message: List): void {
+        const data = this.safeList (message, 0);
+        if (data === undefined) {
             this.handleOrderBook (client, message);
         } else {
             this.handleTrades (client, message);

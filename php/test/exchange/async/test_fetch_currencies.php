@@ -14,17 +14,17 @@ include_once PATH_TO_CCXT . '/test/exchange/base/test_currency.php';
 function test_fetch_currencies($exchange, $skipped_properties) {
     return Async\async(function () use ($exchange, $skipped_properties) {
         $method = 'fetchCurrencies';
-        $currencies = \React\Async\await($exchange->fetch_currencies());
+        $currencies = Async\await($exchange->fetch_currencies());
         // todo: try to invent something to avoid undefined undefined, i.e. maybe move into private and force it to have a value
         $num_inactive_currencies = 0;
         $max_inactive_currencies_percentage = $exchange->safe_integer($skipped_properties, 'maxInactiveCurrenciesPercentage', 50); // no more than X% currencies should be inactive
-        $required_active_currencies = ['BTC', 'ETH', 'USDT', 'USDC'];
+        $required_active_currencies = array('BTC', 'ETH', 'USDT', 'USDC');
         $features = $exchange->features;
         $features_spot = $exchange->safe_dict($features, 'spot', array());
         $fetch_currencies = $exchange->safe_dict($features_spot, 'fetchCurrencies', array());
         $is_fetch_currencies_private = $exchange->safe_value($fetch_currencies, 'private', false);
         if ($is_fetch_currencies_private !== true) {
-            $values = is_array($currencies) ? array_values($currencies) : array();
+            $values = (is_array($currencies) ? array_values($currencies) : array());
             assert_non_emtpy_array($exchange, $skipped_properties, $method, $values);
             $currencies_length = count($values);
             // ensure exchange returns enough length of currencies
@@ -35,7 +35,7 @@ function test_fetch_currencies($exchange, $skipped_properties) {
             $skip_major_currency_check = (is_array($skipped_properties) && array_key_exists('activeMajorCurrencies', $skipped_properties));
             // loop
             for ($i = 0; $i < $currencies_length; $i++) {
-                $currency = $values[$i];
+                $currency = $exchange->safe_dict($values, $i, array());
                 test_currency($exchange, $skipped_properties, $method, $currency);
                 // detailed check for deposit/withdraw
                 $active = $exchange->safe_bool($currency, 'active');
@@ -47,8 +47,8 @@ function test_fetch_currencies($exchange, $skipped_properties) {
                 $withdraw = $exchange->safe_bool($currency, 'withdraw');
                 $deposit = $exchange->safe_bool($currency, 'deposit');
                 $is_mica_compliant = $exchange->safe_bool($exchange->options, 'mica', false);
-                $skip_usdt_for_mica = ($is_mica_compliant === true) && ($code === 'USDT');
-                if ($exchange->in_array($code, $required_active_currencies) && !$skip_major_currency_check && ($skip_usdt_for_mica !== true)) {
+                $skip_usdt_for_mica = ($is_mica_compliant) && ($code === 'USDT');
+                if ($exchange->in_array($code, $required_active_currencies) && !$skip_major_currency_check && (!$skip_usdt_for_mica)) {
                     assert(($withdraw === true) && ($deposit === true), 'Major currency ' . $code . ' should have withdraw and deposit flags enabled ::: ' . $exchange->json($currency));
                 }
             }
@@ -61,16 +61,15 @@ function test_fetch_currencies($exchange, $skipped_properties) {
     }) ();
 }
 
-
 function detect_currency_conflicts($exchange, $currency_values) {
     // detect if there are currencies with different ids for the same code
     $ids = array();
-    $keys = is_array($currency_values) ? array_keys($currency_values) : array();
+    $keys = (is_array($currency_values) ? array_keys($currency_values) : array());
     for ($i = 0; $i < count($keys); $i++) {
         $key = $keys[$i];
-        $currency = $currency_values[$key];
+        $currency = $exchange->safe_dict($currency_values, $key, array());
         $code = $currency['code'];
-        if (!(is_array($ids) && array_key_exists($code, $ids))) {
+        if (!(is_array($ids) && array_key_exists($code ?? '', $ids))) {
             $ids[$code] = $currency['id'];
         } else {
             $is_different = $ids[$code] !== $currency['id'];

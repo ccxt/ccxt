@@ -1,11 +1,11 @@
 import Exchange from './abstract/p2b.js';
-import type { Balances, Dict, Int, Num, OHLCV, Order, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Market, OrderBook } from './base/types.js';
+import type { Balances, Dict, Int, List, NullableList, Num, OHLCV, Order, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Market, NullableDict, OrderBook, Bool } from './base/types.js';
 /**
  * @class p2b
  * @augments Exchange
  */
 export default class p2b extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name p2b#fetchMarkets
@@ -36,7 +36,7 @@ export default class p2b extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
-    parseTicker(ticker: any, market?: Market): Ticker;
+    parseTicker(ticker: NullableDict, market?: Market): Ticker;
     /**
      * @method
      * @name p2b#fetchOrderBook
@@ -79,7 +79,7 @@ export default class p2b extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: NullableList, market?: Market): OHLCV;
     /**
      * @method
      * @name p2b#fetchBalance
@@ -89,7 +89,7 @@ export default class p2b extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     /**
      * @method
      * @name p2b#createOrder
@@ -180,5 +180,5 @@ export default class p2b extends Exchange {
     fetchClosedOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     parseOrder(order: Dict, market?: Market): Order;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

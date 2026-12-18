@@ -4,20 +4,20 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, FundingRate, Trade
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
+from ccxt.base.types import Balances, FundingRate, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.precise import Precise
 
 
 class woo(ccxt.async_support.woo):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(woo, self).describe(), {
             'has': {
                 'ws': True,
@@ -64,8 +64,8 @@ class woo(ccxt.async_support.woo):
                 'ordersLimit': 1000,
                 'requestId': {},
                 'watchPositions': {
-                    'fetchPositionsSnapshot': True,  # or false
-                    'awaitPositionsSnapshot': True,  # whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot': True,
+                    'awaitPositionsSnapshot': True,
                 },
             },
             'streaming': {
@@ -81,18 +81,21 @@ class woo(ccxt.async_support.woo):
             },
         })
 
-    def request_id(self, url: str) -> float:
+    def request_id(self, url: str) -> int:
         options = self.safe_dict(self.options, 'requestId', {})
         previousValue = self.safe_integer(options, url, 0)
-        newValue = self.sum(previousValue, 1)
-        self.options['requestId'][url] = newValue
+        newValue = (previousValue + 1)
+        entry = {}
+        entry[url] = newValue
+        self.options['requestId'] = self.extend(self.safe_dict(self.options, 'requestId', {}), entry)
         return newValue
 
-    async def watch_public(self, messageHash: str, message: dict):
+    async def watch_public(self, messageHash: str, message: dict) -> object:
         urlUid = ''
         if (self.uid is not None) and (self.uid != ''):
             urlUid = '/' + self.uid
-        url = self.safe_string(self.urls['api']['ws'], 'public') + urlUid
+        apiUrl = self.urls['api']['ws']['public']
+        url = apiUrl + urlUid
         requestId = self.request_id(url)
         subscribe = {
             'id': requestId,
@@ -100,11 +103,12 @@ class woo(ccxt.async_support.woo):
         request = self.extend(subscribe, message)
         return await self.watch(url, messageHash, request, messageHash, subscribe)
 
-    async def unwatch_public(self, subHash: str, symbol: Str, topic: str, params={}) -> object:
+    async def unwatch_public(self, subHash: str, symbol: Str, topic: str, params: dict = {}) -> object:
         urlUid = ''
         if (self.uid is not None) and (self.uid != ''):
             urlUid = '/' + self.uid
-        url = self.safe_string(self.urls['api']['ws'], 'public') + urlUid
+        apiUrl = self.urls['api']['ws']['public']
+        url = apiUrl + urlUid
         requestId = self.request_id(url)
         unsubHash = 'unsubscribe::' + subHash
         message = {
@@ -128,26 +132,27 @@ class woo(ccxt.async_support.woo):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://docs.woox.io/#orderbookupdate
         https://docs.woox.io/#orderbook
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return.
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.method]: either(default) 'orderbook' or 'orderbookupdate', default is 'orderbook'
+        :param str [params.method]: either (default) 'orderbook' or 'orderbookupdate', default is 'orderbook'
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         method, paramsMethod = self.handle_option_string_and_params(params, 'watchOrderBook', 'method', 'orderbook')
         market = self.market(symbol)
-        topic = market['id'] + '@' + method
+        marketId = self.safe_string(market, 'id', '')
+        topic = marketId + '@' + method
         urlUid = ''
         if (self.uid is not None) and (self.uid != ''):
             urlUid = '/' + self.uid
-        url = self.safe_string(self.urls['api']['ws'], 'public') + urlUid
+        apiUrl = self.urls['api']['ws']['public']
+        url = apiUrl + urlUid
         requestId = self.request_id(url)
         request = {
             'event': 'subscribe',
@@ -168,7 +173,7 @@ class woo(ccxt.async_support.woo):
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.woox.io/#orderbookupdate
         https://docs.woox.io/#orderbook
@@ -181,7 +186,8 @@ class woo(ccxt.async_support.woo):
             await self.load_markets()
         method, paramsMethod = self.handle_option_string_and_params(params, 'watchOrderBook', 'method', 'orderbook')
         market = self.market(symbol)
-        subHash = market['id'] + '@' + method
+        marketId = self.safe_string(market, 'id', '')
+        subHash = marketId + '@' + method
         topic = 'orderbook'
         return await self.unwatch_public(subHash, market['symbol'], topic, paramsMethod)
 
@@ -216,10 +222,15 @@ class woo(ccxt.async_support.woo):
         if topic is None:
             return
         method = self.safe_string(topic.split('@'), 1)
-        if method == 'orderbookupdate':
-            if not (symbol in self.orderbooks):
+        if not (symbol in self.orderbooks):
+            if method == 'orderbookupdate':
                 return
-            orderbook = self.orderbooks[symbol]
+            defaultLimit = self.safe_integer(self.options, 'watchOrderBookLimit', 1000)
+            subscription = self.safe_dict(client.subscriptions, topic)
+            limit = self.safe_integer(subscription, 'limit', defaultLimit)
+            self.orderbooks[symbol] = self.order_book({}, limit)
+        orderbook = self.orderbooks[symbol]
+        if method == 'orderbookupdate':
             timestamp = self.safe_integer(orderbook, 'timestamp')
             if timestamp is None:
                 orderbook.cache.append(message)
@@ -237,12 +248,6 @@ class woo(ccxt.async_support.woo):
                         del client.subscriptions[topic]
                     client.reject(e, topic)
         else:
-            if not (symbol in self.orderbooks):
-                defaultLimit = self.safe_integer(self.options, 'watchOrderBookLimit', 1000)
-                subscription = self.safe_dict(client.subscriptions, topic)
-                limit = self.safe_integer(subscription, 'limit', defaultLimit)
-                self.orderbooks[symbol] = self.order_book({}, limit)
-            orderbook = self.orderbooks[symbol]
             timestamp = self.safe_integer(message, 'ts')
             snapshot = self.parse_order_book(data, symbol, timestamp, 'bids', 'asks')
             orderbook.reset(snapshot)
@@ -264,37 +269,39 @@ class woo(ccxt.async_support.woo):
         self.spawn(self.fetch_order_book_snapshot, client, message, subscription)
 
     async def fetch_order_book_snapshot(self, client: Client, message: dict, subscription: dict):
-        symbol = self.safe_string(subscription, 'symbol')
+        symbol = self.safe_string(subscription, 'symbol', '')
+        if symbol == '':
+            return
         messageHash = self.safe_string(message, 'topic')
         try:
             defaultLimit = self.safe_integer(self.options, 'watchOrderBookLimit', 1000)
             limit = self.safe_integer(subscription, 'limit', defaultLimit)
             params = self.safe_dict(subscription, 'params')
             snapshot = await self.fetch_rest_order_book_safe(symbol, limit, params)
-            if self.safe_dict(self.orderbooks, symbol) is None:
+            if not (symbol in self.orderbooks):
                 # if the orderbook is dropped before the snapshot is received
                 return
-            orderbook = self.safe_value(self.orderbooks, symbol)
+            orderbook = self.orderbooks[symbol]
             orderbook.reset(snapshot)
             messages = orderbook.cache
             for i in range(0, len(messages)):
-                messageItem = messages[i]
+                messageItem = self.safe_dict(messages, i, {})
                 ts = self.safe_integer(messageItem, 'ts')
                 if ts is None:
                     continue
-                if ts < orderbook['timestamp']:
+                orderbookTimestamp = self.safe_integer(orderbook, 'timestamp')
+                if (orderbookTimestamp is not None) and (ts < orderbookTimestamp):
                     continue
                 else:
                     self.handle_order_book_message(client, messageItem, orderbook)
-            if symbol is not None:
-                self.orderbooks[symbol] = orderbook
+            self.orderbooks[symbol] = orderbook
             client.resolve(orderbook, messageHash)
         except Exception as e:
             if messageHash is not None:
                 del client.subscriptions[messageHash]
             client.reject(e, messageHash)
 
-    def handle_order_book_message(self, client: Client, message: dict, orderbook: object):
+    def handle_order_book_message(self, client: Client, message: dict, orderbook: object) -> object:
         data = self.safe_dict(message, 'data')
         self.handle_deltas(orderbook['asks'], self.safe_list(data, 'asks', []))
         self.handle_deltas(orderbook['bids'], self.safe_list(data, 'bids', []))
@@ -303,12 +310,12 @@ class woo(ccxt.async_support.woo):
         orderbook['datetime'] = self.iso8601(timestamp)
         return orderbook
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: dict | list):
         price = self.safe_float_2(delta, 'price', 0)
         amount = self.safe_float_2(delta, 'quantity', 1)
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: object):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -323,7 +330,8 @@ class woo(ccxt.async_support.woo):
             await self.load_markets()
         name = 'ticker'
         market = self.market(symbol)
-        topic = market['id'] + '@' + name
+        marketId = self.safe_string(market, 'id', '')
+        topic = marketId + '@' + name
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -342,7 +350,8 @@ class woo(ccxt.async_support.woo):
             await self.load_markets()
         method, paramsMethod = self.handle_option_string_and_params(params, 'watchTicker', 'method', 'ticker')
         market = self.market(symbol)
-        subHash = market['id'] + '@' + method
+        marketId = self.safe_string(market, 'id', '')
+        subHash = marketId + '@' + method
         topic = 'ticker'
         return await self.unwatch_public(subHash, market['symbol'], topic, paramsMethod)
 
@@ -399,7 +408,7 @@ class woo(ccxt.async_support.woo):
         #         }
         #     }
         #
-        data = self.safe_value(message, 'data')
+        data = self.safe_dict(message, 'data', {})
         topic = self.safe_string(message, 'topic')
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
@@ -413,7 +422,6 @@ class woo(ccxt.async_support.woo):
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.woox.io/#24h-tickers
 
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
@@ -434,9 +442,8 @@ class woo(ccxt.async_support.woo):
         tickers = await self.watch_public(topic, message)
         return self.filter_by_array(tickers, 'symbol', symbolsNormalized)
 
-    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}):
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
         """
-
         https://docs.woox.io/#24h-tickers
 
         stops watching a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
@@ -483,20 +490,21 @@ class woo(ccxt.async_support.woo):
         #     }
         #
         topic = self.safe_string(message, 'topic')
-        data = self.safe_value(message, 'data')
+        data = self.safe_list(message, 'data', [])
         timestamp = self.safe_integer(message, 'ts')
         result = []
         for i in range(0, len(data)):
             marketId = self.safe_string(data[i], 'symbol')
             market = self.safe_market(marketId)
-            ticker = self.parse_ws_ticker(self.extend(data[i], {'date': timestamp}), market)
+            ticker = self.parse_ws_ticker(self.extend(data[i], {
+                'date': timestamp,
+            }), market)
             self.tickers[market['symbol']] = ticker
             result.append(ticker)
         client.resolve(result, topic)
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.woox.io/#bbos
 
         watches best bid & ask for symbols
@@ -521,11 +529,10 @@ class woo(ccxt.async_support.woo):
 
     async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
         """
-
         https://docs.woox.io/#bbos
 
         unWatches best bid & ask for symbols
-        :param str[] [symbols]: unified symbol of the market to fetch the ticker for(not used by woo)
+        :param str[] [symbols]: unified symbol of the market to fetch the ticker for (not used by woo)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
@@ -561,8 +568,9 @@ class woo(ccxt.async_support.woo):
             ticker = self.safe_dict(data, i)
             if ticker is None:
                 continue
-            ticker['ts'] = timestamp
-            parsedTicker = self.parse_ws_bid_ask(ticker)
+            parsedTicker = self.parse_ws_bid_ask(self.extend(ticker, {
+                'ts': timestamp,
+            }))
             symbol = parsedTicker['symbol']
             if symbol is not None:
                 self.bidsasks[symbol] = parsedTicker
@@ -604,9 +612,10 @@ class woo(ccxt.async_support.woo):
         if (timeframe != '1m') and (timeframe != '5m') and (timeframe != '15m') and (timeframe != '30m') and (timeframe != '1h') and (timeframe != '1d') and (timeframe != '1w') and (timeframe != '1M'):
             raise ExchangeError(self.id + ' watchOHLCV timeframe argument must be 1m, 5m, 15m, 30m, 1h, 1d, 1w, 1M')
         market = self.market(symbol)
+        marketId = self.safe_string(market, 'id', '')
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         name = 'kline'
-        topic = market['id'] + '@' + name + '_' + interval
+        topic = marketId + '@' + name + '_' + interval
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -633,11 +642,14 @@ class woo(ccxt.async_support.woo):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        marketId = self.safe_string(market, 'id', '')
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         topic = 'ohlcv'
         name = 'kline'
-        subHash = market['id'] + '@' + name + '_' + interval
-        params['symbolsAndTimeframes'] = [[market['symbol'], timeframe]]
+        subHash = marketId + '@' + name + '_' + interval
+        params['symbolsAndTimeframes'] = [
+            [market['symbol'], timeframe],
+        ]
         return await self.unwatch_public(subHash, market['symbol'], topic, params)
 
     def handle_ohlcv(self, client: Client, message: dict):
@@ -666,6 +678,8 @@ class woo(ccxt.async_support.woo):
         symbol = market['symbol']
         interval = self.safe_string(data, 'type')
         timeframe = self.find_timeframe(interval)
+        if timeframe is None:
+            return
         parsed = [
             self.safe_integer(data, 'startTime'),
             self.safe_float(data, 'open'),
@@ -674,13 +688,12 @@ class woo(ccxt.async_support.woo):
             self.safe_float(data, 'close'),
             self.safe_float(data, 'volume'),
         ]
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            if symbol is not None and timeframe is not None:
-                self.ohlcvs[symbol][timeframe] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
         stored.append(parsed)
         client.resolve(stored, topic)
 
@@ -700,7 +713,8 @@ class woo(ccxt.async_support.woo):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        topic = market['id'] + '@trade'
+        marketId = self.safe_string(market, 'id', '')
+        topic = marketId + '@trade'
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -725,8 +739,9 @@ class woo(ccxt.async_support.woo):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        marketId = self.safe_string(market, 'id', '')
         topic = 'trades'
-        subHash = market['id'] + '@trade'
+        subHash = marketId + '@trade'
         return await self.unwatch_public(subHash, market['symbol'], topic, params)
 
     def handle_trade(self, client: Client, message: dict):
@@ -748,14 +763,15 @@ class woo(ccxt.async_support.woo):
         data = self.safe_dict(message, 'data')
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
-        trade = self.parse_ws_trade(self.extend(data, {'timestamp': timestamp}), market)
-        tradesArray = self.safe_value(self.trades, symbol)
-        if tradesArray is None:
+        symbol = self.safe_string(market, 'symbol', '')
+        trade = self.parse_ws_trade(self.extend(data, {
+            'timestamp': timestamp,
+        }), market)
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            tradesArray = ArrayCache(limit)
+            self.trades[symbol] = ArrayCache(limit)
+        tradesArray = self.trades[symbol]
         tradesArray.append(trade)
-        self.trades[symbol] = tradesArray
         client.resolve(tradesArray, topic)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -800,7 +816,7 @@ class woo(ccxt.async_support.woo):
         #
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string_2(trade, 'executedPrice', 'price')
         amount = self.safe_string_2(trade, 'executedQuantity', 'size')
         cost = Precise.string_mul(price, amount)
@@ -834,7 +850,7 @@ class woo(ccxt.async_support.woo):
             'info': trade,
         }, marketResolved)
 
-    def check_required_uid(self, error=True) -> bool:
+    def check_required_uid(self, error: bool = True) -> bool:
         if (self.uid is None) or (self.uid == ''):
             if error:
                 raise AuthenticationError(self.id + ' requires `uid` credential (woox calls it `application_id`)')
@@ -842,14 +858,15 @@ class woo(ccxt.async_support.woo):
                 return False
         return True
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> bool:
         self.check_required_credentials()
-        url = self.safe_string(self.urls['api']['ws'], 'private') + '/' + self.uid
+        apiUrl = self.urls['api']['ws']['private']
+        url = apiUrl + '/' + self.uid
         client = self.client(url)
         messageHash = 'authenticated'
         event = 'auth'
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
+        authenticated = self.safe_dict(client.subscriptions, messageHash)
         if authenticated is None:
             ts = str(self.nonce())
             auth = '|' + ts
@@ -866,9 +883,10 @@ class woo(ccxt.async_support.woo):
             self.watch(url, messageHash, message, messageHash, message)
         return await future
 
-    async def watch_private(self, messageHash: str, message: dict, params: dict = {}):
+    async def watch_private(self, messageHash: str, message: dict, params: dict = {}) -> object:
         await self.authenticate(params)
-        url = self.safe_string(self.urls['api']['ws'], 'private') + '/' + self.uid
+        apiUrl = self.urls['api']['ws']['private']
+        url = apiUrl + '/' + self.uid
         requestId = self.request_id(url)
         subscribe = {
             'id': requestId,
@@ -876,9 +894,10 @@ class woo(ccxt.async_support.woo):
         request = self.extend(subscribe, message)
         return await self.watch(url, messageHash, request, messageHash, subscribe)
 
-    async def watch_private_multiple(self, messageHashes: list[str], message: dict, params: dict = {}):
+    async def watch_private_multiple(self, messageHashes: list[str], message: dict, params: dict = {}) -> list[Position]:
         await self.authenticate(params)
-        url = self.safe_string(self.urls['api']['ws'], 'private') + '/' + self.uid
+        apiUrl = self.urls['api']['ws']['private']
+        url = apiUrl + '/' + self.uid
         requestId = self.request_id(url)
         subscribe = {
             'id': requestId,
@@ -888,7 +907,6 @@ class woo(ccxt.async_support.woo):
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.woox.io/#executionreport
         https://docs.woox.io/#algoexecutionreportv2
 
@@ -904,13 +922,14 @@ class woo(ccxt.async_support.woo):
             await self.load_markets()
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
         topic = 'executionreport'
-        if trigger is True:
+        if trigger:
             topic = 'algoexecutionreportv2'
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         messageHash = topic
-        symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
-        if symbolResolved is not None:
-            messageHash += ':' + symbolResolved
+        symbolResolved = None
+        if symbol is not None:
+            symbolResolved = self.symbol(symbol)
+            messageHash = topic + ':' + symbolResolved
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -924,7 +943,6 @@ class woo(ccxt.async_support.woo):
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.woox.io/#executionreport
         https://docs.woox.io/#algoexecutionreportv2
 
@@ -940,13 +958,14 @@ class woo(ccxt.async_support.woo):
             await self.load_markets()
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
         topic = 'executionreport'
-        if trigger is True:
+        if trigger:
             topic = 'algoexecutionreportv2'
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         messageHash = 'myTrades'
-        symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
-        if symbolResolved is not None:
-            messageHash += ':' + symbolResolved
+        symbolResolved = None
+        if symbol is not None:
+            symbolResolved = self.symbol(symbol)
+            messageHash = 'myTrades' + ':' + symbolResolved
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -1105,27 +1124,27 @@ class woo(ccxt.async_support.woo):
         #         }
         #     }
         #
-        topic = self.safe_string(message, 'topic')
-        data = self.safe_value(message, 'data')
-        if isinstance(data, list):
+        topic = self.safe_string(message, 'topic', '')
+        dataList = self.safe_list(message, 'data')
+        if dataList is not None:
             # algoexecutionreportv2
-            for i in range(0, len(data)):
-                order = data[i]
-                tradeId = self.omit_zero(self.safe_string(data, 'tradeId'))
+            for i in range(0, len(dataList)):
+                tradeId = self.omit_zero(self.safe_string(dataList, 'tradeId'))
                 if tradeId is not None:
-                    self.handle_my_trade(client, order)
-                self.handle_order(client, order, topic)
+                    self.handle_my_trade(client, self.safe_dict(dataList, i, {}))
+                self.handle_order(client, self.safe_dict(dataList, i, {}), topic)
         else:
+            data = self.safe_dict(message, 'data', {})
             # executionreport
             tradeId = self.omit_zero(self.safe_string(data, 'tradeId'))
             if tradeId is not None:
                 self.handle_my_trade(client, data)
             self.handle_order(client, data, topic)
 
-    def handle_order(self, client: Client, message: dict, topic: Str):
+    def handle_order(self, client: Client, message: dict, topic: str):
         parsed = self.parse_ws_order(message)
-        symbol = self.safe_string(parsed, 'symbol')
-        orderId = self.safe_string(parsed, 'id')
+        symbol = parsed['symbol']
+        orderId = parsed['id']
         if symbol is not None:
             if self.orders is None:
                 limit = self.safe_integer(self.options, 'ordersLimit', 1000)
@@ -1134,13 +1153,13 @@ class woo(ccxt.async_support.woo):
             orders = self.safe_dict(cachedOrders.hashmap, symbol, {})
             order = self.safe_dict(orders, orderId)
             if order is not None:
-                fee = self.safe_value(order, 'fee')
+                fee = self.safe_dict(order, 'fee')
                 if fee is not None:
                     parsed['fee'] = fee
                 fees = self.safe_list(order, 'fees')
                 if fees is not None:
-                    parsed['fees'] = fees
-                parsed['trades'] = self.safe_value(order, 'trades')
+                    (parsed)['fees'] = fees
+                parsed['trades'] = self.safe_list(order, 'trades')
                 parsed['timestamp'] = self.safe_integer(order, 'timestamp')
                 parsed['datetime'] = self.safe_string(order, 'datetime')
             cachedOrders.append(parsed)
@@ -1185,14 +1204,14 @@ class woo(ccxt.async_support.woo):
             myTrades = ArrayCacheBySymbolById(limit)
         trade = self.parse_ws_trade(message)
         myTrades.append(trade)
-        messageHash = 'myTrades:' + trade['symbol']
+        tradeSymbol = self.safe_string(trade, 'symbol', '')
+        messageHash = 'myTrades:' + tradeSymbol
         client.resolve(myTrades, messageHash)
         messageHash = 'myTrades'
         client.resolve(myTrades, messageHash)
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://docs.woox.io/#position-push
 
         watch all open positions
@@ -1216,7 +1235,8 @@ class woo(ccxt.async_support.woo):
                 messageHashes.append('positions::' + symbol)
         else:
             messageHashes.append('positions')
-        url = self.safe_string(self.urls['api']['ws'], 'private') + '/' + self.uid
+        apiUrl = self.urls['api']['ws']['private']
+        url = apiUrl + '/' + self.uid
         client = self.client(url)
         self.set_positions_cache(client, symbolsNormalized)
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
@@ -1233,7 +1253,7 @@ class woo(ccxt.async_support.woo):
             return newPositions
         return self.filter_by_symbols_since_limit(self.positions, symbolsNormalized, since, limit, True)
 
-    def set_positions_cache(self, client: Client, type: object, symbols: Strings = None):
+    def set_positions_cache(self, client: Client, type: Strings, symbols: Strings = None):
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', False)
         if fetchPositionsSnapshot is True:
             messageHash = 'fetchPositionsSnapshot'
@@ -1294,17 +1314,16 @@ class woo(ccxt.async_support.woo):
         for i in range(0, len(postitionsIds)):
             marketId = postitionsIds[i]
             market = self.safe_market(marketId)
-            rawPosition = rawPositions[marketId]
-            position = self.parse_position(rawPosition, market)
+            position = self.parse_position(self.safe_dict(rawPositions, marketId, {}), market)
             newPositions.append(position)
             cache.append(position)
-            messageHash = 'positions::' + market['symbol']
+            marketSymbol = self.safe_string(market, 'symbol', '')
+            messageHash = 'positions::' + marketSymbol
             client.resolve(position, messageHash)
         client.resolve(newPositions, 'positions')
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://docs.woox.io/#balance
 
         watch balance and get the amount of funds available for trading or funds locked in orders
@@ -1352,7 +1371,7 @@ class woo(ccxt.async_support.woo):
         #    }
         #
         data = self.safe_dict(message, 'data')
-        balances = self.safe_value(data, 'balances')
+        balances = self.safe_dict(data, 'balances', {})
         keys = list(balances.keys())
         ts = self.safe_integer(message, 'ts')
         self.balance['info'] = data
@@ -1363,15 +1382,13 @@ class woo(ccxt.async_support.woo):
             value = self.safe_dict(balances, key)
             code = self.safe_currency_code(key)
             account = self.account()
-            if (code is not None) and (code in self.balance):
-                account = self.balance[code]
             total = self.safe_string(value, 'holding')
             used = self.safe_string(value, 'frozen')
             account['total'] = total
             account['used'] = used
             account['free'] = Precise.string_sub(total, used)
             if code is not None:
-                self.balance[code] = account
+                self.balance[code] = self.extend(self.safe_dict(self.balance, code, {}), account)
         self.balance = self.safe_balance(self.balance)
         client.resolve(self.balance, 'balance')
 
@@ -1388,7 +1405,8 @@ class woo(ccxt.async_support.woo):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        topic = market['id'] + '@estfundingrate'
+        marketId = self.safe_string(market, 'id', '')
+        topic = marketId + '@estfundingrate'
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -1416,14 +1434,14 @@ class woo(ccxt.async_support.woo):
         messageHash = self.safe_string(message, 'topic')
         client.resolve(fundingRate, messageHash)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         # {"id":"1","event":"subscribe","success":false,"ts":1710780997216,"errorMsg":"Auth is needed."}
         #
         if not ('success' in message):
             return False
-        success = self.safe_bool(message, 'success')
-        if success is True:
+        success = self.safe_bool(message, 'success', False)
+        if success:
             return False
         errorMessage = self.safe_string(message, 'errorMsg')
         try:
@@ -1451,14 +1469,14 @@ class woo(ccxt.async_support.woo):
         #         "data": "SPOT_BTC_USDT@orderbook"
         #     }
         #
-        subscribeHash = self.safe_string(message, 'data')
+        subscribeHash = self.safe_string(message, 'data', '')
         unsubscribeHash = 'unsubscribe::' + subscribeHash
         subscription = self.safe_dict(client.subscriptions, unsubscribeHash, {})
         subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
         unsubMessageHashes = self.safe_list(subscription, 'unsubMessageHashes', [])
         for i in range(0, len(subMessageHashes)):
-            subHash = subMessageHashes[i]
-            unsubHash = unsubMessageHashes[i]
+            subHash = self.safe_string(subMessageHashes, i)
+            unsubHash = self.safe_string(unsubMessageHashes, i)
             self.clean_unsubscription(client, subHash, unsubHash)
         self.clean_cache(subscription)
 
@@ -1484,39 +1502,30 @@ class woo(ccxt.async_support.woo):
             'bbos': self.handle_bid_ask,
             'estfundingrate': self.handle_funding_rate,
         }
-        event = self.safe_string(message, 'event')
-        method = self.safe_value(methods, event)
-        if method is not None:
-            method(client, message)
-            return
-        topic = self.safe_string(message, 'topic')
-        if topic is not None:
-            method = self.safe_value(methods, topic)
-            if method is not None:
-                method(client, message)
-                return
-            splitTopic = topic.split('@')
+        name = self.safe_string(message, 'event', '')
+        if not (name in methods):
+            name = self.safe_string(message, 'topic', '')
+        if not (name in methods):
+            splitTopic = name.split('@')
             splitLength = len(splitTopic)
-            if splitLength == 2:
-                name = self.safe_string(splitTopic, 1)
-                if name is None:
-                    return
-                method = self.safe_value(methods, name)
-                if method is not None:
-                    method(client, message)
-                    return
-                splitName = name.split('_')
-                splitNameLength = len(splitTopic)
-                if splitNameLength == 2:
-                    method = self.safe_value(methods, self.safe_string(splitName, 0))
-                    if method is not None:
-                        method(client, message)
+            if splitLength != 2:
+                return
+            name = self.safe_string(splitTopic, 1, '')
+            if not (name in methods):
+                name = self.safe_string(name.split('_'), 0, '')
+        if name in methods:
+            method = methods[name]
+            method(client, message)
 
     def ping(self, client: Client) -> dict:
-        return {'event': 'ping'}
+        return {
+            'event': 'ping',
+        }
 
     async def pong(self, client: Client, message: dict):
-        await client.send({'event': 'pong'})
+        await client.send({
+            'event': 'pong',
+        })
 
     def handle_ping(self, client: Client, message: dict):
         self.spawn(self.pong, client, message)
@@ -1540,9 +1549,8 @@ class woo(ccxt.async_support.woo):
         id = self.safe_string(message, 'id')
         subscriptionsById = self.index_by(client.subscriptions, 'id')
         subscription = self.safe_dict(subscriptionsById, id, {})
-        method = self.safe_value(subscription, 'method')
-        if method is not None:
-            method(client, message, subscription)
+        if 'method' in subscription:
+            self.handle_order_book_subscription(client, message, subscription)
         return message
 
     def handle_auth(self, client: Client, message: dict):
@@ -1554,10 +1562,10 @@ class woo(ccxt.async_support.woo):
         #     }
         #
         messageHash = 'authenticated'
-        success = self.safe_bool(message, 'success')
-        if success is True:
+        success = self.safe_bool(message, 'success', False)
+        if success:
             # client.resolve (message, messageHash);
-            future = self.safe_value(client.futures, 'authenticated')
+            future = client.futures[messageHash]
             future.resolve(True)
         else:
             error = AuthenticationError(self.json(message))

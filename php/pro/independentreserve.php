@@ -7,18 +7,18 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
-use ccxt\NotSupported;
 use ccxt\ChecksumError;
+use ccxt\NotSupported;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
 
-use const ccxt\ROUND;
 use const ccxt\DECIMAL_PLACES;
 use const ccxt\PAD_WITH_ZERO;
+use const ccxt\ROUND;
 
 class independentreserve extends \ccxt\async\independentreserve {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -39,13 +39,11 @@ class independentreserve extends \ccxt\async\independentreserve {
             ),
             'options' => array(
                 'watchOrderBook' => array(
-                    'checksum' => true, // TODO: currently only working for snapshot
+                    'checksum' => true,
                 ),
             ),
-            'streaming' => array(
-            ),
-            'exceptions' => array(
-            ),
+            'streaming' => array(),
+            'exceptions' => array(),
         ));
     }
 
@@ -55,29 +53,31 @@ class independentreserve extends \ccxt\async\independentreserve {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchTrades() has no websocket url');
         }
-        $url = $wsUrl . '?subscribe=ticker-' . $market['base'] . '-' . $market['quote'];
+        $baseId = $market['base'];
+        $quoteId = $market['quote'];
+        $url = $wsUrl . '?subscribe=ticker-' . $baseId . '-' . $quoteId;
         $messageHash = 'trades:' . $symbolValue;
         $trades = Async\await($this->watch($url, $messageHash, null, $messageHash));
         return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //    {
         //        "Channel": "ticker-btc-usd",
@@ -100,16 +100,14 @@ class independentreserve extends \ccxt\async\independentreserve {
         $marketId = $this->safe_string($data, 'Pair');
         $symbol = $this->safe_symbol($marketId, null, '-');
         $messageHash = 'trades:' . $symbol;
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $trade = $this->parse_ws_trade($data);
         $stored->append($trade);
-        $this->trades[$symbol] = $stored;
-        $client->resolve($this->trades[$symbol], $messageHash);
+        $client->resolve($stored, $messageHash);
     }
 
     public function parse_ws_trade(array $trade, ?array $market = null): array {
@@ -151,10 +149,10 @@ class independentreserve extends \ccxt\async\independentreserve {
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -163,11 +161,13 @@ class independentreserve extends \ccxt\async\independentreserve {
         $symbolValue = $market['symbol'];
         $limitResolved = ($limit === null) ? 100 : $limit;
         $limitString = $this->number_to_string($limitResolved);
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchOrderBook() has no websocket url');
         }
-        $url = $wsUrl . '/orderbook/' . $limitString . '?subscribe=' . $market['base'] . '-' . $market['quote'];
+        $baseId = $market['base'];
+        $quoteId = $market['quote'];
+        $url = $wsUrl . '/orderbook/' . $limitString . '?subscribe=' . $baseId . '-' . $quoteId;
         $messageHash = 'orderbook:' . $symbolValue . ':' . $limitString;
         $subscription = array(
             'receivedSnapshot' => false,
@@ -176,7 +176,7 @@ class independentreserve extends \ccxt\async\independentreserve {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //    {
         //        "Channel": "orderbook/1/eth/aud",
@@ -205,7 +205,7 @@ class independentreserve extends \ccxt\async\independentreserve {
             return;
         }
         $parts = explode('/', $channel);
-        $depth = $this->safe_string($parts, 1);
+        $depth = $this->safe_string($parts, 1, '');
         $baseId = $this->safe_string($parts, 2);
         $quoteId = $this->safe_string($parts, 3);
         $base = $this->safe_currency_code($baseId);
@@ -219,7 +219,6 @@ class independentreserve extends \ccxt\async\independentreserve {
         $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
         $receivedSnapshot = $this->safe_bool($subscription, 'receivedSnapshot', false);
         $timestamp = $this->safe_integer($message, 'Time');
-        // let orderbook = this.safeValue (this.orderbooks, symbol);
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book(array());
         }
@@ -241,21 +240,23 @@ class independentreserve extends \ccxt\async\independentreserve {
             $orderbook['datetime'] = $this->iso8601($timestamp);
         }
         $checksum = $this->handle_option('watchOrderBook', 'checksum', true);
-        if (($checksum === true) && ($receivedSnapshot === true)) {
+        if (($checksum === true) && ($receivedSnapshot)) {
             $storedAsks = $orderbook['asks'];
             $storedBids = $orderbook['bids'];
             $asksLength = count($storedAsks);
             $bidsLength = count($storedBids);
             $payload = '';
-            for ($i = 0; $i < 10; $i++) {
-                if ($i < $bidsLength) {
-                    $payload = $payload . $this->value_to_checksum($storedBids[$i][0]) . $this->value_to_checksum($storedBids[$i][1]);
+            for ($i = 0; $i < $bidsLength; $i++) {
+                if ($i >= 10) {
+                    break;
                 }
+                $payload = $payload . $this->value_to_checksum($this->safe_number($storedBids[$i], 0)) . $this->value_to_checksum($this->safe_number($storedBids[$i], 1));
             }
-            for ($i = 0; $i < 10; $i++) {
-                if ($i < $asksLength) {
-                    $payload = $payload . $this->value_to_checksum($storedAsks[$i][0]) . $this->value_to_checksum($storedAsks[$i][1]);
+            for ($i = 0; $i < $asksLength; $i++) {
+                if ($i >= 10) {
+                    break;
                 }
+                $payload = $payload . $this->value_to_checksum($this->safe_number($storedAsks[$i], 0)) . $this->value_to_checksum($this->safe_number($storedAsks[$i], 1));
             }
             $calculatedChecksum = $this->crc32($payload, false);
             $responseChecksum = $this->safe_integer($orderBook, 'Crc32');
@@ -267,7 +268,7 @@ class independentreserve extends \ccxt\async\independentreserve {
                 return;
             }
         }
-        if ($receivedSnapshot === true) {
+        if ($receivedSnapshot) {
             $client->resolve($orderbook, $messageHash);
         }
     }
@@ -276,20 +277,22 @@ class independentreserve extends \ccxt\async\independentreserve {
         // toFixed returns a zero-padded *string* in js but a *number* in
         // go/c#/java, dropping trailing zeros. decimalToPrecision with
         // PAD_WITH_ZERO is string-typed everywhere and emits the same digits.
-        $result = $this->decimal_to_precision($value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
-        $result = str_replace('.', '', $result);
+        $padded = $this->decimal_to_precision($value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
+        $digits = str_replace('.', '', $padded);
         // remove leading zeros
-        $result = $this->parse_number($result);
-        $result = $this->number_to_string($result);
+        $result = $this->number_to_string($this->parse_number($digits));
+        if ($result === null) {
+            return '';
+        }
         return $result;
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = $this->parse_order_book_bid_ask($delta, 'Price', 'Volume');
         $bookside->storeArray($bidAsk);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -316,20 +319,18 @@ class independentreserve extends \ccxt\async\independentreserve {
         return $message;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $event = $this->safe_string($message, 'Event');
-        $handlers = array(
-            'Subscriptions' => array($this, 'handle_subscriptions'),
-            'Heartbeat' => array($this, 'handle_heartbeat'),
-            'Trade' => array($this, 'handle_trades'),
-            'OrderBookSnapshot' => array($this, 'handle_order_book'),
-            'OrderBookChange' => array($this, 'handle_order_book'),
-        );
-        $handler = ($event === null) ? null : $this->safe_value($handlers, $event);
-        if ($handler !== null) {
-            $handler($client, $message);
-            return;
+        if ($event === 'Subscriptions') {
+            $this->handle_subscriptions($client, $message);
+        } elseif ($event === 'Heartbeat') {
+            $this->handle_heartbeat($client, $message);
+        } elseif ($event === 'Trade') {
+            $this->handle_trades($client, $message);
+        } elseif (($event === 'OrderBookSnapshot') || ($event === 'OrderBookChange')) {
+            $this->handle_order_book($client, $message);
+        } else {
+            throw new NotSupported($this->id . ' received an unsupported message: ' . $this->json($message));
         }
-        throw new NotSupported($this->id . ' received an unsupported message => ' . $this->json($message));
     }
 }

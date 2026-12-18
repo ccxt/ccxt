@@ -8,7 +8,7 @@ namespace ccxt\pro;
 use Exception; // a common import
 
 class bybitid extends \ccxt\pro\bybit {
-    public function describe(): mixed {
+    public function describe(): array {
         // eslint-disable-next-line new-cap
         $restInstance = new \ccxt\async\bybitid();
         $restDescribe = $restInstance->describe();
@@ -17,7 +17,7 @@ class bybitid extends \ccxt\pro\bybit {
         return $this->deep_extend($extended, array(
             'id' => 'bybitid',
             'name' => 'Bybit Indonesia',
-            'countries' => array( 'ID' ),
+            'countries' => array('ID'),
             'hostname' => 'bybit.id',
             'certified' => false,
             'urls' => array(

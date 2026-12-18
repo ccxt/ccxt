@@ -7,8 +7,8 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\NotSupported;
+use ccxt\AuthenticationError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -18,7 +18,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class modetrade extends \ccxt\async\modetrade {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -58,8 +58,8 @@ class modetrade extends \ccxt\async\modetrade {
                 'ordersLimit' => 1000,
                 'requestId' => array(),
                 'watchPositions' => array(
-                    'fetchPositionsSnapshot' => true, // or false
-                    'awaitPositionsSnapshot' => true, // whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot' => true,
+                    'awaitPositionsSnapshot' => true,
                 ),
             ),
             'streaming' => array(
@@ -76,29 +76,29 @@ class modetrade extends \ccxt\async\modetrade {
         ));
     }
 
-    public function request_id(string $url): float {
+    public function request_id(string $url): int {
         $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
-        $newValue = $this->sum($previousValue, 1);
-        $this->options['requestId'][$url] = $newValue;
+        $newValue = ($previousValue + 1);
+        $options[$url] = $newValue;
+        $this->options['requestId'] = $options;
         return $newValue;
     }
 
-    public function watch_public(string $messageHash, array $message) {
+    public function watch_public(string $messageHash, array $message): PromiseInterface {
         return Async\async(self::do_watch_public(...))($messageHash, $message);
     }
 
     private function do_watch_public(string $messageHash, array $message) {
-        // the default id
-        $id = 'OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY';
-        if ($this->accountId !== null && $this->accountId !== '') {
-            $id = $this->accountId;
-        }
-        $wsUrl = $this->safe_string($this->urls['api']['ws'], 'public');
+        $wsUrl = $this->urls['api']['ws']['public'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchPublic() has no public websocket url');
         }
-        $url = $wsUrl . '/' . $id;
+        // the default id
+        $url = $wsUrl . '/' . 'OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY';
+        if ($this->accountId !== null && $this->accountId !== '') {
+            $url = $wsUrl . '/' . $this->accountId;
+        }
         $requestId = $this->request_id($url);
         $subscribe = array(
             'id' => $requestId,
@@ -113,21 +113,21 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/public/orderbook
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $name = 'orderbook';
         $market = $this->market($symbol);
-        $topic = $market['id'] . '@' . $name;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -137,7 +137,7 @@ class modetrade extends \ccxt\async\modetrade {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "topic": "PERP_BTC_USDC@orderbook",
@@ -180,20 +180,20 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/public/24-hour-ticker
          *
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $name = 'ticker';
         $market = $this->market($symbol);
-        $topic = $market['id'] . '@' . $name;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -215,10 +215,11 @@ class modetrade extends \ccxt\async\modetrade {
         //         "count": 3689
         //     }
         //
+        $timestamp = $this->safe_integer($ticker, 'timestamp');
         return $this->safe_ticker(array(
             'symbol' => $this->safe_symbol(null, $market),
-            'timestamp' => null,
-            'datetime' => null,
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_string($ticker, 'high'),
             'low' => $this->safe_string($ticker, 'low'),
             'bid' => null,
@@ -261,8 +262,9 @@ class modetrade extends \ccxt\async\modetrade {
         $marketId = $this->safe_string($data, 'symbol');
         $market = $this->safe_market($marketId);
         $timestamp = $this->safe_integer($message, 'ts');
-        $data['date'] = $timestamp;
-        $ticker = $this->parse_ws_ticker($data, $market);
+        $ticker = $this->parse_ws_ticker($this->extend($data, array(
+            'timestamp' => $timestamp,
+        )), $market);
         $ticker['symbol'] = $market['symbol'];
         $this->tickers[$market['symbol']] = $ticker;
         $client->resolve($ticker, $topic);
@@ -275,13 +277,12 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
-         * @see https://orderly.network/docs/build-on-omnichain/websocket-api/public/24-hour-$tickers
+         * @see https://orderly.network/docs/build-on-omnichain/websocket-api/public/24-hour-tickers
          *
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -298,7 +299,7 @@ class modetrade extends \ccxt\async\modetrade {
         return $this->filter_by_array($tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_tickers(Client $client, array $message) {
+    public function handle_tickers(Client $client, array $message): void {
         //
         //     {
         //         "topic":"tickers",
@@ -325,7 +326,9 @@ class modetrade extends \ccxt\async\modetrade {
         for ($i = 0; $i < count($data); $i++) {
             $marketId = $this->safe_string($data[$i], 'symbol');
             $market = $this->safe_market($marketId);
-            $ticker = $this->parse_ws_ticker($this->extend($data[$i], array( 'date' => $timestamp )), $market);
+            $ticker = $this->parse_ws_ticker($this->extend($data[$i], array(
+                'timestamp' => $timestamp,
+            )), $market);
             $this->tickers[$market['symbol']] = $ticker;
             $result[] = $ticker;
         }
@@ -338,13 +341,12 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/public/bbos
          *
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -361,7 +363,7 @@ class modetrade extends \ccxt\async\modetrade {
         return $this->filter_by_array($tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         //     {
         //       "topic": "bbos",
@@ -382,7 +384,9 @@ class modetrade extends \ccxt\async\modetrade {
         $timestamp = $this->safe_integer($message, 'ts');
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
-            $ticker = $this->parse_ws_bid_ask($this->extend($data[$i], array( 'ts' => $timestamp )));
+            $ticker = $this->parse_ws_bid_ask($this->extend($data[$i], array(
+                'ts' => $timestamp,
+            )));
             $symbol = $ticker['symbol'];
             if ($symbol !== null) {
                 $this->tickers[$symbol] = $ticker;
@@ -415,11 +419,11 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/public/k-line
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -435,7 +439,8 @@ class modetrade extends \ccxt\async\modetrade {
         $market = $this->market($symbol);
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $name = 'kline';
-        $topic = $market['id'] . '@' . $name . '_' . $interval;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name . '_' . $interval;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -449,7 +454,7 @@ class modetrade extends \ccxt\async\modetrade {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "topic":"PERP_BTC_USDC@kline_1m",
@@ -486,16 +491,16 @@ class modetrade extends \ccxt\async\modetrade {
             $this->safe_number($data, 'close'),
             $this->safe_number($data, 'volume'),
         );
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
-        $ohlcvCache = $this->ohlcvs[$symbol][$timeframe];
-        $ohlcvCache->append($parsed);
-        $client->resolve($ohlcvCache, $topic);
+        $current = $this->safe_dict($this->ohlcvs, $symbol, array());
+        $stored = $current[$timeframe];
+        $stored->append($parsed);
+        $client->resolve($stored, $topic);
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -504,22 +509,22 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/public/trade
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
-        $topic = $market['id'] . '@trade';
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@trade';
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -530,10 +535,10 @@ class modetrade extends \ccxt\async\modetrade {
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($market['symbol'], $limit);
         }
-        return $this->filter_by_symbol_since_limit($trades, $symbolValue, $since, $limitResolved, true);
+        return $this->filter_by_symbol_since_limit($trades, $market['symbol'], $since, $limitResolved, true);
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         // {
         //     "topic":"PERP_ADA_USDC@trade",
@@ -551,8 +556,10 @@ class modetrade extends \ccxt\async\modetrade {
         $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        $trade = $this->parse_ws_trade($this->extend($data, array( 'timestamp' => $timestamp )), $market);
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $trade = $this->parse_ws_trade($this->extend($data, array(
+            'timestamp' => $timestamp,
+        )), $market);
         if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $stored = new ArrayCache($limit);
@@ -603,7 +610,7 @@ class modetrade extends \ccxt\async\modetrade {
         //
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->safe_string_2($trade, 'executedPrice', 'price');
         $amount = $this->safe_string_2($trade, 'executedQuantity', 'size');
         $cost = Precise::string_mul($price, $amount);
@@ -639,7 +646,7 @@ class modetrade extends \ccxt\async\modetrade {
         ), $marketResolved);
     }
 
-    public function handle_auth(Client $client, array $message) {
+    public function handle_auth(Client $client, array $message): void {
         //
         //     {
         //         "event": "auth",
@@ -648,11 +655,10 @@ class modetrade extends \ccxt\async\modetrade {
         //     }
         //
         $messageHash = 'authenticated';
-        $success = $this->safe_bool($message, 'success');
-        if ($success === true) {
+        $success = $this->safe_bool($message, 'success', false);
+        if ($success) {
             // client.resolve (message, messageHash);
-            $future = $this->safe_value($client->futures, 'authenticated');
-            $future->resolve(true);
+            $client->reusableFuture($messageHash)->resolve(true);
         } else {
             $error = new AuthenticationError($this->json($message));
             $client->reject($error, $messageHash);
@@ -663,13 +669,13 @@ class modetrade extends \ccxt\async\modetrade {
         }
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
     private function do_authenticate($params = array()) {
         $this->check_required_credentials();
-        $wsUrl = $this->safe_string($this->urls['api']['ws'], 'private');
+        $wsUrl = $this->urls['api']['ws']['private'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' authenticate() has no private websocket url');
         }
@@ -678,16 +684,15 @@ class modetrade extends \ccxt\async\modetrade {
         $messageHash = 'authenticated';
         $event = 'auth';
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_bool($client->subscriptions, $messageHash);
         if ($authenticated === null) {
-            $ts = (string) $this->nonce();
-            $auth = $ts;
+            $ts = ((string) $this->nonce());
             $secret = $this->secret;
-            if (mb_strpos($secret, 'ed25519:') !== false) {
-                $parts = explode('ed25519:', $secret);
+            if (mb_strpos($this->secret, 'ed25519:') !== false) {
+                $parts = explode('ed25519:', $this->secret);
                 $secret = $parts[1];
             }
-            $signature = $this->eddsa($this->encode($auth), $this->base58_to_binary($secret), 'ed25519');
+            $signature = $this->eddsa($this->encode($ts), $this->base58_to_binary($secret), 'ed25519');
             $request = array(
                 'event' => $event,
                 'params' => array(
@@ -702,13 +707,13 @@ class modetrade extends \ccxt\async\modetrade {
         return Async\await($future);
     }
 
-    public function watch_private(string $messageHash, array $message, $params = array()) {
+    public function watch_private(string $messageHash, array $message, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private(...))($messageHash, $message, $params);
     }
 
     private function do_watch_private(string $messageHash, array $message, $params = array()) {
         Async\await($this->authenticate($params));
-        $wsUrl = $this->safe_string($this->urls['api']['ws'], 'private');
+        $wsUrl = $this->urls['api']['ws']['private'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchPrivate() has no private websocket url');
         }
@@ -721,13 +726,13 @@ class modetrade extends \ccxt\async\modetrade {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash, $subscribe));
     }
 
-    public function watch_private_multiple(array $messageHashes, array $message, $params = array()) {
+    public function watch_private_multiple(array $messageHashes, array $message, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private_multiple(...))($messageHashes, $message, $params);
     }
 
     private function do_watch_private_multiple(array $messageHashes, array $message, $params = array()) {
         Async\await($this->authenticate($params));
-        $wsUrl = $this->safe_string($this->urls['api']['ws'], 'private');
+        $wsUrl = $this->urls['api']['ws']['private'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchPrivateMultiple() has no private websocket url');
         }
@@ -746,33 +751,33 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/private/execution-report
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/private/algo-execution-report
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] true if $trigger order
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] true if trigger order
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
         $topic = 'executionreport';
-        if ($trigger === true) {
+        if ($trigger) {
             $topic = 'algoexecutionreport';
         }
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $messageHash = $topic;
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash .= ':' . $symbolResolved;
+            $symbolResolved = $market['symbol'];
+            $messageHash = $topic . ':' . $market['symbol'];
         }
         $request = array(
             'event' => 'subscribe',
@@ -798,19 +803,19 @@ class modetrade extends \ccxt\async\modetrade {
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/private/execution-report
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/private/algo-execution-report
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] true if $trigger order
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] true if trigger order
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
         $topic = 'executionreport';
-        if ($trigger === true) {
+        if ($trigger) {
             $topic = 'algoexecutionreport';
         }
         $paramsOmitted = $this->omit($params, 'stop');
@@ -818,8 +823,8 @@ class modetrade extends \ccxt\async\modetrade {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash .= ':' . $symbolResolved;
+            $symbolResolved = $market['symbol'];
+            $messageHash = 'myTrades' . ':' . $market['symbol'];
         }
         $request = array(
             'event' => 'subscribe',
@@ -903,7 +908,7 @@ class modetrade extends \ccxt\async\modetrade {
         $orderId = $this->safe_string($order, 'orderId');
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($order, 'timestamp');
         $fee = array(
             'cost' => $this->safe_string($order, 'totalFee'),
@@ -955,7 +960,7 @@ class modetrade extends \ccxt\async\modetrade {
         ));
     }
 
-    public function handle_order_update(Client $client, array $message) {
+    public function handle_order_update(Client $client, array $message): void {
         //
         //     {
         //         "topic": "executionreport",
@@ -984,13 +989,15 @@ class modetrade extends \ccxt\async\modetrade {
         //         }
         //     }
         //
-        $topic = $this->safe_string($message, 'topic');
-        $data = $this->safe_value($message, 'data');
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
+        $topic = $this->safe_string($message, 'topic', '');
+        $dataRows = $this->safe_list($message, 'data');
+        if ($dataRows !== null) {
             // algoexecutionreport
-            for ($i = 0; $i < count($data); $i++) {
-                $order = $data[$i];
-                $tradeIdStr = $this->safe_string($data, 'tradeId');
+            $dataList = $this->safe_list($message, 'data', array());
+            $dataListLength = count($dataList);
+            for ($i = 0; $i < $dataListLength; $i++) {
+                $order = $dataList[$i];
+                $tradeIdStr = $this->safe_string($dataRows, 'tradeId');
                 $tradeId = ($tradeIdStr === null) ? null : $this->omit_zero($tradeIdStr);
                 if ($tradeId !== null) {
                     $this->handle_my_trade($client, $order);
@@ -999,19 +1006,20 @@ class modetrade extends \ccxt\async\modetrade {
             }
         } else {
             // executionreport
-            $tradeIdStr = $this->safe_string($data, 'tradeId');
+            $dataDict = $this->safe_dict($message, 'data', array());
+            $tradeIdStr = $this->safe_string($dataDict, 'tradeId');
             $tradeId = ($tradeIdStr === null) ? null : $this->omit_zero($tradeIdStr);
             if ($tradeId !== null) {
-                $this->handle_my_trade($client, $data);
+                $this->handle_my_trade($client, $dataDict);
             }
-            $this->handle_order($client, $data, $topic);
+            $this->handle_order($client, $dataDict, $topic);
         }
     }
 
-    public function handle_order(Client $client, array $message, ?string $topic) {
+    public function handle_order(Client $client, array $message, string $topic): void {
         $parsed = $this->parse_ws_order($message);
-        $symbol = $this->safe_string($parsed, 'symbol');
-        $orderId = $this->safe_string($parsed, 'id');
+        $symbol = $parsed['symbol'];
+        $orderId = $parsed['id'];
         if ($symbol !== null) {
             if ($this->orders === null) {
                 $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
@@ -1021,7 +1029,7 @@ class modetrade extends \ccxt\async\modetrade {
             $orders = $this->safe_dict($cachedOrders->hashmap, $symbol, array());
             $order = ($orderId === null) ? null : $this->safe_dict($orders, $orderId);
             if ($order !== null) {
-                $fee = $this->safe_value($order, 'fee');
+                $fee = $this->safe_dict($order, 'fee');
                 if ($fee !== null) {
                     $parsed['fee'] = $fee;
                 }
@@ -1035,12 +1043,11 @@ class modetrade extends \ccxt\async\modetrade {
             }
             $cachedOrders->append($parsed);
             $client->resolve($this->orders, $topic);
-            $messageHashSymbol = $topic . ':' . $symbol;
-            $client->resolve($this->orders, $messageHashSymbol);
+            $client->resolve($this->orders, $topic . ':' . $symbol);
         }
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         // {
         //     symbol: 'PERP_XRP_USDC',
@@ -1072,7 +1079,7 @@ class modetrade extends \ccxt\async\modetrade {
         $messageHash = 'myTrades';
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol');
         $trade = $this->parse_ws_trade($message, $market);
         $trades = $this->myTrades;
         if ($trades === null) {
@@ -1082,8 +1089,10 @@ class modetrade extends \ccxt\async\modetrade {
         }
         $trades->append($trade);
         $client->resolve($trades, $messageHash);
-        $symbolSpecificMessageHash = $messageHash . ':' . $symbol;
-        $client->resolve($trades, $symbolSpecificMessageHash);
+        if ($symbol !== null) {
+            $symbolSpecificMessageHash = $messageHash . ':' . $symbol;
+            $client->resolve($trades, $symbolSpecificMessageHash);
+        }
     }
 
     public function watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1092,11 +1101,10 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/private/position-push
          *
          * watch all open positions
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] timestamp in ms of the earliest position to fetch
          * @param {int} [$limit] the maximum number of positions to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1115,7 +1123,7 @@ class modetrade extends \ccxt\async\modetrade {
         } else {
             $messageHashes[] = 'positions';
         }
-        $wsUrl = $this->safe_string($this->urls['api']['ws'], 'private');
+        $wsUrl = $this->urls['api']['ws']['private'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchPositions() has no private websocket url');
         }
@@ -1139,7 +1147,7 @@ class modetrade extends \ccxt\async\modetrade {
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, mixed $type, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, ?array $symbols = null): void {
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', false);
         if ($fetchPositionsSnapshot === true) {
             $messageHash = 'fetchPositionsSnapshot';
@@ -1152,7 +1160,7 @@ class modetrade extends \ccxt\async\modetrade {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash) {
+    public function load_positions_snapshot(Client $client, string $messageHash): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash);
     }
 
@@ -1169,13 +1177,12 @@ class modetrade extends \ccxt\async\modetrade {
         }
         // don't remove the future from the .futures cache
         if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
-            $future = $client->futures[$messageHash];
-            $future->resolve($cache);
+            $client->reusableFuture($messageHash)->resolve($cache);
             $client->resolve($cache, 'positions');
         }
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //    {
         //        "topic":"position",
@@ -1222,8 +1229,9 @@ class modetrade extends \ccxt\async\modetrade {
             $position = $this->parse_ws_position($rawPosition, $market);
             $newPositions[] = $position;
             $cache->append($position);
-            $messageHash = 'positions::' . $market['symbol'];
-            $client->resolve($position, $messageHash);
+            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $messageHash = 'positions::' . $marketSymbol;
+            $client->resolve(array($position), $messageHash);
         }
         $client->resolve($newPositions, 'positions');
     }
@@ -1312,7 +1320,7 @@ class modetrade extends \ccxt\async\modetrade {
          * @see https://orderly.network/docs/build-on-omnichain/websocket-api/private/balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1327,7 +1335,7 @@ class modetrade extends \ccxt\async\modetrade {
         return Async\await($this->watch_private($messageHash, $message));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "topic":"balance",
@@ -1357,7 +1365,7 @@ class modetrade extends \ccxt\async\modetrade {
         //
         $data = $this->safe_dict($message, 'data', array());
         $balances = $this->safe_dict($data, 'balances', array());
-        $keys = is_array($balances) ? array_keys($balances) : array();
+        $keys = (is_array($balances) ? array_keys($balances) : array());
         $ts = $this->safe_integer($message, 'ts');
         $this->balance['info'] = $data;
         $this->balance['timestamp'] = $ts;
@@ -1367,9 +1375,6 @@ class modetrade extends \ccxt\async\modetrade {
             $value = $this->safe_dict($balances, $key);
             $code = $this->safe_currency_code($key);
             $account = $this->account();
-            if (($code !== null) && (is_array($this->balance) && array_key_exists($code ?? '', $this->balance))) {
-                $account = $this->balance[$code];
-            }
             $total = $this->safe_string($value, 'holding');
             $used = $this->safe_string($value, 'frozen');
             $account['total'] = $total;
@@ -1383,15 +1388,15 @@ class modetrade extends \ccxt\async\modetrade {
         $client->resolve($this->balance, 'balance');
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         // {"id":"1","event":"subscribe","success":false,"ts":1710780997216,"errorMsg":"Auth is needed."}
         //
-        if (!(is_array($message) && array_key_exists('success' ?? '', $message))) {
+        if (!(is_array($message) && array_key_exists('success', $message))) {
             return false;
         }
-        $success = $this->safe_bool($message, 'success');
-        if ($success === true) {
+        $success = $this->safe_bool($message, 'success', false);
+        if ($success) {
             return false;
         }
         $errorMessage = $this->safe_string($message, 'errorMsg');
@@ -1415,8 +1420,8 @@ class modetrade extends \ccxt\async\modetrade {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
-        if ($this->handle_error_message($client, $message) === true) {
+    public function handle_message(Client $client, array $message): void {
+        if ($this->handle_error_message($client, $message)) {
             return;
         }
         $methods = array(
@@ -1435,57 +1440,44 @@ class modetrade extends \ccxt\async\modetrade {
             'balance' => array($this, 'handle_balance'),
             'bbos' => array($this, 'handle_bid_ask'),
         );
-        $event = $this->safe_string($message, 'event');
-        $method = ($event === null) ? null : $this->safe_value($methods, $event);
-        if ($method !== null) {
-            $method($client, $message);
-            return;
+        $name = $this->safe_string($message, 'event', '');
+        if (!(is_array($methods) && array_key_exists($name ?? '', $methods))) {
+            $name = $this->safe_string($message, 'topic', '');
         }
-        $topic = $this->safe_string($message, 'topic');
-        if ($topic !== null) {
-            $method = $this->safe_value($methods, $topic);
-            if ($method !== null) {
-                $method($client, $message);
+        if (!(is_array($methods) && array_key_exists($name ?? '', $methods))) {
+            $splitTopic = explode('@', $name);
+            $splitLength = count($splitTopic);
+            if ($splitLength !== 2) {
                 return;
             }
-            $splitTopic = explode('@', $topic);
-            $splitLength = count($splitTopic);
-            if ($splitLength === 2) {
-                $name = $this->safe_string($splitTopic, 1);
-                if ($name === null) {
-                    return;
-                }
-                $method = $this->safe_value($methods, $name);
-                if ($method !== null) {
-                    $method($client, $message);
-                    return;
-                }
-                $splitName = explode('_', $name);
-                $splitNameLength = count($splitTopic);
-                if ($splitNameLength === 2) {
-                    $splitNameFirst = $this->safe_string($splitName, 0);
-                    $method = ($splitNameFirst === null) ? null : $this->safe_value($methods, $splitNameFirst);
-                    if ($method !== null) {
-                        $method($client, $message);
-                    }
-                }
+            $name = $this->safe_string($splitTopic, 1, '');
+            if (!(is_array($methods) && array_key_exists($name ?? '', $methods))) {
+                $name = $this->safe_string(explode('_', $name), 0, '');
             }
+        }
+        if (is_array($methods) && array_key_exists($name ?? '', $methods)) {
+            $method = $methods[$name];
+            $method($client, $message);
         }
     }
 
     public function ping(Client $client): array {
-        return array( 'event' => 'ping' );
+        return array(
+            'event' => 'ping',
+        );
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
     private function do_pong(Client $client, array $message) {
-        Async\await($client->send(array( 'event' => 'pong' )));
+        Async\await($client->send(array(
+            'event' => 'pong',
+        )));
     }
 
-    public function handle_ping(Client $client, array $message) {
+    public function handle_ping(Client $client, array $message): void {
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 

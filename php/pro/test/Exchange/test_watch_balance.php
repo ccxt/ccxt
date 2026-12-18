@@ -20,8 +20,8 @@ function test_watch_balance($exchange, $skipped_properties, $code) {
             $response = array();
             $success = true;
             try {
-                $response = \React\Async\await($exchange->watch_balance());
-            } catch(\Throwable $e) {
+                $response = Async\await($exchange->watch_balance());
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }
@@ -29,8 +29,8 @@ function test_watch_balance($exchange, $skipped_properties, $code) {
                 // continue;
                 $success = false;
             }
-            if ($success === false) {
-                continue;
+            if (!$success) {
+                continue; // retry
             }
             test_balance($exchange, $skipped_properties, $method, $response);
             $now = $exchange->milliseconds();

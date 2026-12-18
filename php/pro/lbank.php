@@ -6,8 +6,10 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
 use ccxt\NotSupported;
+use ccxt\NetworkError;
+use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -15,7 +17,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class lbank extends \ccxt\async\lbank {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -32,6 +34,8 @@ class lbank extends \ccxt\async\lbank {
                 'watchOrders' => true,
                 'watchOrderBook' => true,
                 'watchOHLCV' => true,
+                'unWatchOHLCV' => true,
+                'unWatchTrades' => true,
             ),
             'urls' => array(
                 'api' => array(
@@ -54,28 +58,60 @@ class lbank extends \ccxt\async\lbank {
                     ),
                 ),
             ),
-            'streaming' => array(
-            ),
-            'exceptions' => array(
-            ),
+            'streaming' => array(),
+            'exceptions' => array(),
         ));
     }
 
-    public function request_id(): float {
+    public function request_id(): int {
         $this->lock_id();
         $previousValue = $this->safe_integer($this->options, 'requestId', 0);
-        $newValue = $this->sum($previousValue, 1);
+        $newValue = ($previousValue + 1);
         $this->options['requestId'] = $newValue;
         $this->unlock_id();
         return $newValue;
     }
 
-    public function check_contract_market(array $market, string $methodName) {
+    public function check_contract_market(?array $market, string $methodName): void {
         // the spot ws rejects futures ids and lbank's contract ws protocol is not published,
         // see https://github.com/ccxt/ccxt/issues/26864
-        if (($market !== null) && ($market['contract'] === true)) {
-            throw new NotSupported($this->id . ' ' . $methodName . '() does not support ' . $market['type'] . ' markets yet');
+        if (($market !== null) && ($market['contract'])) {
+            $marketType = $this->safe_string($market, 'type', '');
+            throw new NotSupported($this->id . ' ' . $methodName . '() does not support ' . $marketType . ' markets yet');
         }
+    }
+
+    public function un_subscribe(string $subHash, array $request, array $subscription, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_subscribe(...))($subHash, $request, $subscription, $params);
+    }
+
+    private function do_un_subscribe(string $subHash, array $request, array $subscription, $params = array()) {
+        /**
+         * @ignore
+         * sends an unsubscribe request and drops the subscription and its cache
+         * @param {string} $subHash the messageHash the watch method subscribed with
+         * @param {array} $request the unsubscribe request
+         * @param {array} $subscription the cache to clean, see cleanCache
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true
+         */
+        $url = $this->urls['api']['ws'];
+        $client = $this->client($url);
+        if (is_array($client->subscriptions) && array_key_exists($subHash ?? '', $client->subscriptions)) {
+            try {
+                Async\await($client->send($this->deep_extend($request, $params)));
+            } catch (Exception $e) {
+                // the socket is not open (yet), so the queued subscribe has not gone out either -
+                // keep the subscription instead of letting that subscribe stream unwatched
+                throw new NetworkError($this->id . ' could not unsubscribe ' . $subHash . ', the websocket connection is not open');
+            }
+        }
+        // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
+        // so the subscription is cleaned up as soon as the request is sent
+        $this->clean_cache($subscription);
+        $unsubHash = 'unsubscribe:' . $subHash;
+        $this->clean_unsubscription($client, $subHash, $unsubHash);
+        return true;
     }
 
     public function fetch_ohlcv_ws(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -84,11 +120,10 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_fetch_ohlcv_ws(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://www.lbank.com/en-US/docs/index.html#request-amp-subscription-instruction
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#$request-amp-subscription-instruction
-         *
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -101,7 +136,7 @@ class lbank extends \ccxt\async\lbank {
         $market = $this->market($symbol);
         $this->check_contract_market($market, 'fetchOHLCVWs');
         $url = $this->urls['api']['ws'];
-        $watchOHLCVOptions = $this->safe_dict($this->options, 'watchOHLCV', array());
+        $watchOHLCVOptions = $this->options['watchOHLCV'];
         $timeframes = $this->safe_dict($watchOHLCVOptions, 'timeframes', array());
         $timeframeId = $this->safe_string($timeframes, $timeframe, $timeframe);
         $messageHash = 'fetchOHLCV:' . $market['symbol'] . ':' . $timeframeId;
@@ -112,7 +147,8 @@ class lbank extends \ccxt\async\lbank {
             'pair' => $market['id'],
         );
         if ($since !== null) {
-            $message['start'] = $this->parse_to_int((int) floor($since / 1000));
+            $sinceInt = $this->parse_to_int($since);
+            $message['start'] = $this->parse_to_int($sinceInt / 1000);
         }
         if ($limit !== null) {
             $message['size'] = $limit;
@@ -128,11 +164,10 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.lbank.com/en-US/docs/index.html#subscription-of-k-line-data
          *
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -144,7 +179,7 @@ class lbank extends \ccxt\async\lbank {
         }
         $market = $this->market($symbol);
         $this->check_contract_market($market, 'watchOHLCV');
-        $watchOHLCVOptions = $this->safe_dict($this->options, 'watchOHLCV', array());
+        $watchOHLCVOptions = $this->options['watchOHLCV'];
         $timeframes = $this->safe_dict($watchOHLCVOptions, 'timeframes', array());
         $timeframeId = $this->safe_string($timeframes, $timeframe, $timeframe);
         $messageHash = 'ohlcv:' . $market['symbol'] . ':' . $timeframeId;
@@ -164,7 +199,48 @@ class lbank extends \ccxt\async\lbank {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
+    }
+
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+        /**
+         * @see https://www.lbank.com/en-US/docs/index.html#subscription-of-k-line-data
+         *
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to unwatch OHLCV data for
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true once the unsubscribe request has been sent (lbank does not acknowledge it)
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $this->check_contract_market($market, 'unWatchOHLCV');
+        $watchOHLCVOptions = $this->options['watchOHLCV'];
+        $timeframes = $this->safe_dict($watchOHLCVOptions, 'timeframes', array());
+        $timeframeId = $this->safe_string($timeframes, $timeframe);
+        if ($timeframeId === null) {
+            throw new BadRequest($this->id . ' unWatchOHLCV() does not support the ' . $timeframe . ' timeframe');
+        }
+        $request = array(
+            'action' => 'unsubscribe',
+            'subscribe' => 'kbar',
+            'kbar' => $timeframeId,
+            'pair' => $market['id'],
+        );
+        $subscription = array(
+            'topic' => 'ohlcv',
+            'symbolsAndTimeframes' => array(
+                array($market['symbol'], $timeframe),
+            ),
+        );
+        $symbolValue = $market['symbol'];
+        return Async\await($this->un_subscribe('ohlcv:' . $symbolValue . ':' . $timeframeId, $request, $subscription, $params));
+    }
+
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         // request
         //    {
@@ -218,10 +294,31 @@ class lbank extends \ccxt\async\lbank {
         //
         $marketId = $this->safe_string($message, 'pair');
         $symbol = $this->safe_symbol($marketId, null, '_');
-        $watchOHLCVOptions = $this->safe_dict($this->options, 'watchOHLCV', array());
+        $watchOHLCVOptions = $this->options['watchOHLCV'];
         $timeframes = $this->safe_dict($watchOHLCVOptions, 'timeframes', array());
         $records = $this->safe_list($message, 'records');
-        if ($records !== null) {  // from request
+        $timeframeId = '';
+        $messageHash = '';
+        if ($records !== null) {
+            $timeframeId = $this->safe_string($message, 'kbar', '');
+            $messageHash = 'fetchOHLCV:' . $symbol . ':' . $timeframeId;
+        } else {
+            $timeframeId = $this->safe_string($this->safe_dict($message, 'kbar', array()), 'slot', '');
+            $messageHash = 'ohlcv:' . $symbol . ':' . $timeframeId;
+            if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+                // a candle lbank pushed before it processed an unWatchOHLCV, which it does not acknowledge
+                return;
+            }
+        }
+        $timeframe = $this->find_timeframe($timeframeId, $timeframes);
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
+        if ($records !== null) {
             $rawOHLCV = $this->safe_list($records, 0, array());
             $parsed = array(
                 $this->safe_integer($rawOHLCV, 0),
@@ -231,21 +328,9 @@ class lbank extends \ccxt\async\lbank {
                 $this->safe_number($rawOHLCV, 4),
                 $this->safe_number($rawOHLCV, 5),
             );
-            $timeframeId = $this->safe_string($message, 'kbar');
-            $timeframe = $this->find_timeframe($timeframeId, $timeframes);
-            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-            if ($stored === null) {
-                $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
-            }
             $stored->append($parsed);
-            $messageHash = 'fetchOHLCV:' . $symbol . ':' . $timeframeId;
-            $client->resolve($stored, $messageHash);
-        } else {  // from subscription
+        } else {
             $rawOHLCV = $this->safe_dict($message, 'kbar', array());
-            $timeframeId = $this->safe_string($rawOHLCV, 'slot');
             $datetime = $this->safe_string($rawOHLCV, 't');
             $parsed = array(
                 $this->parse8601($datetime),
@@ -255,18 +340,9 @@ class lbank extends \ccxt\async\lbank {
                 $this->safe_number($rawOHLCV, 'c'),
                 $this->safe_number($rawOHLCV, 'v'),
             );
-            $timeframe = $this->find_timeframe($timeframeId, $timeframes);
-            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-            if ($stored === null) {
-                $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
-            }
             $stored->append($parsed);
-            $messageHash = 'ohlcv:' . $symbol . ':' . $timeframeId;
-            $client->resolve($stored, $messageHash);
         }
+        $client->resolve($stored, $messageHash);
     }
 
     public function fetch_ticker_ws(string $symbol, $params = array()): PromiseInterface {
@@ -275,13 +351,12 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_fetch_ticker_ws(string $symbol, $params = array()) {
         /**
+         * @see https://www.lbank.com/en-US/docs/index.html#request-amp-subscription-instruction
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#$request-amp-subscription-instruction
-         *
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -306,11 +381,10 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
+         * @see https://www.lbank.com/en-US/docs/index.html#market
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#$market
-         *
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure ticker structure}
          */
@@ -330,7 +404,7 @@ class lbank extends \ccxt\async\lbank {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash, $request));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "tick":{
@@ -419,15 +493,15 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_fetch_trades_ws(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#$request-amp-subscription-instruction
+         * @see https://www.lbank.com/en-US/docs/index.html#request-amp-subscription-instruction
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -454,15 +528,14 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.lbank.com/en-US/docs/index.html#trade-record
          *
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -482,7 +555,38 @@ class lbank extends \ccxt\async\lbank {
         return $this->sort_by($result, 'timestamp'); // needed bcz of https://github.com/ccxt/ccxt/actions/runs/21364685870/job/61493905690?pr=27750#step:11:1067
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * @see https://www.lbank.com/en-US/docs/index.html#trade-record
+         *
+         * unWatches the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to unwatch trades for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true once the unsubscribe request has been sent (lbank does not acknowledge it)
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $this->check_contract_market($market, 'unWatchTrades');
+        $request = array(
+            'action' => 'unsubscribe',
+            'subscribe' => 'trade',
+            'pair' => $market['id'],
+        );
+        $subscription = array(
+            'topic' => 'trades',
+            'symbols' => array($market['symbol']),
+        );
+        $symbolValue = $market['symbol'];
+        return Async\await($this->un_subscribe('trades:' . $symbolValue, $request, $subscription, $params));
+    }
+
+    public function handle_trades(Client $client, array $message): void {
         //
         // request
         //     {
@@ -512,24 +616,27 @@ class lbank extends \ccxt\async\lbank {
         $marketId = $this->safe_string($message, 'pair');
         $symbol = $this->safe_symbol($marketId);
         $market = $this->safe_market($marketId);
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
-        }
         $rawTrade = $this->safe_dict($message, 'trade');
-        $rawTrades = $this->safe_list($message, 'trades', array( $rawTrade ));
+        $subHash = 'trades:' . $symbol;
+        if (($rawTrade !== null) && !(is_array($client->subscriptions) && array_key_exists($subHash ?? '', $client->subscriptions))) {
+            // a trade lbank pushed before it processed an unWatchTrades, which it does not acknowledge
+            return;
+        }
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+            $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
+            $this->trades[$symbol] = new ArrayCache($limit);
+        }
+        $stored = $this->trades[$symbol];
+        $rawTrades = $this->safe_list($message, 'trades', array($rawTrade));
         for ($i = 0; $i < count($rawTrades); $i++) {
             $trade = $this->parse_ws_trade($rawTrades[$i], $market);
             $trade['symbol'] = $symbol;
             $stored->append($trade);
         }
-        $this->trades[$symbol] = $stored;
         $messageHash = 'trades:' . $symbol;
-        $client->resolve($this->trades[$symbol], $messageHash);
+        $client->resolve($stored, $messageHash);
         $messageHash = 'fetchTrades:' . $symbol;
-        $client->resolve($this->trades[$symbol], $messageHash);
+        $client->resolve($stored, $messageHash);
     }
 
     public function parse_ws_trade(mixed $trade, ?array $market = null): array {
@@ -556,7 +663,7 @@ class lbank extends \ccxt\async\lbank {
             $timestamp = $this->parse8601($datetime);
         }
         $rawSide = $this->safe_string_2($trade, 'direction', 3);
-        $parts = explode('_', $rawSide);
+        $parts = explode('_', ($rawSide));
         $firstPart = $this->safe_string($parts, 0);
         $secondPart = $this->safe_string($parts, 1);
         $side = $firstPart;
@@ -587,15 +694,14 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.lbank.com/en-US/docs/index.html#update-subscribed-$orders
+         * @see https://www.lbank.com/en-US/docs/index.html#update-subscribed-orders
          *
          * get the list of trades associated with the user
-         * @param {string} [$symbol] unified $symbol of the $market to fetch trades for
+         * @param {string} [$symbol] unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -603,27 +709,26 @@ class lbank extends \ccxt\async\lbank {
         $key = Async\await($this->authenticate($params));
         $url = $this->urls['api']['ws'];
         $messageHash = null;
-        $pair = 'all';
         $symbolResolved = ($symbol === null) ? null : $this->symbol($symbol);
+        $message = array(
+            'action' => 'subscribe',
+            'subscribe' => 'orderUpdate',
+            'subscribeKey' => $key,
+            'pair' => 'all',
+        );
         if ($symbol === null) {
             $messageHash = 'orders:all';
         } else {
             $market = $this->market($symbol);
             $messageHash = 'orders:' . $market['symbol'];
-            $pair = $market['id'];
+            $message['pair'] = $market['id'];
         }
-        $message = array(
-            'action' => 'subscribe',
-            'subscribe' => 'orderUpdate',
-            'subscribeKey' => $key,
-            'pair' => $pair,
-        );
         $request = $this->deep_extend($message, $params);
         $orders = Async\await($this->watch($url, $messageHash, $request, $messageHash, $request));
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limit, true);
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         //
         //     {
         //         "orderUpdate":{
@@ -644,17 +749,13 @@ class lbank extends \ccxt\async\lbank {
         //
         $marketId = $this->safe_string($message, 'pair');
         $symbol = $this->safe_symbol($marketId, null, '_');
-        $myOrders = $this->orders;
+        $order = $this->parse_ws_order($message);
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
-            $myOrders = new ArrayCacheBySymbolById($limit);
+            $this->orders = new ArrayCacheBySymbolById($limit);
         }
-        $order = $this->parse_ws_order($message);
-        if ($myOrders === null) {
-            return;
-        }
+        $myOrders = $this->orders;
         $myOrders->append($order);
-        $this->orders = $myOrders;
         $client->resolve($myOrders, 'orders');
         $messageHash = 'orders:' . $symbol;
         $client->resolve($myOrders, $messageHash);
@@ -746,11 +847,11 @@ class lbank extends \ccxt\async\lbank {
 
     public function parse_ws_order_status(?string $status): ?string {
         $statuses = array(
-            '-1' => 'canceled',  // Withdrawn
-            '0' => 'open',   // Unsettled
-            '1' => 'open',   // Partial sale
-            '2' => 'closed', // Completed
-            '4' => 'closed',  // Withrawing
+            '-1' => 'canceled',
+            '0' => 'open',
+            '1' => 'open',
+            '2' => 'closed',
+            '4' => 'closed',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -766,7 +867,7 @@ class lbank extends \ccxt\async\lbank {
          * @see https://www.lbank.com/docs/index.html#update-subscribed-asset
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -783,7 +884,7 @@ class lbank extends \ccxt\async\lbank {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash, $request));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -824,14 +925,13 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_fetch_order_book_ws(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.lbank.com/en-US/docs/index.html#$request-amp-subscription-instruction
+         * @see https://www.lbank.com/en-US/docs/index.html#request-amp-subscription-instruction
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
-         * @param {int|null} $limit the maximum amount of order book entries to return
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
+         * @param {int|undefined} $limit the maximum amount of order book entries to return
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of {@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure order book structures} indexed by $market symbols
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure order book structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -858,14 +958,13 @@ class lbank extends \ccxt\async\lbank {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.lbank.com/en-US/docs/index.html#$market-depth
+         * @see https://www.lbank.com/en-US/docs/index.html#market-depth
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
-         * @param {int|null} $limit the maximum amount of order book entries to return
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
+         * @param {int|undefined} $limit the maximum amount of order book entries to return
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -887,7 +986,7 @@ class lbank extends \ccxt\async\lbank {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // request
         //    {
@@ -946,7 +1045,7 @@ class lbank extends \ccxt\async\lbank {
         //
         $marketId = $this->safe_string($message, 'pair');
         $symbol = $this->safe_symbol($marketId);
-        $orderBook = $this->safe_value($message, 'depth', $message);
+        $orderBook = $this->safe_dict($message, 'depth', $message);
         $datetime = $this->safe_string($message, 'TS');
         $timestamp = $this->parse8601($datetime);
         // let orderbook = this.safeValue (this.orderbooks, symbol);
@@ -962,7 +1061,7 @@ class lbank extends \ccxt\async\lbank {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_error_message(Client $client, array $message) {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        SERVER: 'V2',
@@ -974,9 +1073,10 @@ class lbank extends \ccxt\async\lbank {
         $errMsg = $this->safe_string($message, 'message', '');
         $error = new ExchangeError($this->id . ' ' . $errMsg);
         $client->reject($error);
+        return false;
     }
 
-    public function handle_ping(Client $client, array $message) {
+    public function handle_ping(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_handle_ping(...))($client, $message);
     }
 
@@ -998,7 +1098,7 @@ class lbank extends \ccxt\async\lbank {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $status = $this->safe_string($message, 'status');
         if ($status === 'error') {
             $this->handle_error_message($client, $message);
@@ -1017,8 +1117,8 @@ class lbank extends \ccxt\async\lbank {
             'orderUpdate' => array($this, 'handle_orders'),
             'assetUpdate' => array($this, 'handle_balance'),
         );
-        $handler = $this->safe_value($handlers, $type);
-        if ($handler !== null) {
+        if (($type !== null) && (is_array($handlers) && array_key_exists($type ?? '', $handlers))) {
+            $handler = $handlers[$type];
             $handler($client, $message);
         }
     }
@@ -1052,13 +1152,13 @@ class lbank extends \ccxt\async\lbank {
                 //
                 // {"result":true,"data":"4e9958623e6006bd7b13ff9f36c03b36132f0f8da37f70b14ff2c4eab1fe0c97","error_code":0,"ts":1705602277198}
                 //
-                $result = $this->safe_bool($response, 'result');
-                if ($result !== true) {
+                $result = $this->safe_bool($response, 'result', false);
+                if (!$result) {
                     throw new ExchangeError($this->id . ' failed to get subscribe key');
                 }
                 $client->subscriptions['authenticated'] = array(
                     'key' => $this->safe_string($response, 'data'),
-                    'expires' => $this->sum($now, 3300000), // SubscribeKey lasts one hour, refresh it every 55 minutes
+                    'expires' => ($now + 3300000),
                 );
             } else {
                 $expires = $this->safe_integer($authenticated, 'expires', 0);
@@ -1074,12 +1174,15 @@ class lbank extends \ccxt\async\lbank {
                     if ($result !== 'true') {
                         throw new ExchangeError($this->id . ' failed to refresh the SubscribeKey');
                     }
-                    $client['subscriptions']['authenticated']['expires'] = $this->sum($now, 3300000); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    $client->subscriptions['authenticated'] = array(
+                        'key' => $this->safe_string($authenticated, 'key'),
+                        'expires' => ($now + 3300000),
+                    );
                 }
             }
             // settle the flight through the client so that every write to the
             // futures map happens inside the base class
-            $client->resolve($client->subscriptions['authenticated']['key'], $messageHash);
+            $client->resolve($this->safe_string($this->safe_dict($client->subscriptions, 'authenticated'), 'key'), $messageHash);
         } catch (Exception $e) {
             // reject the flight - all waiters throw and the next caller
             // re-leads instead of deadlocking on a dead flight

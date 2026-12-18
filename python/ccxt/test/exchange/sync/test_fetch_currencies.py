@@ -38,7 +38,7 @@ def test_fetch_currencies(exchange, skipped_properties):
         skip_major_currency_check = ('activeMajorCurrencies' in skipped_properties)
         # loop
         for i in range(0, currencies_length):
-            currency = values[i]
+            currency = exchange.safe_dict(values, i, {})
             test_currency(exchange, skipped_properties, method, currency)
             # detailed check for deposit/withdraw
             active = exchange.safe_bool(currency, 'active')
@@ -50,14 +50,13 @@ def test_fetch_currencies(exchange, skipped_properties):
             deposit = exchange.safe_bool(currency, 'deposit')
             is_mica_compliant = exchange.safe_bool(exchange.options, 'mica', False)
             skip_usdt_for_mica = (is_mica_compliant) and (code == 'USDT')
-            if exchange.in_array(code, required_active_currencies) and not skip_major_currency_check and (skip_usdt_for_mica is not True):
-                assert (withdraw) and (deposit), 'Major currency ' + code + ' should have withdraw and deposit flags enabled ::: ' + exchange.json(currency)
+            if exchange.in_array(code, required_active_currencies) and not skip_major_currency_check and (not skip_usdt_for_mica):
+                assert (withdraw is True) and (deposit is True), 'Major currency ' + code + ' should have withdraw and deposit flags enabled ::: ' + exchange.json(currency)
         # check at least X% of currencies are active
         inactive_currencies_percentage = (num_inactive_currencies / currencies_length) * 100
         assert skip_active or (inactive_currencies_percentage < max_inactive_currencies_percentage), 'Percentage of inactive currencies is too high at ' + str(inactive_currencies_percentage) + '% that is more than the allowed maximum of ' + str(max_inactive_currencies_percentage) + '%'
         detect_currency_conflicts(exchange, currencies)
     return True
-
 
 def detect_currency_conflicts(exchange, currency_values):
     # detect if there are currencies with different ids for the same code
@@ -65,7 +64,7 @@ def detect_currency_conflicts(exchange, currency_values):
     keys = list(currency_values.keys())
     for i in range(0, len(keys)):
         key = keys[i]
-        currency = currency_values[key]
+        currency = exchange.safe_dict(currency_values, key, {})
         code = currency['code']
         if not (code in ids):
             ids[code] = currency['id']

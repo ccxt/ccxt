@@ -1,11 +1,11 @@
 import Exchange from './abstract/hashkey.js';
-import type { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, FundingRateHistory, LastPrice, LastPrices, Leverage, LeverageTier, LeverageTiers, MarginModification, Int, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, LedgerEntry, FundingRate, FundingRates, DepositAddress, int, Status } from './base/types.js';
+import type { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, NullableDict, FundingRateHistory, LastPrice, LastPrices, Leverage, LeverageTier, LeverageTiers, MarginModification, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, LedgerEntry, FundingRate, FundingRates, DepositAddress, int, Status } from './base/types.js';
 /**
  * @class hashkey
  * @augments Exchange
  */
 export default class hashkey extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name hashkey#fetchTime
@@ -104,7 +104,7 @@ export default class hashkey extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name hashkey#fetchTicker
@@ -149,7 +149,7 @@ export default class hashkey extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalance(balance: any): Balances;
+    parseBalance(balance: Dict): Balances;
     parseSwapBalance(balance: Dict): Balances;
     /**
      * @method
@@ -235,8 +235,8 @@ export default class hashkey extends Exchange {
     fetchAccounts(params?: Dict): Promise<Account[]>;
     parseAccount(account: Dict): Account;
     parseAccountType(type: Str): Str;
-    encodeAccountType(type: any): number;
-    encodeFlowType(type: any): number;
+    encodeAccountType(type: string): int | string;
+    encodeFlowType(type: string): int | string;
     /**
      * @method
      * @name hashkey#fetchLedger
@@ -339,6 +339,7 @@ export default class hashkey extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
+    parseBatchOrders(response: Dict): Order[];
     /**
      * @method
      * @name hashkey#cancelOrder
@@ -367,6 +368,7 @@ export default class hashkey extends Exchange {
      * @returns {object} response from exchange
      */
     cancelAllOrders(symbol?: Str, params?: Dict): Promise<Order[]>;
+    parseCanceledBatch(response: Dict): Order[];
     /**
      * @method
      * @name hashkey#cancelOrders
@@ -479,9 +481,11 @@ export default class hashkey extends Exchange {
     checkTypeParam(methodName: string, params: Dict): void;
     handleTriggerOptionAndParams(params: object, methodName: string, defaultValue?: Bool): [Bool, Dict];
     parseOrder(order: Dict, market?: Market): Order;
-    parseOrderSideAndReduceOnly(unparsed: any): any[];
+    parseOrderSideValue(unparsed: Str): Str;
+    parseOrderReduceOnlyValue(unparsed: Str): Bool;
     parseOrderStatus(status: Str): Str;
-    parseOrderTypeTimeInForceAndPostOnly(type: Str, timeInForce: Str): [Str, Str, Bool];
+    parseOrderTimeInForceValue(type: Str, timeInForce: Str): Str;
+    parseOrderPostOnlyValue(type: Str, timeInForce: Str): Bool;
     parseOrderType(type: Str): Str;
     /**
      * @method
@@ -503,7 +507,7 @@ export default class hashkey extends Exchange {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
     fetchFundingRates(symbols?: Strings, params?: Dict): Promise<FundingRates>;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
     /**
      * @method
      * @name hashkey#fetchFundingRateHistory
@@ -612,7 +616,7 @@ export default class hashkey extends Exchange {
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
     fetchLeverageTiers(symbols?: Strings, params?: Dict): Promise<LeverageTiers>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: Dict, market?: Market): LeverageTier[];
     /**
      * @method
      * @name hashkey#fetchTradingFee
@@ -635,6 +639,6 @@ export default class hashkey extends Exchange {
     fetchTradingFees(params?: Dict): Promise<TradingFees>;
     parseTradingFee(fee: Dict, market?: Market): TradingFeeInterface;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    customUrlencode(params?: Dict): Str;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    customUrlencode(params?: Dict): string;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

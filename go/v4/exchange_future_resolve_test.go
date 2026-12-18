@@ -13,10 +13,9 @@ import (
 // ---------------------------------------------------------------------------
 
 func testResolveClient() *Client {
-	return &Client{
-		Futures:    map[string]any{},
-		Rejections: map[string]any{},
-	}
+	// the futures, rejections and pong state live in the client's own owner
+	// goroutine, which NewClient starts before it returns the client
+	return NewClient("", nil, nil, nil, nil)
 }
 
 // Await checks resolved state and appends its subscriber under one lock, so
@@ -65,6 +64,47 @@ func TestFutureRaceConcurrentResolveNeverHangs(t *testing.T) {
 	}
 }
 
+func TestClientRejectAbsentHash(t *testing.T) {
+	for _, hash := range []any{nil, (*string)(nil), ""} {
+		client := testResolveClient()
+		first := client.Future("ticker")
+		second := client.Future("trades")
+		err := NewError("NetworkError", "unmatched subscription")
+		client.Reject(err, hash)
+		for _, pending := range []<-chan AsyncResult[any]{first, second} {
+			select {
+			case result := <-pending:
+				if result.Err != err {
+					t.Fatalf("hash %T: got %v, want %v", hash, result.Err, err)
+				}
+			case <-time.After(time.Second):
+				t.Fatalf("hash %T left a watcher pending", hash)
+			}
+		}
+	}
+}
+
+func TestClientConcurrentSubscriptionGroup(t *testing.T) {
+	client := testResolveClient()
+	const key = "channels"
+	var wg sync.WaitGroup
+	for _, channel := range []string{"ticker", "trades", "orderbook", "candles"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			group := SubscriptionGroup(client, key)
+			SafeMapStore(group, channel, channel)
+			if SafeMapToMap(group)[channel] != channel {
+				t.Errorf("missing own channel %s", channel)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := SafeMapToMap(SubscriptionGroup(client, key)); len(got) != 4 {
+		t.Fatalf("lost concurrent subscriptions: %v", got)
+	}
+}
+
 // An error rejected while no consumer future exists is retained, ts parity,
 // and fails the next NewFuture fast, drained exactly once.
 func TestClientRejectRetainedWithoutWaiter(t *testing.T) {
@@ -95,9 +135,8 @@ func TestClientRejectRetainedWithoutWaiter(t *testing.T) {
 	}
 }
 
-// Rejections shares FuturesMu, concurrent NewFuture and Reject traffic must
-// be race clean, before the fix NewFuture read and deleted Rejections
-// without any lock.
+// NewFuture and Reject touch the same rejections map, which one owner goroutine
+// now holds alone; concurrent consumer and reject traffic must stay clean.
 func TestClientRejectionsAccessRaceClean(t *testing.T) {
 	client := testResolveClient()
 	var wg sync.WaitGroup

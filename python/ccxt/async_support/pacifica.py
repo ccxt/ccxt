@@ -5,35 +5,34 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.pacifica import ImplicitAPI
-import math
-from ccxt.base.types import Balances, Currency, FundingHistory, Int, LedgerEntry, Leverage, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, Bool, Currency, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, MarginMode, Market, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import NotSupported
-from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import BadSymbol
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class pacifica(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(pacifica, self).describe(), {
             'id': 'pacifica',
             'name': 'Pacifica',
             'countries': [],
             'version': 'v1',
-            'isSandboxModeEnabled': False,  # is testnet api
-            'rateLimit': 600,  # 100 credits per minute without an API Config Key (300 with a key)
+            'isSandboxModeEnabled': False,
+            'rateLimit': 600,
             'certified': False,
             'pro': True,
             'dex': True,
@@ -167,94 +166,262 @@ class pacifica(Exchange, ImplicitAPI):
                 'public': {
                     'get': {
                         # ~12 weight depends on the limit 3 max for api-key, but min without api-key
-                        'info': {'cost': 1},
-                        'info/fees': {'cost': 1},
-                        'info/prices': {'cost': 1},
-                        'kline': {'cost': 12},
-                        'kline/mark': {'cost': 12},
-                        'book': {'cost': 1},
-                        'trades': {'cost': 1},  # Recent
-                        'funding_rate/history': {'cost': 1},
-                        'loan_pool': {'cost': 1},
-                        'account': {'cost': 1},
-                        'account/loan': {'cost': 1},
-                        'account/settings': {'cost': 1},
-                        'positions': {'cost': 1},
-                        'trades/history': {'cost': 12},
-                        'funding/history': {'cost': 1},
-                        'portfolio': {'cost': 1},
-                        'account/balance/history': {'cost': 12},
-                        'account/spot_balance/history': {'cost': 1},
-                        'account/spot_asset/deposit/history': {'cost': 1},
-                        'account/spot_asset/withdraw/history': {'cost': 1},
-                        'account/spot_asset/withdraw/pending': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'orders/history': {'cost': 12},
-                        'orders/history_by_id': {'cost': 1},
-                        'orders/twap': {'cost': 1},
-                        'orders/twap/history': {'cost': 12},
-                        'orders/twap/history_by_id': {'cost': 1},
-                        'spot_assets': {'cost': 1},
-                        'spot_assets/bridge/info': {'cost': 1},
-                        'spot_assets/bridge/parameters/{symbol}': {'cost': 1},
-                        'lake/list': {'cost': 1},
-                        'account/builder_codes/approvals': {'cost': 1},
-                        'builder/overview': {'cost': 1},
-                        'builder/trades': {'cost': 1},
-                        'leaderboard/builder_code': {'cost': 1},
+                        'info': {
+                            'cost': 1,
+                        },
+                        'info/fees': {
+                            'cost': 1,
+                        },
+                        'info/prices': {
+                            'cost': 1,
+                        },
+                        'kline': {
+                            'cost': 12,
+                        },
+                        'kline/mark': {
+                            'cost': 12,
+                        },
+                        'book': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'funding_rate/history': {
+                            'cost': 1,
+                        },
+                        'loan_pool': {
+                            'cost': 1,
+                        },
+                        'account': {
+                            'cost': 1,
+                        },
+                        'account/loan': {
+                            'cost': 1,
+                        },
+                        'account/settings': {
+                            'cost': 1,
+                        },
+                        'positions': {
+                            'cost': 1,
+                        },
+                        'trades/history': {
+                            'cost': 12,
+                        },
+                        'funding/history': {
+                            'cost': 1,
+                        },
+                        'portfolio': {
+                            'cost': 1,
+                        },
+                        'account/balance/history': {
+                            'cost': 12,
+                        },
+                        'account/spot_balance/history': {
+                            'cost': 1,
+                        },
+                        'account/spot_asset/deposit/history': {
+                            'cost': 1,
+                        },
+                        'account/spot_asset/withdraw/history': {
+                            'cost': 1,
+                        },
+                        'account/spot_asset/withdraw/pending': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/history': {
+                            'cost': 12,
+                        },
+                        'orders/history_by_id': {
+                            'cost': 1,
+                        },
+                        'orders/twap': {
+                            'cost': 1,
+                        },
+                        'orders/twap/history': {
+                            'cost': 12,
+                        },
+                        'orders/twap/history_by_id': {
+                            'cost': 1,
+                        },
+                        'spot_assets': {
+                            'cost': 1,
+                        },
+                        'spot_assets/bridge/info': {
+                            'cost': 1,
+                        },
+                        'spot_assets/bridge/parameters/{symbol}': {
+                            'cost': 1,
+                        },
+                        'lake/list': {
+                            'cost': 1,
+                        },
+                        'account/builder_codes/approvals': {
+                            'cost': 1,
+                        },
+                        'builder/overview': {
+                            'cost': 1,
+                        },
+                        'builder/trades': {
+                            'cost': 1,
+                        },
+                        'leaderboard/builder_code': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'account/leverage': {'cost': 1},
-                        'account/margin': {'cost': 1},
-                        'account/withdraw': {'cost': 1},
-                        'account/settings/auto_lend_disabled': {'cost': 1},
-                        'account/settings/spot': {'cost': 1},
-                        'account/spot_asset/withdraw': {'cost': 1},
-                        'account/subaccount/create': {'cost': 1},
-                        'account/subaccount/list': {'cost': 1},
-                        'account/subaccount/transfer': {'cost': 1},
-                        'account/subaccount/spot_asset/transfer': {'cost': 1},
-                        'positions/add_isolated_margin': {'cost': 1},
-                        'orders/create': {'cost': 1},
-                        'orders/create_market': {'cost': 1},
-                        'orders/stop/create': {'cost': 1},
-                        'positions/tpsl': {'cost': 1},
-                        'orders/cancel': {'cost': 0.5},
-                        'orders/cancel_all': {'cost': 0.5},
-                        'orders/stop/cancel': {'cost': 0.5},
-                        'orders/edit': {'cost': 1},
-                        'orders/batch': {'cost': 1},
-                        'orders/twap/create': {'cost': 1},
-                        'orders/twap/cancel': {'cost': 0.5},
-                        'account/builder_codes/approve': {'cost': 1},
-                        'account/builder_codes/revoke': {'cost': 1},
-                        'builder/update_fee_rate': {'cost': 1},
-                        'referral/user/code/claim': {'cost': 1},
-                        'agent/bind': {'cost': 1},
-                        'agent/list': {'cost': 1},
-                        'agent/revoke': {'cost': 1},
-                        'agent/revoke_all': {'cost': 1},
-                        'agent/ip_whitelist/list': {'cost': 1},
-                        'agent/ip_whitelist/add': {'cost': 1},
-                        'agent/ip_whitelist/remove': {'cost': 1},
-                        'agent/ip_whitelist/toggle': {'cost': 1},
-                        'account/api_keys/create': {'cost': 1},
-                        'account/api_keys/revoke': {'cost': 1},
-                        'account/api_keys': {'cost': 1},
-                        'lake/add_blacklist': {'cost': 1},
-                        'lake/add_max_leverage': {'cost': 1},
-                        'lake/add_whitelist': {'cost': 1},
-                        'lake/claim_manager': {'cost': 1},
-                        'lake/claim_referral_code': {'cost': 1},
-                        'lake/create': {'cost': 1},
-                        'lake/deposit': {'cost': 1},
-                        'lake/remove_blacklist': {'cost': 1},
-                        'lake/remove_max_leverage': {'cost': 1},
-                        'lake/remove_whitelist': {'cost': 1},
-                        'lake/update_deposit_cap': {'cost': 1},
-                        'lake/withdraw': {'cost': 1},
+                        'account/leverage': {
+                            'cost': 1,
+                        },
+                        'account/margin': {
+                            'cost': 1,
+                        },
+                        'account/withdraw': {
+                            'cost': 1,
+                        },
+                        'account/settings/auto_lend_disabled': {
+                            'cost': 1,
+                        },
+                        'account/settings/spot': {
+                            'cost': 1,
+                        },
+                        'account/spot_asset/withdraw': {
+                            'cost': 1,
+                        },
+                        'account/subaccount/create': {
+                            'cost': 1,
+                        },
+                        'account/subaccount/list': {
+                            'cost': 1,
+                        },
+                        'account/subaccount/transfer': {
+                            'cost': 1,
+                        },
+                        'account/subaccount/spot_asset/transfer': {
+                            'cost': 1,
+                        },
+                        'positions/add_isolated_margin': {
+                            'cost': 1,
+                        },
+                        'orders/create': {
+                            'cost': 1,
+                        },
+                        'orders/create_market': {
+                            'cost': 1,
+                        },
+                        'orders/stop/create': {
+                            'cost': 1,
+                        },
+                        'positions/tpsl': {
+                            'cost': 1,
+                        },
+                        'orders/cancel': {
+                            'cost': 0.5,
+                        },
+                        'orders/cancel_all': {
+                            'cost': 0.5,
+                        },
+                        'orders/stop/cancel': {
+                            'cost': 0.5,
+                        },
+                        'orders/edit': {
+                            'cost': 1,
+                        },
+                        'orders/batch': {
+                            'cost': 1,
+                        },
+                        'orders/twap/create': {
+                            'cost': 1,
+                        },
+                        'orders/twap/cancel': {
+                            'cost': 0.5,
+                        },
+                        'account/builder_codes/approve': {
+                            'cost': 1,
+                        },
+                        'account/builder_codes/revoke': {
+                            'cost': 1,
+                        },
+                        'builder/update_fee_rate': {
+                            'cost': 1,
+                        },
+                        'referral/user/code/claim': {
+                            'cost': 1,
+                        },
+                        'agent/bind': {
+                            'cost': 1,
+                        },
+                        'agent/list': {
+                            'cost': 1,
+                        },
+                        'agent/revoke': {
+                            'cost': 1,
+                        },
+                        'agent/revoke_all': {
+                            'cost': 1,
+                        },
+                        'agent/ip_whitelist/list': {
+                            'cost': 1,
+                        },
+                        'agent/ip_whitelist/add': {
+                            'cost': 1,
+                        },
+                        'agent/ip_whitelist/remove': {
+                            'cost': 1,
+                        },
+                        'agent/ip_whitelist/toggle': {
+                            'cost': 1,
+                        },
+                        'account/api_keys/create': {
+                            'cost': 1,
+                        },
+                        'account/api_keys/revoke': {
+                            'cost': 1,
+                        },
+                        'account/api_keys': {
+                            'cost': 1,
+                        },
+                        'lake/add_blacklist': {
+                            'cost': 1,
+                        },
+                        'lake/add_max_leverage': {
+                            'cost': 1,
+                        },
+                        'lake/add_whitelist': {
+                            'cost': 1,
+                        },
+                        'lake/claim_manager': {
+                            'cost': 1,
+                        },
+                        'lake/claim_referral_code': {
+                            'cost': 1,
+                        },
+                        'lake/create': {
+                            'cost': 1,
+                        },
+                        'lake/deposit': {
+                            'cost': 1,
+                        },
+                        'lake/remove_blacklist': {
+                            'cost': 1,
+                        },
+                        'lake/remove_max_leverage': {
+                            'cost': 1,
+                        },
+                        'lake/remove_whitelist': {
+                            'cost': 1,
+                        },
+                        'lake/update_deposit_cap': {
+                            'cost': 1,
+                        },
+                        'lake/withdraw': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -278,141 +445,141 @@ class pacifica(Exchange, ImplicitAPI):
             'requiredCredentials': {
                 'apiKey': False,
                 'secret': False,
-                'walletAddress': False,  # agentAddress, apiKey only in options.
-                'privateKey': True,  # base58 solana private key
+                'walletAddress': False,
+                'privateKey': True,
             },
             'exceptions': {
                 'exact': {
-                    '0': ExchangeError,  # INTERNAL
-                    '1': ExchangeError,  # ACCOUNT_NOT_FOUND
-                    '2': ExchangeError,  # ACCOUNT_ALREADY_EXISTS
-                    '3': ExchangeError,  # BOOK_NOT_FOUND
-                    '4': InvalidOrder,  # INVALID_TICK_LEVEL
-                    '5': InsufficientFunds,  # INSUFFICIENT_BALANCE
-                    '6': OrderNotFound,  # ORDER_NOT_FOUND
-                    '7': InvalidOrder,  # ORDER_AMOUNT_TOO_LOW
-                    '8': InvalidOrder,  # ORDER_AMOUNT_TOO_HIGH
-                    '9': InsufficientFunds,  # OVER_WITHDRAWAL
-                    '10': InvalidOrder,  # OPEN_ORDER_LIMIT_REACHED
-                    '11': ExchangeError,  # INVALID_LEVERAGE
-                    '12': ExchangeError,  # CANNOT_UPDATE_MARGIN
-                    '13': ExchangeError,  # POSITION_NOT_FOUND
-                    '14': ExchangeError,  # DATABASE_ERROR
-                    '15': BadRequest,  # INVALID_DEPOSIT_NONCE
-                    '16': InvalidOrder,  # INVALID_STOP_TICK
-                    '17': InvalidOrder,  # INVALID_STOP_ORDER_SIDE
-                    '18': InvalidOrder,  # INVALID_STOP_ORDER_AMOUNT
-                    '19': InvalidOrder,  # INVALID_STOP_ORDER_REDUCE_ONLY
-                    '20': InvalidOrder,  # INVALID_ORDER_TYPE
-                    '21': InvalidOrder,  # INVALID_REDUCE_ONLY_ORDER_SIDE
-                    '22': InvalidOrder,  # INVALID_REDUCE_ONLY_ORDER_AMOUNT
-                    '23': InvalidOrder,  # NO_POSITION_FOR_REDUCE_ONLY_ORDER
-                    '24': ExchangeError,  # INVALID_LIQUIDATION_SIDE
-                    '25': InvalidOrder,  # NO_REASONABLE_PRICE
-                    '26': ExchangeError,  # CHANNEL_CLOSED
-                    '27': ExchangeError,  # RESPONSE_DROPPED
-                    '28': InvalidOrder,  # IMMEDIATE_LIQUIDATION
-                    '29': InvalidOrder,  # WITHDRAW_AMOUNT_TOO_LOW
-                    '30': InvalidOrder,  # PRICE_TOO_FAR_FROM_MARK
-                    '31': PermissionDenied,  # DAILY_WITHDRAW_LIMIT_EXCEEDED
-                    '32': PermissionDenied,  # WITHDRAWAL_BLOCKED
-                    '33': BadRequest,  # INVALID_TRANSFER_RELATIONSHIP
-                    '34': PermissionDenied,  # SUBACCOUNT_WITHDRAWAL_NOT_ALLOWED
-                    '35': PermissionDenied,  # SUBACCOUNT_CANNOT_CREATE_SUBACCOUNT
-                    '36': InvalidOrder,  # DUPLICATE_CLIENT_ORDER_ID
-                    '37': InvalidOrder,  # UNUSED_CLIENT_ORDER_ID
-                    '38': PermissionDenied,  # TRADING_DISABLED
-                    '39': BadRequest,  # INVALID_FEE_MODE
-                    '40': PermissionDenied,  # NOT_MAIN_ACCOUNT
-                    '41': InvalidOrder,  # OPEN_INTEREST_LIMIT_EXCEEDED
-                    '42': ExchangeError,  # EXCHANGE_WITHDRAW_LIMIT_REACHED
-                    '43': InvalidOrder,  # TWAP_DUPLICATE_CLIENT_ORDER_ID
-                    '44': InvalidOrder,  # TWAP_UNUSED_CLIENT_ORDER_ID
-                    '45': InvalidOrder,  # TWAP_ORDER_FAIL_TO_GET_SUB_ORDER_AMOUNT
-                    '46': InvalidOrder,  # TWAP_ORDER_DURATION_TOO_SHORT
-                    '47': OrderNotFound,  # TWAP_ORDER_NOT_FOUND
-                    '48': InvalidOrder,  # TWAP_ORDER_COUNT_PER_SYMBOL_LIMIT_EXCEEDED
-                    '49': InvalidOrder,  # POSITION_TPSL_LIMIT_EXCEEDED
-                    '50': BadRequest,  # INVALID_BUILDER_CODE
-                    '51': NotSupported,  # UNSUPPORTED_OPERATION
-                    '52': InvalidOrder,  # INVALID_TICK_SIZE
-                    '53': InvalidOrder,  # ORDER_BLOCKED_BY_LOAN_POOL_STRESS
-                    '54': ExchangeError,  # ASSET_ALREADY_EXISTS
-                    '55': ExchangeError,  # ASSET_NOT_FOUND
-                    '56': ExchangeError,  # ASSET_NOT_ACTIVE
-                    '59': InvalidOrder,  # INVALID_AMOUNT
-                    '61': InsufficientFunds,  # SPOT_WITHDRAWAL_EXCEEDS_COLLATERAL
-                    '62': InsufficientFunds,  # INSUFFICIENT_SPOT_BALANCE
-                    '63': ExchangeError,  # MISSING_MARK_PRICE
-                    '64': BadRequest,  # INVALID_FLOOR_PRICE_PCT
-                    '65': InsufficientFunds,  # SPOT_EXCLUSION_BREACHES_COLLATERAL
-                    '66': ExchangeError,  # LAKE_NOT_FOUND
-                    '67': ExchangeError,  # LAKE_ADDRESS_COLLISION
-                    '68': InvalidOrder,  # LAKE_MIN_DEPOSIT_AMOUNT
-                    '69': InvalidOrder,  # LAKE_INVALID_SHARES
-                    '70': InsufficientFunds,  # LAKE_OVER_WITHDRAWAL
-                    '71': ExchangeError,  # LAKE_NICKNAME_ALREADY_EXISTS
-                    '72': PermissionDenied,  # LAKE_WITHDRAWAL_NOT_ALLOWED
-                    '73': PermissionDenied,  # LAKE_MANAGER_IS_SUBLAKE
-                    '74': PermissionDenied,  # LAKE_NOT_CREATOR
-                    '75': InvalidOrder,  # LAKE_DEPOSIT_CAP_EXCEEDED
-                    '76': PermissionDenied,  # LAKE_WITHDRAW_TOO_EARLY
-                    '77': BadRequest,  # LAKE_INVALID_REV_SHARE_CONFIG
-                    '78': InsufficientFunds,  # LAKE_DEPOSITOR_OVER_WITHDRAWAL
-                    '79': ExchangeError,  # LAKE_ALREADY_HAS_MANAGER
-                    '80': InvalidOrder,  # LAKE_MANAGER_BALANCE_PORTION_TOO_LOW
-                    '81': BadRequest,  # LAKE_INVALID_BALANCE_PORTION_CONFIG
-                    '82': InvalidOrder,  # LAKE_LIQUIDATION_PORTION_ABOVE_MIN_PORTION
-                    '83': ExchangeNotAvailable,  # LAKE_TRADING_HALTED
-                    '84': BadRequest,  # INVALID_WITHDRAW_NONCE
-                    '85': BadRequest,  # LAKE_INVALID_WITHDRAW_WINDOW_CONFIG
-                    '86': BadRequest,  # LAKE_WITHDRAW_DURATION_ABOVE_WINDOW
-                    '87': PermissionDenied,  # LAKE_WITHDRAW_WINDOW_CLOSED
-                    '88': BadRequest,  # INVALID_SPOT_DEPOSIT_NONCE
-                    '89': BadRequest,  # SPOT_DEPOSIT_NONCE_GAP
-                    '90': BadRequest,  # INVALID_SPOT_WITHDRAW_NONCE
-                    '91': ExchangeError,  # SPOT_BRIDGE_NOT_FOUND
-                    '92': ExchangeNotAvailable,  # SPOT_BRIDGE_INACTIVE
-                    '93': BadRequest,  # LAKE_SYMBOL_NOT_ALLOWED
-                    '94': InvalidOrder,  # LAKE_MAX_LEVERAGE_EXCEEDED
-                    '95': ExchangeError,  # GAME_CONFIG_NOT_FOUND
-                    '96': ExchangeError,  # GAME_ACCOUNT_NOT_FOUND
-                    '97': ExchangeError,  # GAME_ACCOUNT_ADDRESS_COLLISION
-                    '99': InvalidOrder,  # GAME_DEPOSIT_CAP_EXCEEDED
-                    '100': PermissionDenied,  # GAME_OPERATION_NOT_ALLOWED
-                    '101': ExchangeNotAvailable,  # GAME_ALREADY_ENDED
-                    '102': BadRequest,  # GAME_INVALID_CONFIG
-                    '103': PermissionDenied,  # GAME_ACCOUNT_WITHDRAWAL_NOT_ALLOWED
-                    '104': InvalidOrder,  # GAME_LEVERAGE_EXCEEDED
-                    '105': InvalidOrder,  # GAME_DEPOSIT_BELOW_MINIMUM
-                    '106': NotSupported,  # REDUCE_ONLY_NOT_SUPPORTED_FOR_SPOT
-                    '107': NotSupported,  # TP_SL_NOT_SUPPORTED_FOR_SPOT
-                    '108': NotSupported,  # BUILDER_CODE_NOT_SUPPORTED_FOR_SPOT
-                    '109': NotSupported,  # MARGIN_SETTINGS_NOT_APPLICABLE_FOR_SPOT
-                    '110': BadRequest,  # INVALID_BOOK_CONFIG
-                    '111': ExchangeNotAvailable,  # TAP_GAME_NOT_ACTIVE
-                    '112': InvalidOrder,  # TAP_GAME_INVALID_AMOUNT
-                    '113': ExchangeError,  # TAP_GAME_ERROR
-                    '114': ExchangeError,  # INVALID_COLLATERAL_LIMIT / LAKE_SELF_DEPOSIT_NOT_ALLOWED
-                    '115': ExchangeError,  # SPOT_COLLATERAL_LIMIT_BREACHES_COLLATERAL / LAKE_DEPOSITOR_NOT_WHITELISTED
-                    '116': ExchangeError,  # DAILY_SPOT_WITHDRAW_LIMIT_EXCEEDED / RFQ_SELF_QUOTE_NOT_ALLOWED
-                    '117': ExchangeError,  # EXCHANGE_SPOT_WITHDRAW_LIMIT_REACHED / RFQ_NOT_SUPPORTED_FOR_SPOT
-                    '118': ExchangeError,  # INVALID_SPOT_LIMIT / RFQ_MISSING_CLIENT_ORDER_ID
-                    '119': ExchangeNotAvailable,  # ORACLE_NOT_AVAILABLE
-                    '120': PermissionDenied,  # VAULT_WITHDRAWAL_NOT_ALLOWED
-                    '121': InvalidOrder,  # RFQ_QUOTE_WORSE_THAN_BOOK
-                    '400': BadRequest,  # Bad Request; INVALID_REQUEST_CODE
-                    '401': AuthenticationError,  # INVALID_SIGNATURE_CODE
-                    '402': AuthenticationError,  # INVALID_SIGNER_CODE
-                    '403': PermissionDenied,  # Forbidden: restricted region; UNAUTHORIZED_REQUEST_CODE
-                    '404': BadRequest,  # Not Found
-                    '409': ExchangeError,  # Conflict
-                    '420': ExchangeError,  # ENGINE_ERROR_CODE
-                    '422': ExchangeError,  # Business Logic Error - See below
-                    '429': RateLimitExceeded,  # Too Many Requests - Rate limit exceeded; RATE_LIMIT_EXCEEDED_CODE
-                    '500': ExchangeNotAvailable,  # Internal Server Error; UNKNOWN_ERROR_CODE
-                    '503': ExchangeNotAvailable,  # Service Unavailable
-                    '504': RequestTimeout,  # Gateway Timeout
+                    '0': ExchangeError,
+                    '1': ExchangeError,
+                    '2': ExchangeError,
+                    '3': ExchangeError,
+                    '4': InvalidOrder,
+                    '5': InsufficientFunds,
+                    '6': OrderNotFound,
+                    '7': InvalidOrder,
+                    '8': InvalidOrder,
+                    '9': InsufficientFunds,
+                    '10': InvalidOrder,
+                    '11': ExchangeError,
+                    '12': ExchangeError,
+                    '13': ExchangeError,
+                    '14': ExchangeError,
+                    '15': BadRequest,
+                    '16': InvalidOrder,
+                    '17': InvalidOrder,
+                    '18': InvalidOrder,
+                    '19': InvalidOrder,
+                    '20': InvalidOrder,
+                    '21': InvalidOrder,
+                    '22': InvalidOrder,
+                    '23': InvalidOrder,
+                    '24': ExchangeError,
+                    '25': InvalidOrder,
+                    '26': ExchangeError,
+                    '27': ExchangeError,
+                    '28': InvalidOrder,
+                    '29': InvalidOrder,
+                    '30': InvalidOrder,
+                    '31': PermissionDenied,
+                    '32': PermissionDenied,
+                    '33': BadRequest,
+                    '34': PermissionDenied,
+                    '35': PermissionDenied,
+                    '36': InvalidOrder,
+                    '37': InvalidOrder,
+                    '38': PermissionDenied,
+                    '39': BadRequest,
+                    '40': PermissionDenied,
+                    '41': InvalidOrder,
+                    '42': ExchangeError,
+                    '43': InvalidOrder,
+                    '44': InvalidOrder,
+                    '45': InvalidOrder,
+                    '46': InvalidOrder,
+                    '47': OrderNotFound,
+                    '48': InvalidOrder,
+                    '49': InvalidOrder,
+                    '50': BadRequest,
+                    '51': NotSupported,
+                    '52': InvalidOrder,
+                    '53': InvalidOrder,
+                    '54': ExchangeError,
+                    '55': ExchangeError,
+                    '56': ExchangeError,
+                    '59': InvalidOrder,
+                    '61': InsufficientFunds,
+                    '62': InsufficientFunds,
+                    '63': ExchangeError,
+                    '64': BadRequest,
+                    '65': InsufficientFunds,
+                    '66': ExchangeError,
+                    '67': ExchangeError,
+                    '68': InvalidOrder,
+                    '69': InvalidOrder,
+                    '70': InsufficientFunds,
+                    '71': ExchangeError,
+                    '72': PermissionDenied,
+                    '73': PermissionDenied,
+                    '74': PermissionDenied,
+                    '75': InvalidOrder,
+                    '76': PermissionDenied,
+                    '77': BadRequest,
+                    '78': InsufficientFunds,
+                    '79': ExchangeError,
+                    '80': InvalidOrder,
+                    '81': BadRequest,
+                    '82': InvalidOrder,
+                    '83': ExchangeNotAvailable,
+                    '84': BadRequest,
+                    '85': BadRequest,
+                    '86': BadRequest,
+                    '87': PermissionDenied,
+                    '88': BadRequest,
+                    '89': BadRequest,
+                    '90': BadRequest,
+                    '91': ExchangeError,
+                    '92': ExchangeNotAvailable,
+                    '93': BadRequest,
+                    '94': InvalidOrder,
+                    '95': ExchangeError,
+                    '96': ExchangeError,
+                    '97': ExchangeError,
+                    '99': InvalidOrder,
+                    '100': PermissionDenied,
+                    '101': ExchangeNotAvailable,
+                    '102': BadRequest,
+                    '103': PermissionDenied,
+                    '104': InvalidOrder,
+                    '105': InvalidOrder,
+                    '106': NotSupported,
+                    '107': NotSupported,
+                    '108': NotSupported,
+                    '109': NotSupported,
+                    '110': BadRequest,
+                    '111': ExchangeNotAvailable,
+                    '112': InvalidOrder,
+                    '113': ExchangeError,
+                    '114': ExchangeError,
+                    '115': ExchangeError,
+                    '116': ExchangeError,
+                    '117': ExchangeError,
+                    '118': ExchangeError,
+                    '119': ExchangeNotAvailable,
+                    '120': PermissionDenied,
+                    '121': InvalidOrder,
+                    '400': BadRequest,
+                    '401': AuthenticationError,
+                    '402': AuthenticationError,
+                    '403': PermissionDenied,
+                    '404': BadRequest,
+                    '409': ExchangeError,
+                    '420': ExchangeError,
+                    '422': ExchangeError,
+                    '429': RateLimitExceeded,
+                    '500': ExchangeNotAvailable,
+                    '503': ExchangeNotAvailable,
+                    '504': RequestTimeout,
                     # error_id values, undocumented but present on live error responses
                     'signature_verification_failed': AuthenticationError,
                     'invalid_amount': InvalidOrder,
@@ -421,7 +588,7 @@ class pacifica(Exchange, ImplicitAPI):
                     'Invalid signature': AuthenticationError,
                     'Invalid public key': AuthenticationError,
                     'Verification failed': AuthenticationError,
-                    'Invalid message': BadRequest,  # expired or malformed signed message
+                    'Invalid message': BadRequest,
                     'UNKNOWN': ExchangeError,
                     'ACCOUNT_NOT_FOUND': ExchangeError,
                     'BOOK_NOT_FOUND': ExchangeError,
@@ -440,8 +607,8 @@ class pacifica(Exchange, ImplicitAPI):
             'options': {
                 'agentAddress': None,
                 'apiKey': None,
-                'builderCode': 'CCXT',  # case sensitive
-                'feeRate': '0.01',  # default rate for builder fee approval 0.01%
+                'builderCode': 'CCXT',
+                'feeRate': '0.01',
                 'builderFee': True,
                 'batchOrdersMax': 10,
                 'defaultType': 'swap',
@@ -580,13 +747,13 @@ class pacifica(Exchange, ImplicitAPI):
         return True
 
     async def handle_builder_fee_approval(self) -> bool:
-        if self.isSandboxModeEnabled:  # At this stage, building codes are mostly only on the mainnet.
+        if self.isSandboxModeEnabled:
             return False
         buildFee = self.safe_bool(self.options, 'builderFee', True)
-        if buildFee is not True:
+        if not buildFee:
             return False  # skip if builder fee is not enabled
         approvedBuilderFee = self.safe_bool(self.options, 'approvedBuilderFee', False)
-        if approvedBuilderFee is True:
+        if approvedBuilderFee:
             return True  # skip if builder fee is already approved
         try:
             builder = self.safe_string(self.options, 'builderCode', 'CCXT')  # case sensitive
@@ -723,7 +890,7 @@ class pacifica(Exchange, ImplicitAPI):
             contractSize = self.parse_number('1')
             minLeverage = 1
             maxLeverage = self.safe_integer(market, 'max_leverage')
-            crossMargin = isolatedOnly is not True
+            crossMargin = not isolatedOnly
             isolatedMargin = True
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
@@ -732,7 +899,7 @@ class pacifica(Exchange, ImplicitAPI):
         settle = self.safe_currency_code(settleId)
         symbol = base + '/' + quote
         if isSwap:
-            symbol = symbol + ':' + settle
+            symbol = base + '/' + quote + ':' + quote
         fees = self.safe_dict(self.fees, type, {})
         taker = self.safe_number(fees, 'taker')
         maker = self.safe_number(fees, 'maker')
@@ -876,7 +1043,7 @@ class pacifica(Exchange, ImplicitAPI):
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-settings
 
-        :param str symbol:  unified symbol of the market
+        :param str symbol: unified symbol of the market
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.account]: will default to walletAddress if not provided
         :returns dict: a `leverage structure <https://docs.ccxt.com/?id=leverage-structure>`
@@ -886,15 +1053,10 @@ class pacifica(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         userAccount, paramsOriginAndSingleAddress = self.handle_origin_and_single_address('fetchLeverage', params)
-        cacheAddress = self.walletAddress
-        settings = None
-        if userAccount == cacheAddress:
-            settings = self.handle_option('fetchLeverage', 'settings')
-        else:
-            request = {
-                'account': userAccount,
-            }
-            settings = await self.fetch_account_settings(self.extend(request, paramsOriginAndSingleAddress))
+        request = {
+            'account': userAccount,
+        }
+        settings = self.handle_option('fetchLeverage', 'settings') if (userAccount == self.walletAddress) else await self.fetch_account_settings(self.extend(request, paramsOriginAndSingleAddress))
         setting = self.safe_dict(settings, symbol)
         if setting is None:
             # NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
@@ -916,7 +1078,7 @@ class pacifica(Exchange, ImplicitAPI):
         isIsolated = self.safe_bool(setting, 'isolated', False)
         leverage = self.safe_integer(setting, 'leverage')
         marginMode = 'cross'
-        if isIsolated is True:
+        if isIsolated:
             marginMode = 'isolated'
         return {
             'info': setting,
@@ -939,7 +1101,7 @@ class pacifica(Exchange, ImplicitAPI):
 
     async def fetch_account_settings(self, params: dict = {}) -> dict:
         """
-        fetch account's market settings. Settings are cached for walletAddress. To refresh the cache, call loadAccountSettings with refresh=true
+        fetch account's market settings. Settings are cached for walletAddress. To refresh the cache, call loadAccountSettings with refresh=True
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-settings
 
@@ -966,11 +1128,12 @@ class pacifica(Exchange, ImplicitAPI):
         #   "error": null,
         #   "code": null
         # }
-        return self.parse_account_settings(self.safe_list(response, 'data', []))
+        settings = self.safe_list(response, 'data', [])
+        return self.parse_account_settings(settings)
 
     async def load_account_settings(self, refresh: bool = False, params: dict = {}):
         settings = self.handle_option('loadAccountSettings', 'settings')
-        if (settings is None) or (refresh is True):
+        if (settings is None) or (refresh):
             self.options['settings'] = self.create_safe_dictionary()
             settings = await self.fetch_account_settings(params)
             self.options['settings'] = settings
@@ -980,11 +1143,12 @@ class pacifica(Exchange, ImplicitAPI):
         if settingsLen == 0:
             return {}
         settingsBySymbol = {}
-        for i in range(0, len(settings)):
-            marketId = settings[i]['symbol']
+        for i in range(0, settingsLen):
+            setting = settings[i]
+            marketId = self.safe_string(setting, 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            settingsBySymbol[symbol] = settings[i]
+            symbol = self.safe_string(market, 'symbol', '')
+            settingsBySymbol[symbol] = setting
         return settingsBySymbol
 
     async def fetch_margin_mode(self, symbol: str, params: dict = {}) -> MarginMode:
@@ -1000,15 +1164,10 @@ class pacifica(Exchange, ImplicitAPI):
         """
         await self.load_account_settings()
         userAccount, paramsOriginAndSingleAddress = self.handle_origin_and_single_address('fetchMarginMode', params)
-        cacheAddress = self.walletAddress
-        settings = None
-        if userAccount == cacheAddress:
-            settings = self.handle_option('fetchMarginMode', 'settings')
-        else:
-            request = {
-                'account': userAccount,
-            }
-            settings = await self.fetch_account_settings(self.extend(request, paramsOriginAndSingleAddress))
+        request = {
+            'account': userAccount,
+        }
+        settings = self.handle_option('fetchMarginMode', 'settings') if (userAccount == self.walletAddress) else await self.fetch_account_settings(self.extend(request, paramsOriginAndSingleAddress))
         # {
         #   "WLFI/USDC:USDC": {
         #       "symbol": "WLFI",
@@ -1040,7 +1199,7 @@ class pacifica(Exchange, ImplicitAPI):
         # }
         isIsolated = self.safe_bool(setting, 'isolated', False)
         marginMode = 'cross'
-        if isIsolated is True:
+        if isIsolated:
             marginMode = 'isolated'
         return {
             'symbol': symbol,
@@ -1050,7 +1209,7 @@ class pacifica(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-orderbook
 
@@ -1148,7 +1307,7 @@ class pacifica(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'data', [])
         return self.parse_funding_rates(result, symbols)
 
-    def parse_funding_rate(self, info: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, info: dict, market: Market = None) -> FundingRate:
         #
         #      {
         #         "funding": "0.00010529",
@@ -1165,13 +1324,14 @@ class pacifica(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(info, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         funding = self.safe_number(info, 'funding')
         markPx = self.safe_number(info, 'mark')
         oraclePx = self.safe_number(info, 'oracle')
         nextFundingRate = self.safe_number(info, 'next_funding')
         timestamp = self.safe_integer(info, 'timestamp')
-        fundingTimestamp = (int(math.floor(self.milliseconds()) / 60 / 60 / 1000) + 1) * 60 * 60 * 1000
+        currentHour = self.parse_to_int(self.milliseconds() / 60 / 60 / 1000)
+        fundingTimestamp = (currentHour + 1) * 60 * 60 * 1000
         return {
             'info': info,
             'symbol': symbol,
@@ -1205,13 +1365,9 @@ class pacifica(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch. 'limit' is priority
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        if since is None:
-            raise ArgumentsRequired(self.id + ' fetchOHLCV() requires a "since" argument')
-        if symbol is None:
-            raise ArgumentsRequired(self.id + ' fetchOHLCV() requires a "symbol" argument')
         defaultMaxLimit = 3950  # 4000 by docs, but in fact >~3960 returns error
         if self.markets is None:
             await self.load_markets()
@@ -1219,23 +1375,26 @@ class pacifica(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
             return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, defaultMaxLimit)
+        limitValue = defaultMaxLimit if (limit is None) else limit
         tf = self.safe_string(self.timeframes, timeframe, timeframe)
+        nowMs = self.milliseconds()
+        duration = self.parse_timeframe(tf) * 1000
         request = {
             'symbol': market['id'],
             'interval': tf,
-            'start_time': since,
         }
         requestUntil, paramsUntil = self.handle_until_option('end_time', request, paramsPaginate)
-        nowMillis = self.milliseconds()
-        until = self.safe_integer(requestUntil, 'end_time')
-        if until is None:
-            if limit is not None:
-                until = since + (limit * (self.parse_timeframe(tf) * 1000)) - 1
-            if until is None:
-                until = since + (defaultMaxLimit * (self.parse_timeframe(tf) * 1000)) - 1
-            if until > nowMillis:
-                until = nowMillis
+        untilEnd = self.safe_integer(requestUntil, 'end_time')
+        startTime = self.parse_to_int(nowMs - limitValue * duration)
+        if untilEnd is not None:
+            startTime = self.parse_to_int(untilEnd - limitValue * duration)
+        if since is not None:
+            startTime = self.parse_to_int(since)
+        if untilEnd is None:
+            windowEnd = self.parse_to_int(((startTime - 1) + (limitValue * duration)))
+            until = nowMs if (windowEnd > nowMs) else windowEnd
             requestUntil['end_time'] = until
+        requestUntil['start_time'] = startTime
         response = await self.publicGetKline(self.extend(requestUntil, paramsUntil))
         #
         # {
@@ -1261,7 +1420,7 @@ class pacifica(Exchange, ImplicitAPI):
         candles = self.safe_list(response, 'data', [])
         return self.parse_ohlcvs(candles, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #       "t": 1748954160000,
@@ -1337,8 +1496,8 @@ class pacifica(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest trade
         :param str [params.account]: will default to walletAddress if not provided
-        :param str [params.cursor]: pagination cursor from prev request(manual use)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.cursor]: pagination cursor from prev request (manual use)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -1423,7 +1582,7 @@ class pacifica(Exchange, ImplicitAPI):
         amount = self.safe_string(trade, 'amount')
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string(trade, 'history_id')
         side = self.safe_string(trade, 'side')
         if side == 'open_long':
@@ -1478,12 +1637,12 @@ class pacifica(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: The price a trigger order is triggered at
-        :param float [params.stopLossPrice]: the price that a stop loss order is triggered at(optional provide stopLossCloid)
-        :param float [params.takeProfitPrice]: the price that a take profit order is triggered at(optional provide takeProfitCloid)
-        :param str [params.timeInForce]: "GTC", "IOC", or "PO" or "ALO" or "PO_TOB"(or "TOB" - PO by top of book)
+        :param float [params.stopLossPrice]: the price that a stop loss order is triggered at (optional provide stopLossCloid)
+        :param float [params.takeProfitPrice]: the price that a take profit order is triggered at (optional provide takeProfitCloid)
+        :param str [params.timeInForce]: "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
         :param boolean [params.reduceOnly]: Ensures that the executed order does not flip the opened position.
-        :param str [params.slippage]: the slippage for market orders in percent, defaults to options.defaultSlippage(0.5)
-        :param str [params.clientOrderId]: client order id,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        :param str [params.slippage]: the slippage for market orders in percent, defaults to options.defaultSlippage (0.5)
+        :param str [params.clientOrderId]: client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
         :param int [params.expiryWindow]: time to live in milliseconds
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1492,19 +1651,23 @@ class pacifica(Exchange, ImplicitAPI):
         await self.initialize_client()
         request, operationType = self.create_order_request(symbol, type, side, amount, price, params)
         paramsOmitted = self.omit(params, [
-            'reduceOnly', 'reduce_only', 'clientOrderId', 'stopLimitPrice', 'timeInForce', 'triggerPrice', 'stopLossCloid',
-            'stopLossPrice', 'stopLossLimitPrice', 'takeProfitCloid', 'takeProfitPrice', 'takeProfitLimitPrice', 'expiryWindow',
-            'slippage', 'slippage_percent',
+            'reduceOnly',
+            'reduce_only',
+            'clientOrderId',
+            'stopLimitPrice',
+            'timeInForce',
+            'triggerPrice',
+            'stopLossCloid',
+            'stopLossPrice',
+            'stopLossLimitPrice',
+            'takeProfitCloid',
+            'takeProfitPrice',
+            'takeProfitLimitPrice',
+            'expiryWindow',
+            'slippage',
+            'slippage_percent',
         ])
-        response = None
-        if operationType == 'create_market_order':
-            response = await self.privatePostOrdersCreateMarket(self.extend(request, paramsOmitted))
-        elif operationType == 'create_stop_order':
-            response = await self.privatePostOrdersStopCreate(self.extend(request, paramsOmitted))
-        elif operationType == 'set_position_tpsl':
-            response = await self.privatePostPositionsTpsl(self.extend(request, paramsOmitted))
-        else:  # create_order
-            response = await self.privatePostOrdersCreate(self.extend(request, paramsOmitted))
+        response = await self.submit_order(operationType, self.extend(request, paramsOmitted))
         #
         # {
         #   'success': true,
@@ -1515,48 +1678,65 @@ class pacifica(Exchange, ImplicitAPI):
         #
         success = self.safe_bool(response, 'success', False)
         status = None
-        if success is not True:
+        if not success:
             status = 'rejected'
         else:
             status = 'open'
         order = self.safe_dict(response, 'data', {})
         orderId = self.safe_string(order, 'order_id')
-        return self.safe_order({'id': orderId, 'status': status, 'info': response, 'symbol': symbol})
+        return self.safe_order({
+            'id': orderId,
+            'status': status,
+            'info': response,
+            'symbol': symbol,
+        })
+
+    async def submit_order(self, operationType: str, request: dict) -> dict:
+        if operationType == 'create_market_order':
+            return await self.privatePostOrdersCreateMarket(request)
+        elif operationType == 'create_stop_order':
+            return await self.privatePostOrdersStopCreate(request)
+        elif operationType == 'set_position_tpsl':
+            return await self.privatePostPositionsTpsl(request)
+        else:
+            return await self.privatePostOrdersCreate(request)
 
     def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> list:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
-        """
- @ignore
-        create a trade order
-        https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-limit-order
-        https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-market-order
-        https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-stop-order
-        https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-position-tp-sl
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders, but can be used as limit_price of Trigger Order.
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param float [params.triggerPrice]: The price a trigger order is triggered at
-        :param float [params.stopLossPrice]: the price that a stop loss order is triggered at(optional provide stopLossCloid)
-        :param float [params.takeProfitPrice]: the price that a take profit order is triggered at(optional provide takeProfitCloid)
-        :param str [params.timeInForce]: "GTC", "IOC", or "PO" or "ALO" or "PO_TOB"(or "TOB" - PO by top of book)
-        :param boolean [params.reduceOnly]: Ensures that the executed order does not flip the opened position.
-        :param str [params.slippage]: the slippage for market orders in percent, defaults to options.defaultSlippage(0.5)
-        :param str [params.clientOrderId]: client order id,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
-        :param int [params.expiryWindow]: time to live in milliseconds
-        :returns dict: an [order structure]
-        """
+        # *
+        # @method
+        # @ignore
+        # @name pacifica#createOrderRequest
+        # @description create a trade order
+        # @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-limit-order
+        # @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-market-order
+        # @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-stop-order
+        # @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-position-tp-sl
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much of currency you want to trade in units of base currency
+        # @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders, but can be used as limit_price of Trigger Order.
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @param {float} [params.triggerPrice] The price a trigger order is triggered at
+        # @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at (optional provide stopLossCloid)
+        # @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at (optional provide takeProfitCloid)
+        # @param {string} [params.timeInForce] "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
+        # @param {boolean} [params.reduceOnly] Ensures that the executed order does not flip the opened position.
+        # @param {string} [params.slippage] the slippage for market orders in percent, defaults to options.defaultSlippage (0.5)
+        # @param {string} [params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        # @param {int} [params.expiryWindow] time to live in milliseconds
+        # @returns {object} an [order structure]
+        #
         market = self.market(symbol)
         sigPayload = {
             'symbol': market['id'],
             'side': self.map_side(side),
         }
-        operationType = None
+        operationType = 'create_order'
         reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only', False)
         orderType = type.upper()
         triggerPrice = self.safe_string(params, 'triggerPrice')
@@ -1574,7 +1754,7 @@ class pacifica(Exchange, ImplicitAPI):
             defaultSlippage = self.handle_option('createOrder', 'defaultSlippage', '0.5')
             slippage = self.safe_string_2(params, 'slippage', 'slippage_percent', defaultSlippage)
             sigPayload['slippage_percent'] = slippage
-        elif (isTakeProfitOrder or isStopLossOrder) and (price is None):  # the tpsl endpoint does not accept a 'price' parameter
+        elif (isTakeProfitOrder or isStopLossOrder) and (price is None):
             operationType = 'set_position_tpsl'
         elif isStopOrder:
             operationType = 'create_stop_order'
@@ -1618,7 +1798,7 @@ class pacifica(Exchange, ImplicitAPI):
         request = self.post_action_request(operationType, sigPayload, paramsClientOrderId)
         return [request, operationType]
 
-    def batch_orders_request(self, actions: list[object]):
+    def batch_orders_request(self, actions: list[dict]) -> dict:
         #
         # [
         #     {
@@ -1654,8 +1834,9 @@ class pacifica(Exchange, ImplicitAPI):
         #  Cancel (Only common (limit) orders)
         #
         lenActions = len(actions)
-        maxLen = self.handle_option('batchOrdersRequest', 'batchOrdersMax')
-        if maxLen is not None:
+        maxLenOption = self.handle_option('batchOrdersRequest', 'batchOrdersMax')
+        if maxLenOption is not None:
+            maxLen = self.parse_to_int(maxLenOption)
             if lenActions > maxLen:
                 raise ExchangeError(self.id + ' batchOrdersRequest() too many orders to create/cancel. Limit is ' + self.number_to_string(maxLen))
         return {
@@ -1671,8 +1852,9 @@ class pacifica(Exchange, ImplicitAPI):
             side = self.safe_string(order, 'side')
             price = self.safe_string(order, 'price')
             type = self.safe_string(order, 'type', 'limit')
-            orderParams = self.safe_dict(order, 'params', {})
-            orderParams['timestamp'] = timestamp
+            orderParams = self.extend(self.safe_dict(order, 'params', {}), {
+                'timestamp': timestamp,
+            })
             amount = self.safe_string(order, 'amount')
             amountNumber = self.parse_number(amount)
             priceNumber = self.parse_number(price)
@@ -1692,7 +1874,7 @@ class pacifica(Exchange, ImplicitAPI):
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/orders/batch-order
 
-        :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type(optional or 'limit'), side, amount, price and params
+        :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type (optional or 'limit'), side, amount, price and params
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1727,12 +1909,16 @@ class pacifica(Exchange, ImplicitAPI):
             error = self.safe_string(order, 'error')
             success = self.safe_bool(order, 'success', False)
             status = None
-            if (error is not None) or (success is not True):
+            if (error is not None) or (not success):
                 status = 'rejected'
             else:
                 status = 'open'
             orderId = self.safe_string(order, 'order_id')
-            ordersToReturn.append(self.safe_order({'info': order, 'id': orderId, 'status': status}))
+            ordersToReturn.append(self.safe_order({
+                'info': order,
+                'id': orderId,
+                'status': status,
+            }))
         return ordersToReturn
 
     async def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -1741,10 +1927,10 @@ class pacifica(Exchange, ImplicitAPI):
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/orders/batch-order
 
-        :param str[] ids: order ids. An ids list is always required(can be empty). Both ids and clientOrderIds can be passed simultaneously.
+        :param str[] ids: order ids. An ids list is always required (can be empty). Both ids and clientOrderIds can be passed simultaneously.
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param string|str[] [params.clientOrderIds]: client order ids,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        :param str|str[] [params.clientOrderIds]: client order ids, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
         :param int [params.expiryWindow]: time to live in milliseconds
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1783,17 +1969,21 @@ class pacifica(Exchange, ImplicitAPI):
             error = self.safe_string(order, 'error')
             success = self.safe_bool(order, 'success', False)
             status = None
-            if (error is not None) or (success is not True):
+            if (error is not None) or (not success):
                 status = 'closed'
             else:
                 status = 'canceled'
-            ordersToReturn.append(self.safe_order({'info': order, 'status': status, 'symbol': symbol}))
+            ordersToReturn.append(self.safe_order({
+                'info': order,
+                'status': status,
+                'symbol': symbol,
+            }))
         return ordersToReturn
 
-    def cancel_orders_request(self, ids: list[Str], symbol: Str = None, params: dict = {}) -> dict:
+    def cancel_orders_request(self, ids: list[str], symbol: Str = None, params: dict = {}) -> dict:
         actions = []
         for i in range(0, len(ids)):
-            id = ids[i]
+            id = self.safe_string(ids, i)
             request = self.cancel_order_request(id, symbol, params)
             action = {
                 'type': 'Cancel',
@@ -1821,7 +2011,7 @@ class pacifica(Exchange, ImplicitAPI):
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/orders/cancel-all-orders
 
-        :param str [symbol]:(optional) unified market symbol of the market to cancel orders in.
+        :param str [symbol]: (optional) unified market symbol of the market to cancel orders in.
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.excludeReduceOnly]: whether to exclude reduce-only orders
         :param int [params.expiryWindow]: time to live in milliseconds
@@ -1873,8 +2063,8 @@ class pacifica(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: necessary if self is to cancel a stop order.
-        :param str [params.clientOrderId]: client order id,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        :param boolean [params.stop]: necessary if this is to cancel a stop order.
+        :param str [params.clientOrderId]: client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
         :param int [params.expiryWindow]: time to live in milliseconds
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1886,11 +2076,8 @@ class pacifica(Exchange, ImplicitAPI):
         request = self.cancel_order_request(id, symbol, params)
         isStopOrder = self.safe_bool_2(params, 'trigger', 'stop', False)
         paramsOmitted = self.omit(params, ['expiryWindow', 'trigger', 'stop', 'clientOrderId'])
-        response = None
-        if isStopOrder is True:
-            response = await self.privatePostOrdersStopCancel(self.extend(request, paramsOmitted))
-        else:
-            response = await self.privatePostOrdersCancel(self.extend(request, paramsOmitted))
+        query = self.extend(request, paramsOmitted)
+        response = await self.privatePostOrdersStopCancel(query) if isStopOrder else await self.privatePostOrdersCancel(query)
         #
         # response:
         # {
@@ -1900,18 +2087,21 @@ class pacifica(Exchange, ImplicitAPI):
         #
         success = self.safe_bool(response, 'success', False)
         status = 'closed'
-        if success is True:
+        if success:
             status = 'canceled'
-        return self.safe_order({'id': id, 'status': status, 'info': response, 'symbol': symbol})
+        return self.safe_order({
+            'id': id,
+            'status': status,
+            'info': response,
+            'symbol': symbol,
+        })
 
-    def cancel_order_request(self, id: object, symbol: Str = None, params: dict = {}) -> dict:
+    def cancel_order_request(self, id: Str, symbol: Str = None, params: dict = {}) -> dict:
         market = self.market(symbol)
         isStopOrder = self.safe_bool_2(params, 'trigger', 'stop', False)
-        operationType = None
-        if isStopOrder is True:
+        operationType = 'cancel_order'
+        if isStopOrder:
             operationType = 'cancel_stop_order'
-        else:
-            operationType = 'cancel_order'
         clientOrderId = self.safe_string(params, 'clientOrderId')
         sigPayload = {
             'symbol': market['id'],
@@ -1936,7 +2126,7 @@ class pacifica(Exchange, ImplicitAPI):
         :param float amount: how much of currency you want to trade in units of base currency
         :param float price: the price at which the order is to be fulfilled, in units of the quote currency
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.clientOrderId]: client order id,(optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+        :param str [params.clientOrderId]: client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
         :param int [params.expiryWindow]: time to live in milliseconds
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1956,7 +2146,11 @@ class pacifica(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         orderId = self.safe_string(data, 'order_id')
-        return self.safe_order({'id': orderId, 'info': response, 'symbol': symbol})
+        return self.safe_order({
+            'id': orderId,
+            'info': response,
+            'symbol': symbol,
+        })
 
     def edit_order_request(self, id: str, symbol: Str, type: str, side: Str, amount: Num, price: Num, market: Market, params: dict = {}) -> dict:
         if side is None:
@@ -1975,7 +2169,7 @@ class pacifica(Exchange, ImplicitAPI):
             'amount': amountNormalized,
         }
         if (clientOrderId is None) and (id is None):
-            raise ArgumentsRequired('self.id' + 'editOrder() requires either "id" or "clientOrderId"')
+            raise ArgumentsRequired('this.id' + 'editOrder() requires either "id" or "clientOrderId"')
         if clientOrderId is not None:
             sigPayload['client_order_id'] = clientOrderId
         else:
@@ -1993,8 +2187,8 @@ class pacifica(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.cursor]: pagination cursor from prev request(manual use)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.cursor]: pagination cursor from prev request (manual use)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if self.markets is None:
@@ -2085,7 +2279,7 @@ class pacifica(Exchange, ImplicitAPI):
         for i in range(0, len(data)):
             info = data[i]
             ticker = self.parse_ticker(info)
-            symbol = self.safe_string(ticker, 'symbol')
+            symbol = ticker['symbol']
             if symbol is not None:
                 result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
@@ -2107,7 +2301,7 @@ class pacifica(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(ticker, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'timestamp')
         return self.safe_ticker({
             'symbol': symbol,
@@ -2241,8 +2435,8 @@ class pacifica(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of open orders structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.account]: will default to walletAddress if not provided
-        :param str [params.cursor]: pagination cursor from prev request(manual use)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.cursor]: pagination cursor from prev request (manual use)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2290,20 +2484,19 @@ class pacifica(Exchange, ImplicitAPI):
         # }
         #
         data = self.add_pagination_cursor_to_result(response)
-        orders = self.parse_orders(data, market, since, limit)
-        return orders
+        return self.parse_orders(data, market, since, limit)
 
     def add_pagination_cursor_to_result(self, response: dict) -> list[dict]:
         data = self.safe_list(response, 'data', [])
         paginationCursor = self.safe_string(response, 'next_cursor')
         hasMore = self.safe_bool(response, 'has_more', False)
         dataLength = len(data)
-        if hasMore is True:
+        if hasMore:
             if (paginationCursor is not None) and (dataLength > 0):
-                first = data[0]
-                first['next_cursor'] = paginationCursor
-                first['has_more'] = hasMore
-                data[0] = first
+                data[0] = self.extend(data[0], {
+                    'next_cursor': paginationCursor,
+                    'has_more': hasMore,
+                })
         return data
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -2313,7 +2506,7 @@ class pacifica(Exchange, ImplicitAPI):
         https://docs.pacifica.fi/api-documentation/api/rest-api/orders/get-order-history-by-id
 
         :param str id: order id
-        :param str symbol:(optional) unified symbol of the market the order was made in
+        :param str symbol: (optional) unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2375,12 +2568,11 @@ class pacifica(Exchange, ImplicitAPI):
         # return last state, history_id is the per-event sequence, created_at can tie within a millisecond
         sorted = self.sort_by(data, 'history_id', True)
         lastIdx = len(sorted)
-        lastInfo = {}
         if lastIdx > 0:
-            lastInfo = sorted[0]
-        return self.parse_order(lastInfo, market)
+            return self.parse_order(self.safe_dict(sorted, 0, {}), market)
+        return self.parse_order({}, market)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'open': 'open',
             'partially_filled': 'open',
@@ -2400,19 +2592,19 @@ class pacifica(Exchange, ImplicitAPI):
             'TOB': 'TOB',
             'ALO': 'ALO',
         }
-        tif = None
-        if tifRaw is not None:
-            tif = tifRaw.upper()
+        if tifRaw is None:
+            return 'GTC'
+        tif = tifRaw.upper()
         return self.safe_string(tifMap, tif, 'GTC')
 
-    def map_side(self, sideRaw: Str):
+    def map_side(self, sideRaw: Str) -> Str:
         sideMap = {
             'sell': 'ask',
             'buy': 'bid',
         }
         return self.safe_string(sideMap, sideRaw, sideRaw)
 
-    def parse_order_type(self, status: Str):
+    def parse_order_type(self, status: Str) -> Str:
         statuses = {
             'stop_limit': 'limit',
             'stop_market': 'market',
@@ -2512,7 +2704,7 @@ class pacifica(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string_2(order, 'symbol', 's')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_2(order, 'created_at', 'ct')
         status = self.safe_string_2(order, 'order_status', 'os', 'open')  # open if method is fetchOpenOrders
         side = self.safe_string(order, 'side', 'd')
@@ -2523,7 +2715,7 @@ class pacifica(Exchange, ImplicitAPI):
         remaining = Precise.string_sub(totalAmount, filledAmount)
         average = self.safe_string_2(order, 'average_filled_price', 'p')
         eventType = self.safe_string(order, 'event_type')
-        isFillEvent = self.in_array(eventType, ['fulfill_market', 'fulfill_limit'])
+        isFillEvent = (eventType in ['fulfill_market', 'fulfill_limit'])
         if (average is None) and isFillEvent:
             average = self.safe_string(order, 'price')  # on a matching event price is the fill price
         return self.safe_order({
@@ -2607,7 +2799,8 @@ class pacifica(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(data)):
-            result.append(self.parse_position(data[i], None))
+            parsedPosition = self.parse_position(self.safe_dict(data, i, {}), None)
+            result.append(parsedPosition)
         return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
@@ -2626,12 +2819,12 @@ class pacifica(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         margin = self.safe_string(position, 'margin')
         rawIsolated = self.safe_bool(position, 'isolated')
-        isIsolated = (margin is not None and margin != '0')
+        isIsolated = (margin is not None) and (margin != '0')
         if rawIsolated is not None:
-            isIsolated = rawIsolated
+            isIsolated = (rawIsolated is True)
         marginMode = 'isolated' if isIsolated else 'cross'
         side = self.safe_string(position, 'side')
         if side is not None:
@@ -2663,9 +2856,9 @@ class pacifica(Exchange, ImplicitAPI):
             'percentage': None,
         })
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
-        set margin mode(symbol)
+        set margin mode (symbol)
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/account/update-margin-mode
 
@@ -2693,7 +2886,7 @@ class pacifica(Exchange, ImplicitAPI):
         # }
         return response
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -2707,7 +2900,7 @@ class pacifica(Exchange, ImplicitAPI):
         """
         operationType = 'update_leverage'
         if symbol is None:
-            raise ArgumentsRequired(self.id + ' setMarginMode() requires a symbol argument')
+            raise ArgumentsRequired(self.id + ' setLeverage() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -2724,7 +2917,7 @@ class pacifica(Exchange, ImplicitAPI):
 
     async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
-        make a withdrawal(only support native USDC)
+        make a withdrawal (only support native USDC)
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/account/request-withdrawal
 
@@ -2746,7 +2939,9 @@ class pacifica(Exchange, ImplicitAPI):
         request = self.post_action_request(operationType, sigPayload, params)
         paramsOmitted = self.omit(params, ['expiryWindow'])
         response = await self.privatePostAccountWithdraw(self.extend(request, paramsOmitted))
-        return {'info': response}
+        return {
+            'info': response,
+        }
 
     async def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
@@ -2856,7 +3051,7 @@ class pacifica(Exchange, ImplicitAPI):
 
         :param str[] [symbols]: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             await self.load_markets()
@@ -2884,7 +3079,7 @@ class pacifica(Exchange, ImplicitAPI):
             raise BadSymbol(self.id + ' fetchOpenInterest() could not find open interest for ' + symbolValue)
         return oi
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #       "funding": "0.00010529",
@@ -2930,8 +3125,8 @@ class pacifica(Exchange, ImplicitAPI):
         :param int [limit]: max number of ledger entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.account]: will default to walletAddress if not provided
-        :param str [params.cursor]: pagination cursor from prev request(manual use)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.cursor]: pagination cursor from prev request (manual use)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
@@ -2977,25 +3172,33 @@ class pacifica(Exchange, ImplicitAPI):
         #
         timestamp = self.safe_integer(item, 'created_at')
         type = self.safe_string(item, 'event_type')
-        amount = self.safe_string(item, 'amount')
+        change = self.safe_string(item, 'amount')
         balance = self.safe_string(item, 'balance')
+        currencyResolved = self.safe_currency('USDC', currency)
+        direction = None
+        amount = change
+        if Precise.string_lt(amount, '0'):
+            direction = 'out'
+            amount = Precise.string_abs(amount)
+        else:
+            direction = 'in'
         return self.safe_ledger_entry({
             'info': item,
             'id': None,
-            'direction': None,
+            'direction': direction,
             'account': None,
             'referenceAccount': None,
             'referenceId': None,
             'type': self.parse_ledger_entry_type(type),
-            'currency': None,
+            'currency': currencyResolved['code'],
             'amount': self.parse_number(amount),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'before': None,
+            'before': self.parse_number(Precise.string_sub(balance, change)),
             'after': self.parse_number(balance),
             'status': None,
             'fee': None,
-        }, currency)
+        }, currencyResolved)
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         ledgerType = {
@@ -3015,7 +3218,7 @@ class pacifica(Exchange, ImplicitAPI):
             'airdrop': 'airdrop',
             'payout': 'payout',
         }
-        return self.safe_string(ledgerType, type, type)
+        return self.safe_string(ledgerType, (type), type)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -3084,6 +3287,7 @@ class pacifica(Exchange, ImplicitAPI):
         }
         eventType = self.safe_string(transaction, 'event_type')
         amount = self.safe_string(transaction, 'amount')
+        currencyCode = self.safe_currency_code('USDC', currency)
         return {
             'info': transaction,
             'id': None,
@@ -3099,7 +3303,7 @@ class pacifica(Exchange, ImplicitAPI):
             'tagFrom': None,
             'type': self.safe_string(types, eventType),
             'amount': self.parse_number(Precise.string_abs(amount)),
-            'currency': self.safe_currency_code('USDC', currency),
+            'currency': currencyCode,
             'status': None,
             'updated': None,
             'comment': None,
@@ -3109,7 +3313,7 @@ class pacifica(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-funding-history
 
@@ -3119,7 +3323,7 @@ class pacifica(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.account]: will default to walletAddress if not provided
         :param str [params.cursor]: pagination cursor from prev request
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -3174,7 +3378,7 @@ class pacifica(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(income, 'created_at')
         marketId = self.safe_string(income, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         amount = self.safe_string(income, 'payout')
         code = self.safe_currency_code('USDC')
         rate = self.safe_number(income, 'rate')
@@ -3247,7 +3451,7 @@ class pacifica(Exchange, ImplicitAPI):
         success = self.safe_bool(transfer, 'success')
         status = None
         if success is not None:
-            status = 'ok' if (success is True) else 'failed'
+            status = 'ok' if (success) else 'failed'
         return {
             'info': transfer,
             'id': None,
@@ -3260,16 +3464,16 @@ class pacifica(Exchange, ImplicitAPI):
             'status': status,
         }
 
-    async def create_sub_account(self, name: str, params: dict = {}):
+    async def create_sub_account(self, name: str, params: dict = {}) -> dict:
         """
-        creates a sub-account under the main account, privateKey must be the main account key, the exchange rejects agent-signed requests(an agent_wallet header with a main-key signature is accepted)
+        creates a sub-account under the main account, privateKey must be the main account key, the exchange rejects agent-signed requests (an agent_wallet header with a main-key signature is accepted)
 
         https://docs.pacifica.fi/api-documentation/api/rest-api/subaccounts/create-subaccount
 
         :param str name: unused argument
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.expiryWindow]: time to live in milliseconds
-        :param str [params.subAccountAddress]: - The public key(address) of the sub-account to use for creation
+        :param str [params.subAccountAddress]: - The public key (address) of the sub-account to use for creation
         :param str [params.subAccountPrivateKey]: - The private key of the sub-account to use for creation
         :returns dict: a response object
         """
@@ -3286,7 +3490,8 @@ class pacifica(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' createSubAccount() requires a "subAccountAddress"!')
         if subAccountPrivateKey is None:
             raise ArgumentsRequired(self.id + ' createSubAccount() requires a "subAccountPrivateKey"!')
-        timestamp, paramsTimestamp = self.handle_param_integer(paramsSubAccountPrivateKey, 'timestamp', self.milliseconds())
+        timestamp = self.safe_integer(paramsSubAccountPrivateKey, 'timestamp', self.milliseconds())
+        paramsTimestamp = self.omit(paramsSubAccountPrivateKey, 'timestamp')
         expiryWindow, paramsExpiryWindow = self.handle_option_integer_and_params_2(paramsTimestamp, 'createSubAccount', 'expiryWindow', 'expiry_window', 5000)
         subaccountSignatureHeader = {
             'timestamp': timestamp,
@@ -3436,7 +3641,7 @@ class pacifica(Exchange, ImplicitAPI):
             return [address1, paramsAccount]
         raise ArgumentsRequired(self.id + ' ' + methodName + '() requires address either as "exchange.walletAddress = ..." or as parameter or "address" in params')
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -3463,12 +3668,13 @@ class pacifica(Exchange, ImplicitAPI):
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorId, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)  # documented message prefixes are more specific than the http-status echo
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
+            statusCode = self.parse_to_int(code)
             codeAsString = str(code)
-            if (code < 400) or not (codeAsString in self.httpExceptions):
+            if (statusCode < 400) or not (codeAsString in self.httpExceptions):
                 raise ExchangeError(feedback)  # unknown message
         return None
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         requestBody = None
         isTestnet = self.isSandboxModeEnabled
         urlKey = 'api'
@@ -3477,58 +3683,65 @@ class pacifica(Exchange, ImplicitAPI):
         apiName = api[0]
         baseApiUrl = self.safe_string(self.urls[urlKey], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         host = self.implode_hostname(baseApiUrl)
         url = host + '/api/' + self.version + '/' + self.implode_params(path, params)
         paramsOmitted = self.omit(params, self.extract_params(path))
-        paramsLen = len(paramsOmitted)
         headersValue = {
             'Content-Type': 'application/json',
         }
-        if (method == 'GET') and (paramsLen > 0):
+        if (method == 'GET') and (len(paramsOmitted) > 0):
             url += '?' + self.urlencode(paramsOmitted)
             headersValue['Accept'] = '*/*'
         if method == 'POST':
             requestBody = self.json(paramsOmitted)
         if self.handle_option('sign', 'apiKey') is not None:
             headersValue['PF-API-KEY'] = self.options['apiKey']
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': headersValue,
+        }
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: object, path: object, params: object, config: dict = {}):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}) -> float:
         cost = self.safe_string(config, 'cost', '1')
         costNumber = self.parse_number(cost)
         # 1 is normal POST/GET, 0.5 is cancels, 3-12 is heavy GET
         if costNumber > 1:
             if self.handle_option(method, 'apiKey') is not None:
-                costWithKey = self.handle_option(
-                    method,
-                    'maxCostHugeWithApiKey',
-                    3
-                )
+                costWithKey = self.handle_option(method, 'maxCostHugeWithApiKey', 3)
                 return costWithKey
         return costNumber
 
     def sort_json_keys(self, value: object) -> object:
         if self.is_dictionary(value):
             result = {}
-            keys = list(value.keys())
+            valueCopy = self.extend({}, value)
+            keys = list(valueCopy.keys())
             sortedKeys = self.sort(keys)
             for i in range(0, len(sortedKeys)):
-                key = sortedKeys[i]
-                result[key] = self.sort_json_keys(value[key])
+                key = self.safe_string(sortedKeys, i, '')
+                result[key] = self.sort_json_keys(valueCopy[key])
             return result
         elif isinstance(value, list):
-            result = []
-            for i in range(0, len(value)):
-                result.append(self.sort_json_keys(value[i]))
-            return result
+            items = value
+            sortedList = []
+            for i in range(0, len(items)):
+                sortedList.append(self.sort_json_keys(items[i]))
+            return sortedList
         else:
             return value
 
     def prepare_message(self, header: dict, payload: dict) -> str:
-        if header['type'] is None or header['timestamp'] is None or header['expiry_window'] is None:
+        headerType = self.safe_string(header, 'type')
+        headerTimestamp = self.safe_integer(header, 'timestamp')
+        headerExpiryWindow = self.safe_integer(header, 'expiry_window')
+        if headerType is None or headerTimestamp is None or headerExpiryWindow is None:
             raise ArgumentsRequired(self.id + ' prepareMessage() requires type, timestamp, expiry_window in header')
-        data = self.extend(header, {'data': payload})
+        data = self.extend(header, {
+            'data': payload,
+        })
         sorted = self.sort_json_keys(data)
         return self.json(sorted)
 
@@ -3536,24 +3749,24 @@ class pacifica(Exchange, ImplicitAPI):
         message = self.prepare_message(header, payload)
         messageBytes = self.encode(message)
         secretBytes = self.base58_to_binary(privateKey)
-        seed = self.array_slice(secretBytes, 0, 32)
+        seed = secretBytes[0:32]
         signatureBase64 = self.eddsa(messageBytes, seed, 'ed25519')
         signatureBinary = self.base64_to_binary(signatureBase64)
         signatureBase58 = self.binary_to_base58(signatureBinary)
         return signatureBase58
 
-    def post_action_request(self, operationType: Str, sigPayload: dict, params: dict) -> dict:
+    def post_action_request(self, operationType: str, sigPayload: dict, params: dict) -> dict:
         self.check_required_credentials()  # check credentials every post action
-        if operationType == 'None':
+        if operationType == 'undefined':
             raise ArgumentsRequired(self.id + ' action: ' + operationType + ' postActionRequest() requires "operationType"')
-        if not self.isSandboxModeEnabled:  # At this stage, building codes are mostly only on the mainnet.
+        if not self.isSandboxModeEnabled:
             useBuilder = self.handle_option('postActionRequest', 'builderFee', True)
             builderCode = None
             if useBuilder is True:
                 builderCode = self.handle_option('postActionRequest', 'builderCode')
             if builderCode is not None:
                 isOperationSupportBuilder = self.safe_bool(self.options['builderSupportOperations'], operationType, False)
-                if isOperationSupportBuilder is True:
+                if isOperationSupportBuilder:
                     sigPayload['builder_code'] = builderCode
         expiryWindow, paramsExpiryWindow = self.handle_option_integer_and_params_2(params, 'postActionRequest', 'expiryWindow', 'expiry_window', 5000)
         timestamp = self.safe_integer(paramsExpiryWindow, 'timestamp', self.milliseconds())

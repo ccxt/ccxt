@@ -9,11 +9,10 @@ type Okxus struct {
 
 func newOkxus() *Okxus {
 	p := &Okxus{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Okxus) Describe() any {
+func (this *Okxus) Describe() map[string]any {
 	return this.DeepExtend(this.Okx.Describe(), map[string]any{
 		"id":        "okxus",
 		"name":      "OKX (US)",

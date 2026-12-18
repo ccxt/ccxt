@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -13,43 +12,21 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Bequant extends io.github.ccxt.exchanges.Bequant
-{
-   public Bequant () {
-       super();
-   }
+public class Bequant extends io.github.ccxt.exchanges.Bequant {
+    public Bequant() {
+        super();
+    }
 
-   public Bequant (Object options) {
-       super(options);
-   }
+    public Bequant(Object options) {
+        super(options);
+    }
 
-    public Object describe()
-    {
+    public Map<String, Object> describe() {
         // eslint-disable-next-line new-cap
-        var restInstance = new io.github.ccxt.exchanges.Bequant();
-        Object restDescribe = restInstance.describe();
-        Object parentWsDescribe = new io.github.ccxt.exchanges.pro.Binance().describeData();
-        Map<String,Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
-        return this.deepExtend(extended, new HashMap<String, Object>() {{
-            put( "id", "bequant" );
-            put( "name", "Bequant" );
-            put( "countries", new ArrayList<Object>(Arrays.asList("MT")) );
-            put( "pro", true );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "logo", "https://user-images.githubusercontent.com/1294454/55248342-a75dfe00-525a-11e9-8aa2-05e9dca943c6.jpg" );
-                put( "api", new HashMap<String, Object>() {{
-                    put( "public", "https://api.bequant.io/api/3" );
-                    put( "private", "https://api.bequant.io/api/3" );
-                    put( "ws", new HashMap<String, Object>() {{
-                        put( "public", "wss://api.bequant.io/api/3/ws/public" );
-                        put( "private", "wss://api.bequant.io/api/3/ws/trading" );
-                    }} );
-                }} );
-                put( "www", "https://bequant.io" );
-                put( "doc", new ArrayList<Object>(Arrays.asList("https://api.bequant.io/")) );
-                put( "fees", new ArrayList<Object>(Arrays.asList("https://bequant.io/fees-and-limits")) );
-                put( "referral", "https://bequant.io" );
-            }} );
-        }});
+        io.github.ccxt.exchanges.Bequant restInstance = new io.github.ccxt.exchanges.Bequant();
+        Map<String, Object> restDescribe = (restInstance).describe();
+        Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Hitbtc().describeData();
+        Map<String, Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
+        return this.deepExtend(extended, new HashMap<String, Object>() {{ put("id", "bequant"); put("name", "Bequant"); put("countries", new ArrayList<String>(Arrays.asList("MT"))); put("pro", true); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/55248342-a75dfe00-525a-11e9-8aa2-05e9dca943c6.jpg"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.bequant.io/api/3"); put("private", "https://api.bequant.io/api/3"); put("ws", new HashMap<String, Object>() {{ put("public", "wss://api.bequant.io/api/3/ws/public"); put("private", "wss://api.bequant.io/api/3/ws/trading"); }}); }}); put("www", "https://bequant.io"); put("doc", new ArrayList<String>(Arrays.asList("https://api.bequant.io/"))); put("fees", new ArrayList<String>(Arrays.asList("https://bequant.io/fees-and-limits"))); put("referral", "https://bequant.io"); }}); }});
     }
 }

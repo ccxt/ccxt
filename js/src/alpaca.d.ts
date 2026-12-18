@@ -1,11 +1,11 @@
 import Exchange from './abstract/alpaca.js';
-import type { Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Trade, int, Strings, Ticker, Tickers, Currency, DepositAddress, Transaction, Balances } from './base/types.js';
+import type { Dict, Int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Trade, int, Strings, Ticker, Tickers, Currency, DepositAddress, Transaction, Balances, Bool } from './base/types.js';
 /**
  * @class alpaca
  * @augments Exchange
  */
 export default class alpaca extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name alpaca#fetchTime
@@ -18,7 +18,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchMarkets
      * @description retrieves data on all markets for alpaca
-     * @see https://docs.alpaca.markets/reference/get-v2-assets
+     * @see https://docs.alpaca.markets/reference/get-v2-assets-1
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
@@ -28,8 +28,8 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchTrades
      * @description get the list of most recent trades for a particular symbol
-     * @see https://docs.alpaca.markets/reference/cryptotrades
-     * @see https://docs.alpaca.markets/reference/cryptolatesttrades
+     * @see https://docs.alpaca.markets/reference/cryptotrades-1
+     * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
@@ -43,7 +43,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks
+     * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -55,8 +55,8 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.alpaca.markets/reference/cryptobars
-     * @see https://docs.alpaca.markets/reference/cryptolatestbars
+     * @see https://docs.alpaca.markets/reference/cryptobars-1
+     * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -70,7 +70,7 @@ export default class alpaca extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name alpaca#fetchTicker
@@ -149,7 +149,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#cancelOrder
      * @description cancels an open order
-     * @see https://docs.alpaca.markets/reference/deleteorderbyorderid
+     * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -160,7 +160,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#cancelAllOrders
      * @description cancel all open orders in a market
-     * @see https://docs.alpaca.markets/reference/deleteallorders
+     * @see https://docs.alpaca.markets/reference/deleteallorders-1
      * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -170,7 +170,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOrder
      * @description fetches information on an order made by the user
-     * @see https://docs.alpaca.markets/reference/getorderbyorderid
+     * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
      * @param {string} id the order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -181,7 +181,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOrders
      * @description fetches information on multiple orders made by the user
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -195,7 +195,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOpenOrders
      * @description fetch all unfilled currently open orders
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -209,7 +209,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -270,7 +270,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#withdraw
      * @description make a withdrawal
-     * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount
+     * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
@@ -280,7 +280,8 @@ export default class alpaca extends Exchange {
      */
     withdraw(code: string, amount: number, address: string, params?: Dict): Promise<Transaction>;
     setSandboxMode(enable: boolean): void;
-    fetchTransactionsHelper(type: string, code: Str, since: any, limit: any, params: any): Promise<Transaction[]>;
+    fetchTransactionsHelper(type: string, code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
+    filterTransferEntries(response: Dict | List, type: string, fromLedger: boolean): Dict[];
     /**
      * @method
      * @name alpaca#fetchDepositsWithdrawals
@@ -332,7 +333,7 @@ export default class alpaca extends Exchange {
      * before crypto positions were included — read `info['account']['cash']` where `info['cash']` used to be read
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

@@ -293,13 +293,14 @@ export default class coinspot extends Exchange {
     }
     parseBalance(response) {
         const result = { 'info': response };
-        const balances = this.safeValue2(response, 'balance', 'balances');
-        if (Array.isArray(balances)) {
-            for (let i = 0; i < balances.length; i++) {
-                const currencies = balances[i];
-                const currencyIds = Object.keys(currencies);
-                for (let j = 0; j < currencyIds.length; j++) {
-                    const currencyId = currencyIds[j];
+        const rows = this.safeListN(response, ['balance', 'balances'], []);
+        const numRows = rows.length;
+        if (numRows > 0) {
+            for (let i = 0; i < numRows; i++) {
+                const currencies = this.safeDict(rows, i, {});
+                const currencyIdsList = Object.keys(currencies);
+                for (let j = 0; j < currencyIdsList.length; j++) {
+                    const currencyId = currencyIdsList[j];
                     const balance = this.safeDict(currencies, currencyId);
                     const code = this.safeCurrencyCode(currencyId);
                     const account = this.account();
@@ -311,12 +312,13 @@ export default class coinspot extends Exchange {
             }
         }
         else {
-            const currencyIds = Object.keys(balances);
-            for (let i = 0; i < currencyIds.length; i++) {
-                const currencyId = currencyIds[i];
+            const balancesDict = this.safeDictN(response, ['balance', 'balances'], {});
+            const currencyIdsMap = Object.keys(balancesDict);
+            for (let i = 0; i < currencyIdsMap.length; i++) {
+                const currencyId = currencyIdsMap[i];
                 const code = this.safeCurrencyCode(currencyId);
                 const account = this.account();
-                account['total'] = this.safeString(balances, currencyId);
+                account['total'] = this.safeString(balancesDict, currencyId);
                 if (code !== undefined) {
                     result[code] = account;
                 }
@@ -337,13 +339,6 @@ export default class coinspot extends Exchange {
             await this.loadMarkets();
         }
         const method = this.safeString(this.options, 'fetchBalance', 'privatePostMyBalances');
-        let response = undefined;
-        if ((method === 'private_post_ro_my_balances') || (method === 'privatePostRoMyBalances')) {
-            response = await this.privatePostRoMyBalances(params);
-        }
-        else {
-            response = await this.privatePostMyBalances(params);
-        }
         //
         // read-write api keys
         //
@@ -360,6 +355,11 @@ export default class coinspot extends Exchange {
         //         ]
         //     }
         //
+        if ((method === 'private_post_ro_my_balances') || (method === 'privatePostRoMyBalances')) {
+            const readOnly = await this.privatePostRoMyBalances(params);
+            return this.parseBalance(readOnly);
+        }
+        const response = await this.privatePostMyBalances(params);
         return this.parseBalance(response);
     }
     /**
@@ -488,10 +488,9 @@ export default class coinspot extends Exchange {
         for (let i = 0; i < ids.length; i++) {
             const id = ids[i];
             const market = this.safeMarket(id);
-            if (market['spot'] === true) {
-                const symbol = market['symbol'];
-                const ticker = prices[id];
-                result[symbol] = this.parseTicker(ticker, market);
+            if (market['spot']) {
+                const symbol = this.safeString(market, 'symbol', '');
+                result[symbol] = this.parseTicker(this.safeDict(prices, id, {}), market);
             }
         }
         return this.filterByArrayTickers(result, 'symbol', symbols);
@@ -579,11 +578,15 @@ export default class coinspot extends Exchange {
         // }
         const buyTrades = this.safeList(response, 'buyorders', []);
         for (let i = 0; i < buyTrades.length; i++) {
-            buyTrades[i]['side'] = 'buy';
+            const buyTrade = buyTrades[i];
+            buyTrade['side'] = 'buy';
+            buyTrades[i] = buyTrade;
         }
         const sellTrades = this.safeList(response, 'sellorders', []);
         for (let i = 0; i < sellTrades.length; i++) {
-            sellTrades[i]['side'] = 'sell';
+            const sellTrade = sellTrades[i];
+            sellTrade['side'] = 'sell';
+            sellTrades[i] = sellTrade;
         }
         const trades = this.arrayConcat(buyTrades, sellTrades);
         return this.parseTrades(trades, market, since, limit);
@@ -686,22 +689,18 @@ export default class coinspot extends Exchange {
             'amount': amount,
             'rate': price,
         };
-        let response;
-        if (sideUpper === 'BUY') {
-            response = await this.privatePostMyBuy(this.extend(request, params));
-        }
-        else if (sideUpper === 'SELL') {
-            response = await this.privatePostMySell(this.extend(request, params));
-        }
-        else {
-            throw new NotSupported(this.id + ' createOrder only support buy/sell side');
-        }
         //
         // status - ok, error
         //
-        return this.safeOrder({
-            'info': response,
-        });
+        if (sideUpper === 'BUY') {
+            const buyResponse = await this.privatePostMyBuy(this.extend(request, params));
+            return this.safeOrder({ 'info': buyResponse });
+        }
+        else if (sideUpper === 'SELL') {
+            const sellResponse = await this.privatePostMySell(this.extend(request, params));
+            return this.safeOrder({ 'info': sellResponse });
+        }
+        throw new NotSupported(this.id + ' createOrder only support buy/sell side');
     }
     /**
      * @method
@@ -723,21 +722,17 @@ export default class coinspot extends Exchange {
         const request = {
             'id': id,
         };
-        let response;
-        if (side === 'buy') {
-            response = await this.privatePostMyBuyCancel(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privatePostMySellCancel(this.extend(request, paramsOmitted));
-        }
         //
         // status - ok, error
         //
-        return this.safeOrder({
-            'info': response,
-        });
+        if (side === 'buy') {
+            const buyResponse = await this.privatePostMyBuyCancel(this.extend(request, paramsOmitted));
+            return this.safeOrder({ 'info': buyResponse });
+        }
+        const sellResponse = await this.privatePostMySellCancel(this.extend(request, paramsOmitted));
+        return this.safeOrder({ 'info': sellResponse });
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -757,12 +752,14 @@ export default class coinspot extends Exchange {
         let requestBody = undefined;
         const apiLength = api.length;
         const isVersionedApi = apiLength > 1;
-        const version = isVersionedApi ? api[0] : undefined;
-        const accessType = isVersionedApi ? api[1] : api[0];
+        let accessType = api[0];
+        if (isVersionedApi) {
+            accessType = api[1];
+        }
         const endpoint = '/' + this.implodeParams(path, params);
         let fullPath = endpoint;
-        if (version !== undefined) {
-            fullPath = '/' + version + endpoint;
+        if (isVersionedApi) {
+            fullPath = '/' + api[0] + endpoint;
         }
         const apiUrl = this.safeString(this.urls['api'], accessType);
         if (apiUrl === undefined) {

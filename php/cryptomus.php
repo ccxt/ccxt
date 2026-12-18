@@ -9,12 +9,12 @@ use Exception; // a common import
 use ccxt\abstract\cryptomus as Exchange;
 
 class cryptomus extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'cryptomus',
             'name' => 'Cryptomus',
-            'countries' => array( 'CA' ),
-            'rateLimit' => 100, // todo check
+            'countries' => array('CA'),
+            'rateLimit' => 100,
             'version' => 'v2',
             'certified' => false,
             'pro' => false,
@@ -73,7 +73,7 @@ class cryptomus extends Exchange {
                 'fetchConvertTradeHistory' => false,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
-                'fetchCurrencies' => true,
+                'fetchCurrencies' => false,
                 'fetchDepositAddress' => false,
                 'fetchDeposits' => false,
                 'fetchDepositsWithdrawals' => false,
@@ -114,7 +114,7 @@ class cryptomus extends Exchange {
                 'fetchOption' => false,
                 'fetchOptionChain' => false,
                 'fetchOrder' => true,
-                'fetchOrderBook' => true,
+                'fetchOrderBook' => false,
                 'fetchOrders' => false,
                 'fetchOrderTrades' => false,
                 'fetchPosition' => false,
@@ -127,10 +127,10 @@ class cryptomus extends Exchange {
                 'fetchPremiumIndexOHLCV' => false,
                 'fetchSettlementHistory' => false,
                 'fetchStatus' => false,
-                'fetchTicker' => false,
-                'fetchTickers' => true,
+                'fetchTicker' => true,
+                'fetchTickers' => false,
                 'fetchTime' => false,
-                'fetchTrades' => true,
+                'fetchTrades' => false,
                 'fetchTradingFee' => false,
                 'fetchTradingFees' => true,
                 'fetchTransactions' => false,
@@ -158,51 +158,107 @@ class cryptomus extends Exchange {
                 ),
                 'www' => 'https://cryptomus.com',
                 'doc' => 'https://doc.cryptomus.com/personal',
-                'fees' => 'https://cryptomus.com/tariffs', // todo check
-                'referral' => 'https://app.cryptomus.com/signup/?ref=JRP4yj', // todo
+                'fees' => 'https://cryptomus.com/tariffs',
+                'referral' => 'https://app.cryptomus.com/signup/?ref=JRP4yj',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'v2/user-api/exchange/markets' => array( 'cost' => 1 ), // done
-                        'v2/user-api/exchange/market/price' => array( 'cost' => 1 ), // not used
-                        'v2/user-api/exchange/markets/price' => array( 'cost' => 1 ),
-                        'v1/exchange/market/assets' => array( 'cost' => 1 ), // done
-                        'v1/exchange/market/order-book/{currencyPair}' => array( 'cost' => 1 ), // done
-                        'v1/exchange/market/tickers' => array( 'cost' => 1 ), // done
-                        'v1/exchange/market/trades/{currencyPair}' => array( 'cost' => 1 ), // done
+                        'v2/user-api/exchange/markets' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/exchange/markets/price' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/exchange/market/assets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/exchange/market/order-book/{currencyPair}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/exchange/market/trades/{currencyPair}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'v2/user-api/exchange/orders' => array( 'cost' => 1 ), // done
-                        'v2/user-api/exchange/orders/history' => array( 'cost' => 1 ), // done
-                        'v2/user-api/exchange/account/balance' => array( 'cost' => 1 ), // done
-                        'v2/user-api/exchange/account/tariffs' => array( 'cost' => 1 ), // done
-                        'v2/user-api/payment/services' => array( 'cost' => 1 ),
-                        'v2/user-api/payout/services' => array( 'cost' => 1 ),
-                        'v2/user-api/transaction/list' => array( 'cost' => 1 ),
-                        'v2/user-api/balance' => array( 'cost' => 1 ),
-                        'v2/user-api/convert/direction-list' => array( 'cost' => 1 ),
-                        'v2/user-api/convert/order-list' => array( 'cost' => 1 ),
-                        'v2/user-api/aml/check/balance' => array( 'cost' => 1 ),
-                        'v2/user-api/aml/check/currencies' => array( 'cost' => 1 ),
-                        'v2/user-api/aml/check/packages' => array( 'cost' => 1 ),
-                        'v2/user-api/aml/check/request' => array( 'cost' => 1 ),
-                        'v2/user-api/aml/check/request/{id}' => array( 'cost' => 1 ),
+                        'v2/user-api/exchange/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/exchange/orders/history' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/exchange/account/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/exchange/account/tariffs' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/payment/services' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/payout/services' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/transaction/list' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/convert/direction-list' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/convert/order-list' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/aml/check/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/aml/check/currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/aml/check/packages' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/aml/check/request' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/aml/check/request/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'v2/user-api/exchange/orders' => array( 'cost' => 1 ), // done
-                        'v2/user-api/exchange/orders/market' => array( 'cost' => 1 ), // done
-                        'v2/user-api/convert' => array( 'cost' => 1 ),
-                        'v2/user-api/convert/calculate' => array( 'cost' => 1 ),
-                        'v2/user-api/convert/limit' => array( 'cost' => 1 ),
-                        'v2/user-api/aml/check/request' => array( 'cost' => 1 ),
-                        'v2/user-api/aml/check/request/{id}/report/send' => array( 'cost' => 1 ),
+                        'v2/user-api/exchange/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/exchange/orders/market' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/convert' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/convert/calculate' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/convert/limit' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/aml/check/request' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/aml/check/request/{id}/report/send' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'v2/user-api/exchange/orders/{orderId}' => array( 'cost' => 1 ), // done
-                        'v2/user-api/convert/{orderUuid}' => array( 'cost' => 1 ),
+                        'v2/user-api/exchange/orders/{orderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/user-api/convert/{orderUuid}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -251,21 +307,20 @@ class cryptomus extends Exchange {
                     'rub' => 'RUB',
                 ),
                 'fetchOrderBook' => array(
-                    'level' => 0, // 0, 1, 2, 4 or 5
+                    'level' => 0,
                 ),
             ),
             'commonCurrencies' => array(),
             'exceptions' => array(
                 'exact' => array(
                     '500' => '\\ccxt\\ExchangeError',
-                    '6' => '\\ccxt\\InsufficientFunds', // {"code":6,"message":"Insufficient funds."}
+                    '6' => '\\ccxt\\InsufficientFunds',
                     'Insufficient funds.' => '\\ccxt\\InsufficientFunds',
                     'Minimum amount 15 USDT' => '\\ccxt\\InvalidOrder',
-                    // {"code":500,"message":"Server error."}
-                    // {"message":"Minimum amount 15 USDT","state":1}
-                    // {"message":"Insufficient funds. USDT wallet balance is 35.21617400.","state":1}
                 ),
-                'broad' => array(),
+                'broad' => array(
+                    'Market ' => '\\ccxt\\BadSymbol',
+                ),
             ),
             'precisionMode' => TICK_SIZE,
             'requiredCredentials' => array(
@@ -280,7 +335,7 @@ class cryptomus extends Exchange {
         /**
          * retrieves data on all markets for the exchange
          *
-         * @see https://doc.cryptomus.com/personal/market-cap/tickers
+         * @see https://doc.cryptomus.com/methods/exchange/list-of-available-trading-pairs
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
@@ -309,7 +364,7 @@ class cryptomus extends Exchange {
         return $this->parse_markets($result);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "id": "01JHN5EFT64YC4HR9KCGM5M65D",
@@ -329,14 +384,14 @@ class cryptomus extends Exchange {
             throw new ExchangeError($this->id . ' parseMarket() missing marketId');
         }
         $parts = explode('_', $marketId);
-        $baseId = $parts[0];
-        $quoteId = $parts[1];
+        $baseId = $this->safe_string($parts, 0);
+        $quoteId = $this->safe_string($parts, 1);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
         if (($base === null) || ($quote === null)) {
             return null;
         }
-        $fees = $this->safe_dict($this->fees, 'trading');
+        $fees = $this->fees['trading'];
         return $this->safe_market_structure(array(
             'id' => $marketId,
             'symbol' => $base . '/' . $quote,
@@ -424,101 +479,89 @@ class cryptomus extends Exchange {
         //
         $coins = $this->safe_list($response, 'result');
         $groupedById = $this->group_by($coins, 'currency_code');
-        $groupedArray = is_array($groupedById) ? array_values($groupedById) : array();
-        return $this->parse_currencies($groupedArray);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        // currency here is array of networks
-        $id = null; // all entries have same id, as they were grouped by
-        $code = null;
-        $networks = array();
-        for ($i = 0; $i < count($rawCurrency); $i++) {
-            $networkEntry = $this->safe_dict($rawCurrency, $i);
-            // set ID on first loop
-            if ($id === null) {
-                $id = $this->safe_string($networkEntry, 'currency_code');
-                $code = $this->safe_currency_code($id);
+        $keys = (is_array($groupedById) ? array_keys($groupedById) : array());
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $groupedById[$key];
+            $id = $this->safe_string($this->safe_dict($chains, 0), 'currency_code'); // all entries have same id, as they were grouped by
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($chains); $j++) {
+                $networkEntry = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($networkEntry, 'network_code');
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => $this->safe_number($networkEntry, 'min_withdraw'),
+                                'max' => $this->safe_number($networkEntry, 'max_withdraw'),
+                            ),
+                            'deposit' => array(
+                                'min' => $this->safe_number($networkEntry, 'min_deposit'),
+                                'max' => $this->safe_number($networkEntry, 'max_deposit'),
+                            ),
+                        ),
+                        'active' => null,
+                        'deposit' => $this->safe_bool($networkEntry, 'can_deposit'),
+                        'withdraw' => $this->safe_bool($networkEntry, 'can_withdraw'),
+                        'fee' => null,
+                        'precision' => null,
+                        'info' => $networkEntry,
+                    );
+                }
             }
-            $networkId = $this->safe_string($networkEntry, 'network_code');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
-                    'limits' => array(
-                        'withdraw' => array(
-                            'min' => $this->safe_number($networkEntry, 'min_withdraw'),
-                            'max' => $this->safe_number($networkEntry, 'max_withdraw'),
-                        ),
-                        'deposit' => array(
-                            'min' => $this->safe_number($networkEntry, 'min_deposit'),
-                            'max' => $this->safe_number($networkEntry, 'max_deposit'),
-                        ),
-                    ),
-                    'active' => null,
-                    'deposit' => $this->safe_bool($networkEntry, 'can_deposit'),
-                    'withdraw' => $this->safe_bool($networkEntry, 'can_withdraw'),
-                    'fee' => null,
-                    'precision' => null,
-                    'info' => $networkEntry,
-                );
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'id' => $id,
+                    'code' => $code,
+                    'networks' => $networks,
+                    'info' => $chains,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'networks' => $networks,
-            'info' => $rawCurrency,
-        ));
+        return $result;
     }
 
-    public function fetch_tickers(?array $symbols = null, $params = array()): array {
+    public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://doc.cryptomus.com/personal/market-cap/tickers
+         * @see https://doc.cryptomus.com/methods/exchange/get-current-market-price
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbolsNormalized = $this->market_symbols($symbols);
-        $response = $this->publicGetV1ExchangeMarketTickers($params);
+        $market = $this->market($symbol);
+        $request = array(
+            'symbol' => $market['id'],
+        );
+        $response = $this->publicGetV2UserApiExchangeMarketsPrice($this->extend($request, $params));
         //
         //     {
-        //         "data": [
-        //         {
-        //             "currency_pair": "MATIC_USDT",
-        //             "last_price": "0.342",
-        //             "base_volume": "1676.84092771",
-        //             "quote_volume": "573.48033609043"
-        //         },
-        //         ...
+        //         "price": "78450.4"
         //     }
         //
-        $data = $this->safe_list($response, 'data');
-        return $this->parse_tickers($data, $symbolsNormalized);
+        return $this->parse_ticker($response, $market);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
         //
         //     {
-        //         "currency_pair": "XMR_USDT",
-        //         "last_price": "158.04829772",
-        //         "base_volume": "0.35185785",
-        //         "quote_volume": "55.523761128544"
+        //         "price": "78450.4"
         //     }
         //
-        $marketId = $this->safe_string($ticker, 'currency_pair');
-        $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
-        $last = $this->safe_string($ticker, 'last_price');
+        $marketResolved = $this->safe_market(null, $market);
+        $last = $this->safe_string($ticker, 'price');
         return $this->safe_ticker(array(
-            'symbol' => $symbol,
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => null,
             'datetime' => null,
             'high' => null,
@@ -535,23 +578,23 @@ class cryptomus extends Exchange {
             'change' => null,
             'percentage' => null,
             'average' => null,
-            'baseVolume' => $this->safe_string($ticker, 'base_volume'),
-            'quoteVolume' => $this->safe_string($ticker, 'quote_volume'),
+            'baseVolume' => null,
+            'quoteVolume' => null,
             'info' => $ticker,
         ), $marketResolved);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://doc.cryptomus.com/personal/market-cap/orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->level] 0 or 1 or 2 or 3 or 4 or 5 - the $level of volume
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {int} [$params.level] 0 or 1 or 2 or 3 or 4 or 5 - the level of volume
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -590,15 +633,15 @@ class cryptomus extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://doc.cryptomus.com/personal/market-cap/trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch (maximum value is 100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -649,8 +692,8 @@ class cryptomus extends Exchange {
             'symbol' => $this->safe_string($market, 'symbol'),
             'side' => $this->safe_string($trade, 'type'),
             'price' => $this->safe_string($trade, 'price'),
-            'amount' => $this->safe_string($trade, 'quote_volume'), // quote_volume is amount
-            'cost' => $this->safe_string($trade, 'base_volume'), // base_volume is cost
+            'amount' => $this->safe_string($trade, 'quote_volume'),
+            'cost' => $this->safe_string($trade, 'base_volume'),
             'takerOrMaker' => null,
             'type' => null,
             'order' => null,
@@ -669,7 +712,7 @@ class cryptomus extends Exchange {
          * @see https://doc.cryptomus.com/personal/converts/balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -688,10 +731,10 @@ class cryptomus extends Exchange {
         //     }
         //
         $result = $this->safe_list($response, 'result', array());
-        return $this->parse_balance($result);
+        return $this->parse_balance_list($result);
     }
 
-    public function parse_balance(mixed $balance): array {
+    public function parse_balance_list(array $balance): array {
         //
         //     {
         //         "ticker": "AVAX",
@@ -723,15 +766,15 @@ class cryptomus extends Exchange {
          * @see https://doc.cryptomus.com/personal/exchange/market-order-creation
          * @see https://doc.cryptomus.com/personal/exchange/limit-order-creation
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit' or for spot
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders (only for limit orders)
+         * @param {float} [$price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders (only for limit orders)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] *$market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @param {string} [$params->clientOrderId] a unique identifier for the order (optional)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.cost] *market buy only* the quote quantity that can be used as an alternative for the amount
+         * @param {string} [$params.clientOrderId] a unique identifier for the order (optional)
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -750,7 +793,8 @@ class cryptomus extends Exchange {
         $sideBuy = $side === 'buy';
         $amountToString = $this->number_to_string($amount);
         $priceToString = $this->number_to_string($price);
-        list($costParam, $paramsCost) = $this->handle_param_string($paramsOmitted, 'cost');
+        $paramsCost = $this->omit($paramsOmitted, 'cost');
+        $costParam = $this->safe_string($paramsOmitted, 'cost');
         $cost = $costParam;
         if ($type === 'market') {
             $requiresPriceAndParams = $this->handle_option_bool_and_params($paramsCost, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
@@ -761,19 +805,25 @@ class cryptomus extends Exchange {
             if ($sideBuy) {
                 $createMarketBuyOrderRequiresPrice = $requiresPriceAndParams[0];
                 if ($createMarketBuyOrderRequiresPrice) {
-                    if (($price === null) && ($cost === null)) {
+                    if (($price === null) && ($costParam === null)) {
                         throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option of param to false and pass the cost to spend in the amount argument');
-                    } elseif ($cost === null) {
+                    } elseif ($costParam === null) {
                         $cost = Precise::string_mul($amountToString, $priceToString);
                     }
                 } else {
-                    $cost = ($cost !== null && $cost !== '') ? $cost : $amountToString;
+                    $cost = ($costParam !== null && $costParam !== '') ? $costParam : $amountToString;
                 }
                 $request['value'] = $cost;
             } else {
                 $request['quantity'] = $amountToString;
             }
+            //
+            //     {
+            //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
+            //     }
+            //
             $response = $this->privatePostV2UserApiExchangeOrdersMarket($this->extend($request, $paramsMarket));
+            return $this->parse_order($response, $market);
         } elseif ($type === 'limit') {
             if ($price === null) {
                 throw new ArgumentsRequired($this->id . ' createOrder() requires a price parameter for a ' . $type . ' order');
@@ -781,15 +831,10 @@ class cryptomus extends Exchange {
             $request['quantity'] = $amountToString;
             $request['price'] = $price;
             $response = $this->privatePostV2UserApiExchangeOrders($this->extend($request, $paramsCost));
+            return $this->parse_order($response, $market);
         } else {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a type parameter (limit or market)');
         }
-        //
-        //     {
-        //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
-        //     }
-        //
-        return $this->parse_order($response, $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -798,10 +843,10 @@ class cryptomus extends Exchange {
          *
          * @see https://doc.cryptomus.com/personal/exchange/limit-order-cancellation
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in (not used in cryptomus)
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in (not used in cryptomus)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -814,25 +859,27 @@ class cryptomus extends Exchange {
         //         "success": true
         //     }
         //
-        return $this->safe_order(array( 'info' => $response ));
+        return $this->safe_order(array(
+            'info' => $response,
+        ));
     }
 
     public function fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
-         * @see https://doc.cryptomus.com/personal/exchange/history-of-completed-$orders
+         * @see https://doc.cryptomus.com/personal/exchange/history-of-completed-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in (not used in cryptomus)
-         * @param {int} [$since] the earliest time in ms to fetch $orders for (not used in cryptomus)
-         * @param {int} [$limit] the maximum number of $order structures to retrieve (not used in cryptomus)
+         * @param {string} $symbol unified market symbol of the market orders were made in (not used in cryptomus)
+         * @param {int} [$since] the earliest time in ms to fetch orders for (not used in cryptomus)
+         * @param {int} [$limit] the maximum number of order structures to retrieve (not used in cryptomus)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->direction] $order direction 'buy' or 'sell'
-         * @param {string} [$params->order_id] $order id
-         * @param {string} [$params->client_order_id] client $order id
-         * @param {string} [$params->limit] A special parameter that sets the maximum number of records the $request will return
-         * @param {string} [$params->offset] A special parameter that sets the number of records from the beginning of the list
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {string} [$params.direction] order direction 'buy' or 'sell'
+         * @param {string} [$params.order_id] order id
+         * @param {string} [$params.client_order_id] client order id
+         * @param {string} [$params.limit] A special parameter that sets the maximum number of records the request will return
+         * @param {string} [$params.offset] A special parameter that sets the number of records from the beginning of the list
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -889,8 +936,7 @@ class cryptomus extends Exchange {
         $result = $this->safe_list($response, 'result', array());
         $orders = array();
         for ($i = 0; $i < count($result); $i++) {
-            $order = $result[$i];
-            $orders[] = $this->parse_order($order, $market);
+            $orders[] = $this->parse_order($this->safe_dict($result, $i, array()), $market);
         }
         return $orders;
     }
@@ -901,16 +947,16 @@ class cryptomus extends Exchange {
          *
          * @see https://doc.cryptomus.com/personal/exchange/list-of-active-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for (not used in cryptomus)
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve (not used in cryptomus)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->direction] order direction 'buy' or 'sell'
-         * @param {string} [$params->order_id] order id
-         * @param {string} [$params->client_order_id] client order id
-         * @param {string} [$params->limit] A special parameter that sets the maximum number of records the $request will return
-         * @param {string} [$params->offset] A special parameter that sets the number of records from the beginning of the list
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.direction] order direction 'buy' or 'sell'
+         * @param {string} [$params.order_id] order id
+         * @param {string} [$params.client_order_id] client order id
+         * @param {string} [$params.limit] A special parameter that sets the maximum number of records the request will return
+         * @param {string} [$params.offset] A special parameter that sets the number of records from the beginning of the list
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -919,8 +965,7 @@ class cryptomus extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $request = array(
-        );
+        $request = array();
         if ($market !== null) {
             $request['market'] = $market['id'];
         }
@@ -1067,7 +1112,7 @@ class cryptomus extends Exchange {
             'expired' => 'expired',
             'failed' => 'failed',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function fetch_trading_fees($params = array()): array {
@@ -1077,7 +1122,7 @@ class cryptomus extends Exchange {
          * @see https://trade-docs.coinlist.co/?javascript--nodejs#list-fees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         $response = $this->privateGetV2UserApiExchangeAccountTariffs($params);
         //
@@ -1166,8 +1211,8 @@ class cryptomus extends Exchange {
             $maker = $this->safe_string($tier, 'maker_percent');
             $maker = Precise::string_div($maker, '100');
             $taker = Precise::string_div($taker, '100');
-            $makerFees[] = array( $turnover, $this->parse_number($maker) );
-            $takerFees[] = array( $turnover, $this->parse_number($taker) );
+            $makerFees[] = array($turnover, $this->parse_number($maker));
+            $takerFees[] = array($turnover, $this->parse_number($taker));
         }
         return array(
             'maker' => $makerFees,
@@ -1175,7 +1220,7 @@ class cryptomus extends Exchange {
         );
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $endpoint = $this->implode_params($path, $params);
         $paramsOmitted = $this->omit($params, $this->extract_params($path));
         $apiName = $api[0];
@@ -1204,30 +1249,41 @@ class cryptomus extends Exchange {
             $signature = $this->hash($this->encode($stringToSign), 'md5');
             $privateHeaders['sign'] = $signature;
             $privateBody = ($method !== 'GET') ? $jsonParams : null;
-            return array( 'url' => $url, 'method' => $method, 'body' => $privateBody, 'headers' => $privateHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $privateBody,
+                'headers' => $privateHeaders,
+            );
         } else {
             $query = $this->urlencode($paramsOmitted);
             if (strlen($query) !== 0) {
                 $url .= '?' . $query;
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
-        if (is_array($response) && array_key_exists('code' ?? '', $response)) {
-            $code = $this->safe_string($response, 'code');
+        $codeError = $this->safe_string($response, 'code');
+        $message = $this->safe_string($response, 'message');
+        if ($codeError !== null) {
             $feedback = $this->id . ' ' . $body;
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
+            $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
             throw new ExchangeError($feedback);
-        } elseif (is_array($response) && array_key_exists('message' ?? '', $response)) {
+        } elseif ($message !== null) {
             //
             //      {"message":"Minimum amount 15 USDT","state":1}
             //
-            $message = $this->safe_string($response, 'message');
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);

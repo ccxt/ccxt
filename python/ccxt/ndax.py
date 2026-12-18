@@ -7,23 +7,23 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.ndax import ImplicitAPI
 import hashlib
 import json
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import BadSymbol
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class ndax(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(ndax, self).describe(), {
             'id': 'ndax',
             'name': 'NDAX',
-            'countries': ['CA'],  # Canada
+            'countries': ['CA'],
             'rateLimit': 1000,
             'pro': True,
             'has': {
@@ -161,125 +161,331 @@ class ndax(Exchange, ImplicitAPI):
                     'private': 'https://api.ndax.io:8443/AP',
                 },
                 'www': 'https://ndax.io',
-                'doc': [
-                    'https://apidoc.ndax.io/',
-                ],
+                'doc': ['https://apidoc.ndax.io/'],
                 'fees': 'https://ndax.io/fees',
                 'referral': 'https://one.ndax.io/bfQiSL',
             },
             'api': {
                 'public': {
                     'get': {
-                        'Activate2FA': {'cost': 1},
-                        'Authenticate2FA': {'cost': 1},
-                        'AuthenticateUser': {'cost': 1},
-                        'EnableXP2FA': {'cost': 1},
-                        'GetL2Snapshot': {'cost': 1},
-                        'GetLevel1': {'cost': 1},
-                        'GetValidate2FARequiredEndpoints': {'cost': 1},
-                        'LogOut': {'cost': 1},
-                        'GetTickerHistory': {'cost': 1},
-                        'GetProduct': {'cost': 1},
-                        'GetProducts': {'cost': 1},
-                        'GetInstrument': {'cost': 1},
-                        'GetInstruments': {'cost': 1},
-                        'GetEarliestTickTime': {'cost': 1},
-                        'Ping': {'cost': 1},
-                        'assets': {'cost': 1},
-                        'orderbook': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'summary': {'cost': 1},
-                        'trades': {'cost': 1},  # undocumented
-                        'GetLastTrades': {'cost': 1},  # undocumented
-                        'ConfirmWithdraw': {'cost': 1},
-                        'SubscribeLevel1': {'cost': 1},
-                        'SubscribeLevel2': {'cost': 1},
-                        'SubscribeTicker': {'cost': 1},
-                        'SubscribeTrades': {'cost': 1},
-                        'SubscribeBlockTrades': {'cost': 1},
-                        'UnsubscribeBlockTrades': {'cost': 1},
-                        'UnsubscribeLevel1': {'cost': 1},
-                        'UnsubscribeLevel2': {'cost': 1},
-                        'UnsubscribeTicker': {'cost': 1},
-                        'UnsubscribeTrades': {'cost': 1},
-                        'Authenticate': {'cost': 1},  # undocumented
+                        'Activate2FA': {
+                            'cost': 1,
+                        },
+                        'Authenticate2FA': {
+                            'cost': 1,
+                        },
+                        'AuthenticateUser': {
+                            'cost': 1,
+                        },
+                        'EnableXP2FA': {
+                            'cost': 1,
+                        },
+                        'GetL2Snapshot': {
+                            'cost': 1,
+                        },
+                        'GetLevel1': {
+                            'cost': 1,
+                        },
+                        'GetValidate2FARequiredEndpoints': {
+                            'cost': 1,
+                        },
+                        'LogOut': {
+                            'cost': 1,
+                        },
+                        'GetTickerHistory': {
+                            'cost': 1,
+                        },
+                        'GetProduct': {
+                            'cost': 1,
+                        },
+                        'GetProducts': {
+                            'cost': 1,
+                        },
+                        'GetInstrument': {
+                            'cost': 1,
+                        },
+                        'GetInstruments': {
+                            'cost': 1,
+                        },
+                        'GetEarliestTickTime': {
+                            'cost': 1,
+                        },
+                        'Ping': {
+                            'cost': 1,
+                        },
+                        'assets': {
+                            'cost': 1,
+                        },
+                        'orderbook': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'summary': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'GetLastTrades': {
+                            'cost': 1,
+                        },
+                        'ConfirmWithdraw': {
+                            'cost': 1,
+                        },
+                        'SubscribeLevel1': {
+                            'cost': 1,
+                        },
+                        'SubscribeLevel2': {
+                            'cost': 1,
+                        },
+                        'SubscribeTicker': {
+                            'cost': 1,
+                        },
+                        'SubscribeTrades': {
+                            'cost': 1,
+                        },
+                        'SubscribeBlockTrades': {
+                            'cost': 1,
+                        },
+                        'UnsubscribeBlockTrades': {
+                            'cost': 1,
+                        },
+                        'UnsubscribeLevel1': {
+                            'cost': 1,
+                        },
+                        'UnsubscribeLevel2': {
+                            'cost': 1,
+                        },
+                        'UnsubscribeTicker': {
+                            'cost': 1,
+                        },
+                        'UnsubscribeTrades': {
+                            'cost': 1,
+                        },
+                        'Authenticate': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'GetUserAccountInfos': {'cost': 1},
-                        'GetUserAccounts': {'cost': 1},
-                        'GetUserAffiliateCount': {'cost': 1},
-                        'GetUserAffiliateTag': {'cost': 1},
-                        'GetUserConfig': {'cost': 1},
-                        'GetAllUnredactedUserConfigsForUser': {'cost': 1},
-                        'GetUnredactedUserConfigByKey': {'cost': 1},
-                        'GetUserDevices': {'cost': 1},
-                        'GetUserReportTickets': {'cost': 1},
-                        'GetUserReportWriterResultRecords': {'cost': 1},
-                        'GetAccountInfo': {'cost': 1},
-                        'GetAccountPositions': {'cost': 1},
-                        'GetAllAccountConfigs': {'cost': 1},
-                        'GetTreasuryProductsForAccount': {'cost': 1},
-                        'GetAccountTrades': {'cost': 1},
-                        'GetAccountTransactions': {'cost': 1},
-                        'GetOpenTradeReports': {'cost': 1},
-                        'GetAllOpenTradeReports': {'cost': 1},
-                        'GetTradesHistory': {'cost': 1},
-                        'GetOpenOrders': {'cost': 1},
-                        'GetOpenQuotes': {'cost': 1},
-                        'GetOrderFee': {'cost': 1},
-                        'GetOrderHistory': {'cost': 1},
-                        'GetOrdersHistory': {'cost': 1},
-                        'GetOrderStatus': {'cost': 1},
-                        'GetOmsFeeTiers': {'cost': 1},
-                        'GetAccountDepositTransactions': {'cost': 1},
-                        'GetAccountWithdrawTransactions': {'cost': 1},
-                        'GetAllDepositRequestInfoTemplates': {'cost': 1},
-                        'GetDepositInfo': {'cost': 1},
-                        'GetDepositRequestInfoTemplate': {'cost': 1},
-                        'GetDeposits': {'cost': 1},
-                        'GetDepositTicket': {'cost': 1},
-                        'GetDepositTickets': {'cost': 1},
-                        'GetOMSWithdrawFees': {'cost': 1},
-                        'GetWithdrawFee': {'cost': 1},
-                        'GetWithdraws': {'cost': 1},
-                        'GetWithdrawTemplate': {'cost': 1},
-                        'GetWithdrawTemplateTypes': {'cost': 1},
-                        'GetWithdrawTicket': {'cost': 1},
-                        'GetWithdrawTicketAttachment': {'cost': 1},
-                        'GetWithdrawTickets': {'cost': 1},
-                        'GetDepositTicketAttachment': {'cost': 1},
+                        'GetUserAccountInfos': {
+                            'cost': 1,
+                        },
+                        'GetUserAccounts': {
+                            'cost': 1,
+                        },
+                        'GetUserAffiliateCount': {
+                            'cost': 1,
+                        },
+                        'GetUserAffiliateTag': {
+                            'cost': 1,
+                        },
+                        'GetUserConfig': {
+                            'cost': 1,
+                        },
+                        'GetAllUnredactedUserConfigsForUser': {
+                            'cost': 1,
+                        },
+                        'GetUnredactedUserConfigByKey': {
+                            'cost': 1,
+                        },
+                        'GetUserDevices': {
+                            'cost': 1,
+                        },
+                        'GetUserReportTickets': {
+                            'cost': 1,
+                        },
+                        'GetUserReportWriterResultRecords': {
+                            'cost': 1,
+                        },
+                        'GetAccountInfo': {
+                            'cost': 1,
+                        },
+                        'GetAccountPositions': {
+                            'cost': 1,
+                        },
+                        'GetAllAccountConfigs': {
+                            'cost': 1,
+                        },
+                        'GetTreasuryProductsForAccount': {
+                            'cost': 1,
+                        },
+                        'GetAccountTrades': {
+                            'cost': 1,
+                        },
+                        'GetAccountTransactions': {
+                            'cost': 1,
+                        },
+                        'GetOpenTradeReports': {
+                            'cost': 1,
+                        },
+                        'GetAllOpenTradeReports': {
+                            'cost': 1,
+                        },
+                        'GetTradesHistory': {
+                            'cost': 1,
+                        },
+                        'GetOpenOrders': {
+                            'cost': 1,
+                        },
+                        'GetOpenQuotes': {
+                            'cost': 1,
+                        },
+                        'GetOrderFee': {
+                            'cost': 1,
+                        },
+                        'GetOrderHistory': {
+                            'cost': 1,
+                        },
+                        'GetOrdersHistory': {
+                            'cost': 1,
+                        },
+                        'GetOrderStatus': {
+                            'cost': 1,
+                        },
+                        'GetOmsFeeTiers': {
+                            'cost': 1,
+                        },
+                        'GetAccountDepositTransactions': {
+                            'cost': 1,
+                        },
+                        'GetAccountWithdrawTransactions': {
+                            'cost': 1,
+                        },
+                        'GetAllDepositRequestInfoTemplates': {
+                            'cost': 1,
+                        },
+                        'GetDepositInfo': {
+                            'cost': 1,
+                        },
+                        'GetDepositRequestInfoTemplate': {
+                            'cost': 1,
+                        },
+                        'GetDeposits': {
+                            'cost': 1,
+                        },
+                        'GetDepositTicket': {
+                            'cost': 1,
+                        },
+                        'GetDepositTickets': {
+                            'cost': 1,
+                        },
+                        'GetOMSWithdrawFees': {
+                            'cost': 1,
+                        },
+                        'GetWithdrawFee': {
+                            'cost': 1,
+                        },
+                        'GetWithdraws': {
+                            'cost': 1,
+                        },
+                        'GetWithdrawTemplate': {
+                            'cost': 1,
+                        },
+                        'GetWithdrawTemplateTypes': {
+                            'cost': 1,
+                        },
+                        'GetWithdrawTicket': {
+                            'cost': 1,
+                        },
+                        'GetWithdrawTicketAttachment': {
+                            'cost': 1,
+                        },
+                        'GetWithdrawTickets': {
+                            'cost': 1,
+                        },
+                        'GetDepositTicketAttachment': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'AddUserAffiliateTag': {'cost': 1},
-                        'AddDepositTicketAttachment': {'cost': 1},
-                        'AddWithdrawTicketAttachment': {'cost': 1},
-                        'CancelUserReport': {'cost': 1},
-                        'RegisterNewDevice': {'cost': 1},
-                        'SubscribeAccountEvents': {'cost': 1},
-                        'UpdateUserAffiliateTag': {'cost': 1},
-                        'GenerateTradeActivityReport': {'cost': 1},
-                        'GenerateTransactionActivityReport': {'cost': 1},
-                        'GenerateTreasuryActivityReport': {'cost': 1},
-                        'ScheduleTradeActivityReport': {'cost': 1},
-                        'ScheduleTransactionActivityReport': {'cost': 1},
-                        'ScheduleTreasuryActivityReport': {'cost': 1},
-                        'CancelAllOrders': {'cost': 1},
-                        'CancelOrder': {'cost': 1},
-                        'CancelQuote': {'cost': 1},
-                        'CancelReplaceOrder': {'cost': 1},
-                        'CreateQuote': {'cost': 1},
-                        'ModifyOrder': {'cost': 1},
-                        'SendOrder': {'cost': 1},
-                        'SubmitBlockTrade': {'cost': 1},
-                        'UpdateQuote': {'cost': 1},
-                        'CancelWithdraw': {'cost': 1},
-                        'CreateDepositTicket': {'cost': 1},
-                        'CreateWithdrawTicket': {'cost': 1},
-                        'SubmitDepositTicketComment': {'cost': 1},
-                        'SubmitWithdrawTicketComment': {'cost': 1},
-                        'GetOrderHistoryByOrderId': {'cost': 1},
+                        'AddUserAffiliateTag': {
+                            'cost': 1,
+                        },
+                        'AddDepositTicketAttachment': {
+                            'cost': 1,
+                        },
+                        'AddWithdrawTicketAttachment': {
+                            'cost': 1,
+                        },
+                        'CancelUserReport': {
+                            'cost': 1,
+                        },
+                        'RegisterNewDevice': {
+                            'cost': 1,
+                        },
+                        'SubscribeAccountEvents': {
+                            'cost': 1,
+                        },
+                        'UpdateUserAffiliateTag': {
+                            'cost': 1,
+                        },
+                        'GenerateTradeActivityReport': {
+                            'cost': 1,
+                        },
+                        'GenerateTransactionActivityReport': {
+                            'cost': 1,
+                        },
+                        'GenerateTreasuryActivityReport': {
+                            'cost': 1,
+                        },
+                        'ScheduleTradeActivityReport': {
+                            'cost': 1,
+                        },
+                        'ScheduleTransactionActivityReport': {
+                            'cost': 1,
+                        },
+                        'ScheduleTreasuryActivityReport': {
+                            'cost': 1,
+                        },
+                        'CancelAllOrders': {
+                            'cost': 1,
+                        },
+                        'CancelOrder': {
+                            'cost': 1,
+                        },
+                        'CancelQuote': {
+                            'cost': 1,
+                        },
+                        'CancelReplaceOrder': {
+                            'cost': 1,
+                        },
+                        'CreateQuote': {
+                            'cost': 1,
+                        },
+                        'ModifyOrder': {
+                            'cost': 1,
+                        },
+                        'SendOrder': {
+                            'cost': 1,
+                        },
+                        'SubmitBlockTrade': {
+                            'cost': 1,
+                        },
+                        'UpdateQuote': {
+                            'cost': 1,
+                        },
+                        'CancelWithdraw': {
+                            'cost': 1,
+                        },
+                        'CreateDepositTicket': {
+                            'cost': 1,
+                        },
+                        'CreateWithdrawTicket': {
+                            'cost': 1,
+                        },
+                        'SubmitDepositTicketComment': {
+                            'cost': 1,
+                        },
+                        'SubmitWithdrawTicketComment': {
+                            'cost': 1,
+                        },
+                        'GetOrderHistoryByOrderId': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -294,10 +500,9 @@ class ndax(Exchange, ImplicitAPI):
                             'last': True,
                             'mark': False,
                             'index': False,
-                            # bid & ask
                         },
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         # todo
                         'timeInForce': {
@@ -312,14 +517,14 @@ class ndax(Exchange, ImplicitAPI):
                         'marketBuyByCost': False,
                         'marketBuyRequiresPrice': False,
                         'selfTradePrevention': False,
-                        'iceberg': True,  # todo
+                        'iceberg': True,
                     },
                     'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
-                        'limit': 100,  # todo
-                        'daysBack': 100000,  # todo
-                        'untilDays': 100000,  # todo
+                        'limit': 100,
+                        'daysBack': 100000,
+                        'untilDays': 100000,
                         'symbolRequired': False,
                     },
                     'fetchOrder': {
@@ -373,17 +578,16 @@ class ndax(Exchange, ImplicitAPI):
                 # these credentials are required for signIn() and withdraw()
                 'login': True,
                 'password': True,
-                # 'twofa': true,
             },
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    'Not_Enough_Funds': InsufficientFunds,  # {"status":"Rejected","errormsg":"Not_Enough_Funds","errorcode":101}
-                    'Server Error': ExchangeError,  # {"result":false,"errormsg":"Server Error","errorcode":102,"detail":null}
-                    'Resource Not Found': OrderNotFound,  # {"result":false,"errormsg":"Resource Not Found","errorcode":104,"detail":null}
+                    'Not_Enough_Funds': InsufficientFunds,
+                    'Server Error': ExchangeError,
+                    'Resource Not Found': OrderNotFound,
                 },
                 'broad': {
-                    'Invalid InstrumentId': BadSymbol,  # {"result":false,"errormsg":"Invalid InstrumentId: 10000","errorcode":100,"detail":null}
+                    'Invalid InstrumentId': BadSymbol,
                     'This endpoint requires 2FACode along with the payload': AuthenticationError,
                 },
             },
@@ -424,8 +628,9 @@ class ndax(Exchange, ImplicitAPI):
         #     }
         #
         message = self.safe_string(response, 'msg')
+        status = 'ok' if (message == 'PONG') else 'error'
         return {
-            'status': 'ok' if (message == 'PONG') else 'error',
+            'status': status,
             'updated': None,
             'eta': None,
             'url': None,
@@ -445,7 +650,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.login is None or self.password is None:
             raise AuthenticationError(self.id + ' signIn() requires exchange.login, exchange.password')
         request = {
-            'grant_type': 'client_credentials',  # the only supported value
+            'grant_type': 'client_credentials',
         }
         response = self.publicGetAuthenticate(self.extend(request, params))
         #
@@ -624,7 +829,7 @@ class ndax(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         sessionStatus = self.safe_string(market, 'SessionStatus')
-        isDisable = self.safe_bool(market, 'IsDisable')
+        isDisable = self.safe_bool(market, 'IsDisable', False)
         sessionRunning = (sessionStatus == 'Running')
         return self.safe_market_structure({
             'id': id,
@@ -676,9 +881,9 @@ class ndax(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def parse_order_book(self, orderbook: object, symbol: object, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 6, amountKey: IndexType = 8, countOrIdKey: IndexType = 2):
-        nonce = None
-        latestTimestamp = timestamp
+    def parse_order_book(self, orderbook: list[object], symbol: Str, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 6, amountKey: IndexType = 8, countOrIdKey: IndexType = 2) -> OrderBook:
+        nonce = self.safe_integer(self.safe_list(orderbook, 0), 0)
+        latestTimestamp = self.safe_integer([timestamp], 0)
         result = {
             'symbol': symbol,
             'bids': [],
@@ -687,26 +892,24 @@ class ndax(Exchange, ImplicitAPI):
             'datetime': None,
             'nonce': None,
         }
+        bids = []
+        asks = []
         for i in range(0, len(orderbook)):
-            level = orderbook[i]
-            if latestTimestamp is None:
-                latestTimestamp = self.safe_integer(level, 2)
-            else:
-                newTimestamp = self.safe_integer(level, 2)
-                if newTimestamp is not None:
-                    latestTimestamp = max(latestTimestamp, newTimestamp)
-            if nonce is None:
-                nonce = self.safe_integer(level, 0)
-            else:
-                newNonce = self.safe_integer(level, 0)
-                if newNonce is not None:
-                    nonce = max(nonce, newNonce)
+            level = self.safe_list(orderbook, i)
+            newTimestamp = self.safe_integer(level, 2)
+            if (newTimestamp is not None) and ((latestTimestamp is None) or (newTimestamp > latestTimestamp)):
+                latestTimestamp = newTimestamp
+            newNonce = self.safe_integer(level, 0)
+            if (newNonce is not None) and ((nonce is None) or (newNonce > nonce)):
+                nonce = newNonce
             bidask = self.parse_order_book_bid_ask(level, priceKey, amountKey)
             levelSide = self.safe_integer(level, 9)
-            side = asksKey if (levelSide is not None and levelSide != 0) else bidsKey
-            result[side].append(bidask)
-        result['bids'] = self.sort_by(result['bids'], 0, True)
-        result['asks'] = self.sort_by(result['asks'], 0)
+            if levelSide is not None and levelSide != 0:
+                asks.append(bidask)
+            else:
+                bids.append(bidask)
+        result['bids'] = self.sort_by(bids, 0, True)
+        result['asks'] = self.sort_by(asks, 0)
         result['timestamp'] = latestTimestamp
         result['datetime'] = self.iso8601(latestTimestamp)
         result['nonce'] = nonce
@@ -714,7 +917,7 @@ class ndax(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://apidoc.ndax.io/#getl2snapshot
 
@@ -731,7 +934,7 @@ class ndax(Exchange, ImplicitAPI):
         request = {
             'omsId': omsId,
             'InstrumentId': market['id'],
-            'Depth': limitValue,  # default 100
+            'Depth': limitValue,
         }
         response = self.publicGetGetL2Snapshot(self.extend(request, params))
         #
@@ -824,9 +1027,9 @@ class ndax(Exchange, ImplicitAPI):
             'high': self.safe_string_2(ticker, 'SessionHigh', 'highest_price_24h'),
             'low': self.safe_string_2(ticker, 'SessionLow', 'lowest_price_24h'),
             'bid': self.safe_string_2(ticker, 'BestBid', 'highest_bid'),
-            'bidVolume': None,  # this.safeNumber (ticker, 'BidQty'), always shows 0
+            'bidVolume': None,
             'ask': self.safe_string_2(ticker, 'BestOffer', 'lowest_ask'),
-            'askVolume': None,  # this.safeNumber (ticker, 'AskQty'), always shows 0
+            'askVolume': None,
             'vwap': None,
             'open': open,
             'close': last,
@@ -869,8 +1072,7 @@ class ndax(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        tickers = self.parse_tickers(response)
-        return self.filter_by_array_tickers(tickers, 'symbol', symbolsNormalized)
+        return self.filter_by_array_tickers(self.parse_tickers(response), 'symbol', symbolsNormalized)
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -923,7 +1125,7 @@ class ndax(Exchange, ImplicitAPI):
         #
         return self.parse_ticker(response, market)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         1501603632000, // 0 DateTime
@@ -972,14 +1174,16 @@ class ndax(Exchange, ImplicitAPI):
         now = self.milliseconds()
         if since is None:
             if limit is not None:
-                request['FromDate'] = self.ymdhms(now - duration * limit * 1000)
+                fromMs = now - duration * limit * 1000
+                request['FromDate'] = self.ymdhms(fromMs)
                 request['ToDate'] = self.ymdhms(now)
         else:
             request['FromDate'] = self.ymdhms(since)
             if limit is None:
                 request['ToDate'] = self.ymdhms(now)
             else:
-                request['ToDate'] = self.ymdhms(self.sum(since, duration * limit * 1000))
+                toMs = (since + (duration * limit * 1000))
+                request['ToDate'] = self.ymdhms(toMs)
         response = self.publicGetGetTickerHistory(self.extend(request, params))
         #
         #     [
@@ -988,10 +1192,7 @@ class ndax(Exchange, ImplicitAPI):
         #         [1607299380000,19069.32,19069.32,19069.32,19069.32,0,19069.31,19069.32,8,1607299320000],
         #     ]
         #
-        candles = []
-        if isinstance(response, list):
-            candles = response
-        return self.parse_ohlcvs(candles, market, timeframe, since, limit)
+        return self.parse_ohlcvs(response, market, timeframe, since, limit)
 
     def parse_trade(self, trade: dict | list, market: Market = None) -> Trade:
         #
@@ -1223,7 +1424,7 @@ class ndax(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
@@ -1254,10 +1455,8 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId')
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
-        if accountId is None:
-            accountId = self.parse_to_int(self.accounts[0]['id'])
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
             'omsId': omsId,
@@ -1295,7 +1494,7 @@ class ndax(Exchange, ImplicitAPI):
         #         },
         #     ]
         #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
@@ -1313,7 +1512,7 @@ class ndax(Exchange, ImplicitAPI):
             'MarginRelinquish': 'trade',
             'MarginQuoteHold': 'trade',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -1385,7 +1584,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
@@ -1418,7 +1617,7 @@ class ndax(Exchange, ImplicitAPI):
             currency = self.currency(code)
         return self.parse_ledger(response, currency, since, limit)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'Accepted': 'open',
             'Rejected': 'rejected',
@@ -1545,7 +1744,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         clientOrderId = self.safe_integer_2(params, 'ClientOrderId', 'clientOrderId')
         orderType = self.safe_integer(self.options['orderTypes'], self.capitalize(type))
@@ -1559,11 +1758,13 @@ class ndax(Exchange, ImplicitAPI):
         market = self.market(symbol)
         orderSide = 0 if (side == 'buy') else 1
         amountString = self.amount_to_precision(symbol, amount)
+        instrumentId = self.parse_to_int(market['id'])
+        quantity = None if (amountString is None) else self.parse_number(amountString)
         request = {
-            'InstrumentId': self.parse_to_int(market['id']),
+            'InstrumentId': instrumentId,
             'omsId': omsId,
             'AccountId': accountId,
-            'TimeInForce': 1,  # 0 Unknown, 1 GTC by default, 2 OPG execute as close to opening price as possible, 3 IOC immediate or canceled,  4 FOK fill-or-kill, 5 GTX good 'til executed, 6 GTD good 'til date
+            'TimeInForce': 1,
             # 'ClientOrderId': clientOrderId, // defaults to 0
             # If this order is order A, OrderIdOCO refers to the order ID of an order B (which is not the order being created by this call).
             # If order B executes, then order A created by this call is canceled.
@@ -1571,18 +1772,13 @@ class ndax(Exchange, ImplicitAPI):
             # See CancelReplaceOrder and ModifyOrder.
             # 'OrderIdOCO': 0, // The order ID if One Cancels the Other.
             # 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
-            'Side': orderSide,  # 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
-            'Quantity': None if (amountString is None) else float(amountString),
-            'OrderType': orderType,  # 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
-            # 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
-            # 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),
+            'Side': orderSide,
+            'Quantity': quantity,
+            'OrderType': orderType,
         }
         # If OrderType=1 (Market), Side=0 (Buy), and LimitPrice is supplied, the Market order will execute up to the value specified
         if price is not None:
-            limitPriceString = self.price_to_precision(symbol, price)
-            if limitPriceString is None:
-                limitPriceString = '0'
-            request['LimitPrice'] = float(limitPriceString)
+            request['LimitPrice'] = self.parse_number(self.price_to_precision(symbol, price))
         if clientOrderId is not None:
             request['ClientOrderId'] = clientOrderId
         if triggerPrice is not None:
@@ -1616,19 +1812,22 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         clientOrderId = self.safe_integer_2(params, 'ClientOrderId', 'clientOrderId')
         paramsOmitted = self.omit(params, ['accountId', 'AccountId', 'clientOrderId', 'ClientOrderId'])
         market = self.market(symbol)
         orderSide = 0 if (side == 'buy') else 1
         amountString = self.amount_to_precision(symbol, amount)
+        orderIdToReplace = self.parse_to_int(id)
+        instrumentId = self.parse_to_int(market['id'])
+        quantity = None if (amountString is None) else self.parse_number(amountString)
         request = {
-            'OrderIdToReplace': int(id),
-            'InstrumentId': self.parse_to_int(market['id']),
+            'OrderIdToReplace': orderIdToReplace,
+            'InstrumentId': instrumentId,
             'omsId': omsId,
             'AccountId': accountId,
-            'TimeInForce': 1,  # 0 Unknown, 1 GTC by default, 2 OPG execute as close to opening price as possible, 3 IOC immediate or canceled,  4 FOK fill-or-kill, 5 GTX good 'til executed, 6 GTD good 'til date
+            'TimeInForce': 1,
             # 'ClientOrderId': clientOrderId, // defaults to 0
             # If this order is order A, OrderIdOCO refers to the order ID of an order B (which is not the order being created by this call).
             # If order B executes, then order A created by this call is canceled.
@@ -1636,18 +1835,13 @@ class ndax(Exchange, ImplicitAPI):
             # See CancelReplaceOrder and ModifyOrder.
             # 'OrderIdOCO': 0, // The order ID if One Cancels the Other.
             # 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
-            'Side': orderSide,  # 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
-            'Quantity': None if (amountString is None) else float(amountString),
-            'OrderType': self.safe_integer(self.options['orderTypes'], self.capitalize(type)),  # 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
-            # 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
-            # 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),
+            'Side': orderSide,
+            'Quantity': quantity,
+            'OrderType': self.safe_integer(self.options['orderTypes'], self.capitalize(type)),
         }
         # If OrderType=1 (Market), Side=0 (Buy), and LimitPrice is supplied, the Market order will execute up to the value specified
         if price is not None:
-            limitPriceString = self.price_to_precision(symbol, price)
-            if limitPriceString is None:
-                limitPriceString = '0'
-            request['LimitPrice'] = float(limitPriceString)
+            request['LimitPrice'] = self.parse_number(self.price_to_precision(symbol, price))
         if clientOrderId is not None:
             request['ClientOrderId'] = clientOrderId
         response = self.privatePostCancelReplaceOrder(self.extend(request, paramsOmitted))
@@ -1677,21 +1871,12 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
             'omsId': omsId,
             'AccountId': accountId,
-            # 'InstrumentId': market['id'],
-            # 'TradeId': 123, // If you specify TradeId, GetTradesHistory can return all states for a single trade
-            # 'OrderId': 456, // If specified, the call returns all trades associated with the order
-            # 'UserId': integer. The ID of the logged-in user. If not specified, the call returns trades associated with the users belonging to the default account for the logged-in user of this OMS.
-            # 'StartTimeStamp': long integer. The historical date and time at which to begin the trade report, in POSIX format. If not specified, reverts to the start date of this account on the trading venue.
-            # 'EndTimeStamp': long integer. Date at which to end the trade report, in POSIX format.
-            # 'Depth': integer. In this case, the count of trades to return, counting from the StartIndex. If Depth is not specified, returns all trades between BeginTimeStamp and EndTimeStamp, beginning at StartIndex.
-            # 'StartIndex': 0 // from the most recent trade 0 and moving backwards in time
-            # 'ExecutionId': 123, // The ID of the individual buy or sell execution. If not specified, returns all.
         }
         market = None
         if symbol is not None:
@@ -1753,7 +1938,7 @@ class ndax(Exchange, ImplicitAPI):
 
         https://apidoc.ndax.io/#cancelallorders
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1761,7 +1946,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
@@ -1802,7 +1987,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        # const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.accounts[0]['id']));
+        # const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.safeString (this.safeDict (this.accounts, 0), 'id')));
         # const accountId = this.safeInteger2 (params, 'accountId', 'AccountId', defaultAccountId);
         # params = this.omit (params, [ 'accountId', 'AccountId' ]);
         market = None
@@ -1810,13 +1995,12 @@ class ndax(Exchange, ImplicitAPI):
             market = self.market(symbol)
         request = {
             'omsId': omsId,
-            # 'AccountId': accountId,
         }
         clientOrderId = self.safe_integer_2(params, 'clientOrderId', 'ClOrderId')
         if clientOrderId is not None:
             request['ClOrderId'] = clientOrderId
         else:
-            request['OrderId'] = int(id)
+            request['OrderId'] = self.parse_to_int(id)
         paramsOmitted = self.omit(params, ['clientOrderId', 'ClOrderId'])
         response = self.privatePostCancelOrder(self.extend(request, paramsOmitted))
         order = self.parse_order(response, market)
@@ -1841,7 +2025,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         market = None
@@ -1920,21 +2104,12 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
             'omsId': omsId,
             'AccountId': accountId,
-            # 'ClientOrderId': clientOrderId,
-            # 'OriginalOrderId': id,
-            # 'OriginalClientOrderId': long integer,
-            # 'UserId': integer,
-            # 'InstrumentId': market['id'],
-            # 'StartTimestamp': since,
-            # 'EndTimestamp': this.milliseconds (),
-            # 'Depth': limit,
-            # 'StartIndex': 0,
         }
         market = None
         if symbol is not None:
@@ -2012,7 +2187,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         market = None
@@ -2021,7 +2196,7 @@ class ndax(Exchange, ImplicitAPI):
         request = {
             'omsId': omsId,
             'AccountId': accountId,
-            'OrderId': int(id),
+            'OrderId': self.parse_to_int(id),
         }
         response = self.privateGetGetOrderStatus(self.extend(request, paramsOmitted))
         #
@@ -2091,7 +2266,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        # const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.accounts[0]['id']));
+        # const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.safeString (this.safeDict (this.accounts, 0), 'id')));
         # const accountId = this.safeInteger2 (params, 'accountId', 'AccountId', defaultAccountId);
         # params = this.omit (params, [ 'accountId', 'AccountId' ]);
         market = None
@@ -2100,7 +2275,7 @@ class ndax(Exchange, ImplicitAPI):
         request = {
             'OMSId': self.parse_to_int(omsId),
             # 'AccountId': accountId,
-            'OrderId': int(id),
+            'OrderId': self.parse_to_int(id),
         }
         response = self.privatePostGetOrderHistoryByOrderId(self.extend(request, params))
         #
@@ -2159,7 +2334,7 @@ class ndax(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
@@ -2168,7 +2343,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         currency = self.currency(code)
@@ -2255,7 +2430,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         currency = None
@@ -2294,8 +2469,11 @@ class ndax(Exchange, ImplicitAPI):
         #        ...
         #    ]"
         #
+        return self.parse_deposits_response(response, currency, since, limit)
+
+    def parse_deposits_response(self, response: list | str, currency: Currency, since: Int, limit: Int) -> list[Transaction]:
         if isinstance(response, str):
-            return self.parse_transactions(json.loads(response), currency, since, limit)
+            return self.parse_transactions(self.to_array(json.loads(response)), currency, since, limit)
         return self.parse_transactions(response, currency, since, limit)
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -2314,7 +2492,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         currency = None
@@ -2351,49 +2529,49 @@ class ndax(Exchange, ImplicitAPI):
         #
         return self.parse_transactions(response, currency, since, limit)
 
-    def parse_transaction_status_by_type(self, status: Str = None, type: Str = None):
+    def parse_transaction_status_by_type(self, status: Str = None, type: Str = None) -> Str:
         statusesByType = {
             'deposit': {
-                'New': 'pending',  # new ticket awaiting operator review
-                'AdminProcessing': 'pending',  # an admin is looking at the ticket
-                'Accepted': 'pending',  # an admin accepts the ticket
-                'Rejected': 'rejected',  # admin rejects the ticket
-                'SystemProcessing': 'pending',  # automatic processing; an unlikely status for a deposit
-                'FullyProcessed': 'ok',  # the deposit has concluded
-                'Failed': 'failed',  # the deposit has failed for some reason
-                'Pending': 'pending',  # Account Provider has set status to pending
-                'Confirmed': 'pending',  # Account Provider confirms the deposit
-                'AmlProcessing': 'pending',  # anti-money-laundering process underway
-                'AmlAccepted': 'pending',  # anti-money-laundering process successful
-                'AmlRejected': 'rejected',  # deposit did not stand up to anti-money-laundering process
-                'AmlFailed': 'failed',  # anti-money-laundering process failed/did not complete
-                'LimitsAccepted': 'pending',  # deposit meets limits for fiat or crypto asset
-                'LimitsRejected': 'rejected',  # deposit does not meet limits for fiat or crypto asset
+                'New': 'pending',
+                'AdminProcessing': 'pending',
+                'Accepted': 'pending',
+                'Rejected': 'rejected',
+                'SystemProcessing': 'pending',
+                'FullyProcessed': 'ok',
+                'Failed': 'failed',
+                'Pending': 'pending',
+                'Confirmed': 'pending',
+                'AmlProcessing': 'pending',
+                'AmlAccepted': 'pending',
+                'AmlRejected': 'rejected',
+                'AmlFailed': 'failed',
+                'LimitsAccepted': 'pending',
+                'LimitsRejected': 'rejected',
             },
             'withdrawal': {
-                'New': 'pending',  # awaiting operator review
-                'AdminProcessing': 'pending',  # An admin is looking at the ticket
-                'Accepted': 'pending',  # withdrawal will proceed
-                'Rejected': 'rejected',  # admin or automatic rejection
-                'SystemProcessing': 'pending',  # automatic processing underway
-                'FullyProcessed': 'ok',  # the withdrawal has concluded
-                'Failed': 'failed',  # the withdrawal failed for some reason
-                'Pending': 'pending',  # the admin has placed the withdrawal in pending status
-                'Pending2Fa': 'pending',  # user must click 2-factor authentication confirmation link
-                'AutoAccepted': 'pending',  # withdrawal will be automatically processed
-                'Delayed': 'pending',  # waiting for funds to be allocated for the withdrawal
-                'UserCanceled': 'canceled',  # withdraw canceled by user or Superuser
-                'AdminCanceled': 'canceled',  # withdraw canceled by Superuser
-                'AmlProcessing': 'pending',  # anti-money-laundering process underway
-                'AmlAccepted': 'pending',  # anti-money-laundering process complete
-                'AmlRejected': 'rejected',  # withdrawal did not stand up to anti-money-laundering process
-                'AmlFailed': 'failed',  # withdrawal did not complete anti-money-laundering process
-                'LimitsAccepted': 'pending',  # withdrawal meets limits for fiat or crypto asset
-                'LimitsRejected': 'rejected',  # withdrawal does not meet limits for fiat or crypto asset
-                'Submitted': 'pending',  # withdrawal sent to Account Provider; awaiting blockchain confirmation
-                'Confirmed': 'pending',  # Account Provider confirms that withdrawal is on the blockchain
-                'ManuallyConfirmed': 'pending',  # admin has sent withdrawal via wallet or admin function directly; marks ticket as FullyProcessed; debits account
-                'Confirmed2Fa': 'pending',  # user has confirmed withdraw via 2-factor authentication.
+                'New': 'pending',
+                'AdminProcessing': 'pending',
+                'Accepted': 'pending',
+                'Rejected': 'rejected',
+                'SystemProcessing': 'pending',
+                'FullyProcessed': 'ok',
+                'Failed': 'failed',
+                'Pending': 'pending',
+                'Pending2Fa': 'pending',
+                'AutoAccepted': 'pending',
+                'Delayed': 'pending',
+                'UserCanceled': 'canceled',
+                'AdminCanceled': 'canceled',
+                'AmlProcessing': 'pending',
+                'AmlAccepted': 'pending',
+                'AmlRejected': 'rejected',
+                'AmlFailed': 'failed',
+                'LimitsAccepted': 'pending',
+                'LimitsRejected': 'rejected',
+                'Submitted': 'pending',
+                'Confirmed': 'pending',
+                'ManuallyConfirmed': 'pending',
+                'Confirmed2Fa': 'pending',
             },
         }
         statuses = {} if (type is None) else self.safe_dict(statusesByType, type, {})
@@ -2452,17 +2630,17 @@ class ndax(Exchange, ImplicitAPI):
         #         "NotionalProductId": 0
         #     }
         #
-        id = None
+        id = self.safe_string(transaction, 'DepositId')
         currencyId = self.safe_string(transaction, 'ProductId')
         code = self.safe_currency_code(currencyId, currency)
         type = None
-        if 'DepositId' in transaction:
-            id = self.safe_string(transaction, 'DepositId')
+        if id is not None:
             type = 'deposit'
-        elif 'WithdrawId' in transaction:
+        else:
             id = self.safe_string(transaction, 'WithdrawId')
-            type = 'withdrawal'
-        templateForm = self.parse_json(self.safe_value_2(transaction, 'TemplateForm', 'DepositInfo'))
+            if id is not None:
+                type = 'withdrawal'
+        templateForm = self.parse_json(self.safe_string_2(transaction, 'TemplateForm', 'DepositInfo'))
         updated = self.safe_integer(transaction, 'LastUpdateTimeStamp')
         if templateForm is not None:
             updated = self.safe_integer(templateForm, 'LastUpdated', updated)
@@ -2472,7 +2650,10 @@ class ndax(Exchange, ImplicitAPI):
         transactionStatus = self.safe_string(transaction, 'TicketStatus')
         fee = {}
         if feeCost is not None:
-            fee = {'currency': code, 'cost': feeCost}
+            fee = {
+                'currency': code,
+                'cost': feeCost,
+            }
         return {
             'info': transaction,
             'id': id,
@@ -2506,7 +2687,8 @@ class ndax(Exchange, ImplicitAPI):
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        tagWithdrawTag = self.safe_string(params, 'tag')
+        paramsWithdrawTag = self.omit(params, 'tag')
         # this method required login, password and twofa key
         sessionToken = self.safe_string(self.options, 'sessionToken')
         if sessionToken is None:
@@ -2518,7 +2700,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(paramsWithdrawTag, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(paramsWithdrawTag, ['accountId', 'AccountId'])
         currency = self.currency(code)
@@ -2564,7 +2746,7 @@ class ndax(Exchange, ImplicitAPI):
         template = self.safe_string(withdrawTemplateResponse, 'Template')
         if template is None:
             raise ExchangeError(self.id + ' withdraw() could not find a withdraw template for ' + currency['code'])
-        withdrawTemplate = json.loads(template)
+        withdrawTemplate = self.extend({}, json.loads(template))
         withdrawTemplate['ExternalAddress'] = address
         if tagWithdrawTag is not None:
             if 'Memo' in withdrawTemplate:
@@ -2584,16 +2766,16 @@ class ndax(Exchange, ImplicitAPI):
         response = self.privatePostCreateWithdrawTicket(self.deep_extend(withdrawRequest, paramsOmitted))
         return self.parse_transaction(response, currency)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         bodySigned = None
         headersSigned = None
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         if apiName == 'public':
@@ -2602,14 +2784,12 @@ class ndax(Exchange, ImplicitAPI):
                 auth64 = self.string_to_base64(auth)
                 headersSigned = {
                     'Authorization': 'Basic ' + auth64,
-                    # 'Content-Type': 'application/json',
                 }
             elif path == 'Authenticate2FA':
                 pending2faToken = self.safe_string(self.options, 'pending2faToken')
                 if pending2faToken is not None:
                     headersSigned = {
                         'Pending2FaToken': pending2faToken,
-                        # 'Content-Type': 'application/json',
                     }
                     query = self.omit(query, 'pending2faToken')
             if len(query) > 0:
@@ -2617,31 +2797,49 @@ class ndax(Exchange, ImplicitAPI):
         elif apiName == 'private':
             self.check_required_credentials()
             sessionToken = self.safe_string(self.options, 'sessionToken')
+            isPost = (method == 'POST')
             if sessionToken is None:
                 nonce = str(self.nonce())
                 auth = nonce + self.uid + self.apiKey
                 signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
+                if isPost:
+                    headersSigned = {
+                        'Nonce': nonce,
+                        'APIKey': self.apiKey,
+                        'Signature': signature,
+                        'UserId': self.uid,
+                        'Content-Type': 'application/json',
+                    }
+                else:
+                    headersSigned = {
+                        'Nonce': nonce,
+                        'APIKey': self.apiKey,
+                        'Signature': signature,
+                        'UserId': self.uid,
+                    }
+            elif isPost:
                 headersSigned = {
-                    'Nonce': nonce,
-                    'APIKey': self.apiKey,
-                    'Signature': signature,
-                    'UserId': self.uid,
+                    'APToken': sessionToken,
+                    'Content-Type': 'application/json',
                 }
             else:
                 headersSigned = {
                     'APToken': sessionToken,
                 }
-            if method == 'POST':
-                headersSigned['Content-Type'] = 'application/json'
+            if isPost:
                 bodySigned = self.json(query)
-            else:
-                if len(query) > 0:
-                    url += '?' + self.urlencode(query)
+            elif len(query) > 0:
+                url += '?' + self.urlencode(query)
         headersResolved = headersSigned
         bodyResolved = bodySigned
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if code == 404:
             raise AuthenticationError(self.id + ' ' + body)
         if response is None:

@@ -1,12 +1,12 @@
 import Exchange from './abstract/bit2c.js';
-import type { Balances, Currency, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, int, DepositAddress } from './base/types.js';
+import type { Balances, Currency, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, int, DepositAddress, NullableDict, List, Bool } from './base/types.js';
 /**
  * @class bit2c
  * @augments Exchange
  */
 export default class bit2c extends Exchange {
-    describe(): any;
-    parseBalance(response: any): Balances;
+    describe(): Dict;
+    parseBalance(response: Dict): Balances;
     /**
      * @method
      * @name bit2c#fetchBalance
@@ -51,6 +51,7 @@ export default class bit2c extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    parseTradeRows(response: List | Dict | string): Dict[];
     /**
      * @method
      * @name bit2c#fetchTradingFees
@@ -135,7 +136,7 @@ export default class bit2c extends Exchange {
      */
     fetchDepositAddress(code: string, params?: Dict): Promise<DepositAddress>;
     parseDepositAddress(depositAddress: Dict, currency?: Currency): DepositAddress;
-    nonce(): number;
+    nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

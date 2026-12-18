@@ -6,11 +6,11 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
 use ccxt\ChecksumError;
+use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -19,7 +19,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class kraken extends \ccxt\async\kraken {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -34,13 +34,14 @@ class kraken extends \ccxt\async\kraken {
                 'watchBidsAsks' => true,
                 'watchTrades' => true,
                 'watchTradesForSymbols' => true,
+                'unWatchOHLCV' => true,
+                'unWatchTrades' => true,
+                'unWatchTradesForSymbols' => true,
                 'createOrderWs' => true,
                 'editOrderWs' => true,
                 'cancelOrderWs' => true,
                 'cancelOrdersWs' => true,
                 'cancelAllOrdersWs' => true,
-                // 'watchHeartbeat': true,
-                // 'watchStatus': true,
             ),
             'urls' => array(
                 'api' => array(
@@ -96,7 +97,7 @@ class kraken extends \ccxt\async\kraken {
                         'EAuth:Account unconfirmed' => '\\ccxt\\AuthenticationError',
                         'EAuth:Rate limit exceeded' => '\\ccxt\\RateLimitExceeded',
                         'EAuth:Too many requests' => '\\ccxt\\RateLimitExceeded',
-                        'EDatabase => Internal error (to be deprecated)' => '\\ccxt\\ExchangeError',
+                        'EDatabase: Internal error (to be deprecated)' => '\\ccxt\\ExchangeError',
                         'EGeneral:Internal error[:<code>]' => '\\ccxt\\ExchangeError',
                         'EGeneral:Invalid arguments' => '\\ccxt\\BadRequest',
                         'EOrder:Cannot open opposing position' => '\\ccxt\\InvalidOrder',
@@ -128,26 +129,26 @@ class kraken extends \ccxt\async\kraken {
         ));
     }
 
-    public function order_request_ws(string $method, string $symbol, string $type, array $request, ?float $amount, ?float $price = null, $params = array()): array {
+    public function order_request_ws(string $method, string $symbol, string $type, array $request, array $orderParams, ?float $amount, ?float $price = null, $params = array()): array {
         $isLimitOrder = str_ends_with($type, 'limit'); // supporting limit, stop-loss-limit, take-profit-limit, etc
         if ($isLimitOrder) {
             if ($price === null) {
                 throw new ArgumentsRequired($this->id . ' limit orders require a price argument');
             }
-            $request['params']['limit_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $price));
+            $orderParams['limit_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $price));
         }
         $isMarket = ($type === 'market');
         list($postOnly, $paramsPostOnly) = $this->handle_post_only($isMarket, false, $params);
-        if ($postOnly === true) {
-            $request['params']['post_only'] = true;
+        if ($postOnly) {
+            $orderParams['post_only'] = true;
         }
         $clientOrderId = $this->safe_string($paramsPostOnly, 'clientOrderId');
         if ($clientOrderId !== null) {
-            $request['params']['cl_ord_id'] = $clientOrderId;
+            $orderParams['cl_ord_id'] = $clientOrderId;
         }
         $cost = $this->safe_string($paramsPostOnly, 'cost');
         if ($cost !== null) {
-            $request['params']['order_qty'] = $this->parse_to_numeric($this->cost_to_precision($symbol, $cost));
+            $orderParams['order_qty'] = $this->parse_to_numeric($this->cost_to_precision($symbol, $cost));
         }
         $stopLoss = $this->safe_dict($paramsPostOnly, 'stopLoss', array());
         $takeProfit = $this->safe_dict($paramsPostOnly, 'takeProfit', array());
@@ -191,68 +192,73 @@ class kraken extends \ccxt\async\kraken {
             $priceType = 'pct';
         }
         if ($method === 'createOrderWs') {
-            $reduceOnly = $this->safe_bool($paramsPostOnly, 'reduceOnly');
-            if ($reduceOnly === true) {
-                $request['params']['reduce_only'] = true;
+            $reduceOnly = $this->safe_bool($paramsPostOnly, 'reduceOnly', false);
+            if ($reduceOnly) {
+                $orderParams['reduce_only'] = true;
             }
             $timeInForce = $this->safe_string_lower($paramsPostOnly, 'timeInForce');
             if ($timeInForce !== null) {
-                $request['params']['time_in_force'] = $timeInForce;
+                $orderParams['time_in_force'] = $timeInForce;
             }
-            if ($isStopLossPriceOrder || $isTakeProfitPriceOrder || $isTrailingAmountOrder || $isTrailingPercentOrder || $isTrailingLimitAmountOrder || $isTrailingLimitPercentOrder) {
-                $request['params']['triggers'] = array();
-            }
+            $triggers = array();
+            $conditional = array();
             if ($isPresetStopLoss || $isPresetTakeProfit) {
-                $request['params']['conditional'] = array();
                 if ($isPresetStopLoss) {
-                    $request['params']['conditional']['order_type'] = 'stop-loss';
-                    $request['params']['conditional']['trigger_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $presetStopLoss));
+                    $conditional['order_type'] = 'stop-loss';
+                    $conditional['trigger_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $presetStopLoss));
                 } elseif ($isPresetTakeProfit) {
-                    $request['params']['conditional']['order_type'] = 'take-profit';
-                    $request['params']['conditional']['trigger_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $presetTakeProfit));
+                    $conditional['order_type'] = 'take-profit';
+                    $conditional['trigger_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $presetTakeProfit));
                 }
                 if ($presetStopLossLimit !== null) {
-                    $request['params']['conditional']['order_type'] = 'stop-loss-limit';
-                    $request['params']['conditional']['limit_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $presetStopLossLimit));
+                    $conditional['order_type'] = 'stop-loss-limit';
+                    $conditional['limit_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $presetStopLossLimit));
                 } elseif ($presetTakeProfitLimit !== null) {
-                    $request['params']['conditional']['order_type'] = 'take-profit-limit';
-                    $request['params']['conditional']['limit_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $presetTakeProfitLimit));
+                    $conditional['order_type'] = 'take-profit-limit';
+                    $conditional['limit_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $presetTakeProfitLimit));
                 }
             } elseif ($isStopLossPriceOrder || $isTakeProfitPriceOrder) {
                 if ($isStopLossPriceOrder) {
-                    $request['params']['triggers']['price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $stopLossPrice));
+                    $triggers['price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $stopLossPrice));
                     if ($isLimitOrder) {
-                        $request['params']['order_type'] = 'stop-loss-limit';
+                        $orderParams['order_type'] = 'stop-loss-limit';
                     } else {
-                        $request['params']['order_type'] = 'stop-loss';
+                        $orderParams['order_type'] = 'stop-loss';
                     }
                 } else {
-                    $request['params']['triggers']['price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $takeProfitPrice));
+                    $triggers['price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $takeProfitPrice));
                     if ($isLimitOrder) {
-                        $request['params']['order_type'] = 'take-profit-limit';
+                        $orderParams['order_type'] = 'take-profit-limit';
                     } else {
-                        $request['params']['order_type'] = 'take-profit';
+                        $orderParams['order_type'] = 'take-profit';
                     }
                 }
             } elseif ($isTrailingAmountOrder || $isTrailingPercentOrder || $isTrailingLimitAmountOrder || $isTrailingLimitPercentOrder) {
-                $request['params']['triggers']['price_type'] = $priceType;
+                $triggers['price_type'] = $priceType;
                 if (!$isLimitOrder && ($isTrailingAmountOrder || $isTrailingPercentOrder)) {
-                    $request['params']['order_type'] = 'trailing-stop';
+                    $orderParams['order_type'] = 'trailing-stop';
                     if ($isTrailingAmountOrder) {
-                        $request['params']['triggers']['price'] = $this->parse_to_numeric($trailingAmountString);
+                        $triggers['price'] = $this->parse_to_numeric($trailingAmountString);
                     } else {
-                        $request['params']['triggers']['price'] = $this->parse_to_numeric($trailingPercentString);
+                        $triggers['price'] = $this->parse_to_numeric($trailingPercentString);
                     }
                 } else {
                     // trailing limit orders are not conventionally supported because the static limit_price_type param is not available for trailing-stop-limit orders
-                    $request['params']['limit_price_type'] = $priceType;
-                    $request['params']['order_type'] = 'trailing-stop-limit';
+                    $orderParams['limit_price_type'] = $priceType;
+                    $orderParams['order_type'] = 'trailing-stop-limit';
                     if ($isTrailingLimitAmountOrder) {
-                        $request['params']['triggers']['price'] = $this->parse_to_numeric($trailingLimitAmountString);
+                        $triggers['price'] = $this->parse_to_numeric($trailingLimitAmountString);
                     } else {
-                        $request['params']['triggers']['price'] = $this->parse_to_numeric($trailingLimitPercentString);
+                        $triggers['price'] = $this->parse_to_numeric($trailingLimitPercentString);
                     }
                 }
+            }
+            // attach after the writes so a copy-semantics port sees the filled dict
+            if ($isStopLossPriceOrder || $isTakeProfitPriceOrder || $isTrailingAmountOrder || $isTrailingPercentOrder || $isTrailingLimitAmountOrder || $isTrailingLimitPercentOrder) {
+                $orderParams['triggers'] = $triggers;
+            }
+            if ($isPresetStopLoss || $isPresetTakeProfit) {
+                $orderParams['conditional'] = $conditional;
             }
         } elseif ($method === 'editOrderWs') {
             if ($isPresetStopLoss || $isPresetTakeProfit) {
@@ -260,24 +266,24 @@ class kraken extends \ccxt\async\kraken {
             }
             if ($isStopLossPriceOrder || $isTakeProfitPriceOrder) {
                 if ($isStopLossPriceOrder) {
-                    $request['params']['trigger_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $stopLossPrice));
+                    $orderParams['trigger_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $stopLossPrice));
                 } else {
-                    $request['params']['trigger_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $takeProfitPrice));
+                    $orderParams['trigger_price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $takeProfitPrice));
                 }
             } elseif ($isTrailingAmountOrder || $isTrailingPercentOrder || $isTrailingLimitAmountOrder || $isTrailingLimitPercentOrder) {
-                $request['params']['trigger_price_type'] = $priceType;
+                $orderParams['trigger_price_type'] = $priceType;
                 if (!$isLimitOrder && ($isTrailingAmountOrder || $isTrailingPercentOrder)) {
                     if ($isTrailingAmountOrder) {
-                        $request['params']['trigger_price'] = $this->parse_to_numeric($trailingAmountString);
+                        $orderParams['trigger_price'] = $this->parse_to_numeric($trailingAmountString);
                     } else {
-                        $request['params']['trigger_price'] = $this->parse_to_numeric($trailingPercentString);
+                        $orderParams['trigger_price'] = $this->parse_to_numeric($trailingPercentString);
                     }
                 } else {
-                    $request['params']['limit_price_type'] = $priceType;
+                    $orderParams['limit_price_type'] = $priceType;
                     if ($isTrailingLimitAmountOrder) {
-                        $request['params']['trigger_price'] = $this->parse_to_numeric($trailingLimitAmountString);
+                        $orderParams['trigger_price'] = $this->parse_to_numeric($trailingLimitAmountString);
                     } else {
-                        $request['params']['trigger_price'] = $this->parse_to_numeric($trailingLimitPercentString);
+                        $orderParams['trigger_price'] = $this->parse_to_numeric($trailingLimitPercentString);
                     }
                 }
             }
@@ -285,14 +291,25 @@ class kraken extends \ccxt\async\kraken {
         $isCreateOrder = ($method === 'createOrderWs');
         $paramsCreate = $paramsPostOnly;
         if ($isCreateOrder) {
-            $paramsCreate = $this->omit($paramsPostOnly, array( 'reduceOnly', 'timeInForce' ));
+            $paramsCreate = $this->omit($paramsPostOnly, array('reduceOnly', 'timeInForce'));
         }
         $paramsPreset = $paramsCreate;
         if ($isCreateOrder && ($isPresetStopLoss || $isPresetTakeProfit)) {
-            $paramsPreset = $this->omit($paramsCreate, array( 'stopLoss', 'takeProfit' ));
+            $paramsPreset = $this->omit($paramsCreate, array('stopLoss', 'takeProfit'));
         }
-        $paramsOmitted = $this->omit($paramsPreset, array( 'clientOrderId', 'cost', 'offset', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent' ));
-        return array( $request, $paramsOmitted );
+        $paramsOmitted = $this->omit($paramsPreset, array(
+            'clientOrderId',
+            'cost',
+            'offset',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'trailingLimitAmount',
+            'trailingLimitPercent',
+        ));
+        $request['params'] = $orderParams;
+        return array($request, $paramsOmitted);
     }
 
     public function create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -305,13 +322,13 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/add_order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $token = Async\await($this->authenticate());
@@ -319,22 +336,23 @@ class kraken extends \ccxt\async\kraken {
         $url = ($this->urls['api'])['ws']['privateV2'];
         $requestId = $this->request_id();
         $messageHash = $this->number_to_string($requestId);
+        $orderParams = array(
+            'order_type' => $type,
+            'side' => $side,
+            'order_qty' => $this->parse_to_numeric($this->amount_to_precision($symbol, $amount)),
+            'symbol' => $market['symbol'],
+            'token' => $token,
+        );
         $request = array(
             'method' => 'add_order',
-            'params' => array(
-                'order_type' => $type,
-                'side' => $side,
-                'order_qty' => $this->parse_to_numeric($this->amount_to_precision($symbol, $amount)),
-                'symbol' => $market['symbol'],
-                'token' => $token,
-            ),
+            'params' => $orderParams,
             'req_id' => $requestId,
         );
-        list($requestValue, $paramsValue) = $this->order_request_ws('createOrderWs', $symbol, $type, $request, $amount, $price, $params);
+        list($requestValue, $paramsValue) = $this->order_request_ws('createOrderWs', $symbol, $type, $request, $orderParams, $amount, $price, $params);
         return Async\await($this->watch($url, $messageHash, $this->extend($requestValue, $paramsValue), $messageHash));
     }
 
-    public function handle_create_edit_order(Client $client, array $message) {
+    public function handle_create_edit_order(Client $client, array $message): void {
         //
         //  createOrder
         //     {
@@ -377,30 +395,31 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/amend_order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $token = Async\await($this->authenticate());
         $url = ($this->urls['api'])['ws']['privateV2'];
         $requestId = $this->request_id();
         $messageHash = $this->number_to_string($requestId);
+        $orderParams = array(
+            'order_id' => $id,
+            'order_qty' => $this->parse_to_numeric($this->amount_to_precision($symbol, $amount)),
+            'token' => $token,
+        );
         $request = array(
             'method' => 'amend_order',
-            'params' => array(
-                'order_id' => $id,
-                'order_qty' => $this->parse_to_numeric($this->amount_to_precision($symbol, $amount)),
-                'token' => $token,
-            ),
+            'params' => $orderParams,
             'req_id' => $requestId,
         );
-        list($requestValue, $paramsValue) = $this->order_request_ws('editOrderWs', $symbol, $type, $request, $amount, $price, $params);
+        list($requestValue, $paramsValue) = $this->order_request_ws('editOrderWs', $symbol, $type, $request, $orderParams, $amount, $price, $params);
         return Async\await($this->watch($url, $messageHash, $this->extend($requestValue, $paramsValue), $messageHash));
     }
 
@@ -414,10 +433,10 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/cancel_order
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified market $symbol, default is null
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol !== null) {
             throw new NotSupported($this->id . ' cancelOrdersWs () does not support cancelling orders for a specific symbol.');
@@ -448,10 +467,10 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/cancel_order
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol !== null) {
             throw new NotSupported($this->id . ' cancelOrderWs () does not support cancelling orders for a specific symbol.');
@@ -464,7 +483,7 @@ class kraken extends \ccxt\async\kraken {
         $request = array(
             'method' => 'cancel_order',
             'params' => array(
-                'order_id' => array( $id ),
+                'order_id' => array($id),
                 'token' => $token,
             ),
             'req_id' => $requestId,
@@ -472,7 +491,7 @@ class kraken extends \ccxt\async\kraken {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_cancel_order(Client $client, array $message) {
+    public function handle_cancel_order(Client $client, array $message): void {
         //
         //     {
         //         "method": "cancel_order",
@@ -499,9 +518,9 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/cancel_all
          *
-         * @param {string} [$symbol] unified market $symbol, only orders in the market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol !== null) {
             throw new NotSupported($this->id . ' cancelAllOrdersWs () does not support cancelling orders in a specific market.');
@@ -521,7 +540,7 @@ class kraken extends \ccxt\async\kraken {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_cancel_all_orders(Client $client, array $message) {
+    public function handle_cancel_all_orders(Client $client, array $message): void {
         //
         //     {
         //         "method": "cancel_all",
@@ -538,7 +557,7 @@ class kraken extends \ccxt\async\kraken {
         $client->resolve($message, $reqId);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "channel": "ticker",
@@ -598,7 +617,7 @@ class kraken extends \ccxt\async\kraken {
         $client->resolve($result, $messageHash);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "channel": "trade",
@@ -620,12 +639,11 @@ class kraken extends \ccxt\async\kraken {
         $trade = $this->safe_dict($data, 0);
         $symbol = $this->safe_string($trade, 'symbol');
         $messageHash = $this->get_message_hash('trade', null, $symbol);
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $market = $this->market($symbol);
         $parsed = $this->parse_trades($data, $market);
         for ($i = 0; $i < count($parsed); $i++) {
@@ -634,7 +652,7 @@ class kraken extends \ccxt\async\kraken {
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "channel": "ohlc",
@@ -661,19 +679,16 @@ class kraken extends \ccxt\async\kraken {
         $first = $this->safe_dict($data, 0);
         $marketId = $this->safe_string($first, 'symbol');
         $symbol = $this->safe_symbol($marketId);
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
-        $interval = $this->safe_integer($first, 'interval');
+        $interval = $this->safe_string($first, 'interval');
         $timeframe = $this->find_timeframe($interval);
         $messageHash = $this->get_message_hash('ohlcv', null, $symbol);
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $ohlcvsLength = count($data);
         for ($i = 0; $i < $ohlcvsLength; $i++) {
             $candle = $this->safe_dict($data, $i);
@@ -692,10 +707,10 @@ class kraken extends \ccxt\async\kraken {
         $client->resolve($stored, $messageHash);
     }
 
-    public function request_id(): float {
+    public function request_id(): int {
         // their support said that reqid must be an int32, not documented
         $this->lock_id();
-        $reqid = $this->sum($this->safe_integer($this->options, 'reqid', 0), 1);
+        $reqid = ($this->safe_integer($this->options, 'reqid', 0) + 1);
         $this->options['reqid'] = $reqid;
         $this->unlock_id();
         return $reqid;
@@ -711,13 +726,13 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ticker
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         Async\await($this->load_markets());
         $symbolValue = $this->symbol($symbol);
-        $tickers = Async\await($this->watch_tickers(array( $symbolValue ), $params));
+        $tickers = Async\await($this->watch_tickers(array($symbolValue), $params));
         return $tickers[$symbolValue];
     }
 
@@ -727,13 +742,13 @@ class kraken extends \ccxt\async\kraken {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ticker
          *
          * @param {string[]} $symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
@@ -755,13 +770,13 @@ class kraken extends \ccxt\async\kraken {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ticker
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
@@ -779,18 +794,22 @@ class kraken extends \ccxt\async\kraken {
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return $this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params);
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -799,38 +818,93 @@ class kraken extends \ccxt\async\kraken {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $trades = Async\await($this->watch_multi_helper('trade', 'trade', $symbols, null, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
-            $first = $this->safe_list($trades, 0);
+            $first = $this->safe_dict($trades, 0);
             $tradeSymbol = $this->safe_string($first, 'symbol');
             $limitResolved = $trades->getLimit($tradeSymbol, $limit);
         }
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * stop watching the list of most recent trades for a particular symbol
+         *
+         * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
+         *
+         * @param {string} $symbol unified symbol of the market to stop watching the trades for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} status of the unwatch request
+         */
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
+    }
+
+    public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades_for_symbols(...))($symbols, $params);
+    }
+
+    private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
+        /**
+         * stop watching the list of most recent trades for a list of symbols
+         *
+         * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
+         *
+         * @param {string[]} $symbols unified symbols of the markets to stop watching the trades for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} status of the unwatch request
+         */
+        Async\await($this->load_markets());
+        $symbolsNormalized = $this->market_symbols($symbols, null, false, true, false);
+        $unsubMessageHashes = array();
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $unsubMessageHashes[] = 'unsubscribe:' . $this->get_message_hash('trade', null, $this->symbol($symbolsNormalized[$i]));
+        }
+        $request = array(
+            'method' => 'unsubscribe',
+            'params' => array(
+                'channel' => 'trade',
+                'symbol' => $symbolsNormalized,
+            ),
+            'req_id' => $this->request_id(),
+        );
+        $request['params'] = $this->deep_extend($request['params'], $params);
+        $url = ($this->urls['api'])['ws']['publicV2'];
+        // kraken acknowledges each symbol separately, see handleUnsubscriptionStatus
+        return Async\await($this->watch_multiple($url, $unsubMessageHashes, $request, $unsubMessageHashes));
+    }
+
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_order_book(...))($symbol, $limit, $params);
+    }
+
+    private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/book
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return $this->watch_order_book_for_symbols(array( $symbol ), $limit, $params);
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -843,20 +917,22 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/book
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $requiredParams = array();
         if ($limit !== null) {
-            if ($this->in_array($limit, array( 10, 25, 100, 500, 1000 ))) {
+            if (in_array($limit, array(10, 25, 100, 500, 1000), true)) {
                 $requiredParams['depth'] = $limit; // default 10, valid options 10, 25, 100, 500, 1000
             } else {
                 throw new NotSupported($this->id . ' watchOrderBook accepts limit values of 10, 25, 100, 500 and 1000 only');
             }
         }
-        $orderbook = Async\await($this->watch_multi_helper('orderbook', 'book', $symbols, array( 'limit' => $limit ), $this->extend($requiredParams, $params)));
+        $orderbook = Async\await($this->watch_multi_helper('orderbook', 'book', $symbols, array(
+            'limit' => $limit,
+        ), $this->extend($requiredParams, $params)));
         return $orderbook->limit();
     }
 
@@ -866,11 +942,11 @@ class kraken extends \ccxt\async\kraken {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ohlc
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -878,19 +954,23 @@ class kraken extends \ccxt\async\kraken {
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         Async\await($this->load_markets());
-        $name = 'ohlc';
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $url = ($this->urls['api'])['ws']['publicV2'];
+        $url = $this->urls['api']['ws']['publicV2'];
         $requestId = $this->request_id();
         $messageHash = $this->get_message_hash('ohlcv', null, $symbolValue);
+        $interval = $this->safe_integer($this->timeframes, $timeframe);
+        $candleParams = array(
+            'channel' => 'ohlc',
+            'symbol' => array($symbolValue),
+            'interval' => $interval,
+        );
+        if ($interval === null) {
+            $candleParams['interval'] = $timeframe;
+        }
         $subscribe = array(
             'method' => 'subscribe',
-            'params' => array(
-                'channel' => $name,
-                'symbol' => array( $symbolValue ),
-                'interval' => $this->safe_value($this->timeframes, $timeframe, $timeframe),
-            ),
+            'params' => $candleParams,
             'req_id' => $requestId,
         );
         $request = $this->deep_extend($subscribe, $params);
@@ -902,7 +982,45 @@ class kraken extends \ccxt\async\kraken {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function load_markets($reload = false, $params = array()) {
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
+    }
+
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+        /**
+         * stop watching historical candlestick data for a market
+         *
+         * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ohlc
+         *
+         * @param {string} $symbol unified symbol of the market to stop watching the candles for
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} status of the unwatch request
+         */
+        Async\await($this->load_markets());
+        $market = $this->market($symbol);
+        $symbolValue = $market['symbol'];
+        $interval = $this->safe_integer($this->timeframes, $timeframe);
+        $candleParams = array(
+            'channel' => 'ohlc',
+            'symbol' => array($symbolValue),
+            'interval' => $interval,
+        );
+        if ($interval === null) {
+            $candleParams['interval'] = $timeframe;
+        }
+        $unsubMessageHash = 'unsubscribe:' . $this->get_message_hash('ohlcv', $this->safe_string($this->timeframes, $timeframe, $timeframe), $symbolValue);
+        $unsubscribe = array(
+            'method' => 'unsubscribe',
+            'params' => $candleParams,
+            'req_id' => $this->request_id(),
+        );
+        $request = $this->deep_extend($unsubscribe, $params);
+        $url = $this->urls['api']['ws']['publicV2'];
+        return Async\await($this->watch($url, $unsubMessageHash, $request, $unsubMessageHash));
+    }
+
+    public function load_markets($reload = false, $params = array()): PromiseInterface {
         return Async\async(self::do_load_markets(...))($reload, $params);
     }
 
@@ -926,7 +1044,7 @@ class kraken extends \ccxt\async\kraken {
         return $markets;
     }
 
-    public function ping(Client $client) {
+    public function ping(Client $client): array {
         $url = $client->url;
         $request = array();
         if (mb_strpos($url, 'v2') !== false) {
@@ -942,7 +1060,7 @@ class kraken extends \ccxt\async\kraken {
         return $message;
     }
 
-    public function watch_heartbeat($params = array()) {
+    public function watch_heartbeat($params = array()): PromiseInterface {
         return Async\async(self::do_watch_heartbeat(...))($params);
     }
 
@@ -953,7 +1071,7 @@ class kraken extends \ccxt\async\kraken {
         return Async\await($this->watch($url, $event));
     }
 
-    public function handle_heartbeat(Client $client, array $message) {
+    public function handle_heartbeat(Client $client, array $message): void {
         //
         // every second (approx) if no other updates are sent
         //
@@ -963,7 +1081,7 @@ class kraken extends \ccxt\async\kraken {
         $client->resolve($message, $event);
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // first message (snapshot)
         //
@@ -1048,9 +1166,10 @@ class kraken extends \ccxt\async\kraken {
             // size the book from the subscribed depth (10 by default), not from
             // the level count of this snapshot: a thin market's snapshot can
             // carry fewer levels than the subscription and must not cap the book
-            $limit = $this->safe_integer($subscription, 'limit', 10);
+            $limit = $this->parse_to_int($this->safe_integer($subscription, 'limit', 10));
             $asksLength = count($a);
-            $depth = ($asksLength > $limit) ? $asksLength : $limit;
+            $depthValue = ($asksLength > $limit) ? $asksLength : $limit;
+            $depth = $this->parse_to_int($depthValue);
             $depths = $this->safe_dict($this->options, 'wsOrderBookDepths', array());
             $storedDepth = $this->safe_integer($depths, $symbol);
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) || ($storedDepth !== $depth)) {
@@ -1064,15 +1183,17 @@ class kraken extends \ccxt\async\kraken {
             // updates after a reconnect snapshot (a new object would orphan them)
             $orderbook = $this->orderbooks[$symbol];
             $orderbook->reset(array());
-            $keys = array( 'asks', 'bids' );
-            for ($i = 0; $i < count($keys); $i++) {
-                $key = $keys[$i];
-                $bookside = $orderbook[$key];
-                $deltas = $this->safe_list($first, $key, array());
-                $deltasLength = count($deltas);
-                if ($deltasLength > 0) {
-                    $this->custom_handle_deltas($bookside, $deltas);
-                }
+            $snapshotStoredAsks = $orderbook['asks'];
+            $snapshotStoredBids = $orderbook['bids'];
+            $snapshotAsks = $this->safe_list($first, 'asks', array());
+            $snapshotAsksLength = count($snapshotAsks);
+            if ($snapshotAsksLength > 0) {
+                $this->custom_handle_deltas($snapshotStoredAsks, $snapshotAsks);
+            }
+            $snapshotBids = $this->safe_list($first, 'bids', array());
+            $snapshotBidsLength = count($snapshotBids);
+            if ($snapshotBidsLength > 0) {
+                $this->custom_handle_deltas($snapshotStoredBids, $snapshotBids);
             }
             $orderbook['symbol'] = $symbol;
         }
@@ -1087,13 +1208,21 @@ class kraken extends \ccxt\async\kraken {
                 // const checkAsks = asks.map ((elem) => [ elem['price'], elem['qty'] ]);
                 // const checkBids = bids.map ((elem) => [ elem['price'], elem['qty'] ]);
                 for ($i = 0; $i < 10; $i++) {
-                    $currentAsk = $this->safe_value($checkAsks, $i, array());
-                    $formattedAsk = $this->format_number($currentAsk[0]) . $this->format_number($currentAsk[1]);
+                    $currentAsk = $this->safe_list($checkAsks, $i, array());
+                    $currentAskLength = count($currentAsk);
+                    $formattedAsk = '';
+                    if ($currentAskLength > 1) {
+                        $formattedAsk = $this->format_number($this->safe_string($currentAsk, 0, '')) . $this->format_number($this->safe_string($currentAsk, 1, ''));
+                    }
                     $payloadArray[] = $formattedAsk;
                 }
                 for ($i = 0; $i < 10; $i++) {
-                    $currentBid = $this->safe_value($checkBids, $i, array());
-                    $formattedBid = $this->format_number($currentBid[0]) . $this->format_number($currentBid[1]);
+                    $currentBid = $this->safe_list($checkBids, $i, array());
+                    $currentBidLength = count($currentBid);
+                    $formattedBid = '';
+                    if ($currentBidLength > 1) {
+                        $formattedBid = $this->format_number($this->safe_string($currentBid, 0, '')) . $this->format_number($this->safe_string($currentBid, 1, ''));
+                    }
                     $payloadArray[] = $formattedBid;
                 }
             }
@@ -1110,35 +1239,23 @@ class kraken extends \ccxt\async\kraken {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function custom_handle_deltas(mixed $bookside, array $deltas) {
+    public function custom_handle_deltas(mixed $bookside, array $deltas): void {
         // const sortOrder = (key === 'bids') ? true : false;
         for ($j = 0; $j < count($deltas); $j++) {
             $delta = $this->safe_dict($deltas, $j);
             $price = $this->safe_number($delta, 'price');
             $amount = $this->safe_number($delta, 'qty');
             $bookside->store($price, $amount);
-            // if (amount === 0) {
-            //     const index = bookside.findIndex ((x: Int) => x[0] === price);
-            //     bookside.splice (index, 1);
-            // } else {
-            //     bookside.store (price, amount);
-            // }
-            // bookside = this.sortBy (bookside, 0, sortOrder);
-            // bookside.slice (0, 9);
         }
     }
 
     public function format_number(string $data): string {
         $parts = explode('.', $data);
-        $integer = $this->safe_string($parts, 0);
+        $integer = $this->safe_string($parts, 0, '');
         $decimals = $this->safe_string($parts, 1, '');
         $joinedResult = $integer . $decimals;
-        $i = 0;
-        while ($joinedResult[$i] === '0') {
-            $i += 1;
-        }
-        if ($i > 0) {
-            $joinedResult = mb_substr($joinedResult, $i);
+        while (str_starts_with($joinedResult, '0')) {
+            $joinedResult = mb_substr($joinedResult, 1);
         }
         return $joinedResult;
     }
@@ -1181,11 +1298,12 @@ class kraken extends \ccxt\async\kraken {
         $url = ($this->urls['api'])['ws']['private'];
         $client = $this->client($url);
         $authenticated = 'authenticated';
-        $subscription = $this->safe_value($client->subscriptions, $authenticated);
+        $subscription = $this->safe_dict($client->subscriptions, $authenticated);
         $now = $this->seconds();
         $start = $this->safe_integer($subscription, 'start');
-        $expires = $this->safe_integer($subscription, 'expires');
-        if (($subscription === null) || (($subscription !== null) && ($start . $expires) <= $now)) {
+        $expires = $this->safe_integer($subscription, 'expires', -1);
+        $expired = ($start !== null) && ($expires >= 0) && ($start <= ($now - $expires));
+        if (($subscription === null) || $expired) {
             // single-flight leader election, see
             // https://github.com/ccxt/ccxt/issues/29393: the staleness gate
             // above is followed by an awaited privatePostGetWebSocketsToken (),
@@ -1217,14 +1335,15 @@ class kraken extends \ccxt\async\kraken {
                 //         }
                 //     }
                 //
-                $subscription = $this->safe_dict($response, 'result');
+                $subscription = $this->extend($this->safe_dict($response, 'result'), array(
+                    'start' => $now,
+                ));
                 $token = $this->safe_string($subscription, 'token');
                 if ($token === null) {
                     // reject instead of caching an empty credential, so
                     // waiters retry rather than proceed unauthenticated
                     throw new AuthenticationError($this->id . ' authenticate() received an empty token');
                 }
-                $subscription['start'] = $now;
                 $client->subscriptions[$authenticated] = $subscription;
                 // settle the flight and wake every waiter - resolve () also
                 // clears the registry entry, so the next refresh re-leads
@@ -1237,12 +1356,12 @@ class kraken extends \ccxt\async\kraken {
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             Async\await($future);
-            $subscription = $this->safe_dict($client->subscriptions, $authenticated);
+            return $this->safe_string($this->safe_dict($client->subscriptions, $authenticated), 'token');
         }
         return $this->safe_string($subscription, 'token');
     }
 
-    public function watch_private(string $name, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_private(string $name, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private(...))($name, $symbol, $since, $limit, $params);
     }
 
@@ -1251,9 +1370,10 @@ class kraken extends \ccxt\async\kraken {
         $token = Async\await($this->authenticate());
         $subscriptionHash = 'executions';
         $messageHash = $name;
-        $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : null;
-        if ($symbolResolved !== null) {
-            $messageHash .= ':' . $symbolResolved;
+        $symbolResolved = null;
+        if ($symbol !== null) {
+            $symbolResolved = $this->symbol($symbol);
+            $messageHash = $name . ':' . $symbolResolved;
         }
         $url = ($this->urls['api'])['ws']['privateV2'];
         $requestId = $this->request_id();
@@ -1286,17 +1406,17 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/executions
          *
-         * @param {string} $symbol unified market $symbol of the market trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $params['snap_trades'] = true;
         return Async\await($this->watch_private('myTrades', $symbol, $since, $limit, $params));
     }
 
-    public function handle_my_trades(Client $client, array $message, ?array $subscription = null) {
+    public function handle_my_trades(Client $client, array $message, ?array $subscription = null): void {
         //
         //     {
         //         "channel": "executions",
@@ -1342,11 +1462,13 @@ class kraken extends \ccxt\async\kraken {
                 $parsed = $this->parse_ws_trade($trade);
                 $stored->append($parsed);
                 $symbol = $parsed['symbol'];
-                $symbols[$symbol] = true;
+                if ($symbol !== null) {
+                    $symbols[$symbol] = true;
+                }
             }
             $name = 'myTrades';
             $client->resolve($this->myTrades, $name);
-            $keys = is_array($symbols) ? array_keys($symbols) : array();
+            $keys = (is_array($symbols) ? array_keys($symbols) : array());
             for ($i = 0; $i < count($keys); $i++) {
                 $messageHash = $name . ':' . $keys[$i];
                 $client->resolve($this->myTrades, $messageHash);
@@ -1384,8 +1506,8 @@ class kraken extends \ccxt\async\kraken {
             $symbol = $this->safe_string($market, 'symbol');
         }
         $fee = null;
-        if (is_array($trade) && array_key_exists('fees' ?? '', $trade)) {
-            $fees = $this->safe_list($trade, 'fees', array());
+        $fees = $this->safe_list($trade, 'fees');
+        if ($fees !== null) {
             $firstFee = $this->safe_dict($fees, 0, array());
             $fee = array(
                 'cost' => $this->safe_number($firstFee, 'qty'),
@@ -1421,16 +1543,18 @@ class kraken extends \ccxt\async\kraken {
          *
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/executions
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of  orde structures to retrieve
          * @param {array} [$params] maximum number of orderic to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        return $this->watch_private('orders', $symbol, $since, $limit, $this->extend($params, array( 'snap_orders' => true )));
+        return $this->watch_private('orders', $symbol, $since, $limit, $this->extend($params, array(
+            'snap_orders' => true,
+        )));
     }
 
-    public function handle_orders(Client $client, array $message, ?array $subscription = null) {
+    public function handle_orders(Client $client, array $message, ?array $subscription = null): void {
         //
         //     {
         //         "channel": "executions",
@@ -1466,6 +1590,7 @@ class kraken extends \ccxt\async\kraken {
                 $this->orders = new ArrayCacheBySymbolById($limit);
             }
             $stored = $this->orders;
+            $orderRows = $this->orders;
             $symbols = array();
             for ($i = 0; $i < count($allOrders); $i++) {
                 $order = $this->safe_dict($allOrders, $i, array());
@@ -1476,15 +1601,16 @@ class kraken extends \ccxt\async\kraken {
                 $previousOrder = $this->safe_dict($previousOrders, $id);
                 $newOrder = $parsed;
                 if ($previousOrder !== null) {
-                    $newRawOrder = $this->extend($previousOrder['info'], $newOrder['info']);
+                    $newRawOrder = $this->extend($previousOrder['info'], $parsed['info']);
                     $newOrder = $this->parse_ws_order($newRawOrder);
                 }
-                $length = count($stored);
+                $length = count($orderRows);
                 if ($length === $limit && ($previousOrder === null)) {
-                    $first = $stored[0];
+                    $first = $this->safe_dict($orderRows, 0);
                     $symbolsByOrderId = $this->safe_dict($this->options, 'symbolsByOrderId', array());
-                    if (is_array($symbolsByOrderId) && array_key_exists($first['id'] ?? '', $symbolsByOrderId)) {
-                        unset($symbolsByOrderId[$first['id']]);
+                    $firstId = $this->safe_string($first, 'id');
+                    if (($firstId !== null) && (is_array($symbolsByOrderId) && array_key_exists($firstId ?? '', $symbolsByOrderId))) {
+                        $this->options['symbolsByOrderId'] = $this->omit($symbolsByOrderId, $firstId);
                     }
                 }
                 $stored->append($newOrder);
@@ -1494,7 +1620,7 @@ class kraken extends \ccxt\async\kraken {
             }
             $name = 'orders';
             $client->resolve($this->orders, $name);
-            $keys = is_array($symbols) ? array_keys($symbols) : array();
+            $keys = (is_array($symbols) ? array_keys($symbols) : array());
             for ($i = 0; $i < count($keys); $i++) {
                 $messageHash = $name . ':' . $keys[$i];
                 $client->resolve($this->orders, $messageHash);
@@ -1574,7 +1700,7 @@ class kraken extends \ccxt\async\kraken {
         ));
     }
 
-    public function watch_multi_helper(string $unifiedName, string $channelName, ?array $symbols = null, ?array $subscriptionArgs = null, $params = array()) {
+    public function watch_multi_helper(string $unifiedName, string $channelName, ?array $symbols = null, ?array $subscriptionArgs = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_multi_helper(...))($unifiedName, $channelName, $symbols, $subscriptionArgs, $params);
     }
 
@@ -1618,7 +1744,7 @@ class kraken extends \ccxt\async\kraken {
          * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         Async\await($this->load_markets());
         $token = Async\await($this->authenticate());
@@ -1637,7 +1763,7 @@ class kraken extends \ccxt\async\kraken {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "channel": "balances",
@@ -1659,21 +1785,28 @@ class kraken extends \ccxt\async\kraken {
         //         "sequence": 1
         //     }
         //
+        // merge updates into the existing balance object instead of building a
+        // fresh one: a consumer awakened by an earlier message holds a reference
+        // to this.balance[type], and Client.resolve is a no-op while nobody is
+        // awaiting, so a replaced object would make updates landing in that
+        // window invisible to the consumer forever (issue #26773)
+        $type = 'spot';
+        if ($this->balance === null) {
+            $this->balance = array();
+        }
+        $this->balance[$type] = $this->safe_dict($this->balance, $type, array());
+        $balance = $this->safe_dict($this->balance, $type, array());
+        $balance['info'] = $message;
         $data = $this->safe_list($message, 'data', array());
-        $result = array( 'info' => $message );
         for ($i = 0; $i < count($data); $i++) {
             $currencyId = $this->safe_string($data[$i], 'asset');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
             $eq = $this->safe_string($data[$i], 'balance');
             $account['total'] = $eq;
-            $result[$code] = $account;
+            $balance[$code] = $account;
         }
-        $type = 'spot';
-        $balance = $this->safe_balance($result);
-        $oldBalance = $this->safe_dict($this->balance, $type, array());
-        $newBalance = $this->deep_extend($oldBalance, $balance);
-        $this->balance[$type] = $this->safe_balance($newBalance);
+        $this->balance[$type] = $this->safe_balance($balance);
         $channel = $this->safe_string($message, 'channel');
         $client->resolve($this->balance[$type], $channel);
     }
@@ -1694,7 +1827,7 @@ class kraken extends \ccxt\async\kraken {
         return $messageHash;
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): void {
         //
         // public
         //
@@ -1722,13 +1855,49 @@ class kraken extends \ccxt\async\kraken {
         if ($channelId !== null) {
             $client->subscriptions[$channelId] = $message;
         }
-        // const requestId = this.safeString (message, "reqid");
-        // if (requestId in client.futures) {
-        //     delete client.futures[requestId];
-        // }
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_unsubscription_status(Client $client, array $message): array {
+        //
+        // one acknowledgement per symbol in the unsubscribe request
+        //
+        //     {
+        //         "method": "unsubscribe",
+        //         "req_id": 4,
+        //         "result": { "channel": "ohlc", "interval": 5, "symbol": "BTC/USD" },
+        //         "success": true,
+        //         "time_in": "2026-10-26T16:12:36.610481Z",
+        //         "time_out": "2026-10-26T16:12:36.610502Z"
+        //     }
+        //
+        $result = $this->safe_dict($message, 'result', array());
+        $channel = $this->safe_string($result, 'channel');
+        $symbol = $this->safe_symbol($this->safe_string($result, 'symbol'));
+        if ($channel === 'trade') {
+            $subMessageHash = $this->get_message_hash('trade', null, $symbol);
+            $this->clean_cache(array(
+                'topic' => 'trades',
+                'symbols' => array($symbol),
+            ));
+            $unsubHash = 'unsubscribe:' . $subMessageHash;
+            $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
+        } elseif ($channel === 'ohlc') {
+            $interval = $this->safe_string($result, 'interval');
+            $timeframe = $this->find_timeframe($interval);
+            $subMessageHash = $this->get_message_hash('ohlcv', null, $symbol);
+            $unsubMessageHash = 'unsubscribe:' . $this->get_message_hash('ohlcv', $interval, $symbol);
+            $this->clean_cache(array(
+                'topic' => 'ohlcv',
+                'symbolsAndTimeframes' => array(
+                    array($symbol, $timeframe),
+                ),
+            ));
+            $this->clean_unsubscription($client, $subMessageHash, $unsubMessageHash);
+        }
+        return $message;
+    }
+
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "errorMessage": "Currency pair not in ISO 4217-A3 format foobar",
@@ -1751,23 +1920,21 @@ class kraken extends \ccxt\async\kraken {
         $errorMessage = $this->safe_string_2($message, 'errorMessage', 'error');
         if ($errorMessage !== null) {
             $requestId = $this->safe_string_2($message, 'reqid', 'req_id');
-            $broad = $this->exceptions['ws']['broad'];
-            $broadKey = $this->find_broadly_matched_key($broad, $errorMessage);
-            $exception = null;
-            if ($broadKey === null) {
-                $exception = new ExchangeError($errorMessage); // c# requirement to convert the errorMessage to string
-            } else {
-                $exception = new $broad[$broadKey]($errorMessage);
-            }
             if ($requestId !== null) {
-                $client->reject($exception, $requestId);
+                $broad = $this->exceptions['ws']['broad'];
+                try {
+                    $this->throw_broadly_matched_exception($broad, $errorMessage, $errorMessage);
+                    throw new ExchangeError($errorMessage);
+                } catch (Exception $e) {
+                    $client->reject($e, $requestId);
+                }
             }
             return false;
         }
         return true;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $channel = $this->safe_string($message, 'channel');
         if ($channel !== null) {
             if ($channel === 'executions') {
@@ -1786,8 +1953,8 @@ class kraken extends \ccxt\async\kraken {
                 'myTrades' => array($this, 'handle_my_trades'),
                 'orders' => array($this, 'handle_orders'),
             );
-            $method = $this->safe_value($methods, $channel);
-            if ($method !== null) {
+            if (is_array($methods) && array_key_exists($channel ?? '', $methods)) {
+                $method = $methods[$channel];
                 $method($client, $message);
             }
         }
@@ -1797,14 +1964,15 @@ class kraken extends \ccxt\async\kraken {
                 'heartbeat' => array($this, 'handle_heartbeat'),
                 'systemStatus' => array($this, 'handle_system_status'),
                 'subscriptionStatus' => array($this, 'handle_subscription_status'),
+                'unsubscribe' => array($this, 'handle_unsubscription_status'),
                 'add_order' => array($this, 'handle_create_edit_order'),
                 'amend_order' => array($this, 'handle_create_edit_order'),
                 'cancel_order' => array($this, 'handle_cancel_order'),
                 'cancel_all' => array($this, 'handle_cancel_all_orders'),
                 'pong' => array($this, 'handle_pong'),
             );
-            $method = $this->safe_value($methods, $event);
-            if ($method !== null) {
+            if (($event !== null) && (is_array($methods) && array_key_exists($event ?? '', $methods))) {
+                $method = $methods[$event];
                 $method($client, $message);
             }
         }

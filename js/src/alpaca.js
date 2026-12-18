@@ -488,7 +488,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchMarkets
      * @description retrieves data on all markets for alpaca
-     * @see https://docs.alpaca.markets/reference/get-v2-assets
+     * @see https://docs.alpaca.markets/reference/get-v2-assets-1
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
@@ -627,8 +627,8 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchTrades
      * @description get the list of most recent trades for a particular symbol
-     * @see https://docs.alpaca.markets/reference/cryptotrades
-     * @see https://docs.alpaca.markets/reference/cryptolatesttrades
+     * @see https://docs.alpaca.markets/reference/cryptotrades-1
+     * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
@@ -710,7 +710,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks
+     * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -775,8 +775,8 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.alpaca.markets/reference/cryptobars
-     * @see https://docs.alpaca.markets/reference/cryptolatestbars
+     * @see https://docs.alpaca.markets/reference/cryptobars-1
+     * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -797,16 +797,13 @@ export default class alpaca extends Exchange {
         const marketId = market['id'];
         const loc = this.safeString(params, 'loc', 'us');
         const method = this.safeString(params, 'method', 'marketPublicGetV1beta3CryptoLocBars');
-        let paginate = false;
-        let query = undefined;
-        [paginate, query] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
-        let paginationCalls = 10;
-        [paginationCalls, query] = this.handleOptionIntegerAndParams(query, 'fetchOHLCV', 'paginationCalls', 10);
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
+        const [paginationCalls, queryPagination] = this.handleOptionIntegerAndParams(paramsPaginate, 'fetchOHLCV', 'paginationCalls', 10);
         const request = {
             'symbols': marketId,
             'loc': loc,
         };
-        query = this.omit(query, ['loc', 'method']);
+        let query = this.omit(queryPagination, ['loc', 'method']);
         let ohlcvs = undefined;
         if (method === 'marketPublicGetV1beta3CryptoLocBars') {
             if (limit !== undefined) {
@@ -1059,7 +1056,7 @@ export default class alpaca extends Exchange {
             }, market);
             results.push(ticker);
         }
-        return this.filterByArray(results, 'symbol', symbolsNormalized);
+        return this.filterByArrayTickers(results, 'symbol', symbolsNormalized);
     }
     generateClientOrderId(params) {
         const clientOrderIdprefix = this.safeString(this.options, 'clientOrderId');
@@ -1067,8 +1064,7 @@ export default class alpaca extends Exchange {
         const parts = uuid.split('-');
         const random_id = parts.join('');
         const defaultClientId = this.implodeParams(clientOrderIdprefix, { 'id': random_id });
-        const clientOrderId = this.safeString(params, 'clientOrderId', defaultClientId);
-        return clientOrderId;
+        return this.safeString(params, 'clientOrderId', defaultClientId);
     }
     /**
      * @method
@@ -1180,7 +1176,12 @@ export default class alpaca extends Exchange {
         const paramsCost = (cost !== undefined) ? this.omit(params, 'cost') : params;
         const [defaultTIF, paramsTimeInForce] = this.handleOptionStringAndParams(paramsCost, 'createOrder', 'timeInForce');
         // the venue only accepts lowercase values, normalize the unified uppercase spellings
-        request['time_in_force'] = (defaultTIF !== undefined) ? defaultTIF.toLowerCase() : defaultTIF;
+        if (defaultTIF !== undefined) {
+            request['time_in_force'] = defaultTIF.toLowerCase();
+        }
+        else {
+            request['time_in_force'] = undefined;
+        }
         const paramsOmitted = this.omit(paramsTimeInForce, ['timeInForce', 'triggerPrice']);
         request['client_order_id'] = this.generateClientOrderId(paramsOmitted);
         const order = await this.traderPrivatePostV2Orders(this.extend(request, this.omit(paramsOmitted, ['clientOrderId'])));
@@ -1226,7 +1227,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#cancelOrder
      * @description cancels an open order
-     * @see https://docs.alpaca.markets/reference/deleteorderbyorderid
+     * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1249,7 +1250,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#cancelAllOrders
      * @description cancel all open orders in a market
-     * @see https://docs.alpaca.markets/reference/deleteallorders
+     * @see https://docs.alpaca.markets/reference/deleteallorders-1
      * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -1259,22 +1260,13 @@ export default class alpaca extends Exchange {
             await this.loadMarkets();
         }
         const response = await this.traderPrivateDeleteV2Orders(params);
-        if (Array.isArray(response)) {
-            return this.parseOrders(response);
-        }
-        else {
-            return [
-                this.safeOrder({
-                    'info': response,
-                }),
-            ];
-        }
+        return this.parseOrders(response);
     }
     /**
      * @method
      * @name alpaca#fetchOrder
      * @description fetches information on an order made by the user
-     * @see https://docs.alpaca.markets/reference/getorderbyorderid
+     * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
      * @param {string} id the order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1296,7 +1288,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOrders
      * @description fetches information on multiple orders made by the user
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1380,7 +1372,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchOpenOrders
      * @description fetch all unfilled currently open orders
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1399,7 +1391,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1503,7 +1495,7 @@ export default class alpaca extends Exchange {
         //
         const marketId = this.safeString(order, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const alpacaStatus = this.safeString(order, 'status');
         const status = this.parseOrderStatus(alpacaStatus);
         const feeValue = this.safeString(order, 'commission');
@@ -1749,7 +1741,7 @@ export default class alpaca extends Exchange {
      * @method
      * @name alpaca#withdraw
      * @description make a withdrawal
-     * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount
+     * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
@@ -1764,10 +1756,9 @@ export default class alpaca extends Exchange {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        let addressValue = address;
-        if ((tagWithdrawTag !== undefined) && (tagWithdrawTag !== '')) {
-            addressValue = address + ':' + tagWithdrawTag;
-        }
+        const tagSuffix = this.safeString(params, 'tag', '');
+        const taggedAddress = address + ':' + tagSuffix;
+        const addressValue = (tagSuffix !== '') ? taggedAddress : address;
         const request = {
             'asset': currency['id'],
             'address': addressValue,
@@ -1797,7 +1788,7 @@ export default class alpaca extends Exchange {
         super.setSandboxMode(enable);
         this.options['sandboxMode'] = enable;
     }
-    async fetchTransactionsHelper(type, code, since, limit, params) {
+    async fetchTransactionsHelper(type, code = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1806,7 +1797,7 @@ export default class alpaca extends Exchange {
             currency = this.currency(code);
         }
         const sandboxMode = this.isSandboxModeEnabled || this.safeBool(this.options, 'sandboxMode', false);
-        if (sandboxMode === true) {
+        if (sandboxMode) {
             // paper-trading hosts do not serve the crypto wallets api at all, so route
             // through the account activities ledger instead, filtered to transfer-like
             // entries, see https://github.com/ccxt/ccxt/issues/24847
@@ -1825,24 +1816,7 @@ export default class alpaca extends Exchange {
             //         }
             //     ]
             //
-            const filtered = [];
-            let ledger = [];
-            if (Array.isArray(activities)) {
-                ledger = activities;
-            }
-            for (let i = 0; i < ledger.length; i++) {
-                const entry = ledger[i];
-                const activityType = this.safeString(entry, 'activity_type');
-                const amount = this.safeString(entry, 'net_amount');
-                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise.stringLt(amount, '0'));
-                let entryDirection = 'OUTGOING';
-                if (isIncoming) {
-                    entryDirection = 'INCOMING';
-                }
-                if ((type === 'BOTH') || (entryDirection === type)) {
-                    filtered.push(entry);
-                }
-            }
+            const filtered = this.filterTransferEntries(activities, type, true);
             return this.parseTransactions(filtered, currency, since, limit, params);
         }
         const response = await this.traderPrivateGetV2WalletsTransfers(params);
@@ -1863,22 +1837,28 @@ export default class alpaca extends Exchange {
         //         "fees": "0.1"
         //     }
         //
-        const results = [];
-        let transfers = [];
-        if (Array.isArray(response)) {
-            transfers = response;
-        }
-        for (let i = 0; i < transfers.length; i++) {
-            const entry = transfers[i];
-            const direction = this.safeString(entry, 'direction');
-            if (direction === type) {
-                results.push(entry);
-            }
-            else if (type === 'BOTH') {
-                results.push(entry);
-            }
-        }
+        const results = this.filterTransferEntries(response, type, false);
         return this.parseTransactions(results, currency, since, limit, params);
+    }
+    filterTransferEntries(response, type, fromLedger) {
+        const filtered = [];
+        if (!Array.isArray(response)) {
+            return filtered;
+        }
+        for (let i = 0; i < response.length; i++) {
+            const entry = this.safeDict(response, i, {});
+            let direction = this.safeString(entry, 'direction');
+            if (fromLedger) {
+                const activityType = this.safeString(entry, 'activity_type');
+                const amount = this.safeString(entry, 'net_amount');
+                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise.stringLt(amount, '0'));
+                direction = isIncoming ? 'INCOMING' : 'OUTGOING';
+            }
+            if ((type === 'BOTH') || (direction === type)) {
+                filtered.push(entry);
+            }
+        }
+        return filtered;
     }
     /**
      * @method
@@ -1892,7 +1872,8 @@ export default class alpaca extends Exchange {
      * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchDepositsWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
-        return await this.fetchTransactionsHelper('BOTH', code, since, limit, params);
+        const transactions = await this.fetchTransactionsHelper('BOTH', code, since, limit, params);
+        return this.toArray(transactions);
     }
     /**
      * @method
@@ -1906,7 +1887,8 @@ export default class alpaca extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchDeposits(code = undefined, since = undefined, limit = undefined, params = {}) {
-        return await this.fetchTransactionsHelper('INCOMING', code, since, limit, params);
+        const transactions = await this.fetchTransactionsHelper('INCOMING', code, since, limit, params);
+        return this.toArray(transactions);
     }
     /**
      * @method
@@ -1920,7 +1902,8 @@ export default class alpaca extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
-        return await this.fetchTransactionsHelper('OUTGOING', code, since, limit, params);
+        const transactions = await this.fetchTransactionsHelper('OUTGOING', code, since, limit, params);
+        return this.toArray(transactions);
     }
     parseTransaction(transaction, currency = undefined) {
         //
@@ -1970,7 +1953,8 @@ export default class alpaca extends Exchange {
         if (activityType !== undefined) {
             const netAmount = this.safeString(transaction, 'net_amount');
             const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise.stringLt(netAmount, '0'));
-            timestamp = this.parse8601(this.safeString(transaction, 'date') + 'T00:00:00Z');
+            const date = this.safeString(transaction, 'date', '');
+            timestamp = this.parse8601(date + 'T00:00:00Z');
             datetime = this.iso8601(timestamp);
             type = isIncoming ? 'deposit' : 'withdrawal';
             amount = this.parseNumber(Precise.stringAbs(netAmount));
@@ -1999,7 +1983,7 @@ export default class alpaca extends Exchange {
             addressTo = this.safeString(transaction, 'to_address');
             addressFrom = this.safeString(transaction, 'from_address');
             type = this.parseTransactionType(this.safeString(transaction, 'direction'));
-            amount = this.safeNumber(transaction, 'amount');
+            amount = this.parseNumber(this.safeString(transaction, 'amount'));
             const currencyId = this.safeString(transaction, 'asset');
             code = this.safeCurrencyCode(currencyId, currency);
             network = this.networkIdToCode(this.safeString(transaction, 'chain'), code);
@@ -2166,8 +2150,8 @@ export default class alpaca extends Exchange {
         }
         for (let i = 0; i < positions.length; i++) {
             const position = this.safeDict(positions, i);
-            const positionSymbol = this.safeString(position, 'symbol');
-            if (positionSymbol === undefined) {
+            const positionSymbol = this.safeString(position, 'symbol', '');
+            if (positionSymbol === '') {
                 continue;
             }
             let baseId = undefined;
@@ -2178,7 +2162,7 @@ export default class alpaca extends Exchange {
             else {
                 // crypto position symbols come compressed with a USD tail, e.g. BTCUSD or USDTUSD
                 const baseLength = positionSymbol.length - 3;
-                if ((baseLength > 0) && (positionSymbol.slice(baseLength) === 'USD')) {
+                if ((baseLength > 0) && positionSymbol.endsWith('USD')) {
                     baseId = positionSymbol.slice(0, baseLength);
                 }
             }
@@ -2232,15 +2216,15 @@ export default class alpaca extends Exchange {
         // }
         const feedback = this.id + ' ' + body;
         const errorCode = this.safeString(response, 'code');
-        if (code !== undefined) {
-            this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
-        }
+        // code is an int: it is never undefined, the guard was dead
+        this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
         const message = this.safeString(response, 'message');
         if (message !== undefined) {
             this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
             this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
             const codeAsString = code.toString();
-            if ((code < 400) || !(codeAsString in this.httpExceptions)) {
+            const statusCode = this.parseToInt(code);
+            if ((statusCode < 400) || !(codeAsString in this.httpExceptions)) {
                 // an error envelope must always throw — also for statuses the http-status handler has no entry for
                 throw new ExchangeError(feedback);
             }

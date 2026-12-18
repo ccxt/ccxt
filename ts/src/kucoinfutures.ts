@@ -12,7 +12,7 @@ import type { Dict, Str, Strings, TransferEntry, Tickers } from './base/types.js
  * @augments kucoin
  */
 export default class kucoinfutures extends kucoin {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'kucoinfutures',
             'name': 'KuCoin Futures',
@@ -81,10 +81,9 @@ export default class kucoinfutures extends kucoin {
             'amount': amountToPrecision,
         };
         const toAccountString = this.parseTransferType (toAccount);
-        let response: Dict;
-        if (toAccountString === 'TRADE' || toAccountString === 'MAIN') {
+        const transferOut = (toAccountString === 'TRADE') || (toAccountString === 'MAIN');
+        if (transferOut) {
             request['recAccountType'] = toAccountString;
-            response = await this.futuresPrivatePostTransferOut (this.extend (request, params));
             //
             //     {
             //         "code": "200000",
@@ -111,7 +110,6 @@ export default class kucoinfutures extends kucoin {
             //
         } else if (toAccount === 'future' || toAccount === 'swap' || toAccount === 'contract') {
             request['payAccountType'] = this.parseTransferType (fromAccount);
-            response = await this.futuresPrivatePostTransferIn (this.extend (request, params));
             //
             //    {
             //        "code": "200000",
@@ -123,6 +121,8 @@ export default class kucoinfutures extends kucoin {
         } else {
             throw new BadRequest (this.id + ' transfer() only supports transfers between future/swap, spot and funding accounts');
         }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = transferOut ? await this.futuresPrivatePostTransferOut (query) : await this.futuresPrivatePostTransferIn (query);
         const data = this.safeDict (response, 'data', {}) as Dict;
         return this.extend (this.parseTransfer (data, currency), {
             'amount': this.parseNumber (amountToPrecision),

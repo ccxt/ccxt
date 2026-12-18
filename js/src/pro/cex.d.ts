@@ -1,9 +1,10 @@
 import cexRest from '../cex.js';
-import type { Balances, Bool, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import type { Balances, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class cex extends cexRest {
-    describe(): any;
-    requestId(): string;
+    describe(): Dict;
+    requestId(): int;
     /**
      * @method
      * @name cex#watchBalance
@@ -27,7 +28,7 @@ export default class cex extends cexRest {
      */
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     handleTradesSnapshot(client: Client, message: Dict): void;
-    parseWsOldTrade(trade: any, market?: Market): Trade;
+    parseWsOldTrade(trade: string | List, market?: Market): Trade;
     handleTrade(client: Client, message: Dict): void;
     handleTradesInner(client: Client, message: Dict): void;
     /**
@@ -100,9 +101,9 @@ export default class cex extends cexRest {
     handleMyTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     handleOrderUpdate(client: Client, message: Dict): void;
-    parseWsOrderUpdate(order: Dict, market?: Market): Order | undefined;
-    fromPrecision(amount: any, scale: any): string | undefined;
-    currencyFromPrecision(currency: any, amount: any): string | undefined;
+    parseWsOrderUpdate(order: Dict, market?: Market): NullableDict;
+    fromPrecision(amount: Str, scale: Int): Str;
+    currencyFromPrecision(currency: string, amount: Str): Str;
     handleOrdersSnapshot(client: Client, message: Dict): void;
     /**
      * @method
@@ -116,10 +117,10 @@ export default class cex extends cexRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBookSnapshot(client: Client, message: Dict): void;
-    pairToSymbol(pair: any): Str;
+    pairToSymbol(pair: Str): string;
     handleOrderBookUpdate(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     /**
      * @method
      * @name cex#watchOHLCV
@@ -133,6 +134,7 @@ export default class cex extends cexRest {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
+    handleOHLCVUpdates(client: Client, symbol: string, candles: OHLCV[]): void;
     handleInitOHLCV(client: Client, message: Dict): void;
     handleOHLCV24(client: Client, message: Dict): Dict;
     handleOHLCV1m(client: Client, message: Dict): void;
@@ -214,8 +216,8 @@ export default class cex extends cexRest {
     cancelOrdersWs(ids: string[], symbol?: Str, params?: Dict): Promise<Order[]>;
     resolveData(client: Client, message: Dict): void;
     handleConnected(client: Client, message: Dict): Dict;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     handleAuthenticationMessage(client: Client, message: Dict): void;
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
 }

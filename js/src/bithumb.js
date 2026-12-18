@@ -365,6 +365,9 @@ export default class bithumb extends Exchange {
                 '30m': 30,
                 '1h': 60,
                 '4h': 240,
+                '1d': 'days',
+                '1w': 'weeks',
+                '1M': 'months',
             },
             'options': {
                 'generation': 2, // either API generation 1 or 2
@@ -405,15 +408,21 @@ export default class bithumb extends Exchange {
     }
     amountToPrecision(symbol, amount) {
         const market = this.market(symbol);
-        return this.decimalToPrecision(amount, TRUNCATE, market['precision']['amount'], DECIMAL_PLACES);
+        return this.decimalToPrecision(amount, TRUNCATE, this.safeInteger(market['precision'], 'amount'), DECIMAL_PLACES);
     }
     getGen2MarketId(market) {
         const marketId = this.safeString(market, 'id');
         if ((marketId !== undefined) && (marketId.indexOf('-') >= 0)) {
             return marketId;
         }
-        const quoteId = this.safeString2(market, 'quoteId', 'quote');
-        const baseId = this.safeString2(market, 'baseId', 'base');
+        let quoteId = this.safeString(market, 'quoteId');
+        if (quoteId === undefined) {
+            quoteId = this.safeString(market, 'quote', '');
+        }
+        let baseId = this.safeString(market, 'baseId');
+        if (baseId === undefined) {
+            baseId = this.safeString(market, 'base', '');
+        }
         return quoteId + '-' + baseId;
     }
     /**
@@ -453,8 +462,8 @@ export default class bithumb extends Exchange {
                 if (marketId !== undefined) {
                     const parts = marketId.split('-');
                     // to match gen 1, the quoteId is the first currency derived from the market id
-                    baseId = parts[1];
-                    quoteId = parts[0];
+                    baseId = this.safeString(parts, 1);
+                    quoteId = this.safeString(parts, 0);
                     base = this.safeCurrencyCode(baseId);
                     quote = this.safeCurrencyCode(quoteId);
                 }
@@ -513,7 +522,7 @@ export default class bithumb extends Exchange {
             }
         }
         else {
-            const quoteCurrencies = this.safeDict(this.options, 'quoteCurrencies', {});
+            const quoteCurrencies = this.options['quoteCurrencies'];
             const quotes = Object.keys(quoteCurrencies);
             const promises = [];
             for (let i = 0; i < quotes.length; i++) {
@@ -558,7 +567,6 @@ export default class bithumb extends Exchange {
             const results = await Promise.all(promises);
             for (let i = 0; i < quotes.length; i++) {
                 const quote = quotes[i];
-                const quoteId = quote;
                 const response = this.safeDict(results, i);
                 const data = this.safeDict(response, 'data', {});
                 const extension = this.safeDict(quoteCurrencies, quote, {});
@@ -575,10 +583,7 @@ export default class bithumb extends Exchange {
                     }
                     let active = true;
                     if (Array.isArray(market)) {
-                        const numElements = market.length;
-                        if (numElements === 0) {
-                            active = false;
-                        }
+                        active = !this.isEmpty(market);
                     }
                     const entry = this.deepExtend({
                         'id': currencyId,
@@ -587,7 +592,7 @@ export default class bithumb extends Exchange {
                         'quote': quote,
                         'settle': undefined,
                         'baseId': currencyId,
-                        'quoteId': quoteId,
+                        'quoteId': quote,
                         'settleId': undefined,
                         'type': 'spot',
                         'spot': true,
@@ -632,7 +637,7 @@ export default class bithumb extends Exchange {
         }
         return result;
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         //
         // generation 1
         //
@@ -666,24 +671,10 @@ export default class bithumb extends Exchange {
                 const code = codes[i];
                 const account = this.account();
                 const currency = this.currency(code);
-                const lowerCurrencyId = this.safeStringLower(currency, 'id');
+                const lowerCurrencyId = this.safeStringLower(currency, 'id', '');
                 account['total'] = this.safeString(balances, 'total_' + lowerCurrencyId);
                 account['used'] = this.safeString(balances, 'in_use_' + lowerCurrencyId);
                 account['free'] = this.safeString(balances, 'available_' + lowerCurrencyId);
-                result[code] = account;
-            }
-        }
-        else {
-            for (let i = 0; i < response.length; i++) {
-                const entry = this.safeDict(response, i);
-                const account = this.account();
-                const currencyId = this.safeString(entry, 'currency');
-                const code = this.safeCurrencyCode(currencyId);
-                if (code === undefined) {
-                    continue;
-                }
-                account['free'] = this.safeString(entry, 'balance');
-                account['used'] = this.safeString(entry, 'locked');
                 result[code] = account;
             }
         }
@@ -704,9 +695,8 @@ export default class bithumb extends Exchange {
             await this.loadMarkets();
         }
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'fetchBalance', 'generation', 2);
-        let response = undefined;
         if (generation === 2) {
-            response = await this.privateGetV1Accounts(paramsGeneration);
+            const accounts = await this.privateGetV1Accounts(paramsGeneration);
             //
             //     [
             //         {
@@ -719,24 +709,35 @@ export default class bithumb extends Exchange {
             //         },
             //     ]
             //
+            const result = { 'info': accounts };
+            for (let i = 0; i < accounts.length; i++) {
+                const entry = this.safeDict(accounts, i);
+                const account = this.account();
+                const code = this.safeCurrencyCode(this.safeString(entry, 'currency'));
+                if (code === undefined) {
+                    continue;
+                }
+                account['free'] = this.safeString(entry, 'balance');
+                account['used'] = this.safeString(entry, 'locked');
+                result[code] = account;
+            }
+            return this.safeBalance(result);
         }
-        else {
-            const request = {
-                'currency': 'ALL',
-            };
-            response = await this.privatePostInfoBalance(this.extend(request, paramsGeneration));
-            //
-            //     {
-            //         "status": "0000",
-            //         "data": {
-            //             "total_krw": "51026.000000",
-            //             "in_use_krw": "0.00000000",
-            //             "available_krw": "51026.00000000",
-            //         }
-            //     }
-            //
-        }
-        return this.parseBalance(response);
+        const request = {
+            'currency': 'ALL',
+        };
+        const response = await this.privatePostInfoBalance(this.extend(request, paramsGeneration));
+        //
+        //     {
+        //         "status": "0000",
+        //         "data": {
+        //             "total_krw": "51026.000000",
+        //             "in_use_krw": "0.00000000",
+        //             "available_krw": "51026.00000000",
+        //         }
+        //     }
+        //
+        return this.parseBalanceList(response);
     }
     /**
      * @method
@@ -757,12 +758,11 @@ export default class bithumb extends Exchange {
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'fetchOrderBook', 'generation', 2);
         const market = this.market(symbol);
         const request = {};
-        let response = undefined;
         let data = undefined;
         let timestamp = undefined;
         if (generation === 2) {
             request['markets'] = this.getGen2MarketId(market);
-            response = await this.publicGetV1Orderbook(this.extend(request, paramsGeneration));
+            const response = await this.publicGetV1Orderbook(this.extend(request, paramsGeneration));
             //
             //     [
             //         {
@@ -808,7 +808,7 @@ export default class bithumb extends Exchange {
             if (limit !== undefined) {
                 request['count'] = limit; // default 30, max 30
             }
-            response = await this.publicGetPublicOrderbookBaseIdQuoteId(this.extend(request, paramsGeneration));
+            const response = await this.publicGetPublicOrderbookBaseIdQuoteId(this.extend(request, paramsGeneration));
             //
             //     {
             //         "status":"0000",
@@ -982,22 +982,26 @@ export default class bithumb extends Exchange {
             // Bithumb v2 ticker payloads are inconsistent for all-market calls,
             // so we aggregate 300 markets per request only when symbols are not provided.
             const marketIds = [];
-            const symbolsForMarketIds = (symbols === undefined) ? this.symbols : symbols;
+            let symbolsForMarketIds = this.symbols;
+            if (symbols !== undefined) {
+                symbolsForMarketIds = symbols;
+            }
             const symbolsForMarketIdsLength = symbolsForMarketIds.length;
             for (let i = 0; i < symbolsForMarketIdsLength; i++) {
-                const market = this.market(symbolsForMarketIds[i]);
+                const market = this.market(this.safeString(symbolsForMarketIds, i));
                 marketIds.push(this.getGen2MarketId(market));
             }
             const marketIdsLength = marketIds.length;
             if (marketIdsLength === 0) {
                 return result;
             }
-            const marketIdsChunks = [];
+            const singleMarketIds = [];
             const promises = [];
             // the exchange rejects more than 200 market ids per request
-            let maxMarketIdsPerRequest = this.safeInteger(this.options, 'fetchTickersGeneration2MaxMarketIdsPerRequest', 200);
-            if ((maxMarketIdsPerRequest === undefined) || (maxMarketIdsPerRequest < 1)) {
-                maxMarketIdsPerRequest = 200;
+            const maxMarketIdsOption = this.safeInteger(this.options, 'fetchTickersGeneration2MaxMarketIdsPerRequest', 200);
+            let maxMarketIdsPerRequest = 200;
+            if ((maxMarketIdsOption !== undefined) && (maxMarketIdsOption >= 1)) {
+                maxMarketIdsPerRequest = this.parseToInt(maxMarketIdsOption);
             }
             let marketIdsChunk = [];
             for (let i = 0; i < marketIdsLength; i++) {
@@ -1005,7 +1009,12 @@ export default class bithumb extends Exchange {
                 const marketIdsChunkLength = marketIdsChunk.length;
                 const isLastMarketId = (i === (marketIdsLength - 1));
                 if ((marketIdsChunkLength >= maxMarketIdsPerRequest) || isLastMarketId) {
-                    marketIdsChunks.push(marketIdsChunk);
+                    if (marketIdsChunkLength === 1) {
+                        singleMarketIds.push(marketIds[i]);
+                    }
+                    else {
+                        singleMarketIds.push('');
+                    }
                     request['markets'] = marketIdsChunk.join(',');
                     promises.push(this.publicGetV1Ticker(this.extend(request, paramsGeneration)));
                     marketIdsChunk = [];
@@ -1043,38 +1052,36 @@ export default class bithumb extends Exchange {
             //         },
             //     ]
             //
-            const responses = await Promise.all(promises);
+            const batches = await Promise.all(promises);
+            const responses = this.toArray(batches);
             const responsesLength = responses.length;
             for (let i = 0; i < responsesLength; i++) {
-                let response = responses[i];
-                if (this.isDictionary(response) && ('data' in response) && (response['data'] !== undefined)) {
-                    response = response['data'];
-                }
-                let expectedMarketId = undefined;
-                const requestedMarketIds = this.safeList(marketIdsChunks, i, []);
-                const firstMarketId = this.safeString(requestedMarketIds, 0);
-                if ((firstMarketId !== undefined) && (this.safeString(requestedMarketIds, 1) === undefined)) {
-                    expectedMarketId = firstMarketId;
-                }
+                const envelope = this.safeDict(responses, i);
+                const expectedMarketId = this.safeString(singleMarketIds, i);
                 let tickers = [];
-                if (Array.isArray(response)) {
-                    tickers = response;
-                }
-                else if (this.isDictionary(response)) {
-                    if (('market' in response) || ('trade_date' in response) || ('trade_timestamp' in response)) {
-                        tickers = [response];
+                if (envelope !== undefined) {
+                    let responseDict = this.extend({}, envelope);
+                    if (('data' in responseDict) && !this.isEmptyString(responseDict['data'])) {
+                        tickers = this.safeList(responseDict, 'data', []);
+                        responseDict = this.extend({}, this.safeDict(responseDict, 'data', {}));
+                    }
+                    if ((this.safeString(responseDict, 'market') !== undefined) || (this.safeString(responseDict, 'trade_date') !== undefined) || (this.safeString(responseDict, 'trade_timestamp') !== undefined)) {
+                        tickers.push(responseDict);
                     }
                     else {
-                        const ids = Object.keys(response);
+                        const ids = Object.keys(responseDict);
                         for (let j = 0; j < ids.length; j++) {
                             const id = ids[j];
-                            const ticker = this.safeDict(response, id);
+                            const ticker = this.safeDict(responseDict, id);
                             if (ticker !== undefined) {
                                 ticker['market'] = this.safeString(ticker, 'market', id);
                                 tickers.push(ticker);
                             }
                         }
                     }
+                }
+                else {
+                    tickers = this.toArray(this.safeList(responses, i, []));
                 }
                 for (let j = 0; j < tickers.length; j++) {
                     const entry = tickers[j];
@@ -1087,12 +1094,12 @@ export default class bithumb extends Exchange {
                     if (symbol === undefined) {
                         continue;
                     }
-                    result[symbol] = this.parseTicker(entry, market);
+                    result[symbol] = this.parseTicker(this.safeDict(tickers, j, {}), market);
                 }
             }
         }
         else {
-            const quoteCurrencies = this.safeDict(this.options, 'quoteCurrencies', {});
+            const quoteCurrencies = this.options['quoteCurrencies'];
             let quotes = Object.keys(quoteCurrencies);
             if (symbols !== undefined) {
                 const requiredQuotes = {};
@@ -1146,15 +1153,14 @@ export default class bithumb extends Exchange {
                 const currencyIds = Object.keys(tickers);
                 for (let j = 0; j < currencyIds.length; j++) {
                     const currencyId = currencyIds[j];
-                    const ticker = data[currencyId];
+                    const ticker = this.extend({}, data[currencyId]);
                     const base = this.safeCurrencyCode(currencyId);
-                    if ((base === undefined) || (quote === undefined)) {
+                    if (base === undefined) {
                         continue;
                     }
                     const symbol = base + '/' + quote;
                     const market = this.safeMarket(symbol);
-                    ticker['date'] = timestamp;
-                    result[symbol] = this.parseTicker(ticker, market);
+                    result[symbol] = this.parseTicker(this.extend(ticker, { 'date': timestamp }), market);
                 }
             }
         }
@@ -1178,11 +1184,10 @@ export default class bithumb extends Exchange {
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'fetchTicker', 'generation', 2);
         const market = this.market(symbol);
         const request = {};
-        let response = undefined;
         let data = {};
         if (generation === 2) {
             request['markets'] = this.getGen2MarketId(market);
-            response = await this.publicGetV1Ticker(this.extend(request, paramsGeneration));
+            const response = await this.publicGetV1Ticker(this.extend(request, paramsGeneration));
             //
             //     [
             //         {
@@ -1220,7 +1225,7 @@ export default class bithumb extends Exchange {
         else {
             request['baseId'] = market['baseId'];
             request['quoteId'] = market['quoteId'];
-            response = await this.publicGetPublicTickerBaseIdQuoteId(this.extend(request, paramsGeneration));
+            const response = await this.publicGetPublicTickerBaseIdQuoteId(this.extend(request, paramsGeneration));
             //
             //     {
             //         "status":"0000",
@@ -1242,7 +1247,7 @@ export default class bithumb extends Exchange {
             //
             data = this.safeDict(response, 'data', {});
         }
-        return this.parseTicker(data, market);
+        return this.parseTicker(this.extend({}, data), market);
     }
     parseOHLCV(ohlcv, market = undefined) {
         //
@@ -1304,6 +1309,8 @@ export default class bithumb extends Exchange {
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
+     * @param {int} [params.until] generation 2 only, timestamp in ms of the latest candle to fetch
+     * @param {boolean} [params.paginate] generation 2 only, default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
@@ -1313,29 +1320,38 @@ export default class bithumb extends Exchange {
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'fetchOHLCV', 'generation', 2);
         const market = this.market(symbol);
         const request = {};
-        let response = undefined;
-        let data = [];
         if (generation === 2) {
+            const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
+            if (paginate) {
+                return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 200);
+            }
+            const until = this.safeInteger(paramsGeneration, 'until');
+            const requestParams = this.omit(paramsGeneration, ['until', 'paginate']);
             request['market'] = this.getGen2MarketId(market);
+            // the v1 candles endpoints return at most 200 candles, and a single candle when count is omitted
+            let count = 200;
             if (limit !== undefined) {
-                request['count'] = limit;
+                count = Math.min(limit, 200);
             }
-            if (timeframe === '1d') {
-                response = await this.publicGetV1CandlesDays(this.extend(request, paramsGeneration));
+            if ((limit !== undefined) || (since !== undefined) || (until !== undefined)) {
+                request['count'] = count;
             }
-            else if (timeframe === '1w') {
-                response = await this.publicGetV1CandlesWeeks(this.extend(request, paramsGeneration));
+            // the v1 candles endpoints only page backwards: `to` is the exclusive end of the range,
+            // and it must be a "yyyy-MM-dd HH:mm:ss" string in Korea Standard Time (UTC+9)
+            let to = undefined;
+            if (until !== undefined) {
+                to = this.sum(until, 1000); // `to` is exclusive with second precision, keep the candle that opens at `until`
             }
-            else if (timeframe === '1M') {
-                response = await this.publicGetV1CandlesMonths(this.extend(request, paramsGeneration));
-            }
-            else {
-                const timeframeInteger = this.safeInteger(this.timeframes, timeframe);
-                if (timeframeInteger === undefined) {
-                    throw new BadRequest(this.id + ' fetchOHLCV() unsupported timeframe ' + timeframe);
+            if (since !== undefined) {
+                const duration = this.parseTimeframe(timeframe) * 1000;
+                const sinceEnd = since + (duration * count);
+                if ((to === undefined) || (sinceEnd < to)) {
+                    to = sinceEnd;
                 }
-                request['unit'] = timeframeInteger;
-                response = await this.publicGetV1CandlesMinutesUnit(this.extend(request, paramsGeneration));
+            }
+            if (to !== undefined) {
+                const toKst = to + 32400000;
+                request['to'] = this.ymdhms(toKst, ' ');
             }
             //
             //     [
@@ -1354,7 +1370,25 @@ export default class bithumb extends Exchange {
             //         },
             //     ]
             //
-            data = response;
+            if (timeframe === '1d') {
+                const days = await this.publicGetV1CandlesDays(this.extend(request, requestParams));
+                return this.parseOHLCVs(days, market, timeframe, since, limit);
+            }
+            else if (timeframe === '1w') {
+                const weeks = await this.publicGetV1CandlesWeeks(this.extend(request, requestParams));
+                return this.parseOHLCVs(weeks, market, timeframe, since, limit);
+            }
+            else if (timeframe === '1M') {
+                const months = await this.publicGetV1CandlesMonths(this.extend(request, requestParams));
+                return this.parseOHLCVs(months, market, timeframe, since, limit);
+            }
+            const timeframeInteger = this.safeInteger(this.timeframes, timeframe);
+            if (timeframeInteger === undefined) {
+                throw new BadRequest(this.id + ' fetchOHLCV() unsupported timeframe ' + timeframe);
+            }
+            request['unit'] = timeframeInteger;
+            const minutes = await this.publicGetV1CandlesMinutesUnit(this.extend(request, requestParams));
+            return this.parseOHLCVs(minutes, market, timeframe, since, limit);
         }
         else {
             const legacyTimeframes = {
@@ -1373,7 +1407,7 @@ export default class bithumb extends Exchange {
             request['interval'] = this.safeString(legacyTimeframes, timeframe, timeframe);
             request['baseId'] = market['baseId'];
             request['quoteId'] = market['quoteId'];
-            response = await this.publicGetPublicCandlestickBaseIdQuoteIdInterval(this.extend(request, paramsGeneration));
+            const response = await this.publicGetPublicCandlestickBaseIdQuoteIdInterval(this.extend(request, paramsGeneration));
             //
             //     {
             //         "status": "0000",
@@ -1397,9 +1431,9 @@ export default class bithumb extends Exchange {
             //         }
             //     }
             //
-            data = this.safeList(response, 'data', []);
+            const data = this.safeList(response, 'data', []);
+            return this.parseOHLCVs(data, market, timeframe, since, limit);
         }
-        return this.parseOHLCVs(data, market, timeframe, since, limit);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -1459,28 +1493,34 @@ export default class bithumb extends Exchange {
         //     }
         //
         // a workaround for their bug in date format, hours are not 0-padded
-        let timestamp = this.safeInteger(trade, 'timestamp');
-        const isGenerationTwo = (timestamp !== undefined);
+        const generationTwoTimestamp = this.safeInteger(trade, 'timestamp');
+        let timestamp = generationTwoTimestamp;
+        const isGenerationTwo = (generationTwoTimestamp !== undefined);
         const transactionDatetime = this.safeString(trade, 'transaction_date');
         if (transactionDatetime !== undefined) {
             const parts = transactionDatetime.split(' ');
             const numParts = parts.length;
             if (numParts > 1) {
                 const transactionDate = parts[0];
-                let transactionTime = parts[1];
-                if (transactionTime.length < 8) {
-                    transactionTime = '0' + transactionTime;
+                const rawTransactionTime = this.safeString(parts, 1, '');
+                let transactionTime = rawTransactionTime;
+                if (rawTransactionTime.length < 8) {
+                    transactionTime = '0' + rawTransactionTime;
                 }
-                timestamp = this.parse8601(transactionDate + ' ' + transactionTime);
+                const kstTimestamp = this.parse8601(transactionDate + ' ' + transactionTime);
+                timestamp = kstTimestamp;
+                if ((kstTimestamp !== undefined) && (!isGenerationTwo)) {
+                    timestamp = kstTimestamp - 9 * 3600000; // they report UTC + 9 hours, server in Korean timezone
+                }
             }
             else {
-                timestamp = this.safeIntegerProduct(trade, 'transaction_date', 0.001);
+                const productTimestamp = this.safeIntegerProduct(trade, 'transaction_date', 0.001);
+                timestamp = productTimestamp;
+                if ((productTimestamp !== undefined) && (!isGenerationTwo)) {
+                    timestamp = productTimestamp - 9 * 3600000; // they report UTC + 9 hours, server in Korean timezone
+                }
             }
         }
-        if ((timestamp !== undefined) && (!isGenerationTwo)) {
-            timestamp -= 9 * 3600000; // they report UTC + 9 hours, server in Korean timezone
-        }
-        const type = undefined;
         let side = this.safeStringLower2(trade, 'ask_bid', 'type');
         if (side === 'bid') {
             side = 'buy';
@@ -1495,10 +1535,8 @@ export default class bithumb extends Exchange {
         const marketId = this.safeString(trade, 'market');
         const marketResolved = this.safeMarket(marketId, market);
         const priceString = this.safeString2(trade, 'price', 'trade_price');
-        let amountString = this.safeString(trade, 'trade_volume');
-        if (amountString === undefined) {
-            amountString = this.fixCommaNumber(this.safeString2(trade, 'units_traded', 'units'));
-        }
+        const tradeVolume = this.safeString(trade, 'trade_volume');
+        const amountString = (tradeVolume === undefined) ? this.fixCommaNumber(this.safeString2(trade, 'units_traded', 'units')) : tradeVolume;
         const costString = this.safeString(trade, 'total');
         let fee = undefined;
         const feeCostString = this.safeString(trade, 'fee');
@@ -1517,7 +1555,7 @@ export default class bithumb extends Exchange {
             'datetime': this.iso8601(timestamp),
             'symbol': marketResolved['symbol'],
             'order': undefined,
-            'type': type,
+            'type': undefined,
             'side': side,
             'takerOrMaker': undefined,
             'price': priceString,
@@ -1549,11 +1587,10 @@ export default class bithumb extends Exchange {
         if (limit !== undefined) {
             request['count'] = limit;
         }
-        let response = undefined;
         let data = [];
         if (generation === 2) {
             request['market'] = this.getGen2MarketId(market);
-            response = await this.publicGetV1TradesTicks(this.extend(request, paramsGeneration));
+            const response = await this.publicGetV1TradesTicks(this.extend(request, paramsGeneration));
             //
             //     [
             //         {
@@ -1575,7 +1612,7 @@ export default class bithumb extends Exchange {
         else {
             request['baseId'] = market['baseId'];
             request['quoteId'] = market['quoteId'];
-            response = await this.publicGetPublicTransactionHistoryBaseIdQuoteId(this.extend(request, paramsGeneration));
+            const response = await this.publicGetPublicTransactionHistoryBaseIdQuoteId(this.extend(request, paramsGeneration));
             //
             //     {
             //         "status":"0000",
@@ -1620,7 +1657,7 @@ export default class bithumb extends Exchange {
             throw new ArgumentsRequired(this.id + ' createOrders() requires a non-empty orders array');
         }
         const ordersRequests = [];
-        let orderSymbols = [];
+        const orderSymbols = [];
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = this.safeDict(orders, i);
             const symbol = this.safeString(rawOrder, 'symbol');
@@ -1636,14 +1673,14 @@ export default class bithumb extends Exchange {
             if (side === undefined) {
                 throw new ArgumentsRequired(this.id + ' createOrders() requires each order to have a side');
             }
-            const amount = this.safeValue(rawOrder, 'amount');
-            const price = this.safeValue(rawOrder, 'price');
+            const amount = this.safeNumber(rawOrder, 'amount');
+            const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});
             const orderRequest = this.createOrderRequest(symbol, type, side, amount, price, orderParams);
             ordersRequests.push(orderRequest);
         }
-        orderSymbols = this.marketSymbols(orderSymbols, undefined, false, true, true);
-        const market = this.market(orderSymbols[0]);
+        const symbols = this.marketSymbols(orderSymbols, undefined, false, true, true);
+        const market = this.market(symbols[0]);
         const request = {
             'batch_orders': ordersRequests,
         };
@@ -1722,21 +1759,16 @@ export default class bithumb extends Exchange {
             if (side === 'buy') {
                 typeRequest = 'price';
                 // for market buy it requires the amount of quote currency to spend
-                let cost = this.safeString(paramsOrder, 'cost');
+                const costParam = this.safeString(paramsOrder, 'cost');
                 const [createMarketBuyOrderRequiresPrice, paramsRequiresPrice] = this.handleOptionBoolAndParams(this.omit(paramsOrder, 'cost'), 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
                 paramsOrder = paramsRequiresPrice;
+                const amountString = this.numberToString(amount);
+                let cost = (costParam === undefined) ? amountString : costParam;
                 if (createMarketBuyOrderRequiresPrice) {
-                    if ((price === undefined) && (cost === undefined)) {
+                    if ((price === undefined) && (costParam === undefined)) {
                         throw new InvalidOrder(this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
                     }
-                    else {
-                        const amountString = this.numberToString(amount);
-                        const priceString = this.numberToString(price);
-                        cost = Precise.stringMul(amountString, priceString);
-                    }
-                }
-                else {
-                    cost = (cost === undefined) ? this.numberToString(amount) : cost;
+                    cost = Precise.stringMul(amountString, this.numberToString(price));
                 }
                 request['price'] = this.priceToPrecision(symbol, cost);
             }
@@ -1779,13 +1811,24 @@ export default class bithumb extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'createOrder', 'generation', 2);
-        let request = {};
         const market = this.market(symbol);
-        let response = undefined;
+        const response = await this.submitOrder(market, symbol, type, side, amount, price, params);
+        const id = this.safeString(response, 'order_id');
+        if (id === undefined) {
+            throw new InvalidOrder(this.id + ' createOrder() did not return an order id');
+        }
+        return this.extend(this.parseOrder(response, market), {
+            'info': response,
+            'symbol': symbol,
+            'type': type,
+            'side': side,
+            'id': id,
+        });
+    }
+    async submitOrder(market, symbol, type, side, amount, price, params) {
+        const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'createOrder', 'generation', 2);
         if (generation === 2) {
-            request = this.createOrderRequest(symbol, type, side, amount, price, paramsGeneration);
-            response = await this.privatePostV2Orders(request);
+            const request = this.createOrderRequest(symbol, type, side, amount, price, paramsGeneration);
             //
             //     {
             //         "order_id": "C0101000003152350309",
@@ -1796,8 +1839,10 @@ export default class bithumb extends Exchange {
             //         "stp_type": "cancel_taker"
             //     }
             //
+            return await this.privatePostV2Orders(request);
         }
         else {
+            const request = {};
             request['order_currency'] = market['base'];
             request['payment_currency'] = market['quote'];
             request['units'] = this.amountToPrecision(symbol, amount);
@@ -1811,13 +1856,10 @@ export default class bithumb extends Exchange {
                     typeRequest = 'ask';
                 }
                 request['type'] = typeRequest;
-                response = await this.privatePostTradePlace(this.extend(request, paramsGeneration));
+                return await this.privatePostTradePlace(this.extend(request, paramsGeneration));
             }
             else if (side === 'buy') {
-                response = await this.privatePostTradeMarketBuy(this.extend(request, paramsGeneration));
-            }
-            else {
-                response = await this.privatePostTradeMarketSell(this.extend(request, paramsGeneration));
+                return await this.privatePostTradeMarketBuy(this.extend(request, paramsGeneration));
             }
             //
             //     {
@@ -1825,18 +1867,8 @@ export default class bithumb extends Exchange {
             //         "order_id": "C0101000003152294086"
             //     }
             //
+            return await this.privatePostTradeMarketSell(this.extend(request, paramsGeneration));
         }
-        const id = this.safeString(response, 'order_id');
-        if (id === undefined) {
-            throw new InvalidOrder(this.id + ' createOrder() did not return an order id');
-        }
-        return this.extend(this.parseOrder(response, market), {
-            'info': response,
-            'symbol': symbol,
-            'type': type,
-            'side': side,
-            'id': id,
-        });
     }
     /**
      * @method
@@ -1857,8 +1889,7 @@ export default class bithumb extends Exchange {
         if (generation !== 2) {
             throw new BadRequest(this.id + ' createMarketBuyOrderWithCost() is only supported for the generation 2 API');
         }
-        paramsGeneration['createMarketBuyOrderRequiresPrice'] = false;
-        return await this.createOrder(symbol, 'market', 'buy', cost, undefined, paramsGeneration);
+        return await this.createOrder(symbol, 'market', 'buy', cost, undefined, this.extend(paramsGeneration, { 'createMarketBuyOrderRequiresPrice': false }));
     }
     /**
      * @method
@@ -1937,15 +1968,17 @@ export default class bithumb extends Exchange {
         const twap = this.safeBool(paramsGeneration, 'twap', false);
         const paramsOmitted = this.omit(paramsGeneration, 'twap');
         const request = {};
-        let response = undefined;
-        let data = undefined;
+        const orderData = {
+            'order_id': id,
+        };
         if (generation === 2) {
             if (twap) {
                 if (market !== undefined) {
                     request['market'] = this.getGen2MarketId(market);
                 }
                 request['uuids'] = [id];
-                response = await this.privateGetV1Twap(this.extend(request, paramsOmitted));
+                const twapResponse = await this.privateGetV1Twap(this.extend(request, paramsOmitted));
+                const orders = this.safeList(twapResponse, 'orders', []);
                 //
                 //     {
                 //         "has_next": false,
@@ -1970,8 +2003,9 @@ export default class bithumb extends Exchange {
                 //         ]
                 //     }
                 //
-                const orders = this.safeList(response, 'orders', []);
-                data = this.safeDict(orders, 0, {});
+                const data = this.safeDict(orders, 0, {});
+                const twapOrder = this.extend(data, orderData);
+                return this.parseOrder(twapOrder, market);
             }
             else {
                 const clientOrderId = this.safeString2(paramsOmitted, 'clientOrderId', 'client_order_id');
@@ -1982,7 +2016,7 @@ export default class bithumb extends Exchange {
                 else {
                     request['uuid'] = id;
                 }
-                response = await this.privateGetV1Order(this.extend(request, paramsClientOrderId));
+                const order = await this.privateGetV1Order(this.extend(request, paramsClientOrderId));
                 //
                 //     {
                 //         "uuid": "C0101000003152406454",
@@ -2005,23 +2039,24 @@ export default class bithumb extends Exchange {
                 //         "trades": []
                 //     }
                 //
-                data = response;
+                const regularOrder = this.extend(order, orderData);
+                return this.parseOrder(regularOrder, market);
             }
         }
         else {
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' fetchOrder() requires a symbol argument');
             }
-            const marketDefined = market;
-            const base = this.safeString(marketDefined, 'base');
-            const quote = this.safeString(marketDefined, 'quote');
+            const base = this.safeString(market, 'base');
+            const quote = this.safeString(market, 'quote');
             if ((base === undefined) || (quote === undefined)) {
                 throw new ArgumentsRequired(this.id + ' fetchOrder() requires a market with defined base and quote');
             }
             request['order_id'] = id;
             request['order_currency'] = base;
             request['payment_currency'] = quote;
-            response = await this.privatePostInfoOrderDetail(this.extend(request, paramsOmitted));
+            const legacyResponse = await this.privatePostInfoOrderDetail(this.extend(request, paramsOmitted));
+            const data = this.safeDict(legacyResponse, 'data');
             //
             //     {
             //         "status": "0000",
@@ -2049,13 +2084,9 @@ export default class bithumb extends Exchange {
             //         }
             //     }
             //
-            data = this.safeDict(response, 'data');
+            const legacyOrder = this.extend(data, orderData);
+            return this.parseOrder(legacyOrder, market);
         }
-        const orderData = {
-            'order_id': id,
-        };
-        const parsedOrder = this.extend(data, orderData);
-        return this.parseOrder(parsedOrder, market);
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -2317,33 +2348,26 @@ export default class bithumb extends Exchange {
             await this.loadMarkets();
         }
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'fetchOpenOrders', 'generation', 2);
-        const limitResolved = (limit === undefined) ? 100 : limit;
-        const request = {};
-        let market = undefined;
-        let response = undefined;
         if (generation === 2) {
             const twap = this.safeBool(paramsGeneration, 'twap', false);
-            if (twap) {
-                paramsGeneration['state'] = 'progress';
-            }
-            else {
-                paramsGeneration['state'] = 'wait';
-            }
-            const orders = await this.fetchOrders(symbol, since, limit, paramsGeneration);
+            const state = twap ? 'progress' : 'wait';
+            const orders = await this.fetchOrders(symbol, since, limit, this.extend(paramsGeneration, { 'state': state }));
             return this.filterBySinceLimit(orders, since, limit);
         }
         else {
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' fetchOpenOrders() requires a symbol argument');
             }
-            market = this.market(symbol);
+            const market = this.market(symbol);
+            const request = {};
+            const limitResolved = (limit === undefined) ? 100 : limit;
             if (since !== undefined) {
                 request['after'] = since;
             }
             request['count'] = limitResolved;
             request['order_currency'] = market['base'];
             request['payment_currency'] = market['quote'];
-            response = await this.privatePostInfoOrders(this.extend(request, paramsGeneration));
+            const response = await this.privatePostInfoOrders(this.extend(request, paramsGeneration));
             //
             //     {
             //         "status": "0000",
@@ -2363,9 +2387,9 @@ export default class bithumb extends Exchange {
             //         ]
             //     }
             //
+            const data = this.safeList(response, 'data', []);
+            return this.parseOrders(data, market, since, limitResolved);
         }
-        const data = this.safeList(response, 'data', []);
-        return this.parseOrders(data, market, since, limitResolved);
     }
     /**
      * @method
@@ -2395,10 +2419,7 @@ export default class bithumb extends Exchange {
         const twap = this.safeBool(paramsGeneration, 'twap', false);
         const paramsOmitted = this.omit(paramsGeneration, 'twap');
         let clientOrderIds = undefined;
-        if (twap) {
-            clientOrderIds = undefined;
-        }
-        else {
+        if (!twap) {
             clientOrderIds = this.safeList2(paramsOmitted, 'client_order_ids', 'clientOrderIds');
         }
         const paramsRequest = (clientOrderIds !== undefined) ? this.omit(paramsOmitted, ['clientOrderIds']) : paramsOmitted;
@@ -2413,10 +2434,9 @@ export default class bithumb extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
-        let data = undefined;
+        let data;
         if (twap) {
-            response = await this.privateGetV1Twap(this.extend(request, paramsRequest));
+            const response = await this.privateGetV1Twap(this.extend(request, paramsRequest));
             //
             //     {
             //         "has_next": false,
@@ -2444,7 +2464,7 @@ export default class bithumb extends Exchange {
             data = this.safeList(response, 'orders', []);
         }
         else {
-            response = await this.privateGetV1Orders(this.extend(request, paramsRequest));
+            const response = await this.privateGetV1Orders(this.extend(request, paramsRequest));
             //
             //     [
             //         {
@@ -2537,15 +2557,14 @@ export default class bithumb extends Exchange {
             market = this.market(symbol);
         }
         const request = {};
-        let response = undefined;
+        const orderData = {
+            'id': id,
+        };
         const twap = this.safeBool(paramsGeneration, 'twap', false);
         const paramsOmitted = this.omit(paramsGeneration, 'twap');
         const clientOrderId = this.safeString2(paramsOmitted, 'clientOrderId', 'client_order_id');
         const useClientOrderId = !twap && (generation === 2) && (clientOrderId !== undefined);
-        let paramsRequest = paramsOmitted;
-        if (useClientOrderId) {
-            paramsRequest = this.omit(paramsOmitted, ['clientOrderId']);
-        }
+        const paramsRequest = useClientOrderId ? this.omit(paramsOmitted, ['clientOrderId']) : paramsOmitted;
         if (twap) {
             request['algo_order_id'] = id;
         }
@@ -2557,32 +2576,12 @@ export default class bithumb extends Exchange {
                 request['order_id'] = id;
             }
         }
-        if (generation === 2) {
-            if (twap) {
-                response = await this.privateDeleteV1Twap(this.extend(request, paramsRequest));
-                //
-                //     {
-                //         "algo_order_id": "TWAP-A01B02C03D04E05F06"
-                //     }
-                //
-            }
-            else {
-                response = await this.privateDeleteV2Order(this.extend(request, paramsRequest));
-                //
-                //     {
-                //         "order_id": "C0101000003152350309",
-                //         "created_at": "2026-07-04T14:39:04+09:00"
-                //     }
-                //
-            }
-        }
-        else {
+        if (generation !== 2) {
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' cancelOrder() requires a symbol argument');
             }
-            const marketDefined = market;
-            const base = this.safeString(marketDefined, 'base');
-            const quote = this.safeString(marketDefined, 'quote');
+            const base = this.safeString(market, 'base');
+            const quote = this.safeString(market, 'quote');
             if ((base === undefined) || (quote === undefined)) {
                 throw new ArgumentsRequired(this.id + ' cancelOrder() requires a market with defined base and quote');
             }
@@ -2597,21 +2596,36 @@ export default class bithumb extends Exchange {
             else {
                 side = 'ask';
             }
-            const paramsSide = this.omit(paramsRequest, 'side');
             // https://github.com/ccxt/ccxt/issues/6771
             request['type'] = side;
             request['order_currency'] = base;
             request['payment_currency'] = quote;
-            response = await this.privatePostTradeCancel(this.extend(request, paramsSide));
             //
             //     {
             //         "status": "0000"
             //     }
             //
+            const paramsSide = this.omit(paramsRequest, 'side');
+            const legacyResponse = await this.privatePostTradeCancel(this.extend(request, paramsSide));
+            return this.extend(this.parseOrder(legacyResponse, market), orderData);
         }
-        return this.extend(this.parseOrder(response, market), {
-            'id': id,
-        });
+        if (twap) {
+            //
+            //     {
+            //         "algo_order_id": "TWAP-A01B02C03D04E05F06"
+            //     }
+            //
+            const twapResponse = await this.privateDeleteV1Twap(this.extend(request, paramsRequest));
+            return this.extend(this.parseOrder(twapResponse, market), orderData);
+        }
+        //
+        //     {
+        //         "order_id": "C0101000003152350309",
+        //         "created_at": "2026-07-04T14:39:04+09:00"
+        //     }
+        //
+        const response = await this.privateDeleteV2Order(this.extend(request, paramsRequest));
+        return this.extend(this.parseOrder(response, market), orderData);
     }
     /**
      * @method
@@ -2663,9 +2677,9 @@ export default class bithumb extends Exchange {
     }
     async cancelUnifiedOrder(order, params = {}) {
         const request = {
-            'side': order['side'],
+            'side': this.safeString(order, 'side'),
         };
-        return await this.cancelOrder(order['id'], order['symbol'], this.extend(request, params));
+        return await this.cancelOrder(this.safeString(order, 'id', ''), this.safeString(order, 'symbol'), this.extend(request, params));
     }
     /**
      * @method
@@ -2698,13 +2712,13 @@ export default class bithumb extends Exchange {
             await this.loadMarkets();
         }
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'withdraw', 'generation', 2);
-        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(paramsGeneration, 'tag');
+        const tagWithdrawTag = this.safeString(paramsGeneration, 'tag');
+        const paramsWithdrawTag = this.omit(paramsGeneration, 'tag');
         this.checkAddress(address, code, tagWithdrawTag);
         const network = this.safeString2(paramsWithdrawTag, 'network', 'net_type');
         const paramsNetwork = this.omit(paramsWithdrawTag, 'network');
         const currency = this.currency(code);
         const request = {};
-        let response = undefined;
         let destinationRequest = undefined;
         const requiresDestination = (code === 'XRP' || code === 'XMR' || code === 'EOS' || code === 'STEEM' || code === 'TON');
         let paramsDestination = paramsNetwork;
@@ -2732,7 +2746,8 @@ export default class bithumb extends Exchange {
                     throw new ArgumentsRequired(this.id + ' ' + code + ' withdraw() requires a two_factor_type parameter for withdrawing KRW');
                 }
                 const krwRequest = { 'amount': this.numberToString(amount) }; // KRW withdraw only accepts amount and two_factor_type parameters
-                response = await this.privatePostV1WithdrawsKrw(this.extend(krwRequest, paramsReceiverType));
+                const krwWithdrawal = await this.privatePostV1WithdrawsKrw(this.extend(krwRequest, paramsReceiverType));
+                return this.parseTransaction(krwWithdrawal, currency);
             }
             else {
                 if (network === undefined) {
@@ -2748,7 +2763,8 @@ export default class bithumb extends Exchange {
                 if (receiverType !== undefined) {
                     request['receiver_type'] = receiverType;
                 }
-                response = await this.privatePostV1WithdrawsCoin(this.extend(request, paramsReceiverType));
+                const coinWithdrawal = await this.privatePostV1WithdrawsCoin(this.extend(request, paramsReceiverType));
+                return this.parseTransaction(coinWithdrawal, currency);
             }
             //
             //     {
@@ -2788,14 +2804,14 @@ export default class bithumb extends Exchange {
                     request['cust_type_cd'] = receiverType;
                 }
             }
-            response = await this.privatePostTradeBtcWithdrawal(this.extend(request, paramsReceiverType));
             //
             //     {
             //         "status": "0000"
             //     }
             //
+            const legacyWithdrawal = await this.privatePostTradeBtcWithdrawal(this.extend(request, paramsReceiverType));
+            return this.parseTransaction(legacyWithdrawal, currency);
         }
-        return this.parseTransaction(response, currency);
     }
     parseTransaction(transaction, currency = undefined) {
         //
@@ -2996,18 +3012,14 @@ export default class bithumb extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
         let currency = undefined;
         if (code === 'KRW') {
             currency = this.currency(code);
-            response = await this.privateGetV1WithdrawsKrw(this.extend(request, paramsGeneration));
+            return this.parseTransactions(await this.privateGetV1WithdrawsKrw(this.extend(request, paramsGeneration)), currency, since, limit);
         }
-        else {
-            if (code !== undefined) {
-                currency = this.currency(code);
-                request['currency'] = currency['id'];
-            }
-            response = await this.privateGetV1Withdraws(this.extend(request, paramsGeneration));
+        if (code !== undefined) {
+            currency = this.currency(code);
+            request['currency'] = currency['id'];
         }
         //
         //     [
@@ -3026,7 +3038,7 @@ export default class bithumb extends Exchange {
         //         }
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit);
+        return this.parseTransactions(await this.privateGetV1Withdraws(this.extend(request, paramsGeneration)), currency, since, limit);
     }
     /**
      * @method
@@ -3106,18 +3118,14 @@ export default class bithumb extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
         let currency = undefined;
         if (code === 'KRW') {
             currency = this.currency(code);
-            response = await this.privateGetV1DepositsKrw(this.extend(request, paramsGeneration));
+            return this.parseTransactions(await this.privateGetV1DepositsKrw(this.extend(request, paramsGeneration)), currency, since, limit);
         }
-        else {
-            if (code !== undefined) {
-                currency = this.currency(code);
-                request['currency'] = currency['id'];
-            }
-            response = await this.privateGetV1Deposits(this.extend(request, paramsGeneration));
+        if (code !== undefined) {
+            currency = this.currency(code);
+            request['currency'] = currency['id'];
         }
         //
         //     [
@@ -3136,7 +3144,7 @@ export default class bithumb extends Exchange {
         //         }
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit);
+        return this.parseTransactions(await this.privateGetV1Deposits(this.extend(request, paramsGeneration)), currency, since, limit);
     }
     /**
      * @method
@@ -3290,12 +3298,13 @@ export default class bithumb extends Exchange {
         return this.milliseconds();
     }
     urlencodeWithArrayBrackets(query) {
-        const keys = Object.keys(query);
+        const queryCopy = this.extend({}, query);
+        const keys = Object.keys(queryCopy);
         let result = '';
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const value = query[key];
-            if (Array.isArray(value)) {
+            const value = this.safeList(query, key);
+            if (value !== undefined) {
                 const encodedKey = this.encodeURIComponent(key) + '[]';
                 for (let j = 0; j < value.length; j++) {
                     const item = value[j];
@@ -3323,7 +3332,7 @@ export default class bithumb extends Exchange {
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
-        let requestHeaders = undefined;
+        let requestHeaders = {};
         let requestBody = undefined;
         const endpoint = '/' + this.implodeParams(path, params);
         const apiUrl = this.safeString(this.urls['api'], apiName);
@@ -3331,7 +3340,7 @@ export default class bithumb extends Exchange {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
         let url = this.implodeHostname(apiUrl) + endpoint;
-        const query = this.omit(params, this.extractParams(path));
+        const query = this.extend({}, this.omit(params, this.extractParams(path)));
         const queryKeys = Object.keys(query);
         const queryKeysLength = queryKeys.length;
         const hasQuery = (queryKeysLength > 0);
@@ -3340,7 +3349,7 @@ export default class bithumb extends Exchange {
                 'OPEN-API-PARTNER': 'CCXT',
             };
             if (hasQuery) {
-                url += '?' + this.urlencode(query);
+                url = this.implodeHostname(apiUrl) + endpoint + '?' + this.urlencode(query);
             }
         }
         else {
@@ -3356,7 +3365,7 @@ export default class bithumb extends Exchange {
                     'nonce': this.uuid(),
                     'timestamp': this.milliseconds(),
                 };
-                let auth = undefined;
+                let auth = '';
                 if ((method !== 'GET') && (method !== 'DELETE')) {
                     requestHeaders['Content-Type'] = 'application/json';
                     if (hasQuery) {
@@ -3366,26 +3375,25 @@ export default class bithumb extends Exchange {
                 }
                 else if (hasQuery) {
                     auth = this.urlencodeWithArrayBrackets(query);
-                    url += '?' + auth;
+                    url = this.implodeHostname(apiUrl) + endpoint + '?' + auth;
                 }
                 if (hasQuery) {
-                    const authString = (auth === undefined) ? '' : auth;
-                    request['query_hash'] = this.hash(this.encode(authString), sha512);
+                    request['query_hash'] = this.hash(this.encode(auth), sha512);
                     request['query_hash_alg'] = 'SHA512';
                 }
                 const token = jwt(request, this.encode(this.secret), sha256);
                 requestHeaders['Authorization'] = 'Bearer ' + token;
             }
             else {
-                requestBody = this.urlencode(this.extend({
+                const encodedBody = this.urlencode(this.extend({
                     'endpoint': endpoint,
                 }, query));
                 // bithumb verifies signatures with PHP http_build_query conventions, spaces must be '+'
-                const bodyParts = requestBody.split('%20');
+                const bodyParts = encodedBody.split('%20');
                 requestBody = bodyParts.join('+');
-                const nonce = this.nonce().toString();
-                const auth = endpoint + "\0" + requestBody + "\0" + nonce; // eslint-disable-line quotes
-                const signature = this.hmac(this.encode(auth), this.encode(this.secret), sha512);
+                const nonce = this.numberToString(this.nonce());
+                const authPayload = endpoint + "\0" + requestBody + "\0" + nonce; // eslint-disable-line quotes
+                const signature = this.hmac(this.encode(authPayload), this.encode(this.secret), sha512);
                 const signature64 = this.stringToBase64(signature);
                 requestHeaders = {
                     'Accept': 'application/json',
@@ -3397,11 +3405,9 @@ export default class bithumb extends Exchange {
                 };
             }
         }
-        const headersResult = requestHeaders;
-        const bodyResult = requestBody;
-        return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -3412,36 +3418,34 @@ export default class bithumb extends Exchange {
         const error = this.safeDict(response, 'error');
         if (error !== undefined) {
             const errorName = this.safeString(error, 'name');
-            const message = this.safeString(error, 'message');
+            const message = this.safeString(error, 'message', '');
             const feedback = this.id + ' ' + message;
             if (errorName !== undefined) {
                 this.throwExactlyMatchedException(this.exceptions, errorName, feedback);
             }
-            if (message !== undefined) {
+            if (message !== '') {
                 this.throwExactlyMatchedException(this.exceptions, message, feedback);
             }
             throw new ExchangeError(feedback);
         }
-        if ('status' in response) {
-            // generation 1:
-            //
-            //     {"status":"5100","message":"After May 23th, recent_transactions is no longer, hence users will not be able to connect to recent_transactions"}
-            //
-            const status = this.safeString(response, 'status');
-            const message = this.safeString(response, 'message');
-            if (status !== undefined) {
-                if (status === '0000') {
-                    return undefined; // no error
-                }
-                else if (message === '거래 진행중인 내역이 존재하지 않습니다.') {
-                    // https://github.com/ccxt/ccxt/issues/9017
-                    return undefined; // no error
-                }
-                const feedback = this.id + ' ' + message;
-                this.throwExactlyMatchedException(this.exceptions, status, feedback);
-                this.throwExactlyMatchedException(this.exceptions, message, feedback);
-                throw new ExchangeError(feedback);
+        // generation 1:
+        //
+        //     {"status":"5100","message":"After May 23th, recent_transactions is no longer, hence users will not be able to connect to recent_transactions"}
+        //
+        const status = this.safeString(response, 'status');
+        if (status !== undefined) {
+            const message = this.safeString(response, 'message', '');
+            if (status === '0000') {
+                return undefined; // no error
             }
+            else if (message === '거래 진행중인 내역이 존재하지 않습니다.') {
+                // https://github.com/ccxt/ccxt/issues/9017
+                return undefined; // no error
+            }
+            const feedback = this.id + ' ' + message;
+            this.throwExactlyMatchedException(this.exceptions, status, feedback);
+            this.throwExactlyMatchedException(this.exceptions, message, feedback);
+            throw new ExchangeError(feedback);
         }
         return undefined;
     }

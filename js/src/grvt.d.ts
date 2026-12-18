@@ -1,57 +1,12 @@
 import Exchange from './abstract/grvt.js';
-import type { Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, FundingRateHistory, FundingHistory, Int, Leverage, Leverages, MarginMode, MarginModes, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry, int } from './base/types.js';
+import type { Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, NullableDict, List, FundingRateHistory, FundingHistory, Int, Leverage, Leverages, MarginMode, MarginModes, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry, int } from './base/types.js';
 /**
  * @class grvt
  * @augments Exchange
  */
 export default class grvt extends Exchange {
-    describe(): any;
-    eipDefinitions(): {
-        EIP712_ORDER_TYPE: {
-            Order: {
-                name: string;
-                type: string;
-            }[];
-            OrderLeg: {
-                name: string;
-                type: string;
-            }[];
-        };
-        EIP712_ORDER_WITH_BUILDER_TYPE: {
-            OrderWithBuilderFee: {
-                name: string;
-                type: string;
-            }[];
-            OrderLeg: {
-                name: string;
-                type: string;
-            }[];
-        };
-        EIP712_TRANSFER_TYPE: {
-            Transfer: {
-                name: string;
-                type: string;
-            }[];
-        };
-        EIP712_WITHDRAWAL_TYPE: {
-            Withdrawal: {
-                name: string;
-                type: string;
-            }[];
-        };
-        EIP712_BUILDER_APPROVAL_TYPE: {
-            AuthorizeBuilder: {
-                name: string;
-                type: string;
-            }[];
-        };
-        EIP712_WALLETLOGIN_TYPE: {
-            WalletLogin: {
-                name: string;
-                type: string;
-            }[];
-        };
-    };
+    describe(): Dict;
+    eipDefinitions(): Dict;
     usesPrivateKey(): boolean;
     /**
      * @method
@@ -137,7 +92,7 @@ export default class grvt extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name grvt#fetchFundingRateHistory
@@ -152,7 +107,7 @@ export default class grvt extends Exchange {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     fetchFundingRateHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingRateHistory[]>;
-    parseFundingRateHistory(rawItem: any, market?: Market): FundingRateHistory;
+    parseFundingRateHistory(rawItem: Dict, market?: Market): FundingRateHistory;
     getSubAccountId(params: Dict): string;
     /**
      * @method
@@ -163,7 +118,7 @@ export default class grvt extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     /**
      * @method
      * @name grvt#fetchDeposits
@@ -205,7 +160,7 @@ export default class grvt extends Exchange {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     fetchTransfers(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<TransferEntry[]>;
-    filterTransfersByType(transfers: any, transferType: string, onlyMainAccount?: boolean): any;
+    filterTransfersByType(transfers: Dict[], transferType: string, onlyMainAccount?: boolean): List[];
     /**
      * @method
      * @name grvt#transfer
@@ -219,6 +174,7 @@ export default class grvt extends Exchange {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     transfer(code: string, amount: number, fromAccount: string, toAccount: string, params?: Dict): Promise<TransferEntry>;
+    submitTransfer(request: Dict, currency: Currency, isFromFundingAccount: boolean, params?: Dict): Promise<Dict>;
     parseTransfer(transfer: Dict, currency?: Currency): TransferEntry;
     loadAccountInfos(): Promise<boolean>;
     /**
@@ -256,7 +212,7 @@ export default class grvt extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
-    convertToBigIntCustom(x: any): number;
+    convertToBigIntCustom(x: string | int): int;
     eipMessageForOrder(order: Dict, structureType: Str): Dict;
     /**
      * @method
@@ -330,15 +286,7 @@ export default class grvt extends Exchange {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     fetchFundingHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingHistory[]>;
-    parseIncome(income: Dict, market?: Market): {
-        info: Dict;
-        symbol: string;
-        code: Str;
-        timestamp: Int;
-        datetime: string | undefined;
-        id: Str;
-        amount: Num;
-    };
+    parseIncome(income: Dict, market?: Market): FundingHistory;
     /**
      * @method
      * @name grvt#fetchOrders
@@ -402,25 +350,13 @@ export default class grvt extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
-    eipDomainData(): {
-        name: string;
-        version: string;
-        chainId: number;
-    };
-    feeAmountMultiplier(): number;
-    createSignedRequest(request: Dict, structureType: string, currencyObj?: Dict | undefined, signerAddress?: Str): Dict;
+    eipDomainData(): Dict;
+    feeAmountMultiplier(): int;
+    createSignedRequest(request: Dict, structureType: string, currencyObj?: Currency, signerAddress?: Str): Dict;
     formatSignatureRS(value: string): string;
-    defaultSignature(): {
-        signer: string;
-        r: string;
-        s: string;
-        v: number;
-        expiration: string;
-        nonce: number;
-        chain_id: string;
-    };
-    handleUntilOptionString(key: string, request: Dict, params?: Dict, multiplier?: number): [Dict, Dict];
-    requestId(): number;
+    defaultSignature(): Dict;
+    handleUntilOptionString(key: string, request: Dict, params?: Dict, multiplier?: int): [Dict, Dict];
+    requestId(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

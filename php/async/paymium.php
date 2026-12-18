@@ -15,11 +15,11 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class paymium extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'paymium',
             'name' => 'Paymium',
-            'countries' => array( 'FR', 'EU' ),
+            'countries' => array('FR', 'EU'),
             'rateLimit' => 2000,
             'version' => 'v1',
             'has' => array(
@@ -68,44 +68,103 @@ class paymium extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'countries' => array( 'cost' => 1 ),
-                        'currencies' => array( 'cost' => 1 ),
-                        'data/{currency}/ticker' => array( 'cost' => 1 ),
-                        'data/{currency}/trades' => array( 'cost' => 1 ),
-                        'data/{currency}/depth' => array( 'cost' => 1 ),
-                        'bitcoin_charts/{id}/trades' => array( 'cost' => 1 ),
-                        'bitcoin_charts/{id}/depth' => array( 'cost' => 1 ),
+                        'countries' => array(
+                            'cost' => 1,
+                        ),
+                        'currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'data/{currency}/ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'data/{currency}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'data/{currency}/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'bitcoin_charts/{id}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'bitcoin_charts/{id}/depth' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'user' => array( 'cost' => 1 ),
-                        'user/addresses' => array( 'cost' => 1 ),
-                        'user/addresses/{address}' => array( 'cost' => 1 ),
-                        'user/orders' => array( 'cost' => 1 ),
-                        'user/orders/{uuid}' => array( 'cost' => 1 ),
-                        'user/price_alerts' => array( 'cost' => 1 ),
-                        'user/withdrawals' => array( 'cost' => 1 ),
-                        'merchant/get_payment/{uuid}' => array( 'cost' => 1 ),
+                        'user' => array(
+                            'cost' => 1,
+                        ),
+                        'user/addresses' => array(
+                            'cost' => 1,
+                        ),
+                        'user/addresses/{address}' => array(
+                            'cost' => 1,
+                        ),
+                        'user/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'user/orders/{uuid}' => array(
+                            'cost' => 1,
+                        ),
+                        'user/price_alerts' => array(
+                            'cost' => 1,
+                        ),
+                        'user/withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'merchant/get_payment/{uuid}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'user/addresses' => array( 'cost' => 1 ),
-                        'user/orders' => array( 'cost' => 1 ),
-                        'user/withdrawals' => array( 'cost' => 1 ),
-                        'user/email_transfers' => array( 'cost' => 1 ),
-                        'user/payment_requests' => array( 'cost' => 1 ),
-                        'user/price_alerts' => array( 'cost' => 1 ),
-                        'merchant/create_payment' => array( 'cost' => 1 ),
+                        'user/addresses' => array(
+                            'cost' => 1,
+                        ),
+                        'user/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'user/withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'user/email_transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'user/payment_requests' => array(
+                            'cost' => 1,
+                        ),
+                        'user/price_alerts' => array(
+                            'cost' => 1,
+                        ),
+                        'merchant/create_payment' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'user/orders/{uuid}' => array( 'cost' => 1 ),
-                        'user/orders/{uuid}/cancel' => array( 'cost' => 1 ),
-                        'user/price_alerts/{id}' => array( 'cost' => 1 ),
+                        'user/orders/{uuid}' => array(
+                            'cost' => 1,
+                        ),
+                        'user/orders/{uuid}/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'user/price_alerts/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
             'markets' => array(
-                'BTC/EUR' => $this->safe_market_structure(array( 'id' => 'eur', 'symbol' => 'BTC/EUR', 'base' => 'BTC', 'quote' => 'EUR', 'baseId' => 'btc', 'quoteId' => 'eur', 'type' => 'spot', 'spot' => true )),
+                'BTC/EUR' => $this->safe_market_structure(array(
+                    'id' => 'eur',
+                    'symbol' => 'BTC/EUR',
+                    'base' => 'BTC',
+                    'quote' => 'EUR',
+                    'baseId' => 'btc',
+                    'quoteId' => 'eur',
+                    'type' => 'spot',
+                    'spot' => true,
+                )),
             ),
             'fees' => array(
                 'trading' => array(
@@ -134,18 +193,18 @@ class paymium extends Exchange {
                         'hedged' => false,
                         'trailing' => false,
                         'leverage' => false,
-                        'marketBuyByCost' => true, // todo
+                        'marketBuyByCost' => true,
                         'marketBuyRequiresPrice' => false,
                         'selfTradePrevention' => false,
                         'iceberg' => false,
                     ),
                     'createOrders' => null,
                     'fetchMyTrades' => null,
-                    'fetchOrder' => null, // todo
-                    'fetchOpenOrders' => null, // todo
-                    'fetchOrders' => null, // todo
-                    'fetchClosedOrders' => null, // todo
-                    'fetchOHLCV' => null, // todo
+                    'fetchOrder' => null,
+                    'fetchOpenOrders' => null,
+                    'fetchOrders' => null,
+                    'fetchClosedOrders' => null,
+                    'fetchOHLCV' => null,
                 ),
                 'swap' => array(
                     'linear' => null,
@@ -159,19 +218,20 @@ class paymium extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
-        $result = array( 'info' => $response );
-        $currencies = is_array($this->currencies) ? array_keys($this->currencies) : array();
+    public function parse_balance(array $response): array {
+        $result = array(
+            'info' => $response,
+        );
+        $currencies = (is_array($this->currencies) ? array_keys($this->currencies) : array());
         for ($i = 0; $i < count($currencies); $i++) {
             $code = $currencies[$i];
             $currency = $this->currency($code);
             $currencyId = $currency['id'];
-            $free = 'balance_' . $currencyId;
-            if (is_array($response) && array_key_exists($free ?? '', $response)) {
+            $freeAmount = $this->safe_string($response, 'balance_' . $currencyId);
+            if ($freeAmount !== null) {
                 $account = $this->account();
-                $used = 'locked_' . $currencyId;
-                $account['free'] = $this->safe_string($response, $free);
-                $account['used'] = $this->safe_string($response, $used);
+                $account['free'] = $freeAmount;
+                $account['used'] = $this->safe_string($response, 'locked_' . $currencyId);
                 $result[$code] = $account;
             }
         }
@@ -189,7 +249,7 @@ class paymium extends Exchange {
          * @see https://paymium.github.io/api-documentation/#tag/User/operation/get-user-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -206,12 +266,12 @@ class paymium extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://paymium.github.io/api-documentation/#tag/Public-data/operation/get-$market-depth
+         * @see https://paymium.github.io/api-documentation/#tag/Public-data/operation/get-market-depth
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -279,13 +339,13 @@ class paymium extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://paymium.github.io/api-documentation/#tag/Public-data/operation/get-latest-$ticker
+         * @see https://paymium.github.io/api-documentation/#tag/Public-data/operation/get-latest-ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -322,7 +382,8 @@ class paymium extends Exchange {
         $marketResolved = $this->safe_market(null, $market);
         $side = $this->safe_string($trade, 'side');
         $price = $this->safe_string($trade, 'price');
-        $amountField = 'traded_' . strtolower($marketResolved['base']);
+        $baseId = $this->safe_string($marketResolved, 'base', '');
+        $amountField = 'traded_' . strtolower($baseId);
         $amount = $this->safe_string($trade, $amountField);
         return $this->safe_trade(array(
             'info' => $trade,
@@ -347,15 +408,15 @@ class paymium extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://paymium.github.io/api-documentation/#tag/Public-data/operation/get-latest-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -378,9 +439,9 @@ class paymium extends Exchange {
          *
          * @see https://paymium.github.io/api-documentation/#tag/User/operation/create-deposit-address
          *
-         * @param {string} $code unified currency $code of the currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -407,9 +468,9 @@ class paymium extends Exchange {
          *
          * @see https://paymium.github.io/api-documentation/#tag/User/operation/get-deposit-address
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -439,9 +500,9 @@ class paymium extends Exchange {
          *
          * @see https://paymium.github.io/api-documentation/#tag/User/operation/get-deposit-addresses
          *
-         * @param {string[]|null} $codes list of unified currency $codes, default is null
+         * @param {string[]|undefined} $codes list of unified currency codes, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=address-structure address structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=address-structure address structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -490,13 +551,13 @@ class paymium extends Exchange {
          *
          * @see https://paymium.github.io/api-documentation/#tag/Order/operation/create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -528,10 +589,10 @@ class paymium extends Exchange {
          *
          * @see https://paymium.github.io/api-documentation/#tag/Order/operation/cancel-order
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
             'uuid' => $id,
@@ -548,16 +609,16 @@ class paymium extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://paymium.github.io/api-documentation/#tag/Transfer/operation/create-email-transfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from
          * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -573,7 +634,6 @@ class paymium extends Exchange {
             'currency' => $currency['id'],
             'amount' => $this->currency_to_precision($code, $amount),
             'email' => $toAccount,
-            // 'comment': 'a small note explaining the transfer'
         );
         $response = Async\await($this->privatePostUserEmailTransfers($this->extend($request, $params)));
         //
@@ -666,39 +726,38 @@ class paymium extends Exchange {
     public function parse_transfer_status(?string $status): ?string {
         $statuses = array(
             'executed' => 'ok',
-            // what are the other statuses?
         );
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         // the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
         return $this->milliseconds();
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
-        $baseApiUrl = $this->safe_string($this->urls['api'], 'rest');
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $baseApiUrl = $this->urls['api']['rest'];
         if ($baseApiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $baseUrl = $baseApiUrl;
         $url = $baseUrl . '/' . $this->version . '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
+        $hasQuery = count($query) > 0;
         if ($api[0] === 'public') {
-            if (count($query) > 0) {
+            if ($hasQuery) {
                 $url .= '?' . $this->urlencode($query);
             }
         } else {
             $this->check_required_credentials();
             // paymium requires an increasing nonce
-            $nonce = (string) $this->incrementing_nonce();
+            $nonce = ((string) $this->incrementing_nonce());
             $auth = $nonce . $url;
             $signedHeaders = array(
                 'Api-Key' => $this->apiKey,
                 'Api-Nonce' => $nonce,
             );
-            $hasQuery = count($query) > 0;
-            $signedBody = null;
+            $signedBody = '';
             if ($method === 'POST' && $hasQuery) {
                 $signedBody = $this->json($query);
             }
@@ -707,25 +766,32 @@ class paymium extends Exchange {
                     $auth .= $signedBody;
                     $signedHeaders['Content-Type'] = 'application/json';
                 }
-            } else {
-                if ($hasQuery) {
-                    $queryString = $this->urlencode($query);
-                    $auth .= $queryString;
-                    $url .= '?' . $queryString;
-                }
+            } elseif ($hasQuery) {
+                $queryString = $this->urlencode($query);
+                $auth = $nonce . $url . $queryString;
+                $url .= '?' . $queryString;
             }
             $signedHeaders['Api-Signature'] = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
-            return array( 'url' => $url, 'method' => $method, 'body' => $signedBody, 'headers' => $signedHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $signedBody,
+                'headers' => $signedHeaders,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
-        $errors = $this->safe_value($response, 'errors');
-        if ($errors !== null) {
+        if (($this->safe_list($response, 'errors') !== null) || ($this->safe_dict($response, 'errors') !== null) || ($this->safe_string($response, 'errors') !== null)) {
             throw new ExchangeError($this->id . ' ' . $this->json($response));
         }
         return null;

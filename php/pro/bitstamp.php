@@ -6,8 +6,8 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
+use ccxt\AuthenticationError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -15,7 +15,7 @@ use ccxt\pro\ArrayCache;
 use ccxt\pro\ArrayCacheBySymbolById;
 
 class bitstamp extends \ccxt\async\bitstamp {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -66,10 +66,10 @@ class bitstamp extends \ccxt\async\bitstamp {
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -77,12 +77,11 @@ class bitstamp extends \ccxt\async\bitstamp {
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
         $messageHash = 'orderbook:' . $symbolValue;
-        $channel = 'diff_order_book_' . $market['id'];
         $url = $this->urls['api']['ws'];
         $request = array(
             'event' => 'bts:subscribe',
             'data' => array(
-                'channel' => $channel,
+                'channel' => 'diff_order_book_' . $this->safe_string($market, 'id', ''),
             ),
         );
         $message = $this->extend($request, $params);
@@ -96,11 +95,11 @@ class bitstamp extends \ccxt\async\bitstamp {
 
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
-         * unsubscribe from the order book $channel
+         * unsubscribe from the order book channel
          *
          * @see https://www.bitstamp.net/websocket/v2/
          *
-         * @param {string} $symbol unified $symbol of the $market to unwatch the order book for
+         * @param {string} $symbol unified symbol of the market to unwatch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -109,9 +108,9 @@ class bitstamp extends \ccxt\async\bitstamp {
         }
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $channel = 'diff_order_book_' . $market['id'];
+        $channel = 'diff_order_book_' . $this->safe_string($market, 'id', '');
         $subHash = 'orderbook:' . $symbolValue;
-        return Async\await($this->un_watch_channel($channel, $subHash, 'orderbook', array( $symbolValue ), $params));
+        return Async\await($this->un_watch_channel($channel, $subHash, 'orderbook', array($symbolValue), $params));
     }
 
     public function un_watch_channel(string $channel, string $subHash, string $topic, array $symbols, $params = array()): PromiseInterface {
@@ -121,13 +120,13 @@ class bitstamp extends \ccxt\async\bitstamp {
     private function do_un_watch_channel(string $channel, string $subHash, string $topic, array $symbols, $params = array()) {
         /**
          * @ignore
-         * sends an unsubscribe $request for a $channel and cleans the related caches on confirmation
-         * @param {string} $channel the raw $channel name to unsubscribe from
-         * @param {string} $subHash the $subscription hash whose future and cache entry should be cleaned
-         * @param {string} $topic the cache $topic, one of 'trades', 'orderbook', 'orders' or 'myTrades'
-         * @param {string[]} $symbols the $symbols to clean from the cache
+         * sends an unsubscribe request for a channel and cleans the related caches on confirmation
+         * @param {string} $channel the raw channel name to unsubscribe from
+         * @param {string} $subHash the subscription hash whose future and cache entry should be cleaned
+         * @param {string} $topic the cache topic, one of 'trades', 'orderbook', 'orders' or 'myTrades'
+         * @param {string[]} $symbols the symbols to clean from the cache
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {any} status of the unwatch $request
+         * @return {any} status of the unwatch request
          */
         $url = $this->urls['api']['ws'];
         $unsubHash = 'unsubscribe:' . $channel;
@@ -145,7 +144,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         return Async\await($this->watch($url, $unsubHash, $this->extend($request, $params), $unsubHash, $subscription));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // initial snapshot is fetched with ccxt's fetchOrderBook
         // the feed does not include a snapshot, just the deltas
@@ -176,7 +175,10 @@ class bitstamp extends \ccxt\async\bitstamp {
         $parts = explode('_', $channel);
         $marketId = $this->safe_string($parts, 3);
         $symbol = $this->safe_symbol($marketId);
-        $storedOrderBook = $this->safe_value($this->orderbooks, $symbol);
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            return;
+        }
+        $storedOrderBook = $this->orderbooks[$symbol];
         $nonce = $this->safe_integer($storedOrderBook, 'nonce');
         $delta = $this->safe_dict($message, 'data');
         $deltaNonce = $this->safe_integer($delta, 'microtimestamp');
@@ -185,10 +187,11 @@ class bitstamp extends \ccxt\async\bitstamp {
         }
         $messageHash = 'orderbook:' . $symbol;
         if ($nonce === null) {
-            $cacheLength = count($storedOrderBook->cache);
+            $cache = $storedOrderBook->cache;
+            $cacheLength = $this->parse_to_int(count($cache));
             // the rest API is very delayed
             // usually it takes at least 4-5 deltas to resolve
-            $snapshotDelay = $this->handle_option('watchOrderBook', 'snapshotDelay', 6);
+            $snapshotDelay = $this->parse_to_int($this->handle_option('watchOrderBook', 'snapshotDelay', 6));
             if ($cacheLength === $snapshotDelay) {
                 $this->spawn(array($this, 'load_order_book'), $client, $messageHash, $symbol, null, array());
             }
@@ -201,27 +204,26 @@ class bitstamp extends \ccxt\async\bitstamp {
         $client->resolve($storedOrderBook, $messageHash);
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $delta) {
+    public function handle_book_delta(mixed $orderbook, mixed $delta): void {
         $timestamp = $this->safe_timestamp($delta, 'timestamp');
-        $orderbook['timestamp'] = $timestamp;
-        $orderbook['datetime'] = $this->iso8601($timestamp);
-        $orderbook['nonce'] = $this->safe_integer($delta, 'microtimestamp');
+        $book = $orderbook;
+        $book['timestamp'] = $timestamp;
+        $book['datetime'] = $this->iso8601($timestamp);
+        $book['nonce'] = $this->safe_integer($delta, 'microtimestamp');
         $bids = $this->safe_list($delta, 'bids', array());
         $asks = $this->safe_list($delta, 'asks', array());
-        $storedBids = $orderbook['bids'];
-        $storedAsks = $orderbook['asks'];
-        $this->handle_bid_asks($storedBids, $bids);
-        $this->handle_bid_asks($storedAsks, $asks);
+        $this->handle_bid_asks($orderbook['bids'], $bids);
+        $this->handle_bid_asks($orderbook['asks'], $asks);
     }
 
-    public function handle_bid_asks(mixed $bookSide, array $bidAsks) {
+    public function handle_bid_asks(mixed $bookSide, array $bidAsks): void {
         for ($i = 0; $i < count($bidAsks); $i++) {
             $bidAsk = $this->parse_order_book_bid_ask($bidAsks[$i]);
             $bookSide->storeArray($bidAsk);
         }
     }
 
-    public function get_cache_index(mixed $orderbook, mixed $deltas): float {
+    public function get_cache_index(?array $orderbook, array $deltas): float {
         // we will consider it a fail
         $firstElement = $this->safe_dict($deltas, 0);
         $firstElementNonce = $this->safe_integer($firstElement, 'microtimestamp');
@@ -248,12 +250,12 @@ class bitstamp extends \ccxt\async\bitstamp {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -262,11 +264,10 @@ class bitstamp extends \ccxt\async\bitstamp {
         $symbolValue = $market['symbol'];
         $messageHash = 'trades:' . $symbolValue;
         $url = $this->urls['api']['ws'];
-        $channel = 'live_trades_' . $market['id'];
         $request = array(
             'event' => 'bts:subscribe',
             'data' => array(
-                'channel' => $channel,
+                'channel' => 'live_trades_' . $this->safe_string($market, 'id', ''),
             ),
         );
         $message = $this->extend($request, $params);
@@ -284,11 +285,11 @@ class bitstamp extends \ccxt\async\bitstamp {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * unsubscribe from the trades $channel
+         * unsubscribe from the trades channel
          *
          * @see https://www.bitstamp.net/websocket/v2/
          *
-         * @param {string} $symbol unified $symbol of the $market to unwatch the trades for
+         * @param {string} $symbol unified symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -297,9 +298,9 @@ class bitstamp extends \ccxt\async\bitstamp {
         }
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $channel = 'live_trades_' . $market['id'];
+        $channel = 'live_trades_' . $this->safe_string($market, 'id', '');
         $subHash = 'trades:' . $symbolValue;
-        return Async\await($this->un_watch_channel($channel, $subHash, 'trades', array( $symbolValue ), $params));
+        return Async\await($this->un_watch_channel($channel, $subHash, 'trades', array($symbolValue), $params));
     }
 
     public function parse_ws_trade(?array $trade, ?array $market = null): array {
@@ -323,7 +324,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string($trade, 'amount');
         $marketResolved = $this->safe_market(null, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $sideRaw = $this->safe_integer($trade, 'type');
         $side = 'sell';
         if ($sideRaw === 0) {
@@ -346,7 +347,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         ), $marketResolved);
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -374,16 +375,15 @@ class bitstamp extends \ccxt\async\bitstamp {
         $parts = explode('_', $channel);
         $marketId = $this->safe_string($parts, 2);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trades:' . $symbol;
         $data = $this->safe_dict($message, 'data');
         $trade = $this->parse_ws_trade($data, $market);
-        $tradesArray = $this->safe_value($this->trades, $symbol);
-        if ($tradesArray === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $tradesArray = new ArrayCache($limit);
-            $this->trades[$symbol] = $tradesArray;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $tradesArray = $this->trades[$symbol];
         $tradesArray->append($trade);
         $client->resolve($tradesArray, $messageHash);
     }
@@ -398,9 +398,9 @@ class bitstamp extends \ccxt\async\bitstamp {
          *
          * @see https://www.bitstamp.net/websocket/v2/
          *
-         * @param {string} $symbol unified $market $symbol of a swap $market
+         * @param {string} $symbol unified market symbol of a swap market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -409,18 +409,17 @@ class bitstamp extends \ccxt\async\bitstamp {
         $symbolValue = $market['symbol'];
         $messageHash = 'fundingRate:' . $symbolValue;
         $url = $this->urls['api']['ws'];
-        $channel = 'funding_rate_' . $market['id'];
         $request = array(
             'event' => 'bts:subscribe',
             'data' => array(
-                'channel' => $channel,
+                'channel' => 'funding_rate_' . $this->safe_string($market, 'id', ''),
             ),
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function handle_funding_rate(Client $client, array $message) {
+    public function handle_funding_rate(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -442,7 +441,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         $parts = explode('_', $channel);
         $marketId = $this->safe_string($parts, 2);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $data = $this->safe_dict($message, 'data', array());
         $fundingRate = $this->parse_funding_rate($data, $market);
         $this->fundingRates[$symbol] = $fundingRate;
@@ -455,12 +454,12 @@ class bitstamp extends \ccxt\async\bitstamp {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' watchOrders() requires a symbol argument');
@@ -471,14 +470,13 @@ class bitstamp extends \ccxt\async\bitstamp {
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
         $channel = 'private-my_orders';
-        $messageHash = $channel . '_' . $market['id'];
         $subscription = array(
             'symbol' => $symbolValue,
             'limit' => $limit,
             'type' => $channel,
             'params' => $params,
         );
-        $orders = Async\await($this->subscribe_private($subscription, $messageHash, $params));
+        $orders = Async\await($this->subscribe_private($subscription, $channel . '_' . $this->safe_string($market, 'id', ''), $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $orders->getLimit($symbolValue, $limit);
@@ -492,11 +490,11 @@ class bitstamp extends \ccxt\async\bitstamp {
 
     private function do_un_watch_orders(?string $symbol = null, $params = array()) {
         /**
-         * unsubscribe from the orders $channel
+         * unsubscribe from the orders channel
          *
          * @see https://www.bitstamp.net/websocket/v2/
          *
-         * @param {string} $symbol unified $market $symbol of the $market the orders were made in
+         * @param {string} $symbol unified market symbol of the market the orders were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -513,8 +511,8 @@ class bitstamp extends \ccxt\async\bitstamp {
         if ($userId === null) {
             throw new AuthenticationError($this->id . ' unWatchOrders() requires a userId from authenticate()');
         }
-        $channel = 'private-my_orders_' . $market['id'] . '-' . $userId;
-        return Async\await($this->un_watch_channel($channel, $channel, 'orders', array( $symbolValue ), $params));
+        $channel = 'private-my_orders_' . $this->safe_string($market, 'id', '') . '-' . $userId;
+        return Async\await($this->un_watch_channel($channel, $channel, 'orders', array($symbolValue), $params));
     }
 
     public function watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -523,15 +521,15 @@ class bitstamp extends \ccxt\async\bitstamp {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://www.bitstamp.net/websocket/v2/
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' watchMyTrades() requires a symbol argument');
@@ -542,7 +540,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
         $channel = 'private-my_trades';
-        $messageHash = $channel . '_' . $market['id'];
+        $messageHash = $channel . '_' . $this->safe_string($market, 'id', '');
         $subscription = array(
             'symbol' => $symbolValue,
             'limit' => $limit,
@@ -563,11 +561,11 @@ class bitstamp extends \ccxt\async\bitstamp {
 
     private function do_un_watch_my_trades(?string $symbol = null, $params = array()) {
         /**
-         * unsubscribe from the myTrades $channel
+         * unsubscribe from the myTrades channel
          *
          * @see https://www.bitstamp.net/websocket/v2/
          *
-         * @param {string} $symbol unified $market $symbol of the $market the trades were made in
+         * @param {string} $symbol unified market symbol of the market the trades were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -584,11 +582,11 @@ class bitstamp extends \ccxt\async\bitstamp {
         if ($userId === null) {
             throw new AuthenticationError($this->id . ' unWatchMyTrades() requires a userId from authenticate()');
         }
-        $channel = 'private-my_trades_' . $market['id'] . '-' . $userId;
-        return Async\await($this->un_watch_channel($channel, $channel, 'myTrades', array( $symbolValue ), $params));
+        $channel = 'private-my_trades_' . $this->safe_string($market, 'id', '') . '-' . $userId;
+        return Async\await($this->un_watch_channel($channel, $channel, 'myTrades', array($symbolValue), $params));
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -647,7 +645,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         $microtimestamp = $this->safe_integer($trade, 'microtimestamp', 0);
         $timestamp = $this->parse_to_int($microtimestamp / 1000);
         $marketResolved = $this->safe_market(null, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $feeCost = $this->safe_string($trade, 'fee');
         $fee = null;
         if ($feeCost !== null) {
@@ -673,7 +671,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         ), $marketResolved);
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -790,7 +788,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         $triggerPrice = $this->safe_string($order, 'stop_price');
         $timestamp = $this->safe_timestamp($order, 'datetime');
         $marketResolved = $this->safe_market(null, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         return $this->safe_order(array(
             'info' => $order,
             'symbol' => $symbol,
@@ -817,7 +815,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         ), $marketResolved);
     }
 
-    public function handle_order_book_subscription(Client $client, array $message) {
+    public function handle_order_book_subscription(Client $client, array $message): void {
         $channel = $this->safe_string($message, 'channel');
         if ($channel === null) {
             return;
@@ -833,7 +831,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         $orderbook->cache = array();
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): void {
         //
         //     {
         //         "event": "bts:subscription_succeeded",
@@ -850,12 +848,12 @@ class bitstamp extends \ccxt\async\bitstamp {
         if ($channel === null) {
             return;
         }
-        if (mb_strpos($channel, 'order_book') > -1) {
+        if (mb_strpos($channel, 'order_book') !== false) {
             $this->handle_order_book_subscription($client, $message);
         }
     }
 
-    public function handle_unsubscription_status(Client $client, array $message) {
+    public function handle_unsubscription_status(Client $client, array $message): void {
         //
         //     {
         //         "event": "bts:unsubscription_succeeded",
@@ -882,38 +880,40 @@ class bitstamp extends \ccxt\async\bitstamp {
         if (($topic === 'orders') && ($this->orders !== null)) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $freshOrdersCache = new ArrayCacheBySymbolById($limit);
-            $this->orders = $this->prune_cached_by_symbols($freshOrdersCache, $this->orders, $symbols);
+            $this->prune_cached_by_symbols($freshOrdersCache, $this->orders, $symbols);
+            $this->orders = $freshOrdersCache;
         } elseif (($topic === 'myTrades') && ($this->myTrades !== null)) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $freshTradesCache = new ArrayCacheBySymbolById($limit);
-            $this->myTrades = $this->prune_cached_by_symbols($freshTradesCache, $this->myTrades, $symbols);
+            $this->prune_cached_by_symbols($freshTradesCache, $this->myTrades, $symbols);
+            $this->myTrades = $freshTradesCache;
         } else {
             $this->clean_cache($subscription);
         }
         $this->clean_unsubscription($client, $subHash, $unsubHash);
     }
 
-    public function prune_cached_by_symbols(mixed $newCache, mixed $cache, array $symbols) {
+    public function prune_cached_by_symbols(ArrayCacheBySymbolById $newCache, ArrayCache $cache, array $symbols): ArrayCache {
         /**
          * @ignore
-         * refills a fresh ArrayCacheBySymbolById with the $entries of the old $cache except the given $symbols, so unsubscribing one market keeps the cached $entries of the others
+         * refills a fresh ArrayCacheBySymbolById with the entries of the old cache except the given symbols, so unsubscribing one market keeps the cached entries of the others
          * @param {array} $newCache an empty ArrayCacheBySymbolById to fill
          * @param {array} $cache the old ArrayCacheBySymbolById to prune
-         * @param {string[]} $symbols the $symbols to remove from the $cache
-         * @return {array} the new $cache holding the remaining $entries
+         * @param {string[]} $symbols the symbols to remove from the cache
+         * @return {array} the new cache holding the remaining entries
          */
         $entries = $this->to_array($cache);
         for ($i = 0; $i < count($entries); $i++) {
             $entry = $entries[$i];
             $entrySymbol = $this->safe_string($entry, 'symbol');
-            if (!$this->in_array($entrySymbol, $symbols)) {
+            if (!in_array($entrySymbol, $symbols, true)) {
                 $newCache->append($entry);
             }
         }
         return $newCache;
     }
 
-    public function handle_subject(Client $client, array $message) {
+    public function handle_subject(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -962,17 +962,17 @@ class bitstamp extends \ccxt\async\bitstamp {
             'private-my_orders' => array($this, 'handle_orders'),
             'private-my_trades' => array($this, 'handle_my_trades'),
         );
-        $keys = is_array($methods) ? array_keys($methods) : array();
+        $keys = (is_array($methods) ? array_keys($methods) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if (mb_strpos($channel, $key) > -1) {
+            if (mb_strpos($channel, $key) !== false) {
                 $method = $methods[$key];
                 $method($client, $message);
             }
         }
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         // {
         //     "event": "bts:error",
         //     "channel": '',
@@ -982,13 +982,13 @@ class bitstamp extends \ccxt\async\bitstamp {
         if ($event === 'bts:error') {
             $feedback = $this->id . ' ' . $this->json($message);
             $data = $this->safe_dict($message, 'data', array());
-            $code = $this->safe_number($data, 'code');
+            $code = $this->safe_string($data, 'code');
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
         }
         return true;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) !== true) {
             return;
         }
@@ -1034,7 +1034,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         }
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1081,7 +1081,7 @@ class bitstamp extends \ccxt\async\bitstamp {
                 }
                 $userId = $this->safe_string($response, 'user_id');
                 $validity = $this->safe_integer_product($response, 'valid_sec', 1000);
-                $this->options['expiresIn'] = $this->sum($time, $validity);
+                $this->options['expiresIn'] = ($time + ($validity ?? 0));
                 $this->options['userId'] = $userId;
                 $this->options['wsSessionToken'] = $sessionToken;
                 // settle the flight: client.resolve deletes the future from
@@ -1098,7 +1098,7 @@ class bitstamp extends \ccxt\async\bitstamp {
         }
     }
 
-    public function subscribe_private(array $subscription, string $messageHash, $params = array()) {
+    public function subscribe_private(array $subscription, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_private(...))($subscription, $messageHash, $params);
     }
 
@@ -1114,7 +1114,7 @@ class bitstamp extends \ccxt\async\bitstamp {
             'event' => 'bts:subscribe',
             'data' => array(
                 'channel' => $messageHashValue,
-                'auth' => $this->options['wsSessionToken'],
+                'auth' => $this->safe_string($this->options, 'wsSessionToken'),
             ),
         );
         $subscription['messageHash'] = $messageHashValue;

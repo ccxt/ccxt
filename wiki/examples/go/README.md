@@ -4,6 +4,8 @@
 
 - [Bybit Place Order Ws](examples/go/bybit-place-order-ws.md)
 
+- [📂 Concurrent Rest Ws](https://github.com/ccxt/ccxt/tree/master/examples/go/concurrent-rest-ws)
+
 - [CreateExchangeDynamically](examples/go/createExchangeDynamically.md)
 
 - [CreateOrderWithParams](examples/go/createOrderWithParams.md)
@@ -23,6 +25,8 @@
 - [SetMarketsFromExchange](examples/go/setMarketsFromExchange.md)
 
 - [SpotPerpMarkets](examples/go/spotPerpMarkets.md)
+
+- [📂 Thread Safety](https://github.com/ccxt/ccxt/tree/master/examples/go/thread-safety)
 
 - [Watch Binance Ohlcv](examples/go/watch-binance-ohlcv.md)
 

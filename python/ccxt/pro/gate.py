@@ -4,26 +4,26 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 import hashlib
+from typing import Optional
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Bool, Int, Liquidation, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ChecksumError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.precise import Precise
 
 
 class gate(ccxt.async_support.gate):
 
-    def describe(self) -> object:
-        superDescribe = super(gate, self).describe()
-        return self.deep_extend(superDescribe, self.describe_data())
+    def describe(self) -> dict:
+        return self.deep_extend(super(gate, self).describe(), self.describe_data())
 
-    def describe_data(self) -> object:
+    def describe_data(self) -> dict:
         return {
             'has': {
                 'ws': True,
@@ -63,9 +63,10 @@ class gate(ccxt.async_support.gate):
                 'watchMyLiquidations': True,
                 'watchMyLiquidationsForSymbols': True,
                 'watchPositions': True,
-                'unWatchTicker': False,
-                'unWatchTickers': False,
-                'unWatchOHLCV': False,
+                'unWatchTicker': True,
+                'unWatchTickers': True,
+                'unWatchBidsAsks': True,
+                'unWatchOHLCV': True,
                 'unWatchOHLCVForSymbols': False,
                 'unWatchOrderBook': True,
                 'unWatchOrderBookForSymbols': False,
@@ -113,7 +114,7 @@ class gate(ccxt.async_support.gate):
                 'ws': {
                     'options': {
                         'headers': {
-                            'X-Gate-Size-Decimal': '1',  # contract sizes are pushed as decimal strings instead of rounded-down integers
+                            'X-Gate-Size-Decimal': '1',
                         },
                     },
                 },
@@ -123,20 +124,20 @@ class gate(ccxt.async_support.gate):
                 'watchTickerSubscriptions': {},
                 'watchOrderBookSubscriptions': {},
                 'watchTicker': {
-                    'name': 'tickers',  # or book_ticker
+                    'name': 'tickers',
                 },
                 'watchOrderBook': {
-                    'snapshotDelay': 10,  # how many deltas to cache before fetching a snapshot
+                    'snapshotDelay': 10,
                     'snapshotMaxRetries': 3,
                     'checksum': True,
                 },
                 'watchBalance': {
-                    'settle': 'usdt',  # or btc
-                    'spot': 'spot.balances',  # spot.margin_balances, spot.funding_balances or spot.cross_balances
+                    'settle': 'usdt',
+                    'spot': 'spot.balances',
                 },
                 'watchPositions': {
-                    'fetchPositionsSnapshot': True,  # or false
-                    'awaitPositionsSnapshot': True,  # whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot': True,
+                    'awaitPositionsSnapshot': True,
                 },
             },
             'exceptions': {
@@ -155,7 +156,6 @@ class gate(ccxt.async_support.gate):
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
-
         https://www.gate.io/docs/developers/apiv4/ws/en/#order-place
         https://www.gate.io/docs/developers/futures/ws/en/#order-place
 
@@ -165,18 +165,18 @@ class gate(ccxt.async_support.gate):
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
         :param float [price]: *ignored in "market" orders* the price at which the order is to be fulfilled at in units of the quote currency
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
+        :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.stopPrice]: The price at which a trigger order is triggered at
         :param str [params.timeInForce]: "GTC", "IOC", or "PO"
         :param float [params.stopLossPrice]: The price at which a stop loss order is triggered at
         :param float [params.takeProfitPrice]: The price at which a take profit order is triggered at
-        :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for margin trading if not provided self.options['defaultMarginMode'] is used
+        :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
         :param int [params.iceberg]: Amount to display for the iceberg order, Null or 0 for normal orders, Set to -1 to hide the order completely
         :param str [params.text]: User defined information
         :param str [params.account]: *spot and margin only* "spot", "margin" or "cross_margin"
         :param bool [params.auto_borrow]: *margin only* Used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough
         :param str [params.settle]: *contract only* Unified Currency Code for settle currency
-        :param bool [params.reduceOnly]: *contract only* Indicates if self order is to reduce the size of a position
+        :param bool [params.reduceOnly]: *contract only* Indicates if this order is to reduce the size of a position
         :param bool [params.close]: *contract only* Set as True to close the position, with size set to 0
         :param bool [params.auto_size]: *contract only* Set side to close dual-mode position, close_long closes the long side, while close_short the short one, size also needs to be set to 0
         :param int [params.price_type]: *contract only* 0 latest deal price, 1 mark price, 2 index price
@@ -194,7 +194,7 @@ class gate(ccxt.async_support.gate):
         request = self.create_order_request(symbolValue, type, side, amount, price, params)
         await self.authenticate(url, messageType)
         rawOrder = await self.request_private(url, request, channel)
-        order = self.parse_order(rawOrder, market)
+        order = self.parse_order(self.extend({}, rawOrder), market)
         return order
 
     async def create_orders_ws(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
@@ -209,10 +209,13 @@ class gate(ccxt.async_support.gate):
         """
         if self.markets is None:
             await self.load_markets()
-        request = self.createOrdersRequest(orders, params)
-        firstOrder = orders[0]
-        market = self.market(firstOrder['symbol'])
-        if market['swap'] is not True:
+        request = self.create_orders_request(orders, params)
+        symbol = None
+        for i in range(0, len(orders)):
+            if i == 0:
+                symbol = self.safe_string(orders[i], 'symbol')
+        market = self.market(symbol)
+        if not market['swap']:
             raise NotSupported(self.id + ' createOrdersWs is not supported for swap markets')
         # todo add swap support
         messageType = self.get_type_by_market(market)
@@ -229,7 +232,7 @@ class gate(ccxt.async_support.gate):
         https://www.gate.com/docs/developers/futures/ws/en/#cancel-matched-open-orders
         https://www.gate.io/docs/developers/apiv4/ws/en/#order-cancel-all-with-specified-currency-pair
 
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.channel]: the channel to use, defaults to spot.order_cancel_cp or futures.order_cancel_cp
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -238,11 +241,7 @@ class gate(ccxt.async_support.gate):
             raise ArgumentsRequired(self.id + ' cancelAllOrdersWs() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
-        market = None
-        if symbol is None:
-            market = None
-        else:
-            market = self.market(symbol)
+        market = self.market(symbol)
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         messageType = self.get_type_by_market(market)
         channel = messageType + '.order_cancel_cp'
@@ -250,7 +249,7 @@ class gate(ccxt.async_support.gate):
         url = self.get_url_by_market(market)
         paramsOmitted = self.omit(paramsChannel, ['stop', 'trigger'])
         type, query = self.handle_market_type_and_params('cancelAllOrders', market, paramsOmitted)
-        request, requestParams = self.multiOrderSpotPrepareRequest(market, trigger, query) if (type == 'spot') else self.prepareRequest(market, type, query)
+        request, requestParams = self.multi_order_spot_prepare_request(market, trigger, query) if (type == 'spot') else self.prepare_request(market, type, query)
         await self.authenticate(url, messageType)
         rawOrders = await self.request_private(url, self.extend(request, requestParams), channelOption)
         return self.parse_orders(rawOrders, market)
@@ -278,14 +277,16 @@ class gate(ccxt.async_support.gate):
         trigger = self.safe_bool_n(params, ['is_stop_order', 'stop', 'trigger'], False)
         paramsOmitted = self.omit(params, ['is_stop_order', 'stop', 'trigger'])
         type, query = self.handle_market_type_and_params('cancelOrder', market, paramsOmitted)
-        request, requestParams = self.spotOrderPrepareRequest(market, trigger, query) if (type == 'spot' or type == 'margin') else self.prepareRequest(market, type, query)
+        request, requestParams = self.spot_order_prepare_request(market, trigger, query) if (type == 'spot' or type == 'margin') else self.prepare_request(market, type, query)
         messageType = self.get_type_by_market(market)
         channel = messageType + '.order_cancel'
         url = self.get_url_by_market(market)
         await self.authenticate(url, messageType)
-        request['order_id'] = str(id)
-        res = await self.request_private(url, self.extend(request, requestParams), channel)
-        return self.parse_order(res, market)
+        orderRequest = self.extend(request, {
+            'order_id': str(id),
+        })
+        res = await self.request_private(url, self.extend(orderRequest, requestParams), channel)
+        return self.parse_order(self.extend({}, res), market)
 
     async def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -312,7 +313,7 @@ class gate(ccxt.async_support.gate):
         url = self.get_url_by_market(market)
         await self.authenticate(url, messageType)
         rawOrder = await self.request_private(url, extendedRequest, channel)
-        return self.parse_order(rawOrder, market)
+        return self.parse_order(self.extend({}, rawOrder), market)
 
     async def fetch_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -325,8 +326,8 @@ class gate(ccxt.async_support.gate):
         :param str symbol: Unified market symbol, *required for spot and margin*
         :param dict [params]: Parameters specified by the exchange api
         :param bool [params.trigger]: True if the order being fetched is a trigger order
-        :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for margin trading if not provided self.options['defaultMarginMode'] is used
-        :param str [params.type]: 'spot', 'swap', or 'future', if not provided self.options['defaultMarginMode'] is used
+        :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
+        :param str [params.type]: 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
         :param str [params.settle]: 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol is not None, default="usdt" for swap and "btc" for future
         :returns: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -337,15 +338,15 @@ class gate(ccxt.async_support.gate):
             market = None
         else:
             market = self.market(symbol)
-        request, requestParams = self.fetchOrderRequest(id, symbol, params)
+        request, requestParams = self.fetch_order_request(id, symbol, params)
         messageType = self.get_type_by_market(market)
         channel = messageType + '.order_status'
         url = self.get_url_by_market(market)
         await self.authenticate(url, messageType)
         rawOrder = await self.request_private(url, self.extend(request, requestParams), channel)
-        return self.parse_order(rawOrder, market)
+        return self.parse_order(self.extend({}, rawOrder), market)
 
-    def fetch_open_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_open_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch all unfilled currently open orders
 
@@ -357,9 +358,9 @@ class gate(ccxt.async_support.gate):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        return self.fetch_orders_by_status_ws('open', symbol, since, limit, params)
+        return await self.fetch_orders_by_status_ws('open', symbol, since, limit, params)
 
-    def fetch_closed_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_closed_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple closed orders made by the user
 
@@ -371,11 +372,10 @@ class gate(ccxt.async_support.gate):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        return self.fetch_orders_by_status_ws('finished', symbol, since, limit, params)
+        return await self.fetch_orders_by_status_ws('finished', symbol, since, limit, params)
 
     async def fetch_orders_by_status_ws(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://www.gate.io/docs/developers/futures/ws/en/#order-list
 
         fetches information on multiple orders made by the user by status
@@ -394,10 +394,10 @@ class gate(ccxt.async_support.gate):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            if market['swap'] is not True:
+            symbolResolved = market['symbol']
+            if not market['swap']:
                 raise NotSupported(self.id + ' fetchOrdersByStatusWs is only supported by swap markets. Use rest API for other markets')
-        request, requestParams = self.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, params)
+        request, requestParams = self.prepare_orders_by_status_request(status, symbolResolved, since, limit, params)
         newRequest = self.omit(request, ['settle'])
         messageType = self.get_type_by_market(market)
         channel = messageType + '.order_list'
@@ -409,7 +409,7 @@ class gate(ccxt.async_support.gate):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.gate.com/docs/developers/apiv4/ws/en/#order-book-channel
         https://www.gate.com/docs/developers/apiv4/ws/en/#order-book-v2-api
@@ -427,7 +427,7 @@ class gate(ccxt.async_support.gate):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        marketId = market['id']
+        marketId = self.safe_string(market, 'id', '')
         url = self.get_url_by_market(market)
         isEuUrl = url.find('gateeu') >= 0
         isNonEuSpot = (market['spot'] is True) and not isEuUrl
@@ -438,25 +438,26 @@ class gate(ccxt.async_support.gate):
         messageType = self.get_type_by_market(market)
         messageHash = 'orderbook' + ':' + symbolValue
         # max 100 atm, max 50 for options
-        defaultLimit = 100
-        if (market['spot'] is True) or (messageType == 'options'):
-            defaultLimit = 50
-        limitResolved = defaultLimit if (limit is None) else limit
-        if market['spot'] is True:
+        limitResolved = self.parse_to_int(100)
+        if (market['spot']) or (messageType == 'options'):
+            limitResolved = self.parse_to_int(50)
+        if limit is not None:
+            limitResolved = self.parse_to_int(limit)
+        if market['spot']:
             # the subscription limit seeds the rest snapshot, gateeu returns an empty book above 100
-            maxSpotLimit = self.handle_option('fetchOrderBook', 'maxSpotLimit', 1000)
-            limitResolved = min(limitResolved, maxSpotLimit)
+            maxSpotLimit = self.parse_to_int(self.handle_option('fetchOrderBook', 'maxSpotLimit', 1000))
+            limitResolved = self.parse_to_int(min(limitResolved, maxSpotLimit))
         payload = []
         channel = ''
         if isEuUrl:
             channel = 'spot.order_book_update'
             payload = [marketId, interval]
-        elif market['spot'] is True:
+        elif market['spot']:
             channel = 'spot.obu'
             finalInterval = interval
             if limitResolved == 400:
                 finalInterval = '400'
-            payload = ['ob.' + market['id'] + '.' + finalInterval]
+            payload = ['ob.' + marketId + '.' + finalInterval]
         else:
             channel = messageType + '.order_book_update'
             payload = [marketId, interval]
@@ -471,7 +472,7 @@ class gate(ccxt.async_support.gate):
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
@@ -481,7 +482,7 @@ class gate(ccxt.async_support.gate):
         market = self.market(symbol)
         url = self.get_url_by_market(market)
         symbolValue = market['symbol']
-        marketId = market['id']
+        marketId = self.safe_string(market, 'id', '')
         isEuUrl = url.find('gateeu') >= 0
         isNonEuSpot = (market['spot'] is True) and not isEuUrl
         intervalDefault = '100ms'
@@ -490,22 +491,24 @@ class gate(ccxt.async_support.gate):
         interval = intervalDefault
         intervalOption, paramsInterval = self.handle_option_string_and_params(params, 'watchOrderBook', 'interval', interval)
         messageType = self.get_type_by_market(market)
-        limit = self.safe_integer(paramsInterval, 'limit')
-        if limit is None:
-            limit = 50 if (market['spot'] is True) else 100  # max 100 atm
-            if messageType == 'options':
-                limit = 50  # max 50 for options
+        limitParam = self.safe_integer(paramsInterval, 'limit')
+        defaultLimit = 50 if (market['spot']) else 100
+        limit = self.parse_to_int(defaultLimit)  # max 100 atm
+        if messageType == 'options':
+            limit = self.parse_to_int(50)  # max 50 for options
+        if limitParam is not None:
+            limit = self.parse_to_int(limitParam)
         payload = []
         channel = ''
         if isEuUrl:
             channel = 'spot.order_book_update'
             payload = [marketId, intervalOption]
-        elif market['spot'] is True:
+        elif market['spot']:
             channel = 'spot.obu'
             finalInterval = intervalOption
             if limit == 400:
                 finalInterval = '400'
-            payload = ['ob.' + market['id'] + '.' + finalInterval]
+            payload = ['ob.' + marketId + '.' + finalInterval]
         else:
             channel = messageType + '.order_book_update'
             payload = [marketId, intervalOption]
@@ -559,14 +562,14 @@ class gate(ccxt.async_support.gate):
         marketId = self.safe_string(marketIdParts, 1)
         symbol = self.safe_symbol(marketId, None, '_', 'spot')
         messageHash = 'orderbook:' + symbol
-        if self.safe_value(self.orderbooks, symbol) is None:
+        if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book({}, 1000)
         orderbook = self.orderbooks[symbol]
-        if full is True:
-            snapshopt = self.parse_order_book(result, symbol, None, 'b', 'a')
-            snapshopt['nonce'] = self.safe_integer(result, 'u')
-            snapshopt['timestamp'] = self.safe_integer(result, 't')
-            orderbook.reset(snapshopt)
+        if full:
+            snapshot = self.parse_order_book(result, symbol, None, 'b', 'a')
+            snapshot['nonce'] = self.safe_integer(result, 'u')
+            snapshot['timestamp'] = self.safe_integer(result, 't')
+            orderbook.reset(snapshot)
         else:
             nonce = self.safe_integer(orderbook, 'nonce')
             deltaStart = self.safe_integer(result, 'u')
@@ -645,13 +648,15 @@ class gate(ccxt.async_support.gate):
         marketId = self.safe_string(delta, 's')
         symbol = self.safe_symbol(marketId, None, '_', marketType)
         messageHash = 'orderbook:' + symbol
-        storedOrderBook = self.safe_value(self.orderbooks, symbol, self.order_book({}))
+        if not (symbol in self.orderbooks):
+            self.orderbooks[symbol] = self.order_book({})
+        storedOrderBook = self.orderbooks[symbol]
         nonce = self.safe_integer(storedOrderBook, 'nonce')
         if nonce is None:
-            cacheLength = 0
-            if storedOrderBook is not None:
-                cacheLength = len(storedOrderBook.cache)
-            snapshotDelay = self.handle_option('watchOrderBook', 'snapshotDelay', 10)
+            cache = storedOrderBook.cache
+            storedCacheLength = len(cache)
+            cacheLength = self.parse_to_int(storedCacheLength)
+            snapshotDelay = self.parse_to_int(self.handle_option('watchOrderBook', 'snapshotDelay', 10))
             waitAmount = 0
             if isSpot:
                 waitAmount = snapshotDelay
@@ -664,7 +669,7 @@ class gate(ccxt.async_support.gate):
             return
         elif (deltaEnd is not None) and (nonce >= deltaEnd):
             return
-        elif (deltaStart is not None) and (nonce >= deltaStart - 1):
+        elif (deltaStart is not None) and (nonce is not None) and (nonce >= deltaStart - 1):
             self.handle_book_delta(storedOrderBook, delta)
         else:
             del client.subscriptions[messageHash]
@@ -676,7 +681,7 @@ class gate(ccxt.async_support.gate):
                 client.reject(error, messageHash)
         client.resolve(storedOrderBook, messageHash)
 
-    def get_cache_index(self, orderBook: object, cache: object) -> float:
+    def get_cache_index(self, orderBook: dict, cache: list) -> float:
         nonce = self.safe_integer(orderBook, 'nonce')
         firstDelta = self.safe_dict(cache, 0)
         firstDeltaStart = self.safe_integer(firstDelta, 'U')
@@ -690,31 +695,31 @@ class gate(ccxt.async_support.gate):
                 return i
         return len(cache)
 
-    def handle_bid_asks(self, bookSide: object, bidAsks: list[object]):
+    def handle_bid_asks(self, bookSide: object, bidAsks: list):
         for i in range(0, len(bidAsks)):
             bidAsk = bidAsks[i]
             if isinstance(bidAsk, list):
                 bookSide.storeArray(self.parse_order_book_bid_ask(bidAsk))
             else:
-                price = self.safe_float(bidAsk, 'p')
-                amount = self.safe_float(bidAsk, 's')
+                price = self.safe_number(bidAsk, 'p')
+                amount = self.safe_number(bidAsk, 's')
                 bookSide.store(price, amount)
 
-    def handle_book_delta(self, orderbook: object, delta: object):
+    def handle_book_delta(self, orderbook: object, delta: dict | list | None):
         timestamp = self.safe_integer(delta, 't')
         orderbook['timestamp'] = timestamp
         orderbook['datetime'] = self.iso8601(timestamp)
         orderbook['nonce'] = self.safe_integer(delta, 'u')
         bids = self.safe_list(delta, 'b', [])
         asks = self.safe_list(delta, 'a', [])
-        storedBids = orderbook['bids']
-        storedAsks = orderbook['asks']
+        sides = orderbook
+        storedBids = sides['bids']
+        storedAsks = sides['asks']
         self.handle_bid_asks(storedBids, bids)
         self.handle_bid_asks(storedAsks, asks)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
         https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
         https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -730,11 +735,10 @@ class gate(ccxt.async_support.gate):
         symbolValue = market['symbol']
         params['callerMethodName'] = 'watchTicker'
         result = await self.watch_tickers([symbolValue], params)
-        return self.safe_value(result, symbolValue)
+        return self.safe_dict(result, symbolValue)
 
     def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
         https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
         https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -744,7 +748,37 @@ class gate(ccxt.async_support.gate):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.subscribe_watch_tickers_and_bids_asks(symbols, 'watchTickers', self.extend({'method': 'tickers'}, params))
+        return self.subscribe_watch_tickers_and_bids_asks(symbols, 'watchTickers', self.extend({
+            'method': 'tickers',
+        }, params))
+
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
+        """
+        https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+        https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+        https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+
+        unWatches a price ticker
+        :param str symbol: unified symbol of the market to unwatch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        return await self.un_watch_tickers([symbol], params)
+
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
+        """
+        https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+        https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+        https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+
+        unWatches the price tickers of a list of markets
+        :param str[] symbols: unified symbols of the markets to unwatch the tickers for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        return await self.un_subscribe_tickers_and_bids_asks(symbols, 'watchTickers', 'ticker', 'ticker', self.extend({
+            'method': 'tickers',
+        }, params))
 
     def handle_ticker(self, client: Client, message: dict):
         #
@@ -767,9 +801,8 @@ class gate(ccxt.async_support.gate):
         #
         self.handle_ticker_and_bid_ask('ticker', client, message)
 
-    def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
+    async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
         https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
         https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -779,7 +812,23 @@ class gate(ccxt.async_support.gate):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.subscribe_watch_tickers_and_bids_asks(symbols, 'watchBidsAsks', self.extend({'method': 'book_ticker'}, params))
+        return await self.subscribe_watch_tickers_and_bids_asks(symbols, 'watchBidsAsks', self.extend({
+            'method': 'book_ticker',
+        }, params))
+
+    async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
+        """
+        https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+        https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+
+        unWatches best bid & ask for symbols
+        :param str[] symbols: unified symbols of the markets to unwatch the best bid & ask for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        return await self.un_subscribe_tickers_and_bids_asks(symbols, 'watchBidsAsks', 'bidask', 'bidsasks', self.extend({
+            'method': 'book_ticker',
+        }, params))
 
     def handle_bid_ask(self, client: Client, message: dict):
         #
@@ -809,7 +858,7 @@ class gate(ccxt.async_support.gate):
         market = self.market(symbolsNormalized[0])
         messageType = self.get_type_by_market(market)
         marketIds = self.market_ids(symbolsNormalized)
-        channelName, paramsMethod = self.handle_option_string_and_params(paramsCallerMethodName, callerMethodNameOption, 'method')
+        channelName, paramsMethod = self.handle_option_string_and_params(paramsCallerMethodName, callerMethodNameOption, 'method', '')
         url = self.get_url_by_market(market)
         channel = messageType + '.' + channelName
         if callerMethodNameOption is None:
@@ -829,8 +878,38 @@ class gate(ccxt.async_support.gate):
             if tickerOrBidAskSymbol is not None:
                 items[tickerOrBidAskSymbol] = tickerOrBidAsk
             return items
-        result = self.tickers if isWatchTickers else self.bidsasks
-        return self.filter_by_array(result, 'symbol', symbolsNormalized, True)
+        if isWatchTickers:
+            return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized, True)
+        return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized, True)
+
+    async def un_subscribe_tickers_and_bids_asks(self, symbols: Strings, callerMethodName: str, prefix: str, topic: str, params: dict = {}) -> object:
+        """
+        @ignore
+        unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param str callerMethodName: the watch method whose options hold the channel name
+        :param str prefix: the message hash prefix of the subscription, 'ticker' or 'bidask'
+        :param str topic: the cache to clear, 'ticker' or 'bidsasks'
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.method]: the channel name, 'tickers' or 'book_ticker'
+        :returns any: status of the unwatch request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        market = self.market(symbolsNormalized[0])
+        messageType = self.get_type_by_market(market)
+        marketIds = self.market_ids(symbolsNormalized)
+        channelName, paramsMethod = self.handle_option_string_and_params(params, callerMethodName, 'method', '')
+        url = self.get_url_by_market(market)
+        channel = messageType + '.' + channelName
+        subMessageHashes = []
+        messageHashes = []
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
+            subMessageHashes.append(prefix + ':' + symbol)
+            messageHashes.append('unsubscribe:' + prefix + ':' + symbol)
+        return await self.un_subscribe_public_multiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod)
 
     def handle_ticker_and_bid_ask(self, objectName: str, client: Client, message: dict):
         channel = self.safe_string(message, 'channel')
@@ -839,32 +918,29 @@ class gate(ccxt.async_support.gate):
         marketType = 'spot'
         if rawMarketType == 'futures':
             marketType = 'contract'
-        result = self.safe_value(message, 'result')
+        resultList = self.safe_list(message, 'result')
         results = []
-        if isinstance(result, list):
-            results = self.safe_list(message, 'result', [])
+        if resultList is not None:
+            results = resultList
         else:
             rawTicker = self.safe_dict(message, 'result', {})
             results = [rawTicker]
         isTicker = (objectName == 'ticker')  # whether ticker or bid-ask
         for i in range(0, len(results)):
-            rawTicker = results[i]
-            marketId = self.safe_string(rawTicker, 's')
+            marketId = self.safe_string(results[i], 's')
             market = self.safe_market(marketId, None, '_', marketType)
-            parsedItem = self.parse_ticker(rawTicker, market)
+            parsedItem = self.parse_ticker(self.safe_dict(results, i, {}), market)
             symbol = parsedItem['symbol']
-            if isTicker:
-                if symbol is not None:
+            if symbol is not None:
+                if isTicker:
                     self.tickers[symbol] = parsedItem
-            else:
-                if symbol is not None:
+                else:
                     self.bidsasks[symbol] = parsedItem
-            messageHash = objectName + ':' + symbol
-            client.resolve(parsedItem, messageHash)
+                messageHash = objectName + ':' + symbol
+                client.resolve(parsedItem, messageHash)
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.gate.com/docs/developers/apiv4/ws/en/#public-trades-channel
         https://www.gate.com/docs/developers/futures/ws/en/#trades-api
         https://www.gate.com/docs/developers/delivery/ws/en/#trades-api
@@ -877,11 +953,10 @@ class gate(ccxt.async_support.gate):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.gate.com/docs/developers/apiv4/ws/en/#public-trades-channel
         https://www.gate.com/docs/developers/futures/ws/en/#trades-api
         https://www.gate.com/docs/developers/delivery/ws/en/#trades-api
@@ -937,14 +1012,14 @@ class gate(ccxt.async_support.gate):
         url = self.get_url_by_market(market)
         return await self.un_subscribe_public_multiple(url, 'trades', symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, params)
 
-    def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         get the list of most recent trades for a particular symbol
         :param str symbol: unified symbol of the market to fetch trades for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.un_watch_trades_for_symbols([symbol], params)
+        return await self.un_watch_trades_for_symbols([symbol], params)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -963,26 +1038,34 @@ class gate(ccxt.async_support.gate):
         #     }]
         # }
         #
-        result = self.safe_value(message, 'result')
-        if not isinstance(result, list):
-            result = [result]
+        rows = self.safe_list(message, 'result')
+        result = []
+        if rows is not None:
+            result = rows
+        else:
+            row = self.safe_dict(message, 'result')
+            if row is None:
+                return
+            result = [row]
         parsedTrades = self.parse_trades(result)
         for i in range(0, len(parsedTrades)):
             trade = parsedTrades[i]
-            symbol = trade['symbol']
-            cachedTrades = self.safe_value(self.trades, symbol)
-            if cachedTrades is None:
-                limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-                cachedTrades = ArrayCache(limit)
-                if symbol is not None:
-                    self.trades[symbol] = cachedTrades
-            cachedTrades.append(trade)
+            symbol = self.safe_string(trade, 'symbol', '')
             hash = 'trades:' + symbol
+            if not (symbol in self.trades):
+                limit = self.safe_integer(self.options, 'tradesLimit', 1000)
+                trades = ArrayCache(limit)
+                if symbol == '':
+                    trades.append(trade)
+                    client.resolve(trades, hash)
+                    continue
+                self.trades[symbol] = trades
+            cachedTrades = self.trades[symbol]
+            cachedTrades.append(trade)
             client.resolve(cachedTrades, hash)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
         https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
         https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1000,7 +1083,7 @@ class gate(ccxt.async_support.gate):
         # todo add options support
         market = self.market(symbol)
         symbolValue = market['symbol']
-        marketId = market['id']
+        marketId = self.safe_string(market, 'id', '')
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         messageType = self.get_type_by_market(market)
         channel = messageType + '.candlesticks'
@@ -1013,6 +1096,61 @@ class gate(ccxt.async_support.gate):
             limitResolved = ohlcv.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
+        """
+        https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
+        https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
+        https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
+
+        unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+        :param str symbol: unified symbol of the market to fetch OHLCV data for
+        :param str timeframe: the length of time each candle represents
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unsubscription request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        symbolValue = market['symbol']
+        marketId = self.safe_string(market, 'id', '')
+        interval = self.safe_string(self.timeframes, timeframe, timeframe)
+        messageType = self.get_type_by_market(market)
+        channel = messageType + '.candlesticks'
+        subMessageHash = 'candles:' + interval + ':' + symbolValue
+        messageHash = 'unsubscribe:candles:' + interval + ':' + symbolValue
+        url = self.get_url_by_market(market)
+        requestId = self.request_id()
+        request = {
+            'id': requestId,
+            'time': self.seconds(),
+            'channel': channel,
+            'event': 'unsubscribe',
+            'payload': [interval, marketId],
+        }
+        # mirrors the subscription shape base cleanCache() expects for ohlcv
+        # (same pattern as binance unWatchOHLCVForSymbols), so the ohlcvs
+        # cache entry is dropped when the unsubscribe is acknowledged;
+        # handleOHLCV keys the cache by findTimeframe (interval), so the
+        # exchange interval id is mapped back to the cache key here -
+        # this matters for aliased timeframes such as gate's '1w': '7d';
+        # an unsupported timeframe falls back to the caller's key, matching
+        # the previous no-op cleanup instead of an undefined cache key
+        cacheTimeframe = self.find_timeframe(interval)
+        resolvedTimeframe = cacheTimeframe if (cacheTimeframe is not None) else timeframe
+        subscription = {
+            'id': str(requestId),
+            'topic': 'ohlcv',
+            'unsubscribe': True,
+            'symbols': [symbolValue],
+            'symbolsAndTimeframes': [
+                [symbolValue, resolvedTimeframe],
+            ],
+            'messageHashes': [messageHash],
+            'subMessageHashes': [subMessageHash],
+        }
+        message = self.extend(request, params)
+        return await self.watch_multiple(url, [messageHash], message, [messageHash], subscription)
+
     def handle_ohlcv(self, client: Client, message: dict):
         #
         # {
@@ -1020,13 +1158,15 @@ class gate(ccxt.async_support.gate):
         #     "channel": "spot.candlesticks",
         #     "event": "update",
         #     "result": {
-        #       "t": "1606292580", // total volume
-        #       "v": "2362.32035", // volume
+        #       "t": "1606292580", // timestamp
+        #       "v": "2362.32035", // volume in the quote currency
         #       "c": "19128.1", // close
         #       "h": "19128.1", // high
         #       "l": "19128.1", // low
         #       "o": "19128.1", // open
-        #       "n": "1m_BTC_USDT" // sub
+        #       "n": "1m_BTC_USDT", // sub
+        #       "a": "0.12349", // volume in the base currency
+        #       "w": false // window closed
         #     }
         #   }
         #
@@ -1036,9 +1176,15 @@ class gate(ccxt.async_support.gate):
         marketType = 'contract'
         if rawMarketType == 'spot':
             marketType = 'spot'
-        result = self.safe_value(message, 'result')
-        if not isinstance(result, list):
-            result = [result]
+        rows = self.safe_list(message, 'result')
+        result = []
+        if rows is not None:
+            result = rows
+        else:
+            row = self.safe_dict(message, 'result')
+            if row is None:
+                return
+            result = [row]
         marketIds = {}
         for i in range(0, len(result)):
             ohlcv = result[i]
@@ -1046,31 +1192,48 @@ class gate(ccxt.async_support.gate):
             parts = subscription.split('_')
             timeframeId = self.safe_string(parts, 0)
             timeframe = self.find_timeframe(timeframeId)
-            prefix = timeframe + '_'
+            prefix = ''
+            if timeframe is not None:
+                prefix = timeframe + '_'
             marketId = subscription.replace(prefix, '')
             symbol = self.safe_symbol(marketId, None, '_', marketType)
             parsed = self.parse_ohlcv(ohlcv)
-            self.ohlcvs[symbol] = self.safe_value(self.ohlcvs, symbol, {})
-            stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-            if stored is None:
-                limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-                stored = ArrayCacheByTimestamp(limit)
-                if symbol is not None and timeframe is not None:
-                    self.ohlcvs[symbol][timeframe] = stored
-            stored.append(parsed)
+            if marketType == 'spot':
+                # spot's "v" is the volume in the quote currency, "a" in the base currency, which fetchOHLCV returns
+                parsed = [
+                    self.safe_timestamp(ohlcv, 't'),
+                    self.safe_number(ohlcv, 'o'),
+                    self.safe_number(ohlcv, 'h'),
+                    self.safe_number(ohlcv, 'l'),
+                    self.safe_number(ohlcv, 'c'),
+                    self.safe_number(ohlcv, 'a'),
+                ]
             marketIds[symbol] = timeframe
+            if timeframe is None:
+                continue
+            symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+            if not (timeframe in symbolOhlcvs):
+                limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
+                self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+                self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+            stored = self.ohlcvs[symbol][timeframe]
+            stored.append(parsed)
         keys = list(marketIds.keys())
         for i in range(0, len(keys)):
             symbol = keys[i]
-            timeframe = marketIds[symbol]
+            timeframe = self.safe_string(marketIds, symbol)
             interval = self.find_timeframe(timeframe)
-            hash = 'candles' + ':' + interval + ':' + symbol
-            stored = self.safe_value(self.ohlcvs[symbol], interval)
-            client.resolve(stored, hash)
+            if interval is not None:
+                hash = 'candles' + ':' + interval + ':' + symbol
+                byTimeframe = self.safe_dict(self.ohlcvs, symbol, {})
+                if interval in byTimeframe:
+                    symbolOhlcv = self.ohlcvs[symbol][interval]
+                    client.resolve(symbolOhlcv, hash)
+                else:
+                    client.resolve(None, hash)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.gate.com/docs/developers/apiv4/ws/en/#user-trades-channel
         https://www.gate.com/docs/developers/futures/ws/en/#user-trades-api
         https://www.gate.com/docs/developers/delivery/ws/en/#user-trades-api
@@ -1089,7 +1252,7 @@ class gate(ccxt.async_support.gate):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
         type, paramsMarketType = self.handle_market_type_and_params('watchMyTrades', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('watchMyTrades', market, paramsMarketType)
         messageType = self.get_supported_mapping(type, {
@@ -1149,7 +1312,7 @@ class gate(ccxt.async_support.gate):
         for i in range(0, len(parsed)):
             trade = parsed[i]
             cachedTrades.append(trade)
-            symbol = trade['symbol']
+            symbol = self.safe_string(trade, 'symbol')
             if symbol is not None:
                 marketIds[symbol] = True
         keys = list(marketIds.keys())
@@ -1257,8 +1420,10 @@ class gate(ccxt.async_support.gate):
         #
         result = self.safe_list(message, 'result', [])
         self.balance['info'] = result
-        for i in range(0, len(result)):
-            rawBalance = self.safe_dict(result, i)
+        rows = self.safe_list(message, 'result', [])
+        rowsLength = len(rows)
+        for i in range(0, rowsLength):
+            rawBalance = self.safe_dict(rows, i)
             account = self.account()
             currencyId = self.safe_string(rawBalance, 'currency', 'USDT')  # when not present it is USDT
             code = self.safe_currency_code(currencyId)
@@ -1284,7 +1449,6 @@ class gate(ccxt.async_support.gate):
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://www.gate.io/docs/developers/futures/ws/en/#positions-subscription
         https://www.gate.io/docs/developers/delivery/ws/en/#positions-subscription
         https://www.gate.io/docs/developers/options/ws/en/#positions-channel
@@ -1303,17 +1467,19 @@ class gate(ccxt.async_support.gate):
         payload = ['!' + 'all']
         if not self.is_empty(symbolsNormalized):
             market = self.get_market_from_symbols(symbolsNormalized)
-        type = None
-        query = None
-        type, query = self.handle_market_type_and_params('watchPositions', market, params)
-        if type == 'spot':
+        marketType, marketQuery = self.handle_market_type_and_params('watchPositions', market, params)
+        query = marketQuery
+        type = marketType
+        messageHash = 'swap:positions'
+        if (marketType is not None) and (marketType != 'spot'):
+            messageHash = marketType + ':positions'
+        if marketType == 'spot':
             type = 'swap'
         typeId = self.get_supported_mapping(type, {
             'future': 'futures',
             'swap': 'futures',
             'option': 'options',
         })
-        messageHash = type + ':positions'
         if not self.is_empty(symbolsNormalized):
             if symbolsNormalized is None:
                 raise ArgumentsRequired(self.id + ' watchPositions() symbols is required')
@@ -1327,18 +1493,16 @@ class gate(ccxt.async_support.gate):
         self.set_positions_cache(client, type, symbolsNormalized)
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
         awaitPositionsSnapshot = self.handle_option('watchPositions', 'awaitPositionsSnapshot', True)
-        cache = self.safe_value(self.positions, type)
-        if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and (cache is None):
+        if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and not (type in self.positionsByType):
             return await client.future(type + ':fetchPositionsSnapshot')
         positions = await self.subscribe_private(url, messageHash, payload, channel, query, True)
         if self.newUpdates:
             return positions
-        return self.filter_by_symbols_since_limit(self.safe_value(self.positions, type), symbolsNormalized, since, limit, True)
+        cache = self.positionsByType[type] if (type in self.positionsByType) else None
+        return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
 
     def set_positions_cache(self, client: Client, type: str, symbols: Strings = None):
-        if self.positions is None:
-            self.positions = {}
-        if type in self.positions:
+        if type in self.positionsByType:
             return
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', False)
         if fetchPositionsSnapshot is True:
@@ -1347,12 +1511,14 @@ class gate(ccxt.async_support.gate):
                 client.future(messageHash)
                 self.spawn(self.load_positions_snapshot, client, messageHash, type)
         else:
-            self.positions[type] = ArrayCacheBySymbolBySide()
+            self.positionsByType[type] = ArrayCacheBySymbolBySide()
 
     async def load_positions_snapshot(self, client: Client, messageHash: str, type: str):
-        positions = await self.fetch_positions(None, {'type': type})
-        self.positions[type] = ArrayCacheBySymbolBySide()
-        cache = self.positions[type]
+        positions = await self.fetch_positions(None, {
+            'type': type,
+        })
+        cache = ArrayCacheBySymbolBySide()
+        self.positionsByType[type] = cache
         for i in range(0, len(positions)):
             position = positions[i]
             contracts = self.safe_number(position, 'contracts', 0)
@@ -1397,7 +1563,7 @@ class gate(ccxt.async_support.gate):
         #
         type = self.get_market_type_by_url(client.url)
         data = self.safe_list(message, 'result', [])
-        cache = self.positions[type]
+        cache = self.positionsByType[type]
         newPositions = []
         for i in range(0, len(data)):
             rawPosition = data[i]
@@ -1463,7 +1629,7 @@ class gate(ccxt.async_support.gate):
         if symbol is not None:
             marketResolved = self.market(symbol)
             market = marketResolved
-            symbolResolved = market['symbol']
+            symbolResolved = self.safe_string(market, 'symbol')
         type = None
         query = None
         type, query = self.handle_market_type_and_params('watchOrders', market, params)
@@ -1489,9 +1655,9 @@ class gate(ccxt.async_support.gate):
             messageHash = 'triggerOrders'
         payload = ['!' + 'all']
         if market is not None:
-            messageHash += ':' + market['id']
-            mid = market['id']
+            mid = self.safe_string(market, 'id')
             if mid is not None:
+                messageHash += ':' + mid
                 payload = [mid]
         subType = None
         subType, query = self.handle_sub_type_and_params('watchOrders', market, query)
@@ -1562,29 +1728,31 @@ class gate(ccxt.async_support.gate):
         marketIds = {}
         parsedOrders = self.parse_orders(orders)
         for i in range(0, len(parsedOrders)):
-            parsed = parsedOrders[i]
             # inject order status
-            info = self.safe_dict(parsed, 'info')
+            info = self.safe_dict(parsedOrders[i], 'info')
             event = self.safe_string(info, 'event')
+            statusUpdate = {}
             if event == 'put' or event == 'update':
-                parsed['status'] = 'open'
+                statusUpdate['status'] = 'open'
             elif event == 'finish':
-                status = self.safe_string(parsed, 'status')
+                status = self.safe_string(parsedOrders[i], 'status')
                 if status is None:
                     left = self.safe_string(info, 'left')
-                    parsed['status'] = 'closed' if Precise.string_equals(left, '0') else 'canceled'
+                    statusUpdate['status'] = 'closed' if Precise.string_equals(left, '0') else 'canceled'
+            parsed = self.extend(parsedOrders[i], statusUpdate)
             stored.append(parsed)
-            symbol = parsed['symbol']
+            symbol = self.safe_string(parsed, 'symbol')
             market = self.market(symbol)
-            if market['id'] is not None:
-                marketIds[market['id']] = True
+            marketId = market['id']
+            if marketId is not None:
+                marketIds[marketId] = True
         keys = list(marketIds.keys())
         for i in range(0, len(keys)):
             messageHash = hashPrefix + ':' + keys[i]
             client.resolve(stored, messageHash)
         client.resolve(stored, hashPrefix)
 
-    def watch_my_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
+    async def watch_my_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         watch the public liquidations of a trading pair
 
@@ -1598,7 +1766,7 @@ class gate(ccxt.async_support.gate):
         :param dict [params]: exchange specific parameters for the bitmex api endpoint
         :returns dict: an array of `liquidation structures <https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure>`
         """
-        return self.watch_my_liquidations_for_symbols([symbol], since, limit, params)
+        return await self.watch_my_liquidations_for_symbols([symbol], since, limit, params)
 
     async def watch_my_liquidations_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
@@ -1642,7 +1810,7 @@ class gate(ccxt.async_support.gate):
             if symbolsLength != 1:
                 raise BadRequest(self.id + ' watchMyLiquidationsForSymbols() only allows one symbol at a time. To listen to several symbols call watchMyLiquidationsForSymbols() several times.')
             messageHash = 'myLiquidations::' + symbolsNormalized[0]
-            payload.append(market['id'])
+            payload.append(self.safe_string(market, 'id'))
         channel = typeId + '.liquidates'
         newLiquidations = await self.subscribe_private(url, messageHash, payload, channel, query, True)
         if self.newUpdates:
@@ -1699,14 +1867,24 @@ class gate(ccxt.async_support.gate):
             limit = self.safe_integer(self.options, 'liquidationsLimit', 1000)
             self.liquidations = ArrayCache(limit)
         cache = self.liquidations
+        liquidationsBySymbol = {}
         for i in range(0, len(rawLiquidations)):
             rawLiquidation = rawLiquidations[i]
             liquidation = self.parse_ws_liquidation(rawLiquidation)
             cache.append(liquidation)
+            newLiquidations.append(liquidation)
             symbol = self.safe_string(liquidation, 'symbol')
-            symbolLiquidations = self.safe_list(cache, symbol, [])
-            client.resolve(symbolLiquidations, 'myLiquidations::' + symbol)
-        client.resolve(newLiquidations, 'myLiquidations')
+            if symbol is not None:
+                symbolLiquidations = self.safe_list(liquidationsBySymbol, symbol, [])
+                symbolLiquidations.append(liquidation)
+                liquidationsBySymbol[symbol] = symbolLiquidations
+        symbols = list(liquidationsBySymbol.keys())
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
+            client.resolve(liquidationsBySymbol[symbol], 'myLiquidations::' + symbol)
+        numNewLiquidations = len(newLiquidations)
+        if numNewLiquidations > 0:
+            client.resolve(newLiquidations, 'myLiquidations')
 
     def parse_ws_liquidation(self, liquidation: dict, market: Market = None) -> Liquidation:
         #
@@ -1738,7 +1916,8 @@ class gate(ccxt.async_support.gate):
         #    }
         #
         marketId = self.safe_string(liquidation, 'contract')
-        marketResolved = self.safe_market(marketId, market)
+        # liquidations only arrive on contract channels, and gate's swap ids collide with spot ids (BTC_USDT)
+        marketResolved = self.safe_market(marketId, market, '_', 'contract')
         timestamp = self.safe_integer(liquidation, 'time_ms')
         originalSize = self.safe_string(liquidation, 'size')
         left = self.safe_string(liquidation, 'left')
@@ -1753,9 +1932,9 @@ class gate(ccxt.async_support.gate):
             'quoteValue': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-        })
+        }, marketResolved)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "time": 1647274664,
@@ -1836,7 +2015,8 @@ class gate(ccxt.async_support.gate):
                         else:
                             marketType = parsedChannel[0]
                         symbol = self.safe_symbol(payload[i], None, '_', marketType)
-                        messageHashSymbol = parsedChannel[1] + ':' + symbol
+                        channelName = self.safe_string(parsedChannel, 1, '')
+                        messageHashSymbol = channelName + ':' + symbol
                         if (messageHashSymbol is not None) and (messageHashSymbol in client.subscriptions):
                             del client.subscriptions[messageHashSymbol]
             if (id is not None) and (id in client.subscriptions):
@@ -1860,12 +2040,11 @@ class gate(ccxt.async_support.gate):
             return
         if channel in methods:
             subscriptionHash = self.safe_string(client.subscriptions, id)
-            subscription = self.safe_value(client.subscriptions, subscriptionHash)
+            subscription = self.safe_dict(client.subscriptions, subscriptionHash)
             method = methods[channel]
             method(client, message, subscription)
-        if id in client.subscriptions:
-            if id is not None:
-                del client.subscriptions[id]
+        if self.safe_string(client.subscriptions, id) is not None:
+            del client.subscriptions[id]
 
     def handle_un_subscribe(self, client: Client, message: dict):
         #
@@ -1887,26 +2066,27 @@ class gate(ccxt.async_support.gate):
         # }
         #
         id = self.safe_string(message, 'id')
-        keys = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
         for i in range(0, len(keys)):
             messageHash = keys[i]
             if not (messageHash in client.subscriptions):
                 continue
-                # the previous iteration can have deleted the messageHash from the subscriptions
             if messageHash.startswith('unsubscribe'):
-                subscription = client.subscriptions[messageHash]
+                subscription = self.safe_dict(client.subscriptions, messageHash)
                 subId = self.safe_string(subscription, 'id')
                 if id != subId:
                     continue
-                messageHashes = self.safe_list(subscription, 'messageHashes', [])
+                messageHashes = self.safe_string_list(subscription, ['messageHashes'])
                 subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
-                for j in range(0, len(messageHashes)):
-                    unsubHash = messageHashes[j]
-                    subHash = subMessageHashes[j]
-                    self.clean_unsubscription(client, subHash, unsubHash)
+                if messageHashes is not None:
+                    for j in range(0, len(messageHashes)):
+                        unsubHash = messageHashes[j]
+                        subHash = self.safe_string(subMessageHashes, j)
+                        self.clean_unsubscription(client, subHash, unsubHash)
                 self.clean_cache(subscription)
 
-    def handle_message(self, client: Client, message: object):
+    def handle_message(self, client: Client, message: dict):
         #
         # subscribe
         #    {
@@ -2016,8 +2196,8 @@ class gate(ccxt.async_support.gate):
             'usertrades': self.handle_my_trades,
             'candlesticks': self.handle_ohlcv,
             'orders': self.handle_order,
-            'autoorders': self.handle_order,  # futures trigger orders, see https://github.com/ccxt/ccxt/issues/27202
-            'priceorders': self.handle_order,  # spot trigger orders
+            'autoorders': self.handle_order,
+            'priceorders': self.handle_order,
             'positions': self.handle_positions,
             'tickers': self.handle_ticker,
             'book_ticker': self.handle_bid_ask,
@@ -2026,71 +2206,70 @@ class gate(ccxt.async_support.gate):
             'balances': self.handle_balance,
             'liquidates': self.handle_liquidation,
         }
-        method = self.safe_value(v4Methods, channelType)
-        if method is not None:
+        if (channelType is not None) and (channelType in v4Methods):
+            method = v4Methods[channelType]
             method(client, message)
         requestId = self.safe_string(message, 'request_id')
         if requestId == 'authenticated':
             self.handle_authentication_message(client, message)
             return
         if requestId is not None:
-            data = self.safe_dict(message, 'data')
-            # use safeValue as result may be Array or an Object
-            result = self.safe_value(data, 'result')
-            ack = self.safe_bool(message, 'ack')
-            if ack is not True:
-                client.resolve(result, requestId)
+            ack = self.safe_bool(message, 'ack', False)
+            if not ack:
+                data = self.safe_dict(message, 'data')
+                rows = self.safe_list(data, 'result')
+                if rows is not None:
+                    client.resolve(rows, requestId)
+                else:
+                    client.resolve(self.safe_dict(data, 'result'), requestId)
 
-    def get_url_by_market(self, market: object) -> str:
-        baseUrl = self.urls['api'][market['type']]
+    def get_url_by_market(self, market: Market) -> str:
+        marketType = self.safe_string(market, 'type')
         if self.safe_bool(market, 'contract', False):
-            return baseUrl['usdt'] if (self.safe_bool(market, 'linear', False)) else baseUrl['btc']
-        else:
-            return baseUrl
+            settleKey = 'usdt' if (self.safe_bool(market, 'linear', False)) else 'btc'
+            contractUrl = self.safe_string(self.safe_dict(self.urls['api'], marketType), settleKey, '')
+            return contractUrl
+        spotUrl = self.safe_string(self.urls['api'], marketType, '')
+        return spotUrl
 
-    def get_type_by_market(self, market: Market) -> Str:
-        if market is None:
-            return None
-        if market['spot'] is True:
+    def get_type_by_market(self, market: Market) -> str:
+        if self.safe_bool(market, 'spot', False):
             return 'spot'
-        elif market['option'] is True:
+        elif self.safe_bool(market, 'option', False):
             return 'options'
         else:
             return 'futures'
 
     def get_url_by_market_type(self, type: Str, isInverse: Bool = False) -> Str:
-        api = self.urls['api']
-        url = self.safe_value(api, type)
         if (type == 'swap') or (type == 'future'):
-            return url['btc'] if isInverse else url['usdt']
+            settleKey = 'btc' if isInverse else 'usdt'
+            return self.safe_string(self.safe_dict(self.urls['api'], type), settleKey)
         else:
-            return url
+            return self.safe_string(self.urls['api'], type)
 
     def get_market_type_by_url(self, url: str) -> str:
-        findBy = {
-            'op-': 'option',
-            '/ws/options/': 'option',
-            'delivery': 'future',
-            'fx': 'swap',
-            '/ws/futures/': 'swap',
-        }
-        keys = list(findBy.keys())
-        for i in range(0, len(keys)):
-            key = keys[i]
-            value = findBy[key]
-            if url.find(key) >= 0:
-                return value
+        # same order as the url table: delivery urls also contain 'fx'
+        if url.find('op-') >= 0:
+            return 'option'
+        if url.find('/ws/options/') >= 0:
+            return 'option'
+        if url.find('delivery') >= 0:
+            return 'future'
+        if url.find('fx') >= 0:
+            return 'swap'
+        if url.find('/ws/futures/') >= 0:
+            return 'swap'
         return 'spot'
 
-    def request_id(self) -> float:
+    def request_id(self) -> int:
         # their support said that reqid must be an int32, not documented
         self.lock_id()
-        reqid = self.sum(self.safe_integer(self.options, 'reqid', 0), 1)
+        reqid = (self.safe_integer(self.options, 'reqid', 0) + 1)
         self.options['reqid'] = reqid
         self.unlock_id()
         return reqid
 
-    async def subscribe_public(self, url: Str, messageHash: str, payload: list[object], channel: Str, params: dict = {}, subscription: dict | None = None):
+    async def subscribe_public(self, url: Str, messageHash: str, payload: list, channel: Str, params: dict = {}, subscription: dict | None = None) -> object | ArrayCacheByTimestamp:
         requestId = self.request_id()
         time = self.seconds()
         request = {
@@ -2108,7 +2287,7 @@ class gate(ccxt.async_support.gate):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash, subscription)
 
-    async def subscribe_public_multiple(self, url: Str, messageHashes: list[str], payload: list[object], channel: Str, params: dict = {}):
+    async def subscribe_public_multiple(self, url: Str, messageHashes: list[str], payload: list, channel: Str, params: dict = {}) -> Ticker | ArrayCache:
         requestId = self.request_id()
         time = self.seconds()
         request = {
@@ -2121,7 +2300,7 @@ class gate(ccxt.async_support.gate):
         message = self.extend(request, params)
         return await self.watch_multiple(url, messageHashes, message, messageHashes)
 
-    async def un_subscribe_public_multiple(self, url: Str, topic: str, symbols: list[str], messageHashes: list[str], subMessageHashes: list[str], payload: object, channel: Str, params: dict = {}):
+    async def un_subscribe_public_multiple(self, url: Str, topic: str, symbols: list[str], messageHashes: list[str], subMessageHashes: list[str], payload: list, channel: Str, params: dict = {}) -> object:
         requestId = self.request_id()
         time = self.seconds()
         request = {
@@ -2142,22 +2321,23 @@ class gate(ccxt.async_support.gate):
         message = self.extend(request, params)
         return await self.watch_multiple(url, messageHashes, message, messageHashes, sub)
 
-    async def authenticate(self, url: Str, messageType: Str):
+    async def authenticate(self, url: Str, messageType: str) -> object:
         channel = messageType + '.login'
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
+        authenticated = self.safe_string(client.subscriptions, messageHash)
         if authenticated is None:
             return await self.request_private(url, {}, channel, messageHash)
         return future
 
     def handle_authentication_message(self, client: Client, message: dict):
         messageHash = 'authenticated'
-        future = self.safe_value(client.futures, messageHash)
-        future.resolve(True)
+        if messageHash in client.futures:
+            future = client.futures[messageHash]
+            future.resolve(True)
 
-    async def request_private(self, url: Str, reqParams: dict, channel: Str, requestId: Str = None):
+    async def request_private(self, url: Str, reqParams: dict, channel: Str, requestId: Str = None) -> Optional[dict | list | bool]:
         self.check_required_credentials()
         # uid is required for some subscriptions only so it's not a part of required credentials
         event = 'api'
@@ -2165,7 +2345,9 @@ class gate(ccxt.async_support.gate):
         messageHash = requestIdResolved
         time = self.seconds()
         # unfortunately, PHP demands double quotes for the escaped newline symbol
-        signatureString = "\n".join([event, channel, self.json(reqParams), str(time)])  # eslint-disable-line quotes
+        channelString = self.safe_string([channel], 0, '')
+        signatureParts = [event, channelString, self.json(reqParams), str(time)]
+        signatureString = '\n'.join(signatureParts)  # eslint-disable-line quotes
         signature = self.hmac(self.encode(signatureString), self.encode(self.secret), hashlib.sha512, 'hex')
         payload = {
             'req_id': requestIdResolved,
@@ -2187,17 +2369,15 @@ class gate(ccxt.async_support.gate):
         }
         return await self.watch(url, messageHash, request, messageHash, requestIdResolved)
 
-    async def subscribe_private(self, url: Str, messageHash: str, payload: object, channel: Str, params: dict, requiresUid: Bool = False):
+    async def subscribe_private(self, url: Str, messageHash: str, payload: list | None, channel: str, params: dict, requiresUid: Bool = False) -> ArrayCacheBySymbolById | Balances | list[Position] | list[Liquidation]:
         self.check_required_credentials()
         # uid is required for some subscriptions only so it's not a part of required credentials
         if requiresUid:
-            if self.uid is None or len(self.uid) == 0:
+            if self.uid is None or self.uid == '':
                 raise ArgumentsRequired(self.id + ' requires uid to subscribe')
         idArray = [self.uid]
-        payloadWithUid = idArray if (payload is None) else self.array_concat(idArray, payload)
-        payloadValue = payload
-        if requiresUid:
-            payloadValue = payloadWithUid
+        noPayload = (payload is None)
+        payloadWithUid = idArray if noPayload else (idArray + (payload or []))
         time = self.seconds()
         event = 'subscribe'
         signaturePayload = 'channel=' + channel + '&' + 'event=' + event + '&' + 'time=' + str(time)
@@ -2215,8 +2395,10 @@ class gate(ccxt.async_support.gate):
             'event': event,
             'auth': auth,
         }
-        if payloadValue is not None:
-            request['payload'] = payloadValue
+        if requiresUid:
+            request['payload'] = payloadWithUid
+        elif not noPayload:
+            request['payload'] = payload
         client = self.client(url)
         if not (messageHash in client.subscriptions):
             tempSubscriptionHash = str(requestId)

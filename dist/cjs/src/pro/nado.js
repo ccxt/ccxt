@@ -139,7 +139,7 @@ class nado extends nado$1["default"] {
             markets.push(market);
             messageHashes.push('trade:' + market['symbol']);
         }
-        const trades = await this.watchPublicMultiple('trade', markets, messageHashes, params);
+        const trades = await this.watchPublicMultiple('trade', markets, messageHashes, undefined, params);
         const first = this.safeDict(trades, 0);
         const tradeSymbol = this.safeString(first, 'symbol');
         let limitResolved = limit;
@@ -171,7 +171,7 @@ class nado extends nado$1["default"] {
             markets.push(market);
             messageHashes.push('trade:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple('trade', markets, messageHashes, params);
+        return await this.unWatchPublicMultiple('trade', markets, messageHashes, undefined, params);
     }
     /**
      * @method
@@ -237,7 +237,7 @@ class nado extends nado$1["default"] {
                 this.orderbooks[market['symbol']] = this.orderBook(snapshot, limit);
             }
         }
-        const orderbook = await this.watchPublicMultiple('book_depth', markets, messageHashes, params);
+        const orderbook = await this.watchPublicMultiple('book_depth', markets, messageHashes, undefined, params);
         return orderbook.limit();
     }
     /**
@@ -263,7 +263,7 @@ class nado extends nado$1["default"] {
             markets.push(market);
             messageHashes.push('orderbook:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple('book_depth', markets, messageHashes, params);
+        return await this.unWatchPublicMultiple('book_depth', markets, messageHashes, undefined, params);
     }
     /**
      * @method
@@ -312,7 +312,7 @@ class nado extends nado$1["default"] {
         const markets = [];
         const messageHashes = [];
         const subscriptionParams = [];
-        for (let i = 0; i < symbolsAndTimeframes.length; i++) {
+        for (let i = 0; i < symbolsLength; i++) {
             const symbolAndTimeframe = this.safeList(symbolsAndTimeframes, i);
             const marketSymbol = this.safeString(symbolAndTimeframe, 0);
             const timeframe = this.safeString(symbolAndTimeframe, 1, '1m');
@@ -323,7 +323,7 @@ class nado extends nado$1["default"] {
                 'granularity': this.safeInteger(this.timeframes, timeframe, this.parseTimeframe(timeframe)),
             }, params));
         }
-        const [resultSymbol, resultTimeframe, stored] = await this.watchPublicMultiple('latest_candlestick', markets, messageHashes, params, subscriptionParams);
+        const [resultSymbol, resultTimeframe, stored] = await this.watchPublicMultiple('latest_candlestick', markets, messageHashes, subscriptionParams, params);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit(resultSymbol, limit);
@@ -363,7 +363,7 @@ class nado extends nado$1["default"] {
         const markets = [];
         const messageHashes = [];
         const subscriptionParams = [];
-        for (let i = 0; i < symbolsAndTimeframes.length; i++) {
+        for (let i = 0; i < symbolsLength; i++) {
             const symbolAndTimeframe = this.safeList(symbolsAndTimeframes, i);
             const marketSymbol = this.safeString(symbolAndTimeframe, 0);
             const timeframe = this.safeString(symbolAndTimeframe, 1, '1m');
@@ -374,7 +374,7 @@ class nado extends nado$1["default"] {
                 'granularity': this.safeInteger(this.timeframes, timeframe, this.parseTimeframe(timeframe)),
             }, params));
         }
-        return await this.unWatchPublicMultiple('latest_candlestick', markets, messageHashes, params, subscriptionParams);
+        return await this.unWatchPublicMultiple('latest_candlestick', markets, messageHashes, subscriptionParams, params);
     }
     /**
      * @method
@@ -422,8 +422,9 @@ class nado extends nado$1["default"] {
         if (symbolsNormalized !== undefined) {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
-                market = this.market(symbolsNormalized[0]);
-                messageHash = 'ticker:' + market['symbol'];
+                const symbolMarket = this.market(symbolsNormalized[0]);
+                market = symbolMarket;
+                messageHash = 'ticker:' + symbolMarket['symbol'];
                 streamType = 'best_bid_offer';
             }
         }
@@ -459,8 +460,9 @@ class nado extends nado$1["default"] {
         if (symbolsNormalized !== undefined) {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
-                market = this.market(symbolsNormalized[0]);
-                messageHash = 'ticker:' + market['symbol'];
+                const symbolMarket = this.market(symbolsNormalized[0]);
+                market = symbolMarket;
+                messageHash = 'ticker:' + symbolMarket['symbol'];
                 streamType = 'best_bid_offer';
             }
         }
@@ -484,8 +486,9 @@ class nado extends nado$1["default"] {
         if (symbolsNormalized !== undefined) {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
-                market = this.market(symbolsNormalized[0]);
-                messageHash = 'bidask:' + market['symbol'];
+                const symbolMarket = this.market(symbolsNormalized[0]);
+                market = symbolMarket;
+                messageHash = 'bidask:' + symbolMarket['symbol'];
                 streamType = 'best_bid_offer';
             }
         }
@@ -521,8 +524,9 @@ class nado extends nado$1["default"] {
         if (symbolsNormalized !== undefined) {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
-                market = this.market(symbolsNormalized[0]);
-                messageHash = 'bidask:' + market['symbol'];
+                const symbolMarket = this.market(symbolsNormalized[0]);
+                market = symbolMarket;
+                messageHash = 'bidask:' + symbolMarket['symbol'];
                 streamType = 'best_bid_offer';
             }
         }
@@ -551,8 +555,11 @@ class nado extends nado$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            messageHash += ':' + symbolResolved;
+            const marketSymbol = market['symbol'];
+            symbolResolved = marketSymbol;
+            if (marketSymbol !== undefined) {
+                messageHash += ':' + marketSymbol;
+            }
             productId = this.parseToInt(market['id']);
         }
         const [subaccount, paramsSubaccount] = this.handleOptionStringAndParams(params, 'watchOrders', 'subaccount', 'default');
@@ -586,11 +593,12 @@ class nado extends nado$1["default"] {
         let market = undefined;
         let messageHash = 'orders';
         let productId = undefined;
-        let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = market['symbol'];
-            messageHash += ':' + symbolResolved;
+            const marketSymbol = market['symbol'];
+            if (marketSymbol !== undefined) {
+                messageHash += ':' + marketSymbol;
+            }
             productId = this.parseToInt(market['id']);
         }
         const [subaccount, paramsSubaccount] = this.handleOptionStringAndParams(params, 'unWatchOrders', 'subaccount', 'default');
@@ -625,8 +633,11 @@ class nado extends nado$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            messageHash += ':' + symbolResolved;
+            const marketSymbol = market['symbol'];
+            symbolResolved = marketSymbol;
+            if (marketSymbol !== undefined) {
+                messageHash += ':' + marketSymbol;
+            }
             productId = this.parseToInt(market['id']);
         }
         const [subaccount, paramsSubaccount] = this.handleOptionStringAndParams(params, 'watchMyTrades', 'subaccount', 'default');
@@ -660,11 +671,12 @@ class nado extends nado$1["default"] {
         let market = undefined;
         let messageHash = 'myTrades';
         let productId = undefined;
-        let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = market['symbol'];
-            messageHash += ':' + symbolResolved;
+            const marketSymbol = market['symbol'];
+            if (marketSymbol !== undefined) {
+                messageHash += ':' + marketSymbol;
+            }
             productId = this.parseToInt(market['id']);
         }
         const [subaccount, paramsSubaccount] = this.handleOptionStringAndParams(params, 'unWatchMyTrades', 'subaccount', 'default');
@@ -700,7 +712,10 @@ class nado extends nado$1["default"] {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
                 const market = this.market(symbolsNormalized[0]);
-                messageHash += ':' + market['symbol'];
+                const marketSymbol = market['symbol'];
+                if (marketSymbol !== undefined) {
+                    messageHash += ':' + marketSymbol;
+                }
                 productId = this.parseToInt(market['id']);
             }
         }
@@ -713,7 +728,7 @@ class nado extends nado$1["default"] {
         };
         const positions = await this.watchPrivate('position_change', stream, messageHash, paramsSubaccount);
         if (this.newUpdates) {
-            return positions;
+            return this.toArray(positions);
         }
         return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
     }
@@ -738,7 +753,10 @@ class nado extends nado$1["default"] {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
                 const market = this.market(symbolsNormalized[0]);
-                messageHash += ':' + market['symbol'];
+                const marketSymbol = market['symbol'];
+                if (marketSymbol !== undefined) {
+                    messageHash += ':' + marketSymbol;
+                }
                 productId = this.parseToInt(market['id']);
             }
         }
@@ -964,9 +982,6 @@ class nado extends nado$1["default"] {
         // the v2 gateway dispatches requests concurrently, so responses arrive
         // in completion order, not send order — every execute carries a unique
         // request id and its response is correlated by the echoed id
-        if (requestIdString === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' watchExecuteRequest() requires requestIdString');
-        }
         const url = this.urls['api']['ws']['gateway'];
         const messageHash = 'execute:' + requestIdString;
         return await this.watch(url, messageHash, request, messageHash);
@@ -976,8 +991,8 @@ class nado extends nado$1["default"] {
         const stream = {
             'type': streamType,
         };
-        if (market !== undefined) {
-            stream['product_id'] = this.parseToInt(market['id']);
+        if (this.safeString(market, 'id') !== undefined) {
+            stream['product_id'] = this.parseToInt(this.safeString(market, 'id'));
         }
         const request = {
             'method': 'subscribe',
@@ -990,10 +1005,9 @@ class nado extends nado$1["default"] {
             'symbol': this.safeString(market, 'symbol'),
         };
         const client = this.client(url);
-        const clientSubscription = this.safeValue(client.subscriptions, subscribeHash);
+        const clientSubscription = this.safeDict(client.subscriptions, subscribeHash);
         if (clientSubscription === undefined) {
-            const id = this.safeString(request, 'id');
-            client.subscriptions['subscription:' + id] = {
+            client.subscriptions['subscription:' + this.safeString(request, 'id', '')] = {
                 'subscribeHash': subscribeHash,
             };
             this.watchMultiple(url, [subscribeHash], request, [subscribeHash], subscription);
@@ -1003,7 +1017,7 @@ class nado extends nado$1["default"] {
     async watchPrivate(streamType, stream, messageHash, params = {}) {
         const url = this.urls['api']['ws']['subscriptions'];
         const client = this.client(url);
-        const clientSubscription = this.safeValue(client.subscriptions, messageHash);
+        const clientSubscription = this.safeDict(client.subscriptions, messageHash);
         if (clientSubscription !== undefined) {
             return await this.watch(url, messageHash);
         }
@@ -1017,7 +1031,7 @@ class nado extends nado$1["default"] {
         const subscription = {
             'streamType': streamType,
         };
-        client.subscriptions['subscription:' + this.numberToString(id)] = {
+        client.subscriptions['subscription:' + this.safeString(request, 'id', '')] = {
             'subscribeHash': subscribeHash,
         };
         this.watchMultiple(url, [subscribeHash], request, [messageHash], subscription);
@@ -1037,7 +1051,7 @@ class nado extends nado$1["default"] {
             'messageHash': messageHash,
         };
         const client = this.client(url);
-        client.subscriptions['unsubscription:' + this.numberToString(id)] = {
+        client.subscriptions['unsubscription:' + this.safeString(request, 'id', '')] = {
             'messageHash': messageHash,
             'unsubscribeHash': unsubscribeHash,
         };
@@ -1048,13 +1062,13 @@ class nado extends nado$1["default"] {
         const url = this.urls['api']['ws']['subscriptions'];
         const client = this.client(url);
         const messageHash = 'authenticated';
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
-        if (authenticated !== undefined) {
-            const future = this.safeValue(client.futures, messageHash);
-            if (future !== undefined) {
+        const subscriptions = client.subscriptions;
+        if (messageHash in subscriptions) {
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
                 return await future;
             }
-            return authenticated;
+            return subscriptions[messageHash];
         }
         const [recvWindow, paramsRecvWindow] = this.handleOptionIntegerAndParams(params, 'authenticate', 'recvWindow', 5000);
         const [subaccount, paramsSubaccount] = this.handleOptionStringAndParams(paramsRecvWindow, 'authenticate', 'subaccount', 'default');
@@ -1078,7 +1092,7 @@ class nado extends nado$1["default"] {
             'tx': tx,
             'signature': signature,
         };
-        client.subscriptions['authentication:' + this.numberToString(id)] = messageHash;
+        client.subscriptions['authentication:' + this.safeString(request, 'id', '')] = messageHash;
         return await this.watch(url, messageHash, this.extend(request, paramsSubaccount), messageHash);
     }
     signStreamAuthentication(tx, chainId, endpointAddress) {
@@ -1095,8 +1109,7 @@ class nado extends nado$1["default"] {
             ],
         };
         const encoded = this.ethEncodeStructuredData(domain, messageTypes, tx);
-        const hash = '0x' + this.hash(encoded, sha3_js.keccak_256, 'hex');
-        return this.signHash(hash, this.privateKey);
+        return this.signHash(this.hash(encoded, sha3_js.keccak_256, 'hex'), this.privateKey);
     }
     createPublicSubscriptionRequest(method, streamType, market = undefined, id = undefined, params = {}) {
         const stream = {
@@ -1111,25 +1124,25 @@ class nado extends nado$1["default"] {
             'id': id,
         };
     }
-    async watchPublicMultiple(streamType, markets, messageHashes, params = {}, subscriptionParams = undefined) {
+    async watchPublicMultiple(streamType, markets, messageHashes, subscriptionParams, params = {}) {
         const url = this.urls['api']['ws']['subscriptions'];
         const client = this.client(url);
         for (let i = 0; i < messageHashes.length; i++) {
-            const messageHash = messageHashes[i];
-            const clientSubscription = this.safeValue(client.subscriptions, messageHash);
+            const messageHash = this.safeString(messageHashes, i, '');
+            const clientSubscription = this.safeBool(client.subscriptions, messageHash);
             if (clientSubscription === undefined) {
-                const market = markets[i];
+                const market = this.safeDict(markets, i);
                 const id = this.requestId();
-                const requestParams = (subscriptionParams === undefined) ? params : subscriptionParams[i];
+                const requestParams = (subscriptionParams === undefined) ? params : this.safeDict(subscriptionParams, i, {});
                 const request = this.createPublicSubscriptionRequest('subscribe', streamType, market, id, requestParams);
                 const subscribeHash = 'subscribe:' + this.json(request['stream']);
-                const streamSubscription = this.safeValue(client.subscriptions, subscribeHash);
+                const streamSubscription = this.safeDict(client.subscriptions, subscribeHash);
                 if (streamSubscription === undefined) {
                     const subscription = {
                         'streamType': streamType,
                         'symbol': this.safeString(market, 'symbol'),
                     };
-                    client.subscriptions['subscription:' + this.numberToString(id)] = {
+                    client.subscriptions['subscription:' + this.safeString(request, 'id', '')] = {
                         'subscribeHash': subscribeHash,
                     };
                     this.watchMultiple(url, [subscribeHash], request, [subscribeHash], subscription);
@@ -1148,33 +1161,32 @@ class nado extends nado$1["default"] {
         };
         const unsubscribeHash = 'unsubscribe:' + messageHash;
         const client = this.client(url);
-        client.subscriptions['unsubscription:' + this.numberToString(id)] = {
+        client.subscriptions['unsubscription:' + this.safeString(request, 'id', '')] = {
             'messageHash': messageHash,
             'unsubscribeHash': unsubscribeHash,
         };
         return await this.watch(url, unsubscribeHash, request, unsubscribeHash, subscription);
     }
-    async unWatchPublicMultiple(streamType, markets, messageHashes, params = {}, subscriptionParams = undefined) {
+    async unWatchPublicMultiple(streamType, markets, messageHashes, subscriptionParams, params = {}) {
         const url = this.urls['api']['ws']['subscriptions'];
         const client = this.client(url);
-        const results = [];
         for (let i = 0; i < messageHashes.length; i++) {
-            const messageHash = messageHashes[i];
+            const messageHash = this.safeString(messageHashes, i, '');
             const id = this.requestId();
             const unsubscribeHash = 'unsubscribe:' + messageHash;
-            const requestParams = (subscriptionParams === undefined) ? params : subscriptionParams[i];
-            const request = this.createPublicSubscriptionRequest('unsubscribe', streamType, markets[i], id, requestParams);
+            const requestParams = (subscriptionParams === undefined) ? params : this.safeDict(subscriptionParams, i, {});
+            const request = this.createPublicSubscriptionRequest('unsubscribe', streamType, this.safeDict(markets, i), id, requestParams);
             const subscription = {
                 'id': id,
                 'messageHash': messageHash,
             };
-            client.subscriptions['unsubscription:' + this.numberToString(id)] = {
+            client.subscriptions['unsubscription:' + this.safeString(request, 'id', '')] = {
                 'messageHash': messageHash,
                 'unsubscribeHash': unsubscribeHash,
             };
-            results.push(await this.watchMultiple(url, [unsubscribeHash], request, [unsubscribeHash], subscription));
+            await this.watchMultiple(url, [unsubscribeHash], request, [unsubscribeHash], subscription);
         }
-        return results;
+        return true;
     }
     parseWsTimestamp(message, key) {
         const value = this.safeString(message, key);
@@ -1287,14 +1299,13 @@ class nado extends nado$1["default"] {
     handleTrade(client, message) {
         const marketId = this.safeString(message, 'product_id');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'trade:' + symbol;
-        let trades = this.safeValue(this.trades, symbol);
-        if (trades === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            trades = new Cache.ArrayCache(limit);
-            this.trades[symbol] = trades;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const trades = this.trades[symbol];
         const trade = this.parseWsTrade(message, market);
         trades.append(trade);
         client.resolve(trades, messageHash);
@@ -1307,9 +1318,8 @@ class nado extends nado$1["default"] {
         }
         const trades = this.myTrades;
         trades.append(trade);
-        const symbol = trade['symbol'];
         client.resolve(trades, 'myTrades');
-        client.resolve(trades, 'myTrades:' + symbol);
+        client.resolve(trades, 'myTrades:' + this.safeString(trade, 'symbol', ''));
     }
     handleOHLCV(client, message) {
         //
@@ -1327,21 +1337,19 @@ class nado extends nado$1["default"] {
         //
         const marketId = this.safeString(message, 'product_id');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        const granularity = this.safeInteger(message, 'granularity');
+        const symbol = this.safeString(market, 'symbol', '');
+        const granularity = this.safeString(message, 'granularity');
         const timeframe = this.findTimeframe(granularity);
         if (timeframe === undefined) {
             return;
         }
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         const parsed = this.parseOHLCV(message, market);
         stored.append(parsed);
         const messageHash = 'ohlcv:' + timeframe + ':' + symbol;
@@ -1386,13 +1394,14 @@ class nado extends nado$1["default"] {
         else if (reason === 'cancelled') {
             status = 'canceled';
         }
+        const lastTradeTimestamp = (filled === undefined) ? undefined : timestamp;
         return this.safeOrder({
             'info': order,
             'id': id,
             'clientOrderId': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
-            'lastTradeTimestamp': (filled === undefined) ? undefined : timestamp,
+            'lastTradeTimestamp': lastTradeTimestamp,
             'lastUpdateTimestamp': timestamp,
             'symbol': marketResolved['symbol'],
             'type': undefined,
@@ -1420,9 +1429,8 @@ class nado extends nado$1["default"] {
         }
         const orders = this.orders;
         orders.append(order);
-        const symbol = order['symbol'];
         client.resolve(orders, 'orders');
-        client.resolve(orders, 'orders:' + symbol);
+        client.resolve(orders, 'orders:' + this.safeString(order, 'symbol', ''));
     }
     parseWsPosition(position, market = undefined) {
         //
@@ -1488,7 +1496,7 @@ class nado extends nado$1["default"] {
     handlePosition(client, message) {
         const marketId = this.safeString(message, 'product_id');
         const market = this.safeMarket(marketId);
-        if (!this.safeBool(market, 'contract', false)) {
+        if (!market['contract']) {
             return;
         }
         const position = this.parseWsPosition(message, market);
@@ -1508,9 +1516,8 @@ class nado extends nado$1["default"] {
         else {
             positions.append(position);
         }
-        const symbol = position['symbol'];
         client.resolve(positions, 'positions');
-        client.resolve(positions, 'positions:' + symbol);
+        client.resolve(positions, 'positions:' + this.safeString(position, 'symbol', ''));
     }
     parseWsBidAsk(bidask, market = undefined) {
         //
@@ -1540,7 +1547,7 @@ class nado extends nado$1["default"] {
     }
     handleBidAsk(client, message) {
         const ticker = this.parseWsBidAsk(message);
-        const symbol = this.safeString(ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol === undefined) {
             return;
         }
@@ -1583,7 +1590,7 @@ class nado extends nado$1["default"] {
                     'bid': this.parseX18(bid),
                     'info': bbo,
                 }, market);
-                const symbol = market['symbol'];
+                const symbol = this.safeString(market, 'symbol', '');
                 result[symbol] = ticker;
             }
         }
@@ -1633,7 +1640,8 @@ class nado extends nado$1["default"] {
         const maxTimestamp = this.safeString(orderbook, 'maxTimestamp');
         const lastMaxTimestamp = this.safeString(message, 'last_max_timestamp');
         if ((maxTimestamp !== undefined) && (lastMaxTimestamp !== undefined) && (maxTimestamp !== lastMaxTimestamp)) {
-            const subscriptions = Object.keys(client.subscriptions);
+            const subscriptionsByHash = client.subscriptions;
+            const subscriptions = Object.keys(subscriptionsByHash);
             for (let i = 0; i < subscriptions.length; i++) {
                 const subscriptionHash = subscriptions[i];
                 const subscription = this.safeDict(client.subscriptions, subscriptionHash);
@@ -1643,7 +1651,7 @@ class nado extends nado$1["default"] {
                     delete client.subscriptions[subscriptionHash];
                 }
             }
-            const subscriptionMsg = this.safeValue(client.subscriptions, messageHash);
+            const subscriptionMsg = this.safeBool(client.subscriptions, messageHash);
             if (subscriptionMsg !== undefined) {
                 delete client.subscriptions[messageHash];
             }
@@ -1680,7 +1688,7 @@ class nado extends nado$1["default"] {
             return;
         }
         const messageHash = 'execute:' + id;
-        const subscription = this.safeValue(client.subscriptions, messageHash);
+        const subscription = this.safeBool(client.subscriptions, messageHash);
         if (subscription !== undefined) {
             delete client.subscriptions[messageHash];
         }
@@ -1688,6 +1696,9 @@ class nado extends nado$1["default"] {
     }
     handleSubscription(client, message) {
         const id = this.safeString(message, 'id');
+        if (id === undefined) {
+            return;
+        }
         const subscription = this.safeDict(client.subscriptions, 'subscription:' + id);
         if (subscription !== undefined) {
             const subscribeHash = this.safeString(subscription, 'subscribeHash');
@@ -1697,6 +1708,9 @@ class nado extends nado$1["default"] {
     }
     handleAuthentication(client, message) {
         const id = this.safeString(message, 'id');
+        if (id === undefined) {
+            return;
+        }
         const messageHash = this.safeString(client.subscriptions, 'authentication:' + id);
         if (messageHash !== undefined) {
             delete client.subscriptions['authentication:' + id];
@@ -1705,7 +1719,7 @@ class nado extends nado$1["default"] {
         }
     }
     handleUnsubscription(client, message) {
-        const id = this.safeString(message, 'id');
+        const id = this.safeString(message, 'id', '');
         const unsubscription = this.safeDict(client.subscriptions, 'unsubscription:' + id);
         if (unsubscription !== undefined) {
             const messageHash = this.safeString(unsubscription, 'messageHash');
@@ -1715,30 +1729,27 @@ class nado extends nado$1["default"] {
                 this.cleanUnsubscription(client, messageHash, unsubscribeHash);
                 this.handleUnsubscriptionCache(messageHash);
             }
-            client.resolve(message, unsubscribeHash);
+            client.resolve(true, unsubscribeHash);
             return;
         }
-        const subscriptions = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const subscriptions = Object.keys(subscriptionsByHash);
         for (let i = 0; i < subscriptions.length; i++) {
             const unsubscribeHash = subscriptions[i];
-            const subscription = this.safeDict(client.subscriptions, unsubscribeHash);
-            const subscriptionId = this.safeString(subscription, 'id');
+            const subscriptionId = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash), 'id');
             if (subscriptionId !== id) {
                 continue;
             }
-            const messageHash = this.safeString(subscription, 'messageHash');
+            const messageHash = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash), 'messageHash');
             if (messageHash !== undefined) {
                 this.cleanUnsubscription(client, messageHash, unsubscribeHash);
                 this.handleUnsubscriptionCache(messageHash);
             }
-            client.resolve(message, unsubscribeHash);
+            client.resolve(true, unsubscribeHash);
             return;
         }
     }
     handleUnsubscriptionCache(messageHash) {
-        if (messageHash === undefined) {
-            return;
-        }
         if (messageHash.indexOf('trade:') === 0) {
             const symbol = messageHash.replace('trade:', '');
             if (symbol in this.trades) {
@@ -1755,8 +1766,12 @@ class nado extends nado$1["default"] {
             const parts = messageHash.split(':');
             const timeframe = this.safeString(parts, 1);
             const symbol = this.safeString(parts, 2);
-            if ((symbol !== undefined) && (timeframe !== undefined) && (symbol in this.ohlcvs) && (timeframe in this.ohlcvs[symbol])) {
-                delete this.ohlcvs[symbol][timeframe];
+            if ((symbol !== undefined) && (timeframe !== undefined)) {
+                if (symbol in this.ohlcvs) {
+                    if (timeframe in this.ohlcvs[symbol]) {
+                        delete this.ohlcvs[symbol][timeframe];
+                    }
+                }
             }
         }
         else if (messageHash.indexOf('ticker:') === 0) {
@@ -1766,9 +1781,11 @@ class nado extends nado$1["default"] {
             }
         }
         else if (messageHash === 'ticker') {
-            const symbols = Object.keys(this.tickers);
+            const tickers = this.extend({}, this.tickers);
+            const symbols = Object.keys(tickers);
             for (let i = 0; i < symbols.length; i++) {
-                delete this.tickers[symbols[i]];
+                const tickerSymbol = symbols[i];
+                delete this.tickers[tickerSymbol];
             }
         }
         else if (messageHash.indexOf('bidask:') === 0) {
@@ -1778,9 +1795,11 @@ class nado extends nado$1["default"] {
             }
         }
         else if (messageHash === 'bidask') {
-            const symbols = Object.keys(this.bidsasks);
+            const bidsAsks = this.extend({}, this.bidsasks);
+            const symbols = Object.keys(bidsAsks);
             for (let i = 0; i < symbols.length; i++) {
-                delete this.bidsasks[symbols[i]];
+                const bidaskSymbol = symbols[i];
+                delete this.bidsasks[bidaskSymbol];
             }
         }
         else if (messageHash.indexOf('orders') === 0) {
@@ -1822,16 +1841,16 @@ class nado extends nado$1["default"] {
         return message;
     }
     handleErrorMessage(client, message) {
-        const error = this.safeValue(message, 'error');
+        const error = this.safeString(message, 'error');
         const status = this.safeString(message, 'status');
         if ((error === undefined) && (status !== 'failure')) {
             return false;
         }
         const feedback = new errors.ExchangeError(this.id + ' ' + this.json(message));
-        const id = this.safeString(message, 'id');
+        const id = this.safeString(message, 'id', '');
         if (id !== undefined) {
             const executeHash = 'execute:' + id;
-            const executeSubscription = this.safeValue(client.subscriptions, executeHash);
+            const executeSubscription = this.safeBool(client.subscriptions, executeHash);
             if (executeSubscription !== undefined) {
                 delete client.subscriptions[executeHash];
                 client.reject(feedback, executeHash);
@@ -1898,8 +1917,8 @@ class nado extends nado$1["default"] {
             'order_update': this.handleOrder,
             'position_change': this.handlePosition,
         };
-        const handler = this.safeValue(methods, type);
-        if (handler !== undefined) {
+        if ((type !== undefined) && (type in methods)) {
+            const handler = methods[type];
             handler.call(this, client, message);
         }
     }

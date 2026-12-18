@@ -2,40 +2,40 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchPositions(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchPositions".into());
-    let mut now: Value = exchange.milliseconds();
-    // without symbol
-    let mut positions: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), positions.clone(), symbol.clone()]);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1560: bool = true;
-        while { if !__for_first_1560 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); } __for_first_1560 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(positions.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positions.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), Value::Null, now.clone());
+pub async fn testFetchPositions(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchPositions";
+    let now = exchange.milliseconds();
+    let positions = live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![]).await;
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), positions.clone(), Value::from(symbol)]);
+    for i in 0i64..(positions.len() as i64) {
+        { let __v0 = positions.read(&Value::Int(i)); testPosition(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, None, now) };
     }
-    }
-    // testSharedMethods.assertTimestampOrder (exchange, method, undefined, positions); // currently order of positions does not make sense
-    // with symbol
-    let mut positionsForSymbol: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![Value::from(vec![symbol.clone()])]).await;
-    assert!(ccxt::runtime::is_true(&((matches!(&positionsForSymbol, Value::Arr(_))))));
-    let mut positionsForSymbolLength: Value = Value::Int(positionsForSymbol.len() as i64);
-    assert!(ccxt::runtime::is_true(&((positionsForSymbolLength.as_f64().unwrap_or(f64::NAN) <= Value::Int(4).as_f64().unwrap_or(f64::NAN)))));
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1561: bool = true;
-        while { if !__for_first_1561 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); } __for_first_1561 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(positionsForSymbol.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positionsForSymbol.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone());
-    }
+    let positionsForSymbol = live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![Value::Array(vec![Value::from(symbol)])]).await;
+    assert!(matches!(&positionsForSymbol, Value::Arr(_)));
+    let positionsForSymbolLength = (positionsForSymbol.len() as i64);
+    assert!((positionsForSymbolLength <= 4i64));
+    for i in 0i64..(positionsForSymbol.len() as i64) {
+        { let __v1 = positionsForSymbol.read(&Value::Int(i)); testPosition(&exchange, skippedProperties, method, match &__v1 { Value::Dict(d) => Some(d), _ => None }, symbol, now) };
     }
     return Value::Bool(true);
-
-    Value::Null
 }

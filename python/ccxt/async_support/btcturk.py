@@ -8,21 +8,21 @@ from ccxt.abstract.btcturk import ImplicitAPI
 import hashlib
 import math
 from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class btcturk(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(btcturk, self).describe(), {
             'id': 'btcturk',
             'name': 'BTCTurk',
-            'countries': ['TR'],  # Turkey
+            'countries': ['TR'],
             'rateLimit': 100,
             'pro': False,
             'has': {
@@ -140,40 +140,84 @@ class btcturk(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'orderbook': {'cost': 1},
-                        'ticker': {'cost': 0.1},
-                        'ticker/currency': {'cost': 0.1},
-                        'trades': {'cost': 1},   # ?last=COUNT (max 50)
-                        'ohlc': {'cost': 1},
-                        'server/exchangeinfo': {'cost': 1},
+                        'orderbook': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 0.1,
+                        },
+                        'ticker/currency': {
+                            'cost': 0.1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'ohlc': {
+                            'cost': 1,
+                        },
+                        'server/exchangeinfo': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'users/balances': {'cost': 1},
-                        'openOrders': {'cost': 1},
-                        'allOrders': {'cost': 1},
-                        'order/{orderId}': {'cost': 1},
-                        'users/transactions/trade': {'cost': 1},
-                        'users/transactions/crypto': {'cost': 1},
-                        'users/transactions/fiat': {'cost': 1},
-                        'crypto-deposit-declarations': {'cost': 1},
+                        'users/balances': {
+                            'cost': 1,
+                        },
+                        'openOrders': {
+                            'cost': 1,
+                        },
+                        'allOrders': {
+                            'cost': 1,
+                        },
+                        'order/{orderId}': {
+                            'cost': 1,
+                        },
+                        'users/transactions/trade': {
+                            'cost': 1,
+                        },
+                        'users/transactions/crypto': {
+                            'cost': 1,
+                        },
+                        'users/transactions/fiat': {
+                            'cost': 1,
+                        },
+                        'crypto-deposit-declarations': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'users/transactions/crypto': {'cost': 1},
-                        'users/transactions/fiat': {'cost': 1},
-                        'order': {'cost': 1},
-                        'cancelOrder': {'cost': 1},
-                        'crypto-deposit-declarations/confirm': {'cost': 1},
+                        'users/transactions/crypto': {
+                            'cost': 1,
+                        },
+                        'users/transactions/fiat': {
+                            'cost': 1,
+                        },
+                        'order': {
+                            'cost': 1,
+                        },
+                        'cancelOrder': {
+                            'cost': 1,
+                        },
+                        'crypto-deposit-declarations/confirm': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'order': {'cost': 1},
+                        'order': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'graph': {
                     'get': {
-                        'ohlcs': {'cost': 1},
-                        'klines/history': {'cost': 1},
+                        'ohlcs': {
+                            'cost': 1,
+                        },
+                        'klines/history': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -388,7 +432,7 @@ class btcturk(Exchange, ImplicitAPI):
             'info': entry,
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         data = self.safe_list(response, 'data', [])
         result = {
             'info': response,
@@ -439,7 +483,7 @@ class btcturk(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.btcturk.com/public-endpoints/orderbook
 
@@ -493,7 +537,7 @@ class btcturk(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(ticker, 'pair')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'timestamp')
         last = self.safe_string(ticker, 'last')
         open = self.safe_string(ticker, 'open')
@@ -667,7 +711,7 @@ class btcturk(Exchange, ImplicitAPI):
             dataList = data
         return self.parse_trades(dataList, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #    {
         #        "timestamp": 1661990400,
@@ -706,26 +750,32 @@ class btcturk(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            'resolution': self.safe_string(self.timeframes, timeframe, timeframe),  # allows the user to pass custom timeframes if needed
+            'resolution': self.safe_string(self.timeframes, timeframe, timeframe),
         }
         until = self.safe_integer(params, 'until', self.milliseconds())
-        request['to'] = self.parse_to_int((until / 1000))
+        untilSeconds = self.parse_to_int((until / 1000))
+        request['to'] = untilSeconds
         if since is not None:
             request['from'] = self.parse_to_int(since / 1000)
-        limitDefaulted = limit
-        if (since is None) and (limit is None):
-            limitDefaulted = 100  # default value
-        limitResolved = min(limitDefaulted, 11000) if (limitDefaulted is not None) else None  # max 11000 candles diapason can be covered
-        if limitResolved is not None:
-            if timeframe == '1y':  # difficult with leap years
+        limitResolved = limit
+        if limit is not None:
+            if limit > 11000:
+                limitResolved = 11000  # max 11000 candles diapason can be covered
+        elif since is None:
+            limitResolved = 100  # default value
+        if (limit is not None) or (since is None):
+            if timeframe == '1y':
                 raise BadRequest(self.id + ' fetchOHLCV () does not accept a limit parameter when timeframe == "1y"')
             seconds = self.parse_timeframe(timeframe)
-            limitSeconds = seconds * (limitResolved - 1)
+            limitCount = 100 if (limit is None) else min(limit, 11000)
+            limitSeconds = seconds * (limitCount - 1)
             if since is not None:
-                to = self.parse_to_int(since / 1000) + limitSeconds
-                request['to'] = min(request['to'], to)
+                sinceSeconds = self.parse_to_int(since / 1000)
+                to = sinceSeconds + limitSeconds
+                if to < untilSeconds:
+                    request['to'] = to
             else:
-                request['from'] = self.parse_to_int(0 / 1000) - limitSeconds
+                request['from'] = 0 - limitSeconds
         response = await self.graphGetKlinesHistory(self.extend(request, params))
         #
         #    {
@@ -762,26 +812,29 @@ class btcturk(Exchange, ImplicitAPI):
         #        ]
         #    }
         #
-        return self.parse_ohlcvs(response, market, timeframe, since, limitResolved)
-
-    def parse_ohlcvs(self, ohlcvs: object, market: object = None, timeframe='1m', since: Int = None, limit: Int = None, tail: Bool = False):
-        results = []
-        timestamp = self.safe_list(ohlcvs, 't', [])
-        high = self.safe_list(ohlcvs, 'h', [])
-        open = self.safe_list(ohlcvs, 'o', [])
-        low = self.safe_list(ohlcvs, 'l', [])
-        close = self.safe_list(ohlcvs, 'c', [])
-        volume = self.safe_list(ohlcvs, 'v', [])
+        timestamp = self.safe_list(response, 't', [])
+        high = self.safe_list(response, 'h', [])
+        open = self.safe_list(response, 'o', [])
+        low = self.safe_list(response, 'l', [])
+        close = self.safe_list(response, 'c', [])
+        volume = self.safe_list(response, 'v', [])
+        rows = []
         for i in range(0, len(timestamp)):
-            ohlcv = {
+            rows.append({
                 'timestamp': self.safe_integer(timestamp, i),
                 'high': self.safe_number(high, i),
                 'open': self.safe_number(open, i),
                 'low': self.safe_number(low, i),
                 'close': self.safe_number(close, i),
                 'volume': self.safe_number(volume, i),
-            }
-            results.append(self.parse_ohlcv(ohlcv, market))
+            })
+        return self.parse_ohlcvs(rows, market, timeframe, since, limitResolved)
+
+    def parse_ohlcvs(self, ohlcvs: list, market: Market = None, timeframe='1m', since: Int = None, limit: Int = None, tail: Bool = False) -> list[list]:
+        rows = self.to_array(ohlcvs)
+        results = []
+        for i in range(0, len(rows)):
+            results.append(self.parse_ohlcv(self.safe_dict(rows, i, {}), market))
         sorted = self.sort_by(results, 0)
         return self.filter_by_since_limit(sorted, since, limit, 0, tail)
 
@@ -825,7 +878,7 @@ class btcturk(Exchange, ImplicitAPI):
         https://docs.btcturk.com/private-endpoints/cancel-order
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -867,7 +920,7 @@ class btcturk(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         bids = self.safe_list(data, 'bids', [])
         asks = self.safe_list(data, 'asks', [])
-        return self.parse_orders(self.array_concat(bids, asks), market, since, limit)
+        return self.parse_orders((bids + asks), market, since, limit)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -916,7 +969,7 @@ class btcturk(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data')
         return self.parse_orders(data, market, since, limit)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'Untouched': 'open',
             'Partial': 'open',
@@ -1036,21 +1089,22 @@ class btcturk(Exchange, ImplicitAPI):
             dataList = data
         return self.parse_trades(dataList, market, since, limit)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         if self.id == 'btctrader':
             raise ExchangeError(self.id + ' is an abstract base API for BTCExchange, BTCTurk')
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + path
         isQueryMethod = (method == 'GET') or (method == 'DELETE')
         if isQueryMethod:
-            if len(params) > 0:
-                url += '?' + self.urlencode(params)
+            query = self.urlencode(params)
+            if len(query) > 0:
+                url += '?' + query
         requestBody = None
         if isQueryMethod:
             requestBody = None
@@ -1068,16 +1122,20 @@ class btcturk(Exchange, ImplicitAPI):
                 'X-Signature': self.hmac(self.encode(auth), secret, hashlib.sha256, 'base64'),
                 'Content-Type': 'application/json',
             }
-        requestHeaders = privateHeaders
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': privateHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         errorCode = self.safe_string(response, 'code', '0')
         message = self.safe_string(response, 'message')
-        output = message
-        if message is None:
-            output = body
-        self.throw_exactly_matched_exception(self.exceptions['exact'], message, self.id + ' ' + output)
+        feedback = self.id + ' ' + body
+        if message is not None:
+            feedback = self.id + ' ' + message
+        self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
         if (errorCode != '0') and (errorCode != 'SUCCESS'):
-            raise ExchangeError(self.id + ' ' + output)
+            raise ExchangeError(feedback)
         return None

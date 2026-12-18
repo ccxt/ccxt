@@ -1,12 +1,12 @@
 import bithumbRest from '../bithumb.js';
-import type { Int, OrderBook, Ticker, Trade, Strings, Tickers, Dict, Bool, Order, Str, Market, Balances } from '../base/types.js';
+import type { Int, OrderBook, Ticker, Trade, Strings, Tickers, Dict, Order, Str, Market, Balances, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class bithumb extends bithumbRest {
-    describe(): any;
-    pong(client: Client, message: any): Promise<void>;
-    handlePing(client: Client, message: any): void;
-    handlePong(client: Client, message: any): void;
+    describe(): Dict;
+    pong(client: Client, message: Dict | string): Promise<void>;
+    handlePing(client: Client, message: Dict | string): void;
+    handlePong(client: Client, message: Dict | string): void;
     /**
      * @method
      * @name bithumb#watchTicker
@@ -20,6 +20,7 @@ export default class bithumb extends bithumbRest {
      * @returns {object} a [ticker structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#ticker-structure}
      */
     watchTicker(symbol: string, params?: Dict): Promise<Ticker>;
+    gen2Subscription(type: string, codes: string[], params: Dict): Dict[];
     /**
      * @method
      * @name bithumb#watchTickers
@@ -33,6 +34,7 @@ export default class bithumb extends bithumbRest {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure} indexed by market symbols
      */
     watchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    getWatchedTickers(newTicker: Dict, symbolsResolved: Strings): Tickers;
     handleTicker(client: Client, message: Dict): void;
     parseWsTicker(ticker: Dict, market?: Market): Ticker;
     /**
@@ -49,8 +51,7 @@ export default class bithumb extends bithumbRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
-    handleBookDeltas(orderbook: WsOrderBook, deltas: any): void;
+    handleBookDelta(orderbook: WsOrderBook, delta: Dict | List): void;
     /**
      * @method
      * @name bithumb#watchTrades
@@ -67,7 +68,7 @@ export default class bithumb extends bithumbRest {
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     /**
      * @method
      * @name bithumb#watchBalance
@@ -91,7 +92,7 @@ export default class bithumb extends bithumbRest {
      * @param {object} subscription the subscription entry for that type
      * @returns {object[]} the SUBSCRIBE frame to send
      */
-    buildGen2SubscriptionRequest(subscriptionType: string, subscription: Dict): any[];
+    buildGen2SubscriptionRequest(subscriptionType: string, subscription: Dict): Dict[];
     authenticate(params?: Dict): Promise<Client>;
     /**
      * @method
@@ -109,5 +110,6 @@ export default class bithumb extends bithumbRest {
     watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     handleOrders(client: Client, message: Dict): void;
     parseWsOrder(order: Dict, market?: Market): Order;
-    handleMessage(client: Client, message: any): void;
+    handleTextMessage(client: Client, message: string): void;
+    handleMessage(client: Client, message: Dict): void;
 }

@@ -6,11 +6,11 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
 use ccxt\BadSymbol;
 use ccxt\NotSupported;
+use ccxt\BadRequest;
+use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -18,7 +18,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class backpack extends \ccxt\async\backpack {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -57,8 +57,7 @@ class backpack extends \ccxt\async\backpack {
                 ),
             ),
             'options' => array(
-                'timeframes' => array(
-                ),
+                'timeframes' => array(),
             ),
             'streaming' => array(
                 'ping' => array($this, 'ping'),
@@ -74,10 +73,10 @@ class backpack extends \ccxt\async\backpack {
     private function do_prepare_ws_stock_params(string $methodName, array $params) {
         /**
          * @ignore
-         * validates the $stock selector before market loading and preserves it locally
+         * validates the stock selector before market loading and preserves it locally
          * @param {string} $methodName calling method
          * @param {array} $params exchange-specific parameters
-         * @return {array} local parameters with the validated $stock selector
+         * @return {array} local parameters with the validated stock selector
          */
         list($stock, $query) = $this->handle_option_bool_and_params($params, $methodName, 'stock');
         if ($this->markets === null) {
@@ -86,22 +85,24 @@ class backpack extends \ccxt\async\backpack {
         if ($stock === null) {
             return $query;
         }
-        return $this->extend($query, array( 'stock' => $stock ));
+        return $this->extend($query, array(
+            'stock' => $stock,
+        ));
     }
 
-    public function ws_venue_market_id(string $methodName, array $market, array $params): ?string {
+    public function ws_venue_market_id(string $methodName, ?array $market, array $params): ?string {
         /**
          * @ignore
          * rejects undocumented provider and RFQ venue streams
          * @param {string} $methodName calling method
-         * @param {array} $market resolved $market
+         * @param {array} $market resolved market
          * @param {array} $params local parameters
-         * @return {string} venue $market id
+         * @return {string} venue market id
          */
         if ($market === null) {
             throw new BadSymbol($this->id . ' ' . $methodName . '() requires a market');
         }
-        $this->handleStockParams($methodName, $params, $market);
+        $this->handle_stock_params($methodName, $params, $market);
         $source = $this->safe_string($params, 'source', 'Venue');
         if (($source === 'External') || ($this->safe_string($market, 'executionModel') === 'rfq') || ($this->safe_string($market['info'], 'marketType') === 'RFQ')) {
             throw new NotSupported($this->id . ' ' . $methodName . '() requires a venue order-book market; provider and RFQ streams are not documented for this method');
@@ -112,20 +113,20 @@ class backpack extends \ccxt\async\backpack {
         return $market['id'];
     }
 
-    public function subscribe_ws_tickers(string $methodName, ?array $symbols = null, $params = array(), $bidAsk = false, $unwatch = false): PromiseInterface {
+    public function subscribe_ws_tickers(string $methodName, ?array $symbols = null, $params = array(), bool $bidAsk = false, bool $unwatch = false): PromiseInterface {
         return Async\async(self::do_subscribe_ws_tickers(...))($methodName, $symbols, $params, $bidAsk, $unwatch);
     }
 
-    private function do_subscribe_ws_tickers(string $methodName, ?array $symbols = null, $params = array(), $bidAsk = false, $unwatch = false) {
+    private function do_subscribe_ws_tickers(string $methodName, ?array $symbols = null, $params = array(), bool $bidAsk = false, bool $unwatch = false) {
         /**
          * @ignore
-         * subscribes to venue statistics or $stock provider streams with explicit $symbol routing
+         * subscribes to venue statistics or stock provider streams with explicit symbol routing
          * @param {string} $methodName calling method
-         * @param {string[]} [$symbols] unified $symbols
+         * @param {string[]} [$symbols] unified symbols
          * @param {array} [$params] local parameters
          * @param {boolean} [$bidAsk] whether bid and ask data is requested
          * @param {boolean} [$unwatch] whether to unsubscribe
-         * @return {array} unified $tickers
+         * @return {array} unified tickers
          */
         $query = Async\await($this->prepare_ws_stock_params($methodName, $params));
         $stock = $this->safe_bool($query, 'stock', false);
@@ -134,6 +135,7 @@ class backpack extends \ccxt\async\backpack {
         $normalized = $this->market_symbols($symbols, null, false);
         $symbolsResolved = array();
         $topics = array();
+        $topicNames = array();
         $messageHashes = array();
         $url = $this->urls['api']['ws']['public'];
         $client = $this->client($url);
@@ -143,17 +145,19 @@ class backpack extends \ccxt\async\backpack {
             if (($symbols === null) && ($stock || ($explicitSource === 'External') || ($channel !== null)) && ($market['stock'] !== true)) {
                 continue;
             }
-            $marketSelection = $this->handleStockParams($methodName, $query, $market);
-            $marketStock = $this->safe_bool($marketSelection, 0, false);
-            $marketParams = $this->safe_dict($marketSelection, 1, array());
+            list($marketStock, $marketParams) = $this->handle_stock_params($methodName, $query, $market);
             $isRfq = $this->safe_string($market['info'], 'marketType') === 'RFQ';
             $source = $explicitSource;
             if ($source === null) {
                 $source = ($isRfq && !$bidAsk) ? 'External' : 'Venue';
             }
-            $requestParams = $this->extend($marketParams, array( 'stock' => $marketStock, 'source' => $source ));
-            $request = $this->stockDataRequest($methodName, $requestParams, $market);
-            $topic = 'ticker.' . $this->safe_string($request, 'symbol');
+            $requestParams = $this->extend($marketParams, array(
+                'stock' => $marketStock,
+                'source' => $source,
+            ));
+            $request = $this->stock_data_request($methodName, $requestParams, $market);
+            $tickerSymbol = $this->safe_string($request, 'symbol', '');
+            $topic = 'ticker.' . $tickerSymbol;
             if ($channel !== null) {
                 if (($channel !== 'stockPrice') && ($channel !== 'stockIndicativeQuote')) {
                     throw new BadRequest($this->id . ' ' . $methodName . '() channel must be stockPrice or stockIndicativeQuote');
@@ -174,10 +178,12 @@ class backpack extends \ccxt\async\backpack {
                     $quoteChannel = ($source === 'External') ? 'stockPrice' : 'stockIndicativeQuote';
                     $topic = $quoteChannel . '.' . $ticker;
                 } else {
-                    $topic = 'bookTicker.' . $this->ws_venue_market_id($methodName, $market, $query);
+                    $this->ws_venue_market_id($methodName, $market, $query);
+                    $topic = 'bookTicker.' . $this->safe_string($market, 'id', '');
                 }
             } elseif ($source === 'External') {
-                $topic = 'externalTicker.' . $market['baseId'] . '_USDC';
+                $externalBaseId = $this->safe_string($market, 'baseId', '');
+                $topic = 'externalTicker.' . $externalBaseId . '_USDC';
             } elseif (($this->safe_string($market, 'executionModel') === 'rfq') && ($market['stock'] !== true)) {
                 throw new NotSupported($this->id . ' ' . $methodName . '() RFQ venue tickers are only mapped for stock data');
             }
@@ -187,21 +193,29 @@ class backpack extends \ccxt\async\backpack {
             $subscriptions = $this->safe_dict($client->subscriptions, $subscriptionKey, array());
             if ($unwatch) {
                 $subscriptions = $this->omit($subscriptions, $messageHash);
-                $this->clean_unsubscription($client, $messageHash, 'unsubscribe:' . $messageHash);
+                $unsubHash = 'unsubscribe:' . $messageHash;
+                $this->clean_unsubscription($client, $messageHash, $unsubHash);
                 if ($bidAsk) {
                     unset($this->bidsasks[$symbol]);
                 } else {
                     unset($this->tickers[$symbol]);
                 }
             } else {
-                $subscriptions[$messageHash] = array( 'symbol' => $symbol, 'bidAsk' => $bidAsk );
+                $added = array();
+                $added[$messageHash] = array(
+                    'symbol' => $symbol,
+                    'bidAsk' => $bidAsk,
+                );
+                $subscriptions = $this->extend($subscriptions, $added);
                 $messageHashes[] = $messageHash;
             }
             $client->subscriptions[$subscriptionKey] = $subscriptions;
-            $subscriptionHashes = is_array($subscriptions) ? array_keys($subscriptions) : array();
+            $remaining = $this->extend(array(), $subscriptions);
+            $subscriptionHashes = (is_array($remaining) ? array_keys($remaining) : array());
             $subscriptionsLength = count($subscriptionHashes);
             if (!$unwatch || ($subscriptionsLength === 0)) {
-                if (!$this->in_array($topic, $topics)) {
+                if (!in_array($topic, $topics, true)) {
+                    $topicNames[] = $topic;
                     $topics[] = $topic;
                 }
             }
@@ -211,23 +225,28 @@ class backpack extends \ccxt\async\backpack {
         if ($symbolsResolvedLength === 0) {
             throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires at least one matching market');
         }
-        $payload = $this->omit($query, array( 'stock', 'source', 'interval', 'channel' ));
+        $payload = $this->omit($query, array('stock', 'source', 'interval', 'channel'));
         if ($unwatch) {
             $topicsLength = count($topics);
             if ($topicsLength > 0) {
-                $request = $this->extend(array( 'method' => 'UNSUBSCRIBE', 'params' => $topics ), $payload);
-                $messageHash = 'unsubscribe:marketData:' . implode(',', $topics);
-                $this->watch_multiple($url, array( $messageHash ), $request);
+                $request = $this->extend(array(
+                    'method' => 'UNSUBSCRIBE',
+                    'params' => $topics,
+                ), $payload);
+                $messageHash = 'unsubscribe:marketData:' . implode(',', $topicNames);
+                $this->watch_multiple($url, array($messageHash), $request);
                 $client->resolve(true, $messageHash);
             }
         } else {
             Async\await($this->watch_public($topics, $messageHashes, $payload));
         }
-        $tickers = ($bidAsk) ? $this->bidsasks : $this->tickers;
-        return $this->filter_by_array($tickers, 'symbol', $symbolsResolved);
+        if ($bidAsk) {
+            return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsResolved);
+        }
+        return $this->filter_by_array($this->tickers, 'symbol', $symbolsResolved);
     }
 
-    public function watch_public(array $topics, array $messageHashes, $params = array(), bool $unwatch = false) {
+    public function watch_public(array $topics, array $messageHashes, $params = array(), bool $unwatch = false): PromiseInterface {
         return Async\async(self::do_watch_public(...))($topics, $messageHashes, $params, $unwatch);
     }
 
@@ -252,7 +271,7 @@ class backpack extends \ccxt\async\backpack {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes));
     }
 
-    public function watch_private(array $topics, array $messageHashes, $params = array(), bool $unwatch = false) {
+    public function watch_private(array $topics, array $messageHashes, $params = array(), bool $unwatch = false): PromiseInterface {
         return Async\async(self::do_watch_private(...))($topics, $messageHashes, $params, $unwatch);
     }
 
@@ -260,7 +279,7 @@ class backpack extends \ccxt\async\backpack {
         $this->check_required_credentials();
         $url = $this->urls['api']['ws']['private'];
         $instruction = 'subscribe';
-        $ts = (string) $this->nonce();
+        $ts = $this->number_to_string($this->nonce());
         $method = 'SUBSCRIBE';
         if ($unwatch) {
             $method = 'UNSUBSCRIBE';
@@ -268,12 +287,12 @@ class backpack extends \ccxt\async\backpack {
         $recvWindow = $this->safe_string_2($this->options, 'recvWindow', 'X-Window', '5000');
         $payload = 'instruction=' . $instruction . '&' . 'timestamp=' . $ts . '&window=' . $recvWindow;
         $secretBytes = base64_decode($this->secret);
-        $seed = $this->array_slice($secretBytes, 0, 32);
+        $seed = substr($secretBytes, 0, 32);
         $signature = $this->eddsa($this->encode($payload), $seed, 'ed25519');
         $request = array(
             'method' => $method,
             'params' => $topics,
-            'signature' => array( $this->apiKey, $signature, $ts, $recvWindow ),
+            'signature' => array($this->apiKey, $signature, $ts, $recvWindow),
         );
         $message = $this->deep_extend($request, $params);
         if ($unwatch) {
@@ -283,11 +302,11 @@ class backpack extends \ccxt\async\backpack {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes));
     }
 
-    public function handle_unsubscriptions(string $url, array $messageHashes, array $message) {
+    public function handle_unsubscriptions(string $url, array $messageHashes, array $message): void {
         $client = $this->client($url);
         $this->watch_multiple($url, $messageHashes, $message, $messageHashes);
         for ($i = 0; $i < count($messageHashes); $i++) {
-            $messageHash = $messageHashes[$i];
+            $messageHash = $this->safe_string($messageHashes, $i, '');
             $subMessageHash = str_replace('unsubscribe:', '', $messageHash);
             $this->clean_unsubscription($client, $subMessageHash, $messageHash);
             if (mb_strpos($messageHash, 'ticker') !== false) {
@@ -321,34 +340,13 @@ class backpack extends \ccxt\async\backpack {
                 }
             } elseif (mb_strpos($messageHash, 'orders') !== false) {
                 if ($messageHash === 'unsubscribe:orders') {
-                    $cache = $this->orders;
-                    if ($cache !== null) {
-                        $keys = is_array($cache) ? array_keys($cache) : array();
-                        for ($j = 0; $j < count($keys); $j++) {
-                            $symbol = $keys[$j];
-                            unset($cache[$symbol]);
-                        }
-                    }
-                } else {
-                    $symbol = str_replace('unsubscribe:orders:', '', $messageHash);
-                    $cache = $this->orders;
-                    if (($cache !== null) && (is_array($cache) && array_key_exists($symbol ?? '', $cache))) {
-                        unset($cache[$symbol]);
-                    }
+                    // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
+                    $this->orders = null;
                 }
             } elseif (mb_strpos($messageHash, 'positions') !== false) {
+                // the positions cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                 if ($messageHash === 'unsubscribe:positions') {
-                    $cache = $this->positions;
-                    $keys = is_array($cache) ? array_keys($cache) : array();
-                    for ($j = 0; $j < count($keys); $j++) {
-                        $symbol = $keys[$j];
-                        unset($this->positions[$symbol]);
-                    }
-                } else {
-                    $symbol = str_replace('unsubscribe:positions:', '', $messageHash);
-                    if (is_array($this->positions) && array_key_exists($symbol ?? '', $this->positions)) {
-                        unset($this->positions[$symbol]);
-                    }
+                    $this->positions = null;
                 }
             }
         }
@@ -364,15 +362,15 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Ticker
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock data; inferred from $symbol when omitted
-         * @param {string} [$params->source] Venue or External; RFQ ticker symbols default to External
-         * @param {string} [$params->interval] External ticker interval, must be 1d
-         * @param {string} [$params->channel] stockPrice or stockIndicativeQuote for quotes instead of statistics
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] selects tokenized stock data; inferred from symbol when omitted
+         * @param {string} [$params.source] Venue or External; RFQ ticker symbols default to External
+         * @param {string} [$params.interval] External ticker interval, must be 1d
+         * @param {string} [$params.channel] stockPrice or stockIndicativeQuote for quotes instead of statistics
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        $tickers = Async\await($this->subscribe_ws_tickers('watchTicker', array( $symbol ), $params));
+        $tickers = Async\await($this->subscribe_ws_tickers('watchTicker', array($symbol), $params));
         return $tickers[$this->symbol($symbol)];
     }
 
@@ -386,15 +384,15 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Ticker
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock data; inferred from $symbol when omitted
-         * @param {string} [$params->source] Venue or External, matching the subscription
-         * @param {string} [$params->interval] External ticker interval, must be 1d
-         * @param {string} [$params->channel] stockPrice or stockIndicativeQuote, matching the subscription
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] selects tokenized stock data; inferred from symbol when omitted
+         * @param {string} [$params.source] Venue or External, matching the subscription
+         * @param {string} [$params.interval] External ticker interval, must be 1d
+         * @param {string} [$params.channel] stockPrice or stockIndicativeQuote, matching the subscription
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        Async\await($this->subscribe_ws_tickers('watchTicker', array( $symbol ), $params, false, true));
+        Async\await($this->subscribe_ws_tickers('watchTicker', array($symbol), $params, false, true));
         return null;
     }
 
@@ -410,11 +408,11 @@ class backpack extends \ccxt\async\backpack {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock markets only; inferred from $symbols when omitted
-         * @param {string} [$params->source] Venue or External; RFQ ticker $symbols default to External
-         * @param {string} [$params->interval] External ticker interval, must be 1d
-         * @param {string} [$params->channel] stockPrice or stockIndicativeQuote for quotes instead of statistics
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] selects tokenized stock markets only; inferred from symbols when omitted
+         * @param {string} [$params.source] Venue or External; RFQ ticker symbols default to External
+         * @param {string} [$params.interval] External ticker interval, must be 1d
+         * @param {string} [$params.channel] stockPrice or stockIndicativeQuote for quotes instead of statistics
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         return Async\await($this->subscribe_ws_tickers('watchTickers', $symbols, $params));
     }
@@ -431,17 +429,17 @@ class backpack extends \ccxt\async\backpack {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock markets only; inferred from $symbols when omitted
-         * @param {string} [$params->source] Venue or External, matching the subscription
-         * @param {string} [$params->interval] External ticker interval, must be 1d
-         * @param {string} [$params->channel] stockPrice or stockIndicativeQuote, matching the subscription
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] selects tokenized stock markets only; inferred from symbols when omitted
+         * @param {string} [$params.source] Venue or External, matching the subscription
+         * @param {string} [$params.interval] External ticker interval, must be 1d
+         * @param {string} [$params.channel] stockPrice or stockIndicativeQuote, matching the subscription
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         Async\await($this->subscribe_ws_tickers('watchTickers', $symbols, $params, false, true));
         return null;
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         data: {
@@ -461,8 +459,8 @@ class backpack extends \ccxt\async\backpack {
         //
         $ticker = $this->safe_dict($message, 'data', array());
         $stream = $this->safe_string($message, 'stream', '');
-        $subscriptions = $this->safe_dict($client->subscriptions, 'marketData:' . $stream, array());
-        $hashes = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $subscriptions = $this->extend(array(), $this->safe_dict($client->subscriptions, 'marketData:' . $stream, array()));
+        $hashes = (is_array($subscriptions) ? array_keys($subscriptions) : array());
         $hashesLength = count($hashes);
         for ($i = 0; $i < $hashesLength; $i++) {
             $messageHash = $hashes[$i];
@@ -472,7 +470,9 @@ class backpack extends \ccxt\async\backpack {
                 continue;
             }
             $market = $this->market($symbol);
-            $mappedTicker = $this->extend($ticker, array( 's' => $market['id'] ));
+            $mappedTicker = $this->extend($ticker, array(
+                's' => $market['id'],
+            ));
             $parsedTicker = $this->parse_ws_ticker($mappedTicker, $market);
             $parsedTicker['info'] = $ticker;
             $this->tickers[$symbol] = $parsedTicker;
@@ -540,14 +540,14 @@ class backpack extends \ccxt\async\backpack {
         /**
          * @ignore
          * routes provider and indicative stock quotes without treating mid prices as trades
-         * @param {array} $client websocket $client
-         * @param {array} $message $stream envelope
-         * @return {boolean} whether a $subscription was updated
+         * @param {array} $client websocket client
+         * @param {array} $message stream envelope
+         * @return {boolean} whether a subscription was updated
          */
         $data = $this->safe_dict($message, 'data', array());
         $stream = $this->safe_string($message, 'stream', '');
-        $subscriptions = $this->safe_dict($client->subscriptions, 'marketData:' . $stream, array());
-        $hashes = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $subscriptions = $this->extend(array(), $this->safe_dict($client->subscriptions, 'marketData:' . $stream, array()));
+        $hashes = (is_array($subscriptions) ? array_keys($subscriptions) : array());
         $hashesLength = count($hashes);
         for ($i = 0; $i < $hashesLength; $i++) {
             $messageHash = $hashes[$i];
@@ -582,17 +582,17 @@ class backpack extends \ccxt\async\backpack {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Book-ticker
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock quotes; inferred from $symbols when omitted
-         * @param {string} [$params->source] Venue or External; RFQ quotes default to indicative quotes
-         * @param {string} [$params->interval] External data interval, must be 1d
-         * @param {string} [$params->channel] stockPrice or stockIndicativeQuote, unavailable prices remain null
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] selects tokenized stock quotes; inferred from symbols when omitted
+         * @param {string} [$params.source] Venue or External; RFQ quotes default to indicative quotes
+         * @param {string} [$params.interval] External data interval, must be 1d
+         * @param {string} [$params.channel] stockPrice or stockIndicativeQuote, unavailable prices remain undefined
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         return Async\await($this->subscribe_ws_tickers('watchBidsAsks', $symbols, $params, true));
     }
@@ -603,20 +603,20 @@ class backpack extends \ccxt\async\backpack {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * unWatches best bid & ask for $symbols
+         * unWatches best bid & ask for symbols
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock markets only; inferred from $symbols when omitted
-         * @param {string} [$params->source] Venue or External, matching the subscription
-         * @param {string} [$params->interval] External data interval, must be 1d
-         * @param {string} [$params->channel] stockPrice or stockIndicativeQuote, matching the subscription
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] selects tokenized stock markets only; inferred from symbols when omitted
+         * @param {string} [$params.source] Venue or External, matching the subscription
+         * @param {string} [$params.interval] External data interval, must be 1d
+         * @param {string} [$params.channel] stockPrice or stockIndicativeQuote, matching the subscription
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         Async\await($this->subscribe_ws_tickers('watchBidsAsks', $symbols, $params, true, true));
         return null;
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         //     {
         //         data: {
@@ -634,8 +634,8 @@ class backpack extends \ccxt\async\backpack {
         //     }
         $data = $this->safe_dict($message, 'data', array());
         $stream = $this->safe_string($message, 'stream', '');
-        $subscriptions = $this->safe_dict($client->subscriptions, 'marketData:' . $stream, array());
-        $hashes = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $subscriptions = $this->extend(array(), $this->safe_dict($client->subscriptions, 'marketData:' . $stream, array()));
+        $hashes = (is_array($subscriptions) ? array_keys($subscriptions) : array());
         $hashesLength = count($hashes);
         for ($i = 0; $i < $hashesLength; $i++) {
             $messageHash = $hashes[$i];
@@ -696,28 +696,31 @@ class backpack extends \ccxt\async\backpack {
         ), $marketResolved);
     }
 
-    public function watch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv(...))($symbol, $timeframe, $since, $limit, $params);
     }
 
-    private function do_watch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * watches historical candlestick data containing the open, high, low, close price, and the volume of a market
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/K-Line
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects stock spot order-book candles, RFQ candles are unsupported
-         * @param {string} [$params->source] Venue only
+         * @param {boolean} [$params.stock] selects stock spot order-book candles, RFQ candles are unsupported
+         * @param {string} [$params.source] Venue only
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOHLCV', $params));
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $since, $limit, $query));
-        return $result[$symbol][$timeframe];
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $since, $limit, $query));
+        $bySymbol = $result[$symbol];
+        return $bySymbol[$timeframe];
     }
 
     public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
@@ -730,55 +733,57 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/K-Line
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects stock spot order-book candles
-         * @param {string} [$params->source] Venue only
+         * @param {boolean} [$params.stock] selects stock spot order-book candles
+         * @param {string} [$params.source] Venue only
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOHLCV', $params));
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $query));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $query));
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, close price, and the volume of a market
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/K-Line
          *
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires stock spot order-book markets, not RFQ markets
-         * @param {string} [$params->source] Venue only
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @param {boolean} [$params.stock] requires stock spot order-book markets, not RFQ markets
+         * @param {string} [$params.source] Venue only
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOHLCVForSymbols', $params));
         $symbolsLength = count($symbolsAndTimeframes);
-        if ($symbolsLength === 0 || (gettype($symbolsAndTimeframes[0]) !== 'array' || array_keys($symbolsAndTimeframes[0]) !== array_keys(array_keys($symbolsAndTimeframes[0])))) {
-            throw new ArgumentsRequired($this->id . " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']");
+        if ($symbolsLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [\'ETH/USDC\', \'1m\']');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $topics = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
-            $symbolAndTimeframe = $this->safe_list($symbolsAndTimeframes, $i);
-            $marketId = $this->safe_string($symbolAndTimeframe, 0);
+        for ($i = 0; $i < $symbolsLength; $i++) {
+            $marketId = $this->safe_string($this->safe_list($symbolsAndTimeframes, $i), 0);
             $market = $this->market($marketId);
-            $tf = $this->safe_string($symbolAndTimeframe, 1);
+            $tf = $this->safe_string($this->safe_list($symbolsAndTimeframes, $i), 1, '');
             $interval = $this->safe_string($this->timeframes, $tf, $tf);
-            $topics[] = 'kline.' . $interval . '.' . $this->ws_venue_market_id('watchOHLCVForSymbols', $market, $query);
+            $this->ws_venue_market_id('watchOHLCVForSymbols', $market, $query);
+            $topics[] = 'kline.' . $interval . '.' . $this->safe_string($market, 'id', '');
             $messageHashes[] = 'candles:' . $market['symbol'] . ':' . $interval;
         }
-        list($symbol, $timeframe, $candles) = Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array( 'stock', 'source' ))));
+        list($symbol, $timeframe, $candles) = Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array('stock', 'source'))));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $candles->getLimit($symbol, $limit);
@@ -793,39 +798,39 @@ class backpack extends \ccxt\async\backpack {
 
     private function do_un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/K-Line
          *
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires stock spot order-book markets
-         * @param {string} [$params->source] Venue only
+         * @param {boolean} [$params.stock] requires stock spot order-book markets
+         * @param {string} [$params.source] Venue only
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOHLCVForSymbols', $params));
         $symbolsLength = count($symbolsAndTimeframes);
-        if ($symbolsLength === 0 || (gettype($symbolsAndTimeframes[0]) !== 'array' || array_keys($symbolsAndTimeframes[0]) !== array_keys(array_keys($symbolsAndTimeframes[0])))) {
-            throw new ArgumentsRequired($this->id . " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']");
+        if ($symbolsLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [\'ETH/USDC\', \'1m\']');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $topics = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
-            $symbolAndTimeframe = $this->safe_list($symbolsAndTimeframes, $i);
-            $marketId = $this->safe_string($symbolAndTimeframe, 0);
+        for ($i = 0; $i < $symbolsLength; $i++) {
+            $marketId = $this->safe_string($this->safe_list($symbolsAndTimeframes, $i), 0);
             $market = $this->market($marketId);
-            $tf = $this->safe_string($symbolAndTimeframe, 1);
+            $tf = $this->safe_string($this->safe_list($symbolsAndTimeframes, $i), 1, '');
             $interval = $this->safe_string($this->timeframes, $tf, $tf);
-            $topics[] = 'kline.' . $interval . '.' . $this->ws_venue_market_id('watchOHLCVForSymbols', $market, $query);
+            $this->ws_venue_market_id('watchOHLCVForSymbols', $market, $query);
+            $topics[] = 'kline.' . $interval . '.' . $this->safe_string($market, 'id', '');
             $messageHashes[] = 'unsubscribe:candles:' . $market['symbol'] . ':' . $interval;
         }
-        return Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array( 'stock', 'source' )), true));
+        return Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array('stock', 'source')), true));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         data: {
@@ -852,19 +857,19 @@ class backpack extends \ccxt\async\backpack {
         $stream = $this->safe_string($message, 'stream', '');
         $parts = explode('.', $stream);
         $timeframe = $this->safe_string($parts, 1, '');
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
-        if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
+        $ohlcvsBySymbol = $this->ohlcvs;
+        $symbolOhlcvs = $this->safe_dict($ohlcvsBySymbol, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+            $symbolOhlcvs[$timeframe] = new ArrayCacheByTimestamp($limit);
+            $ohlcvsBySymbol[$symbol] = $symbolOhlcvs;
+            $this->ohlcvs = $ohlcvsBySymbol;
         }
-        $ohlcv = $this->ohlcvs[$symbol][$timeframe];
+        $ohlcv = $symbolOhlcvs[$timeframe];
         $parsed = $this->parse_ws_ohlcv($data);
         $ohlcv->append($parsed);
         $messageHash = 'candles:' . $symbol . ':' . $timeframe;
-        $client->resolve(array( $symbol, $timeframe, $ohlcv ), $messageHash);
+        $client->resolve(array($symbol, $timeframe, $ohlcv), $messageHash);
     }
 
     public function parse_ws_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -885,7 +890,7 @@ class backpack extends \ccxt\async\backpack {
         //     },
         //
         return array(
-            $this->parse8601($this->safe_string($ohlcv, 'T')),
+            $this->parse8601($this->safe_string($ohlcv, 't')),
             $this->safe_number($ohlcv, 'o'),
             $this->safe_number($ohlcv, 'h'),
             $this->safe_number($ohlcv, 'l'),
@@ -904,16 +909,16 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Trade
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires a stock spot order-book market, RFQ public trades are unsupported
-         * @param {string} [$params->source] Venue only
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] requires a stock spot order-book market, RFQ public trades are unsupported
+         * @param {string} [$params.source] Venue only
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchTrades', $params));
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $query));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $query));
     }
 
     public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
@@ -926,14 +931,14 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Trade
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires a stock spot order-book market
-         * @param {string} [$params->source] Venue only
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {boolean} [$params.stock] requires a stock spot order-book market
+         * @param {string} [$params.source] Venue only
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchTrades', $params));
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $query));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $query));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -942,17 +947,17 @@ class backpack extends \ccxt\async\backpack {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a market
+         * watches information on multiple trades made in a market
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Trade
          *
-         * @param {string[]} $symbols unified $symbol of the market to fetch $trades for
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires stock spot order-book markets, not RFQ markets
-         * @param {string} [$params->source] Venue only
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] requires stock spot order-book markets, not RFQ markets
+         * @param {string} [$params.source] Venue only
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchTradesForSymbols', $params));
         if ($this->markets === null) {
@@ -967,11 +972,12 @@ class backpack extends \ccxt\async\backpack {
         $messageHashes = array();
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
-            $marketId = $this->ws_venue_market_id('watchTradesForSymbols', $this->market($symbol), $query);
-            $topics[] = 'trade.' . $marketId;
+            $market = $this->market($symbol);
+            $this->ws_venue_market_id('watchTradesForSymbols', $market, $query);
+            $topics[] = 'trade.' . $this->safe_string($market, 'id', '');
             $messageHashes[] = 'trades:' . $symbol;
         }
-        $trades = Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array( 'stock', 'source' ))));
+        $trades = Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array('stock', 'source'))));
         $first = $this->safe_dict($trades, 0);
         $tradeSymbol = $this->safe_string($first, 'symbol');
         $limitResolved = $limit;
@@ -992,11 +998,11 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Trade
          *
-         * @param {string[]} $symbols unified $symbol of the market to fetch trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires stock spot order-book markets
-         * @param {string} [$params->source] Venue only
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {boolean} [$params.stock] requires stock spot order-book markets
+         * @param {string} [$params.source] Venue only
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchTradesForSymbols', $params));
         if ($this->markets === null) {
@@ -1011,14 +1017,15 @@ class backpack extends \ccxt\async\backpack {
         $messageHashes = array();
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
-            $marketId = $this->ws_venue_market_id('watchTradesForSymbols', $this->market($symbol), $query);
-            $topics[] = 'trade.' . $marketId;
+            $market = $this->market($symbol);
+            $this->ws_venue_market_id('watchTradesForSymbols', $market, $query);
+            $topics[] = 'trade.' . $this->safe_string($market, 'id', '');
             $messageHashes[] = 'unsubscribe:trades:' . $symbol;
         }
-        return Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array( 'stock', 'source' )), true));
+        return Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array('stock', 'source')), true));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         data: {
@@ -1040,12 +1047,13 @@ class backpack extends \ccxt\async\backpack {
         $marketId = $this->safe_string($data, 's');
         $market = $this->market($marketId);
         $symbol = $market['symbol'];
-        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+        $tradesBySymbol = $this->trades;
+        if (!(is_array($tradesBySymbol) && array_key_exists($symbol ?? '', $tradesBySymbol))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $tradesBySymbol[$symbol] = new ArrayCache($limit);
+            $this->trades = $tradesBySymbol;
         }
-        $cache = $this->trades[$symbol];
+        $cache = $tradesBySymbol[$symbol];
         $trade = $this->parse_ws_trade($data, $market);
         $cache->append($trade);
         $messageHash = 'trades:' . $symbol;
@@ -1122,15 +1130,15 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Depth
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires a stock spot order-book market, not an RFQ market
-         * @param {string} [$params->source] Venue only
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {boolean} [$params.stock] requires a stock spot order-book market, not an RFQ market
+         * @param {string} [$params.source] Venue only
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOrderBook', $params));
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $query));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $query));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1139,17 +1147,16 @@ class backpack extends \ccxt\async\backpack {
 
     private function do_watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/Depth
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires stock spot order-book markets, not RFQ markets
-         * @param {string} [$params->source] Venue only
-         * @param {string} [$params->method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {boolean} [$params.stock] requires stock spot order-book markets, not RFQ markets
+         * @param {string} [$params.source] Venue only
+         * @param {string} [$params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOrderBookForSymbols', $params));
         if ($this->markets === null) {
@@ -1161,14 +1168,14 @@ class backpack extends \ccxt\async\backpack {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $messageHashes[] = 'orderbook:' . $symbol;
-            $marketId = $this->ws_venue_market_id('watchOrderBookForSymbols', $this->market($symbol), $query);
-            $topic = 'depth.' . $marketId;
-            $topics[] = $topic;
+            $market = $this->market($symbol);
+            $this->ws_venue_market_id('watchOrderBookForSymbols', $market, $query);
+            $topics[] = 'depth.' . $this->safe_string($market, 'id', '');
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
             }
         }
-        $orderbook = Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array( 'stock', 'source' ))));
+        $orderbook = Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array('stock', 'source'))));
         return $orderbook->limit();
     }
 
@@ -1181,12 +1188,12 @@ class backpack extends \ccxt\async\backpack {
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          * @param {string} $symbol unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires a stock spot order-book market
-         * @param {string} [$params->source] Venue only
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {boolean} [$params.stock] requires a stock spot order-book market
+         * @param {string} [$params.source] Venue only
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOrderBook', $params));
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $query));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $query));
     }
 
     public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -1196,12 +1203,12 @@ class backpack extends \ccxt\async\backpack {
     private function do_un_watch_order_book_for_symbols(array $symbols, $params = array()) {
         /**
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] requires stock spot order-book markets
-         * @param {string} [$params->source] Venue only
-         * @param {string} [$params->method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {boolean} [$params.stock] requires stock spot order-book markets
+         * @param {string} [$params.source] Venue only
+         * @param {string} [$params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOrderBookForSymbols', $params));
         if ($this->markets === null) {
@@ -1213,14 +1220,14 @@ class backpack extends \ccxt\async\backpack {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $messageHashes[] = 'unsubscribe:orderbook:' . $symbol;
-            $marketId = $this->ws_venue_market_id('watchOrderBookForSymbols', $this->market($symbol), $query);
-            $topic = 'depth.' . $marketId;
-            $topics[] = $topic;
+            $market = $this->market($symbol);
+            $this->ws_venue_market_id('watchOrderBookForSymbols', $market, $query);
+            $topics[] = 'depth.' . $this->safe_string($market, 'id', '');
         }
-        return Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array( 'stock', 'source' )), true));
+        return Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array('stock', 'source')), true));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // initial snapshot is fetched with ccxt's fetchOrderBook
         // the feed does not include a snapshot, just the deltas
@@ -1242,22 +1249,26 @@ class backpack extends \ccxt\async\backpack {
         $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 's');
         $symbol = $this->safe_symbol($marketId);
-        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-            $this->orderbooks[$symbol] = $this->order_book();
+        $orderbooks = $this->orderbooks;
+        if (!(is_array($orderbooks) && array_key_exists($symbol ?? '', $orderbooks))) {
+            $orderbooks[$symbol] = $this->order_book();
+            $this->orderbooks = $orderbooks;
         }
-        $storedOrderBook = $this->orderbooks[$symbol];
+        $storedOrderBook = $orderbooks[$symbol];
         $nonce = $this->safe_integer($storedOrderBook, 'nonce');
         $deltaNonce = $this->safe_integer($data, 'u');
         $messageHash = 'orderbook:' . $symbol;
         if ($nonce === null) {
-            $cacheLength = count($storedOrderBook->cache);
+            $cache = $storedOrderBook->cache;
+            $cacheSize = count($cache);
+            $cacheLength = $this->parse_to_int($cacheSize);
             // cache the triggering delta before a synchronous snapshot can inspect the cache
             $storedOrderBook->cache[] = $data;
             // stock streams can be quiet, so do not wait for more deltas to fetch their snapshot
             $market = $this->market($symbol);
-            $isStockMarket = ($market['stock'] === true) || (($marketId !== null) && ((mb_strpos($marketId, '.US_') !== -1) || (mb_strpos($marketId, '.HK_') !== -1)));
+            $isStockMarket = ($market['stock'] === true) || (($marketId !== null) && ((mb_strpos($marketId, '.US_') !== false) || (mb_strpos($marketId, '.HK_') !== false)));
             $defaultSnapshotDelay = $isStockMarket ? 0 : 10;
-            $snapshotDelay = $this->handle_option('watchOrderBook', 'snapshotDelay', $defaultSnapshotDelay);
+            $snapshotDelay = $this->parse_to_int($this->handle_option('watchOrderBook', 'snapshotDelay', $defaultSnapshotDelay));
             if ($cacheLength === $snapshotDelay) {
                 $this->spawn(array($this, 'load_order_book'), $client, $messageHash, $symbol, null, array());
             }
@@ -1269,27 +1280,27 @@ class backpack extends \ccxt\async\backpack {
         $client->resolve($storedOrderBook, $messageHash);
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $delta) {
-        $timestamp = $this->parse_to_int($this->safe_integer($delta, 'T', 0) / 1000);
+    public function handle_book_delta(mixed $orderbook, mixed $delta): void {
+        $microseconds = $this->safe_integer($delta, 'T', 0);
+        $timestamp = $this->parse_to_int($microseconds / 1000);
         $orderbook['timestamp'] = $timestamp;
         $orderbook['datetime'] = $this->iso8601($timestamp);
         $orderbook['nonce'] = $this->safe_integer($delta, 'u');
         $bids = $this->safe_list($delta, 'b', array());
         $asks = $this->safe_list($delta, 'a', array());
-        $storedBids = $orderbook['bids'];
-        $storedAsks = $orderbook['asks'];
-        $this->handle_bid_asks($storedBids, $bids);
-        $this->handle_bid_asks($storedAsks, $asks);
+        $book = $orderbook;
+        $this->handle_bid_asks($book['bids'], $bids);
+        $this->handle_bid_asks($book['asks'], $asks);
     }
 
-    public function handle_bid_asks(mixed $bookSide, array $bidAsks) {
+    public function handle_bid_asks(mixed $bookSide, array $bidAsks): void {
         for ($i = 0; $i < count($bidAsks); $i++) {
             $bidAsk = $this->parse_order_book_bid_ask($bidAsks[$i]);
             $bookSide->storeArray($bidAsk);
         }
     }
 
-    public function get_cache_index(mixed $orderbook, mixed $cache): float {
+    public function get_cache_index(?array $orderbook, array $cache): float {
         //
         // {"E":"1759338824897386","T":"1759338824895616","U":1662976171,"a":[],"b":[["117357.0","0.00000"]],"e":"depth","s":"BTC_USDC_PERP","u":1662976171}
         $firstDelta = $this->safe_dict($cache, 0);
@@ -1325,16 +1336,16 @@ class backpack extends \ccxt\async\backpack {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Private/Order-update
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock $orders, RFQ markets use account.rfqUpdate
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.stock] selects tokenized stock orders, RFQ markets use account.rfqUpdate
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOrders', $params));
         if ($this->markets === null) {
@@ -1343,30 +1354,30 @@ class backpack extends \ccxt\async\backpack {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $this->handleStockParams('watchOrders', $query, $market);
+            $this->handle_stock_params('watchOrders', $query, $market);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($market !== null) ? $market['symbol'] : $symbol;
         $topic = 'account.orderUpdate';
         $messageHash = 'orders';
         if ($market !== null) {
-            $topic = 'account.orderUpdate.' . $market['id'];
+            $topic = 'account.orderUpdate.' . $this->safe_string($market, 'id', '');
             if ($this->safe_string($market, 'executionModel') === 'rfq') {
-                $topic = 'account.rfqUpdate.' . $market['id'];
+                $topic = 'account.rfqUpdate.' . $this->safe_string($market, 'id', '');
             }
-            $messageHash = 'orders:' . $symbolResolved;
+            $messageHash = 'orders:' . $market['symbol'];
         }
-        $topics = array( $topic );
+        $topics = array($topic);
         if ($market === null) {
             $topics[] = 'account.rfqUpdate';
         }
-        $orders = Async\await($this->watch_private($topics, array( $messageHash ), $this->omit($query, 'stock')));
+        $orders = Async\await($this->watch_private($topics, array($messageHash), $this->omit($query, 'stock')));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
         $filtered = $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
         if ($this->safe_bool($query, 'stock', false)) {
-            return $this->filterStockStructures($filtered);
+            return $this->filter_stock_structures($filtered);
         }
         return $filtered;
     }
@@ -1381,10 +1392,10 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Private/Order-update
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock order subscriptions
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.stock] selects tokenized stock order subscriptions
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchOrders', $params));
         if ($this->markets === null) {
@@ -1393,26 +1404,25 @@ class backpack extends \ccxt\async\backpack {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $this->handleStockParams('watchOrders', $query, $market);
+            $this->handle_stock_params('watchOrders', $query, $market);
         }
-        $symbolResolved = ($market !== null) ? $market['symbol'] : $symbol;
         $topic = 'account.orderUpdate';
         $messageHash = 'unsubscribe:orders';
         if ($market !== null) {
-            $topic = 'account.orderUpdate.' . $market['id'];
+            $topic = 'account.orderUpdate.' . $this->safe_string($market, 'id', '');
             if ($this->safe_string($market, 'executionModel') === 'rfq') {
-                $topic = 'account.rfqUpdate.' . $market['id'];
+                $topic = 'account.rfqUpdate.' . $this->safe_string($market, 'id', '');
             }
-            $messageHash = 'unsubscribe:orders:' . $symbolResolved;
+            $messageHash = 'unsubscribe:orders:' . $market['symbol'];
         }
-        $topics = array( $topic );
+        $topics = array($topic);
         if ($market === null) {
             $topics[] = 'account.rfqUpdate';
         }
-        return Async\await($this->watch_private($topics, array( $messageHash ), $this->omit($query, 'stock'), true));
+        return Async\await($this->watch_private($topics, array($messageHash), $this->omit($query, 'stock'), true));
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     {
         //         data: {
@@ -1441,8 +1451,9 @@ class backpack extends \ccxt\async\backpack {
         $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 's');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $event = $this->safe_string($data, 'e', '');
+        $parsed = null;
         if ((mb_strpos($event, 'rfq') === 0) || (mb_strpos($event, 'quote') === 0)) {
             $parsed = $this->parse_ws_rfq_order($data, $market);
         } else {
@@ -1465,12 +1476,13 @@ class backpack extends \ccxt\async\backpack {
          * @ignore
          * maps documented RFQ lifecycle fields to the REST order parser without inventing fills or fees
          * @param {array} $data RFQ update payload
-         * @param {array} [$market] resolved RFQ $market
+         * @param {array} [$market] resolved RFQ market
          * @return {array} unified order
          */
         $event = $this->safe_string($data, 'e', '');
         $quoteEvent = mb_strpos($event, 'quote') === 0;
-        $timestamp = $this->parse_to_int($this->safe_integer($data, 'E', 0) / 1000);
+        $microseconds = $this->safe_integer($data, 'E', 0);
+        $timestamp = $this->parse_to_int($microseconds / 1000);
         $request = array(
             'rfqId' => $this->safe_string($data, 'R'),
             'clientId' => $this->safe_string($data, 'C'),
@@ -1492,7 +1504,8 @@ class backpack extends \ccxt\async\backpack {
         $parsed = $this->parse_order($request, $marketResolved);
         $parsed['info'] = $data;
         if ($event === 'rfqFilled') {
-            $parsed['lastTradeTimestamp'] = $this->parse_to_int($this->safe_integer($data, 'T', 0) / 1000);
+            $tradeMicroseconds = $this->safe_integer($data, 'T', 0);
+            $parsed['lastTradeTimestamp'] = $this->parse_to_int($tradeMicroseconds / 1000);
         }
         return $parsed;
     }
@@ -1503,24 +1516,30 @@ class backpack extends \ccxt\async\backpack {
 
     private function do_watch_balance($params = array()) {
         /**
-         * watches absolute capital-$account asset updates accumulated since subscription, without an initial snapshot
+         * watches absolute capital-account asset updates accumulated since subscription, without an initial snapshot
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Private/Balance-update
          *
          * @param {array} [$params] extra exchange-specific parameters
-         * @param {boolean} [$params->stock] return tokenized $stock assets only; explicit because this method has no symbol
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {boolean} [$params.stock] return tokenized stock assets only; explicit because this method has no symbol
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $query = Async\await($this->prepare_ws_stock_params('watchBalance', $params));
         $stock = $this->safe_bool($query, 'stock', false);
         if ($stock && ($this->safe_list($this->options, 'securities') === null)) {
-            Async\await($this->fetchSecurities());
+            Async\await($this->fetch_securities());
         }
-        $response = Async\await($this->watch_private(array( 'account.balanceUpdate' ), array( 'balance' ), $this->omit($query, 'stock')));
-        $balances = $this->safe_dict(array( 'balances' => $response ), 'balances', array());
+        $response = Async\await($this->watch_private(array('account.balanceUpdate'), array('balance'), $this->omit($query, 'stock')));
+        $balances = $this->safe_dict(array(
+            'balances' => $response,
+        ), 'balances', array());
         if ($stock) {
             $securities = $this->safe_list($this->options, 'securities', array());
-            $result = array( 'timestamp' => $this->safe_integer($balances, 'timestamp'), 'datetime' => $this->safe_string($balances, 'datetime'), 'info' => $this->safe_dict($balances, 'info') );
+            $result = array(
+                'timestamp' => $this->safe_integer($balances, 'timestamp'),
+                'datetime' => $this->safe_string($balances, 'datetime'),
+                'info' => $this->safe_dict($balances, 'info'),
+            );
             for ($i = 0; $i < count($securities); $i++) {
                 $security = $this->safe_dict($securities, $i, array());
                 $code = $this->safe_currency_code($this->safe_string($security, 'asset'));
@@ -1548,18 +1567,18 @@ class backpack extends \ccxt\async\backpack {
          * @see https://docs.backpack.exchange/#tag/Streams/Private/Balance-update
          *
          * @param {array} [$params] extra exchange-specific parameters
-         * @param {boolean} [$params->stock] accepts the tokenized stock view selector; explicit because this method has no symbol
+         * @param {boolean} [$params.stock] accepts the tokenized stock view selector; explicit because this method has no symbol
          * @return {array} unsubscription result
          */
         $query = Async\await($this->prepare_ws_stock_params('watchBalance', $params));
-        return Async\await($this->watch_private(array( 'account.balanceUpdate' ), array( 'unsubscribe:balance' ), $this->omit($query, 'stock'), true));
+        return Async\await($this->watch_private(array('account.balanceUpdate'), array('unsubscribe:balance'), $this->omit($query, 'stock'), true));
     }
 
     public function handle_balance(Client $client, array $message): bool {
         /**
          * @ignore
          * merges absolute asset balances using the REST capital parser
-         * @param {array} $client websocket $client
+         * @param {array} $client websocket client
          * @param {array} $message stream envelope
          * @return {boolean} whether a balance was updated
          */
@@ -1569,11 +1588,18 @@ class backpack extends \ccxt\async\backpack {
             return false;
         }
         $assets = $this->safe_dict($this->options, 'wsBalanceAssets', array());
-        $assets[$assetId] = array( 'available' => $this->safe_string($data, 'A'), 'locked' => $this->safe_string($data, 'L'), 'staked' => $this->safe_string($data, 'S') );
+        $assets[$assetId] = array(
+            'available' => $this->safe_string($data, 'A'),
+            'locked' => $this->safe_string($data, 'L'),
+            'staked' => $this->safe_string($data, 'S'),
+        );
         $this->options['wsBalanceAssets'] = $assets;
         $response = $this->parse_balance($assets);
-        $parsed = $this->safe_dict(array( 'balances' => $response ), 'balances', array());
-        $timestamp = $this->parse_to_int($this->safe_integer($data, 'E', 0) / 1000);
+        $parsed = $this->safe_dict(array(
+            'balances' => $response,
+        ), 'balances', array());
+        $microseconds = $this->safe_integer($data, 'E', 0);
+        $timestamp = $this->parse_to_int($microseconds / 1000);
         $parsed['timestamp'] = $timestamp;
         $parsed['datetime'] = $this->iso8601($timestamp);
         $parsed['info'] = $assets;
@@ -1616,7 +1642,7 @@ class backpack extends \ccxt\async\backpack {
         $status = $this->parse_ws_order_status($this->safe_string($order, 'X'), $market);
         $marketId = $this->safe_string($order, 's');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $type = $this->safe_string_lower($order, 'o');
         $timeInForce = $this->safe_string($order, 'f');
         $side = $this->parse_ws_order_side($this->safe_string($order, 'S'));
@@ -1685,13 +1711,13 @@ class backpack extends \ccxt\async\backpack {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watch all open $positions
+         * watch all open positions
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Private/Position-update
          *
-         * @param {string[]} [$symbols] list of unified market $symbols to watch $positions for
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
-         * @param {int} [$limit] the maximum number of $positions to retrieve
+         * @param {string[]} [$symbols] list of unified market symbols to watch positions for
+         * @param {int} [$since] the earliest time in ms to fetch positions for
+         * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
@@ -1705,7 +1731,8 @@ class backpack extends \ccxt\async\backpack {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $symbol = $symbolsNormalized[$i];
                 $messageHashes[] = 'positions' . ':' . $symbol;
-                $topics[] = 'account.positionUpdate.' . $this->market_id($symbol);
+                $marketId = $this->safe_string($this->market($symbol), 'id', '');
+                $topics[] = 'account.positionUpdate.' . $marketId;
             }
         } else {
             $messageHashes[] = 'positions';
@@ -1718,7 +1745,7 @@ class backpack extends \ccxt\async\backpack {
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function un_watch_positions(?array $symbols = null, $params = array()) {
+    public function un_watch_positions(?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_positions(...))($symbols, $params);
     }
 
@@ -1728,7 +1755,7 @@ class backpack extends \ccxt\async\backpack {
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Private/Position-update
          *
-         * @param {string[]} [$symbols] list of unified market $symbols to watch positions for
+         * @param {string[]} [$symbols] list of unified market symbols to watch positions for
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
@@ -1742,7 +1769,8 @@ class backpack extends \ccxt\async\backpack {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $symbol = $symbolsNormalized[$i];
                 $messageHashes[] = 'unsubscribe:positions' . ':' . $symbol;
-                $topics[] = 'account.positionUpdate.' . $this->market_id($symbol);
+                $marketId = $this->safe_string($this->market($symbol), 'id', '');
+                $topics[] = 'account.positionUpdate.' . $marketId;
             }
         } else {
             $messageHashes[] = 'unsubscribe:positions';
@@ -1751,7 +1779,7 @@ class backpack extends \ccxt\async\backpack {
         return Async\await($this->watch_private($topics, $messageHashes, $params, true));
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //     {
         //         data: {
@@ -1787,9 +1815,9 @@ class backpack extends \ccxt\async\backpack {
         $parsedPosition['timestamp'] = $timestamp;
         $parsedPosition['datetime'] = $this->iso8601($timestamp);
         $cache->append($parsedPosition);
-        $symbolSpecificMessageHash = $messageHash . ':' . $parsedPosition['symbol'];
-        $client->resolve(array( $parsedPosition ), $messageHash);
-        $client->resolve(array( $parsedPosition ), $symbolSpecificMessageHash);
+        $symbolSpecificMessageHash = $messageHash . ':' . $this->safe_string($parsedPosition, 'symbol', '');
+        $client->resolve(array($parsedPosition), $messageHash);
+        $client->resolve(array($parsedPosition), $symbolSpecificMessageHash);
     }
 
     public function parse_ws_position(array $position, ?array $market = null): array {
@@ -1816,7 +1844,7 @@ class backpack extends \ccxt\async\backpack {
         $id = $this->safe_string($position, 'i');
         $marketId = $this->safe_string($position, 's');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $notional = $this->safe_string($position, 'n');
         $liquidationPrice = $this->safe_string($position, 'l');
         $entryPrice = $this->safe_string($position, 'b');
@@ -1826,14 +1854,14 @@ class backpack extends \ccxt\async\backpack {
         $markPrice = $this->safe_string($position, 'M');
         $netQuantity = $this->safe_number($position, 'q');
         $hedged = false;
-        $side = 'long';
+        $side = null;
         if ($netQuantity !== null) {
-            if ($netQuantity < 0) {
+            $side = 'long';
+            if (0 > $netQuantity) {
                 $side = 'short';
             }
         } else {
             $hedged = null;
-            $side = null;
         }
         $microseconds = $this->safe_integer($position, 'E', 0);
         $timestamp = $this->parse_to_int($microseconds / 1000);
@@ -1867,7 +1895,7 @@ class backpack extends \ccxt\async\backpack {
         ));
     }
 
-    public function handle_message(Client $client, mixed $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) !== true) {
             return;
         }
@@ -1896,7 +1924,7 @@ class backpack extends \ccxt\async\backpack {
         }
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         id: null,
@@ -1910,7 +1938,7 @@ class backpack extends \ccxt\async\backpack {
         $code = $this->safe_integer($error, 'code');
         try {
             if ($code !== null) {
-                $msg = $this->safe_string($error, 'message');
+                $msg = $this->safe_string($error, 'message', '');
                 throw new ExchangeError($this->id . ' ' . $msg);
             }
             return true;

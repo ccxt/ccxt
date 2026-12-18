@@ -9,11 +9,11 @@ use Exception; // a common import
 use ccxt\abstract\gemini as Exchange;
 
 class gemini extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'gemini',
             'name' => 'Gemini',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             // 600 requests a minute = 10 requests per second => 1000ms / 10 = 100ms between requests (private endpoints)
             // 120 requests a minute = 2 requests per second => ( 1000ms / rateLimit ) / 2 = 5 (public endpoints)
             'rateLimit' => 100,
@@ -94,10 +94,7 @@ class gemini extends Exchange {
                     'webExchange' => 'https://exchange.gemini.com',
                 ),
                 'www' => 'https://gemini.com/',
-                'doc' => array(
-                    'https://docs.gemini.com/rest-api',
-                    'https://docs.sandbox.gemini.com',
-                ),
+                'doc' => array('https://docs.gemini.com/rest-api', 'https://docs.sandbox.gemini.com'),
                 'test' => array(
                     'public' => 'https://api.sandbox.gemini.com',
                     'private' => 'https://api.sandbox.gemini.com',
@@ -117,7 +114,9 @@ class gemini extends Exchange {
             'api' => array(
                 'webExchange' => array(
                     'get' => array(
-                        '' => array( 'cost' => 1 ),
+                        '' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'web' => array(
@@ -126,130 +125,358 @@ class gemini extends Exchange {
                         // returnAsJson=false and a startRegex, i.e. it splits the
                         // body as text: this endpoint answers with the docs page
                         // markup, not with JSON
-                        'rest-api' => array( 'cost' => 1 ),
+                        'rest-api' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'public' => array(
                     'get' => array(
-                        'v1/symbols' => array( 'cost' => 5 ),
-                        'v1/symbols/details/{symbol}' => array( 'cost' => 5 ),
-                        'v1/network/{token}' => array( 'cost' => 5 ),
-                        'v1/staking/rates' => array( 'cost' => 5 ),
-                        'v1/pubticker/{symbol}' => array( 'cost' => 5 ),
-                        'v1/feepromos' => array( 'cost' => 5 ),
-                        'v2/ticker/{symbol}' => array( 'cost' => 5 ),
-                        'v2/candles/{symbol}/{timeframe}' => array( 'cost' => 5 ),
-                        'v1/trades/{symbol}' => array( 'cost' => 5 ),
-                        'v1/auction/{symbol}' => array( 'cost' => 5 ),
-                        'v1/auction/{symbol}/history' => array( 'cost' => 5 ),
-                        'v1/pricefeed' => array( 'cost' => 5 ),
-                        'v1/fundingamount/{symbol}' => array( 'cost' => 5 ),
-                        'v1/fundingamountreport/records.xlsx' => array( 'cost' => 5 ),
-                        'v1/book/{symbol}' => array( 'cost' => 5 ),
-                        'v1/earn/rates' => array( 'cost' => 5 ),
-                        'v2/derivatives/candles/{symbol}/{time_frame}' => array( 'cost' => 5 ),
-                        'v2/fxrate/{symbol}/{timestamp}' => array( 'cost' => 5 ),
-                        'v1/riskstats/{symbol}' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/events' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/events/{eventTicker}' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/events/{eventTicker}/strike' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/events/newly-listed' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/events/recently-settled' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/events/upcoming' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/categories' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/volume/{date}' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/volume/{date}/hourly' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/terms' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/maker-rebate/rates' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/liquidity-rewards/config' => array( 'cost' => 5 ),
-                        'v1/prediction-markets/liquidity-rewards/events' => array( 'cost' => 5 ),
+                        'v1/symbols' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/symbols/details/{symbol}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/network/{token}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/staking/rates' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/pubticker/{symbol}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/feepromos' => array(
+                            'cost' => 5,
+                        ),
+                        'v2/ticker/{symbol}' => array(
+                            'cost' => 5,
+                        ),
+                        'v2/candles/{symbol}/{timeframe}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/trades/{symbol}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/auction/{symbol}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/auction/{symbol}/history' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/pricefeed' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/fundingamount/{symbol}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/fundingamountreport/records.xlsx' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/book/{symbol}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/earn/rates' => array(
+                            'cost' => 5,
+                        ),
+                        'v2/derivatives/candles/{symbol}/{time_frame}' => array(
+                            'cost' => 5,
+                        ),
+                        'v2/fxrate/{symbol}/{timestamp}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/riskstats/{symbol}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/events' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/events/{eventTicker}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/events/{eventTicker}/strike' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/events/newly-listed' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/events/recently-settled' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/events/upcoming' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/categories' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/volume/{date}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/volume/{date}/hourly' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/terms' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/maker-rebate/rates' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/liquidity-rewards/config' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/prediction-markets/liquidity-rewards/events' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'v1/perpetuals/fundingpaymentreport/records.xlsx' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/terms/status' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/maker-rebate/summary/total' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/liquidity-rewards/summary/daily' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/liquidity-rewards/summary/total' => array( 'cost' => 1 ),
-                        'v2/network/{token}' => array( 'cost' => 1 ),
-                        'v2/networks/{network}/assets' => array( 'cost' => 1 ),
+                        'v1/perpetuals/fundingpaymentreport/records.xlsx' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/terms/status' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/maker-rebate/summary/total' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/liquidity-rewards/summary/daily' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/liquidity-rewards/summary/total' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/network/{token}' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/networks/{network}/assets' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'v1/staking/unstake' => array( 'cost' => 1 ),
-                        'v1/staking/stake' => array( 'cost' => 1 ),
-                        'v1/staking/rewards' => array( 'cost' => 1 ),
-                        'v1/staking/history' => array( 'cost' => 1 ),
-                        'v1/order/new' => array( 'cost' => 1 ),
-                        'v1/order/cancel' => array( 'cost' => 1 ),
-                        'v1/wrap/{symbol}' => array( 'cost' => 1 ),
-                        'v1/order/cancel/session' => array( 'cost' => 1 ),
-                        'v1/order/cancel/all' => array( 'cost' => 1 ),
-                        'v1/order/status' => array( 'cost' => 1 ),
-                        'v1/orders' => array( 'cost' => 1 ),
-                        'v1/mytrades' => array( 'cost' => 1 ),
-                        'v1/notionalvolume' => array( 'cost' => 1 ),
-                        'v1/tradevolume' => array( 'cost' => 1 ),
-                        'v1/clearing/new' => array( 'cost' => 1 ),
-                        'v1/clearing/status' => array( 'cost' => 1 ),
-                        'v1/clearing/cancel' => array( 'cost' => 1 ),
-                        'v1/clearing/confirm' => array( 'cost' => 1 ),
-                        'v1/balances' => array( 'cost' => 1 ),
-                        'v1/balances/staking' => array( 'cost' => 1 ),
-                        'v1/notionalbalances/{currency}' => array( 'cost' => 1 ),
-                        'v1/transfers' => array( 'cost' => 1 ),
-                        'v1/addresses/{network}' => array( 'cost' => 1 ),
-                        'v1/deposit/{network}/newAddress' => array( 'cost' => 1 ),
-                        'v1/deposit/{currency}/newAddress' => array( 'cost' => 1 ),
-                        'v1/withdraw/{currency}' => array( 'cost' => 1 ),
-                        'v1/account/transfer/{currency}' => array( 'cost' => 1 ),
-                        'v1/payments/addbank' => array( 'cost' => 1 ),
-                        'v1/payments/methods' => array( 'cost' => 1 ),
-                        'v1/payments/sen/withdraw' => array( 'cost' => 1 ),
-                        'v1/balances/earn' => array( 'cost' => 1 ),
-                        'v1/earn/interest' => array( 'cost' => 1 ),
-                        'v1/earn/history' => array( 'cost' => 1 ),
-                        'v1/approvedAddresses/{network}/request' => array( 'cost' => 1 ),
-                        'v1/approvedAddresses/account/{network}' => array( 'cost' => 1 ),
-                        'v1/approvedAddresses/{network}/remove' => array( 'cost' => 1 ),
-                        'v1/account' => array( 'cost' => 1 ),
-                        'v1/account/create' => array( 'cost' => 1 ),
-                        'v1/account/list' => array( 'cost' => 1 ),
-                        'v1/heartbeat' => array( 'cost' => 1 ),
-                        'v1/roles' => array( 'cost' => 1 ),
-                        'v1/custodyaccountfees' => array( 'cost' => 1 ),
-                        'v1/withdraw/{currencyCodeLowerCase}/feeEstimate' => array( 'cost' => 1 ),
-                        'v1/payments/addbank/cad' => array( 'cost' => 1 ),
-                        'v1/transactions' => array( 'cost' => 1 ),
-                        'v1/margin/account' => array( 'cost' => 1 ),
-                        'v1/margin/rates' => array( 'cost' => 1 ),
-                        'v1/margin/order/preview' => array( 'cost' => 1 ),
-                        'v1/clearing/list' => array( 'cost' => 1 ),
-                        'v1/clearing/broker/list' => array( 'cost' => 1 ),
-                        'v1/clearing/broker/new' => array( 'cost' => 1 ),
-                        'v1/clearing/trades' => array( 'cost' => 1 ),
-                        'v1/instant/quote' => array( 'cost' => 1 ),
-                        'v1/instant/execute' => array( 'cost' => 1 ),
-                        'v1/account/rename' => array( 'cost' => 1 ),
-                        'v1/oauth/revokeByToken' => array( 'cost' => 1 ),
-                        'v1/margin' => array( 'cost' => 1 ),
-                        'v1/perpetuals/fundingPayment' => array( 'cost' => 1 ),
-                        'v1/perpetuals/fundingpaymentreport/records.json' => array( 'cost' => 1 ),
-                        'v1/positions' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/order' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/order/batch' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/order/cancel' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/order/batch/cancel' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/orders/active' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/orders/history' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/positions' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/positions/settled' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/metrics/volume' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/terms/accept' => array( 'cost' => 1 ),
-                        'v1/prediction-markets/maker-rebate/payouts' => array( 'cost' => 1 ),
-                        'v2/transfers' => array( 'cost' => 1 ),
-                        'v2/withdraw/{network}/{ticker}' => array( 'cost' => 1 ),
-                        'v2/withdraw/{network}/{ticker}/feeEstimate' => array( 'cost' => 1 ),
+                        'v1/staking/unstake' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/staking/stake' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/staking/rewards' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/staking/history' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order/new' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wrap/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order/cancel/session' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order/cancel/all' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order/status' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/mytrades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/notionalvolume' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/tradevolume' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/clearing/new' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/clearing/status' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/clearing/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/clearing/confirm' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/balances' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/balances/staking' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/notionalbalances/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/addresses/{network}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/deposit/{network}/newAddress' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/deposit/{currency}/newAddress' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/withdraw/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account/transfer/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/payments/addbank' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/payments/methods' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/payments/sen/withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/balances/earn' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/earn/interest' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/earn/history' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/approvedAddresses/{network}/request' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/approvedAddresses/account/{network}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/approvedAddresses/{network}/remove' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account/create' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account/list' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/heartbeat' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/roles' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/custodyaccountfees' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/withdraw/{currencyCodeLowerCase}/feeEstimate' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/payments/addbank/cad' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/margin/account' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/margin/rates' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/margin/order/preview' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/clearing/list' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/clearing/broker/list' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/clearing/broker/new' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/clearing/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/instant/quote' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/instant/execute' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account/rename' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/oauth/revokeByToken' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/margin' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/perpetuals/fundingPayment' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/perpetuals/fundingpaymentreport/records.json' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/order/batch' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/order/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/order/batch/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/orders/active' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/orders/history' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/positions/settled' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/metrics/volume' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/terms/accept' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/prediction-markets/maker-rebate/payouts' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/withdraw/{network}/{ticker}' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/withdraw/{network}/{ticker}/feeEstimate' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -261,14 +488,14 @@ class gemini extends Exchange {
                 ),
             ),
             'httpExceptions' => array(
-                '400' => '\\ccxt\\BadRequest', // Auction not open or paused, ineligible timing, market not open, or the request was malformed, in the case of a private API request, missing or malformed Gemini private API authentication headers
-                '403' => '\\ccxt\\PermissionDenied', // The API key is missing the role necessary to access this private API endpoint
-                '404' => '\\ccxt\\OrderNotFound', // Unknown API entry point or Order not found
-                '406' => '\\ccxt\\InsufficientFunds', // Insufficient Funds
-                '429' => '\\ccxt\\RateLimitExceeded', // Rate Limiting was applied
-                '500' => '\\ccxt\\ExchangeError', // The server encountered an error
-                '502' => '\\ccxt\\ExchangeNotAvailable', // Technical issues are preventing the request from being satisfied
-                '503' => '\\ccxt\\OnMaintenance', // The exchange is down for maintenance
+                '400' => '\\ccxt\\BadRequest',
+                '403' => '\\ccxt\\PermissionDenied',
+                '404' => '\\ccxt\\OrderNotFound',
+                '406' => '\\ccxt\\InsufficientFunds',
+                '429' => '\\ccxt\\RateLimitExceeded',
+                '500' => '\\ccxt\\ExchangeError',
+                '502' => '\\ccxt\\ExchangeNotAvailable',
+                '503' => '\\ccxt\\OnMaintenance',
             ),
             'timeframes' => array(
                 '1m' => '1m',
@@ -281,63 +508,77 @@ class gemini extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    'AuctionNotOpen' => '\\ccxt\\BadRequest', // Failed to place an auction-only order because there is no current auction open for this symbol
-                    'ClientOrderIdTooLong' => '\\ccxt\\BadRequest', // The Client Order ID must be under 100 characters
-                    'ClientOrderIdMustBeString' => '\\ccxt\\BadRequest', // The Client Order ID must be a string
-                    'ConflictingOptions' => '\\ccxt\\BadRequest', // New orders using a combination of order execution options are not supported
-                    'EndpointMismatch' => '\\ccxt\\BadRequest', // The request was submitted to an endpoint different than the one in the payload
-                    'EndpointNotFound' => '\\ccxt\\BadRequest', // No endpoint was specified
-                    'IneligibleTiming' => '\\ccxt\\BadRequest', // Failed to place an auction order for the current auction on this symbol because the timing is not eligible, new orders may only be placed before the auction begins.
-                    'InsufficientFunds' => '\\ccxt\\InsufficientFunds', // The order was rejected because of insufficient funds
-                    'InvalidJson' => '\\ccxt\\BadRequest', // The JSON provided is invalid
-                    'InvalidNonce' => '\\ccxt\\InvalidNonce', // The nonce was not greater than the previously used nonce, or was not present
-                    'InvalidApiKey' => '\\ccxt\\AuthenticationError', // Invalid API key
-                    'InvalidOrderType' => '\\ccxt\\InvalidOrder', // An unknown order type was provided
-                    'InvalidPrice' => '\\ccxt\\InvalidOrder', // For new orders, the price was invalid
-                    'InvalidQuantity' => '\\ccxt\\InvalidOrder', // A negative or otherwise invalid quantity was specified
-                    'InvalidSide' => '\\ccxt\\InvalidOrder', // For new orders, and invalid side was specified
-                    'InvalidSignature' => '\\ccxt\\AuthenticationError', // The signature did not match the expected signature
-                    'InvalidSymbol' => '\\ccxt\\BadRequest', // An invalid symbol was specified
-                    'InvalidTimestampInPayload' => '\\ccxt\\BadRequest', // The JSON payload contained a timestamp parameter with an unsupported value.
-                    'Maintenance' => '\\ccxt\\OnMaintenance', // The system is down for maintenance
-                    'MarketNotOpen' => '\\ccxt\\InvalidOrder', // The order was rejected because the market is not accepting new orders
-                    'MissingApikeyHeader' => '\\ccxt\\AuthenticationError', // The X-GEMINI-APIKEY header was missing
-                    'MissingOrderField' => '\\ccxt\\InvalidOrder', // A required order_id field was not specified
-                    'MissingRole' => '\\ccxt\\AuthenticationError', // The API key used to access this endpoint does not have the required role assigned to it
-                    'MissingPayloadHeader' => '\\ccxt\\AuthenticationError', // The X-GEMINI-PAYLOAD header was missing
-                    'MissingSignatureHeader' => '\\ccxt\\AuthenticationError', // The X-GEMINI-SIGNATURE header was missing
-                    'NoSSL' => '\\ccxt\\AuthenticationError', // You must use HTTPS to access the API
-                    'OptionsMustBeArray' => '\\ccxt\\BadRequest', // The options parameter must be an array.
-                    'OrderNotFound' => '\\ccxt\\OrderNotFound', // The order specified was not found
-                    'RateLimit' => '\\ccxt\\RateLimitExceeded', // Requests were made too frequently. See Rate Limits below.
-                    'System' => '\\ccxt\\ExchangeError', // We are experiencing technical issues
-                    'UnsupportedOption' => '\\ccxt\\BadRequest', // This order execution option is not supported.
+                    'AuctionNotOpen' => '\\ccxt\\BadRequest',
+                    'ClientOrderIdTooLong' => '\\ccxt\\BadRequest',
+                    'ClientOrderIdMustBeString' => '\\ccxt\\BadRequest',
+                    'ConflictingOptions' => '\\ccxt\\BadRequest',
+                    'EndpointMismatch' => '\\ccxt\\BadRequest',
+                    'EndpointNotFound' => '\\ccxt\\BadRequest',
+                    'IneligibleTiming' => '\\ccxt\\BadRequest',
+                    'InsufficientFunds' => '\\ccxt\\InsufficientFunds',
+                    'InvalidJson' => '\\ccxt\\BadRequest',
+                    'InvalidNonce' => '\\ccxt\\InvalidNonce',
+                    'InvalidApiKey' => '\\ccxt\\AuthenticationError',
+                    'InvalidOrderType' => '\\ccxt\\InvalidOrder',
+                    'InvalidPrice' => '\\ccxt\\InvalidOrder',
+                    'InvalidQuantity' => '\\ccxt\\InvalidOrder',
+                    'InvalidSide' => '\\ccxt\\InvalidOrder',
+                    'InvalidSignature' => '\\ccxt\\AuthenticationError',
+                    'InvalidSymbol' => '\\ccxt\\BadRequest',
+                    'InvalidTimestampInPayload' => '\\ccxt\\BadRequest',
+                    'Maintenance' => '\\ccxt\\OnMaintenance',
+                    'MarketNotOpen' => '\\ccxt\\InvalidOrder',
+                    'MissingApikeyHeader' => '\\ccxt\\AuthenticationError',
+                    'MissingOrderField' => '\\ccxt\\InvalidOrder',
+                    'MissingRole' => '\\ccxt\\AuthenticationError',
+                    'MissingPayloadHeader' => '\\ccxt\\AuthenticationError',
+                    'MissingSignatureHeader' => '\\ccxt\\AuthenticationError',
+                    'NoSSL' => '\\ccxt\\AuthenticationError',
+                    'OptionsMustBeArray' => '\\ccxt\\BadRequest',
+                    'OrderNotFound' => '\\ccxt\\OrderNotFound',
+                    'RateLimit' => '\\ccxt\\RateLimitExceeded',
+                    'System' => '\\ccxt\\ExchangeError',
+                    'UnsupportedOption' => '\\ccxt\\BadRequest',
                 ),
                 'broad' => array(
-                    'The Gemini Exchange is currently undergoing maintenance.' => '\\ccxt\\OnMaintenance', // The Gemini Exchange is currently undergoing maintenance. Please check https://status.gemini.com/ for more information.
-                    'We are investigating technical issues with the Gemini Exchange.' => '\\ccxt\\ExchangeNotAvailable', // We are investigating technical issues with the Gemini Exchange. Please check https://status.gemini.com/ for more information.
+                    'The Gemini Exchange is currently undergoing maintenance.' => '\\ccxt\\OnMaintenance',
+                    'We are investigating technical issues with the Gemini Exchange.' => '\\ccxt\\ExchangeNotAvailable',
                     'Internal Server Error' => '\\ccxt\\ExchangeNotAvailable',
                 ),
             ),
             'options' => array(
-                'fetchMarketsMethod' => 'fetch_markets_from_api', // fetch_markets_from_api, fetch_markets_from_web
+                'fetchMarketsMethod' => 'fetch_markets_from_api',
                 'fetchMarketFromWebRetries' => 10,
                 'fetchMarketsFromAPI' => array(
                     'fetchDetailsForAllSymbols' => false,
-                    'quoteCurrencies' => array( 'USDT', 'GUSD', 'USD', 'DAI', 'EUR', 'GBP', 'SGD', 'BTC', 'ETH', 'LTC', 'BCH', 'SOL', 'USDC' ),
+                    'quoteCurrencies' => array(
+                        'USDT',
+                        'GUSD',
+                        'USD',
+                        'DAI',
+                        'EUR',
+                        'GBP',
+                        'SGD',
+                        'BTC',
+                        'ETH',
+                        'LTC',
+                        'BCH',
+                        'SOL',
+                        'USDC',
+                    ),
                 ),
                 'fetchMarkets' => array(
-                    'webApiEnable' => true, // fetches from WEB
+                    'webApiEnable' => true,
                     'webApiRetries' => 10,
                 ),
-                'fetchUsdtMarkets' => array( 'btcusdt', 'ethusdt' ), // this is only used if markets-fetch is set from "web"; keep this list updated (not available trough web api)
+                'fetchUsdtMarkets' => array('btcusdt', 'ethusdt'),
                 'fetchCurrencies' => array(
-                    'webApiEnable' => true, // fetches from WEB
+                    'webApiEnable' => true,
                     'webApiRetries' => 5,
                     'webApiMuteFailure' => true,
                 ),
                 // fetchticker should use v1, confirmed that v2 is buggy ( https://github.com/ccxt/ccxt/issues/28077 )
-                'fetchTickerMethod' => 'fetchTickerV1', // fetchTickerV1, fetchTickerV2, fetchTickerV1AndV2
+                'fetchTickerMethod' => 'fetchTickerV1',
                 'networks' => array(
                     'BTC' => 'bitcoin',
                     'ERC20' => 'ethereum',
@@ -352,14 +593,23 @@ class gemini extends Exchange {
                     'ATOM' => 'cosmos',
                     'DOT' => 'polkadot',
                 ),
-                'nonce' => 'milliseconds', // if getting a Network 400 error change to seconds,
+                'nonce' => 'milliseconds',
                 'conflictingMarkets' => array(
                     'paxgusd' => array(
                         'base' => 'PAXG',
                         'quote' => 'USD',
                     ),
                 ),
-                'brokenPairs' => array( 'efilusd', 'maticrlusd', 'maticusdc', 'eurusdc', 'maticgusd', 'maticusd', 'efilfil', 'eurusd' ),
+                'brokenPairs' => array(
+                    'efilusd',
+                    'maticrlusd',
+                    'maticusdc',
+                    'eurusdc',
+                    'maticgusd',
+                    'maticusd',
+                    'efilfil',
+                    'eurusd',
+                ),
             ),
             'features' => array(
                 'default' => array(
@@ -369,8 +619,8 @@ class gemini extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -408,7 +658,7 @@ class gemini extends Exchange {
                         'symbolRequired' => false,
                     ),
                     'fetchOrders' => null,
-                    'fetchClosedOrders' => null, // todo: implement
+                    'fetchClosedOrders' => null,
                     'fetchOHLCV' => array(
                         'limit' => null,
                     ),
@@ -553,7 +803,7 @@ class gemini extends Exchange {
             $promises[] = $this->fetch_markets_from_web($params); // get usd markets
             $promises[] = $this->fetch_usdt_markets($params); // get usdt markets
             $promisesResult = $promises;
-            return $this->array_concat($promisesResult[0], $promisesResult[1]);
+            return array_merge($promisesResult[0], $promisesResult[1]);
         }
         return $this->fetch_markets_from_api($params);
     }
@@ -561,12 +811,16 @@ class gemini extends Exchange {
     public function fetch_markets_from_web($params = array()): array {
         $data = $this->fetch_web_endpoint('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         $error = $this->id . ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
-        $tables = explode('tbody>', $data);
+        if ($data === null) {
+            throw new NotSupported($error);
+        }
+        $tables = explode('tbody>', ($data));
         $numTables = count($tables);
         if ($numTables < 2) {
             throw new NotSupported($error);
         }
-        $rows = explode("\n<tr>\n", $tables[1]); // eslint-disable-line quotes
+        $table = $this->safe_string($tables, 1, '');
+        $rows = explode("\n<tr>\n", $table); // eslint-disable-line quotes
         $numRows = count($rows);
         if ($numRows < 2) {
             throw new NotSupported($error);
@@ -587,17 +841,21 @@ class gemini extends Exchange {
             //         '<td>0.01 USD', // quote currency price increment
             //         '</tr>'
             //     ]
-            $marketId = str_replace('<td>', '', $cells[0]);
-            $marketId = str_replace('*', '', $marketId);
+            $cell0 = $this->safe_string($cells, 0, '');
+            $marketIdRaw = str_replace('<td>', '', $cell0);
+            $marketId = str_replace('*', '', $marketIdRaw);
             // const base = this.safeCurrencyCode (baseId);
-            $minAmountString = str_replace('<td>', '', $cells[1]);
+            $cell1 = $this->safe_string($cells, 1, '');
+            $minAmountString = str_replace('<td>', '', $cell1);
             $minAmountParts = explode(' ', $minAmountString);
             $minAmount = $this->safe_number($minAmountParts, 0);
-            $amountPrecisionString = str_replace('<td>', '', $cells[2]);
+            $cell2 = $this->safe_string($cells, 2, '');
+            $amountPrecisionString = str_replace('<td>', '', $cell2);
             $amountPrecisionParts = explode(' ', $amountPrecisionString);
-            $idLength = strlen($marketId) - 0;
+            $idLength = strlen($marketId);
             $startingIndex = $idLength - 3;
-            $pricePrecisionString = str_replace('<td>', '', $cells[3]);
+            $cell3 = $this->safe_string($cells, 3, '');
+            $pricePrecisionString = str_replace('<td>', '', $cell3);
             $pricePrecisionParts = explode(' ', $pricePrecisionString);
             $quoteId = $this->safe_string_lower($pricePrecisionParts, 1, mb_substr($marketId, $startingIndex, $idLength - $startingIndex));
             $baseId = $this->safe_string_lower($amountPrecisionParts, 1, str_replace($quoteId, '', $marketId));
@@ -676,13 +934,13 @@ class gemini extends Exchange {
     public function fetch_usdt_markets($params = array()): array {
         // these markets can't be scrapped and fetchMarketsFrom api does an extra call
         // to load market ids which we don't need here
-        if (is_array($this->urls) && array_key_exists('test' ?? '', $this->urls)) {
+        if (is_array($this->urls) && array_key_exists('test', $this->urls)) {
             return array(); // sandbox does not have usdt markets
         }
         $fetchUsdtMarkets = $this->safe_list($this->options, 'fetchUsdtMarkets', array());
         $result = array();
         for ($i = 0; $i < count($fetchUsdtMarkets); $i++) {
-            $marketId = $fetchUsdtMarkets[$i];
+            $marketId = $this->safe_string($fetchUsdtMarkets, $i, '');
             $request = array(
                 'symbol' => $marketId,
             );
@@ -706,38 +964,26 @@ class gemini extends Exchange {
         //     ]
         //
         $result = array();
-        $options = $this->safe_dict($this->options, 'fetchMarketsFromAPI', array());
+        $options = $this->options['fetchMarketsFromAPI'];
         $brokenPairs = $this->safe_list($this->options, 'brokenPairs', array());
         $marketIds = array();
         $allMarketIds = array();
-        if ((gettype($marketIdsRaw) === 'array' && array_keys($marketIdsRaw) === array_keys(array_keys($marketIdsRaw)))) {
+        if ($marketIdsRaw !== null) {
             $allMarketIds = $marketIdsRaw;
         }
         for ($i = 0; $i < count($allMarketIds); $i++) {
-            if (!$this->in_array($allMarketIds[$i], $brokenPairs)) {
+            if (!in_array($allMarketIds[$i], $brokenPairs, true)) {
                 $marketIds[] = $allMarketIds[$i];
             }
         }
         if ($this->safe_bool($options, 'fetchDetailsForAllSymbols', false)) {
             $promises = array();
             for ($i = 0; $i < count($marketIds); $i++) {
-                $marketId = $marketIds[$i];
+                $marketId = $this->safe_string($marketIds, $i, '');
                 $request = array(
                     'symbol' => $marketId,
                 );
                 $promises[] = $this->publicGetV1SymbolsDetailsSymbol($this->extend($request, $params));
-                //
-                //     {
-                //         "symbol": "BTCUSD",
-                //         "base_currency": "BTC",
-                //         "quote_currency": "USD",
-                //         "tick_size": 1E-8,
-                //         "quote_increment": 0.01,
-                //         "min_order_size": "0.00001",
-                //         "status": "open",
-                //         "wrap_enabled": false
-                //     }
-                //
             }
             $responses = $promises;
             for ($i = 0; $i < count($responses); $i++) {
@@ -752,9 +998,9 @@ class gemini extends Exchange {
             if ($tradingPairs !== null) {
                 $indexedTradingPairs = $this->index_by($tradingPairs, 0);
                 for ($i = 0; $i < count($marketIds); $i++) {
-                    $marketId = $marketIds[$i];
+                    $marketId = $this->safe_string($marketIds, $i, '');
                     $pairInfo = $this->safe_list($indexedTradingPairs, strtoupper($marketId));
-                    if ($pairInfo !== null && !$this->in_array($marketId, $brokenPairs)) {
+                    if ($pairInfo !== null && !in_array($marketId, $brokenPairs, true)) {
                         $parsed = $this->parse_market($pairInfo);
                         if ($parsed !== null) {
                             $result[] = $parsed;
@@ -763,7 +1009,7 @@ class gemini extends Exchange {
                 }
             } else {
                 for ($i = 0; $i < count($marketIds); $i++) {
-                    if (!$this->in_array($marketIds[$i], $brokenPairs)) {
+                    if (!in_array($marketIds[$i], $brokenPairs, true)) {
                         $parsed = $this->parse_market($marketIds[$i]);
                         if ($parsed !== null) {
                             $result[] = $parsed;
@@ -775,7 +1021,7 @@ class gemini extends Exchange {
         return $result;
     }
 
-    public function parse_market(mixed $response): array {
+    public function parse_market(mixed $response): ?array {
         //
         // response might be:
         //
@@ -820,8 +1066,8 @@ class gemini extends Exchange {
         $contractSize = null;
         $linear = null;
         $inverse = null;
-        $isString = (gettype($response) === 'string');
-        $isArray = ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response))));
+        $isString = (is_string($response));
+        $isArray = ((gettype($response) === 'array' && array_is_list($response)));
         if (!$isString && !$isArray) {
             $marketId = $this->safe_string_lower($response, 'symbol');
             $amountPrecision = $this->safe_number($response, 'tick_size'); // right, exchange has an imperfect naming and this turns out to be an amount-precision
@@ -833,7 +1079,7 @@ class gemini extends Exchange {
             $settleId = $this->safe_string($response, 'contract_price_currency');
         } else {
             // if no detailed API was called, then parse either string or array
-            if ($isString) {
+            if (is_string($response)) {
                 $marketId = $response;
             } else {
                 $marketId = $this->safe_string_lower($response, 0);
@@ -841,25 +1087,33 @@ class gemini extends Exchange {
                 $amountPrecision = $this->parse_number($this->parse_precision($this->safe_string($response, 2))); // quantityTickDecimalPlaces
                 $minSize = $this->safe_number($response, 3); // quantityMinimum
             }
+            if ($marketId === null) {
+                throw new ExchangeError($this->id . ' parseMarket() missing marketId');
+            }
             $marketIdUpper = strtoupper($marketId);
             $isPerp = (mb_strpos($marketIdUpper, 'PERP') !== false);
             $marketIdWithoutPerp = str_replace('PERP', '', $marketIdUpper);
-            $conflictingMarkets = $this->safe_dict($this->options, 'conflictingMarkets', array());
+            $conflictingMarkets = $this->options['conflictingMarkets'];
             $lowerCaseId = strtolower($marketIdWithoutPerp);
             if (is_array($conflictingMarkets) && array_key_exists($lowerCaseId ?? '', $conflictingMarkets)) {
                 $conflictingMarket = $conflictingMarkets[$lowerCaseId];
-                $baseId = $conflictingMarket['base'];
-                $quoteId = $conflictingMarket['quote'];
+                $baseId = $this->safe_string($conflictingMarket, 'base');
+                $quoteId = $this->safe_string($conflictingMarket, 'quote');
                 if ($isPerp) {
-                    $settleId = $conflictingMarket['quote'];
+                    $settleId = $this->safe_string($conflictingMarket, 'quote');
                 }
             } else {
-                $quoteCurrencies = $this->handle_option('fetchMarketsFromAPI', 'quoteCurrencies', array());
+                $quoteCurrenciesOption = $this->handle_option('fetchMarketsFromAPI', 'quoteCurrencies', array());
+                $quoteCurrencies = array();
+                $quoteCurrenciesList = $this->safe_string_list(array($quoteCurrenciesOption), array(0));
+                if ($quoteCurrenciesList !== null) {
+                    $quoteCurrencies = $quoteCurrenciesList;
+                }
                 for ($i = 0; $i < count($quoteCurrencies); $i++) {
-                    $quoteCurrency = $quoteCurrencies[$i];
+                    $quoteCurrency = $this->safe_string($quoteCurrencies, $i, '');
                     if (str_ends_with($marketIdWithoutPerp, $quoteCurrency)) {
                         $quoteLength = $this->parse_to_int(-1 * strlen($quoteCurrency));
-                        $baseId = mb_substr($marketIdWithoutPerp, 0, $quoteLength - 0);
+                        $baseId = mb_substr($marketIdWithoutPerp, 0, $quoteLength);
                         $quoteId = $quoteCurrency;
                         if ($isPerp) {
                             $settleId = $quoteCurrency; // always same
@@ -876,8 +1130,8 @@ class gemini extends Exchange {
         }
         $settle = $this->safe_currency_code($settleId);
         $symbol = $base . '/' . $quote;
-        if ($settleId !== null) {
-            $symbol = $symbol . ':' . $settle;
+        if ($settle !== null) {
+            $symbol = $base . '/' . $quote . ':' . $settle;
             $swap = true;
             $contractSize = $tickSize; // always same
             $linear = true; // always linear
@@ -945,10 +1199,10 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#current-order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1015,17 +1269,18 @@ class gemini extends Exchange {
     }
 
     public function fetch_ticker_v1_and_v2(string $symbol, $params = array()): array {
+        $this->load_markets();
         $tickerPromiseA = $this->fetch_ticker_v1($symbol, $params);
         $tickerPromiseB = $this->fetch_ticker_v2($symbol, $params);
-        list($tickerA, $tickerB) = array( $tickerPromiseA, $tickerPromiseB );
+        list($tickerA, $tickerB) = array($tickerPromiseA, $tickerPromiseB);
         return $this->deep_extend($tickerA, array(
-            'open' => $tickerB['open'],
-            'high' => $tickerB['high'],
-            'low' => $tickerB['low'],
-            'change' => $tickerB['change'],
-            'percentage' => $tickerB['percentage'],
-            'average' => $tickerB['average'],
-            'info' => $tickerB['info'],
+            'open' => $this->safe_string($tickerB, 'open'),
+            'high' => $this->safe_string($tickerB, 'high'),
+            'low' => $this->safe_string($tickerB, 'low'),
+            'change' => $this->safe_string($tickerB, 'change'),
+            'percentage' => $this->safe_string($tickerB, 'percentage'),
+            'average' => $this->safe_string($tickerB, 'average'),
+            'info' => $this->safe_dict($tickerB, 'info'),
         ));
     }
 
@@ -1036,10 +1291,10 @@ class gemini extends Exchange {
          * @see https://docs.gemini.com/rest-api/#ticker
          * @see https://docs.gemini.com/rest-api/#ticker-v2
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->fetchTickerMethod] 'fetchTickerV2', 'fetchTickerV1' or 'fetchTickerV1AndV2' - 'fetchTickerV1' for original ccxt.gemini.fetchTicker - 'fetchTickerV1AndV2' for 2 api calls to get the result of both fetchTicker methods - default = 'fetchTickerV1'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {array} [$params.fetchTickerMethod] 'fetchTickerV2', 'fetchTickerV1' or 'fetchTickerV1AndV2' - 'fetchTickerV1' for original ccxt.gemini.fetchTicker - 'fetchTickerV1AndV2' for 2 api calls to get the result of both fetchTicker methods - default = 'fetchTickerV1'
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $method = $this->safe_string($this->options, 'fetchTickerMethod', 'fetchTickerV1');
         if ($method === 'fetchTickerV1') {
@@ -1098,12 +1353,12 @@ class gemini extends Exchange {
         $base = null;
         $quote = null;
         if (($marketId !== null) && ($marketResolved === null)) {
-            $idLength = strlen($marketId) - 0;
+            $idLength = strlen($marketId);
             if ($idLength === 7) {
-                $baseId = mb_substr($marketId, 0, 4 - 0);
+                $baseId = mb_substr($marketId, 0, 4);
                 $quoteId = mb_substr($marketId, 4, 7 - 4);
             } else {
-                $baseId = mb_substr($marketId, 0, 3 - 0);
+                $baseId = mb_substr($marketId, 0, 3);
                 $quoteId = mb_substr($marketId, 3, 6 - 3);
             }
             $base = $this->safe_currency_code($baseId);
@@ -1137,7 +1392,7 @@ class gemini extends Exchange {
             'open' => $open,
             'close' => $last,
             'last' => $last,
-            'previousClose' => null, // previous day close
+            'previousClose' => null,
             'change' => null,
             'percentage' => $percentage,
             'average' => null,
@@ -1153,9 +1408,9 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#price-feed
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1246,15 +1501,15 @@ class gemini extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.gemini.com/rest-api/#trade-history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1286,8 +1541,10 @@ class gemini extends Exchange {
         return $this->parse_trades($response, $market, $since, $limit);
     }
 
-    public function parse_balance(mixed $response): array {
-        $result = array( 'info' => $response );
+    public function parse_balance_list(array $response): array {
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($response); $i++) {
             $balance = $this->safe_dict($response, $i);
             $currencyId = $this->safe_string($balance, 'currency');
@@ -1309,7 +1566,7 @@ class gemini extends Exchange {
          * @see https://docs.gemini.com/rest-api/#get-notional-volume
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1372,13 +1629,13 @@ class gemini extends Exchange {
          * @see https://docs.gemini.com/rest-api/#get-available-balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $response = $this->privatePostV1Balances($params);
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -1501,7 +1758,6 @@ class gemini extends Exchange {
         } else {
             $type = $this->safe_string($order, 'type');
         }
-        $fee = null;
         $marketId = $this->safe_string($order, 'symbol');
         $symbol = $this->safe_symbol($marketId, $market);
         $id = $this->safe_string($order, 'order_id');
@@ -1531,7 +1787,7 @@ class gemini extends Exchange {
             'status' => $status,
             'symbol' => $symbol,
             'type' => $type,
-            'timeInForce' => $timeInForce, // default set to GTC
+            'timeInForce' => $timeInForce,
             'postOnly' => $postOnly,
             'side' => $side,
             'price' => $price,
@@ -1541,7 +1797,7 @@ class gemini extends Exchange {
             'amount' => $amount,
             'filled' => $filled,
             'remaining' => $remaining,
-            'fee' => $fee,
+            'fee' => null,
             'trades' => null,
         ), $market);
     }
@@ -1552,10 +1808,10 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#order-status
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1596,11 +1852,11 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#get-active-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1644,13 +1900,13 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#new-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1660,7 +1916,7 @@ class gemini extends Exchange {
         }
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_order_id');
         if ($clientOrderId === null) {
-            $clientOrderId = (string) $this->milliseconds();
+            $clientOrderId = ((string) $this->milliseconds());
         }
         $market = $this->market($symbol);
         $amountString = $this->amount_to_precision($symbol, $amount);
@@ -1671,15 +1927,17 @@ class gemini extends Exchange {
             'amount' => $amountString,
             'price' => $priceString,
             'side' => $side,
-            'type' => 'exchange limit', // gemini allows limit orders only
-            // 'options': [], one of:  maker-or-cancel, immediate-or-cancel, fill-or-kill, auction-only, indication-of-interest
+            'type' => 'exchange limit',
         );
         $typeValue = $this->safe_string($params, 'type', $type);
-        $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stop_price', 'stopPrice' ));
+        $triggerPrice = $this->safe_string_n($params, array('triggerPrice', 'stop_price', 'stopPrice'));
         // timeInForce and postOnly are consumed only by non-trigger orders
-        $omitKeys = array( 'clientOrderId', 'client_order_id', 'type', 'triggerPrice', 'stop_price', 'stopPrice' );
-        $optionKeys = ($triggerPrice === null) ? array( 'timeInForce', 'postOnly' ) : array();
-        $paramsOmitted = $this->omit($params, $this->array_concat($omitKeys, $optionKeys));
+        $omitKeys = array('clientOrderId', 'client_order_id', 'type', 'triggerPrice', 'stop_price', 'stopPrice');
+        $optionKeys = array();
+        if ($triggerPrice === null) {
+            $optionKeys = array('timeInForce', 'postOnly');
+        }
+        $paramsOmitted = $this->omit($params, array_merge($omitKeys, $optionKeys));
         if ($typeValue === 'stopLimit') {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a triggerPrice parameter or a stop_price parameter for ' . $typeValue . ' orders');
         }
@@ -1691,21 +1949,21 @@ class gemini extends Exchange {
             $timeInForce = $this->safe_string($params, 'timeInForce');
             if ($timeInForce !== null) {
                 if (($timeInForce === 'IOC') || ($timeInForce === 'immediate-or-cancel')) {
-                    $request['options'] = array( 'immediate-or-cancel' );
+                    $request['options'] = array('immediate-or-cancel');
                 } elseif (($timeInForce === 'FOK') || ($timeInForce === 'fill-or-kill')) {
-                    $request['options'] = array( 'fill-or-kill' );
+                    $request['options'] = array('fill-or-kill');
                 } elseif ($timeInForce === 'PO') {
-                    $request['options'] = array( 'maker-or-cancel' );
+                    $request['options'] = array('maker-or-cancel');
                 }
             }
             $postOnly = $this->safe_bool($params, 'postOnly', false);
-            if ($postOnly === true) {
-                $request['options'] = array( 'maker-or-cancel' );
+            if ($postOnly) {
+                $request['options'] = array('maker-or-cancel');
             }
             // allowing override for auction-only and indication-of-interest order options
             $options = $this->safe_string($params, 'options');
             if ($options !== null) {
-                $request['options'] = array( $options );
+                $request['options'] = array($options);
             }
         }
         $response = $this->privatePostV1OrderNew($this->extend($request, $paramsOmitted));
@@ -1741,10 +1999,10 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1786,11 +2044,11 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#get-past-trades
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1818,12 +2076,12 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#withdraw-crypto-funds
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -1862,12 +2120,12 @@ class gemini extends Exchange {
         //
         $result = $this->safe_string($response, 'result');
         if ($result === 'error') {
-            throw new ExchangeError($this->id . ' withdraw() failed => ' . $this->json($response));
+            throw new ExchangeError($this->id . ' withdraw() failed: ' . $this->json($response));
         }
         return $this->parse_transaction($response, $currency);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         $nonceMethod = $this->safe_string($this->options, 'nonce', 'milliseconds');
         if ($nonceMethod === 'milliseconds') {
             return $this->milliseconds();
@@ -1881,11 +2139,11 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest-api/#transfers
          *
-         * @param {string} [$code] unified currency $code for the currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1945,10 +2203,10 @@ class gemini extends Exchange {
             'address' => $address,
             'addressTo' => null,
             'addressFrom' => null,
-            'tag' => null, // or is it defined?
+            'tag' => null,
             'tagTo' => null,
             'tagFrom' => null,
-            'type' => $type, // direction of the transaction, ('deposit' | 'withdraw')
+            'type' => $type,
             'amount' => $this->safe_number($transaction, 'amount'),
             'currency' => $code,
             'status' => $this->parse_transaction_status($statusRaw),
@@ -1959,7 +2217,7 @@ class gemini extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'Advanced' => 'ok',
             'Complete' => 'ok',
@@ -1988,33 +2246,32 @@ class gemini extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         *
          * @see https://docs.gemini.com/rest-api/#get-deposit-addresses
          *
          * fetch the deposit address for a currency associated with this account
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the endpoint
-         * @param {string} [$params->network]  *required* The chain of currency
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network]  *required* The chain of currency
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $indexedByNetwork = $this->fetch_deposit_addresses_by_network($code, $params);
         $networkCode = $this->handle_network_code_and_params($params)[0];
-        return $this->safe_value($indexedByNetwork, $networkCode);
+        return $this->safe_dict($indexedByNetwork, $networkCode);
     }
 
     public function fetch_deposit_addresses_by_network(string $code, $params = array()): array {
         /**
-         * fetch a dictionary of addresses for a $currency, indexed by network
+         * fetch a dictionary of addresses for a currency, indexed by network
          *
          * @see https://docs.gemini.com/rest-api/#get-deposit-addresses
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network]  *required* The chain of $currency
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=address-structure address structures~ indexed by the network
+         * @param {string} [$params.network]  *required* The chain of currency
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=address-structure address structures} indexed by the network
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2025,30 +2282,33 @@ class gemini extends Exchange {
         if ($networkCode === null) {
             throw new ArgumentsRequired($this->id . ' fetchDepositAddresses() requires a network parameter');
         }
-        $networkId = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
+        $networkId = $this->network_code_to_id($networkCode, $currency['code']);
         $request = array(
             'network' => $networkId,
         );
         $response = $this->privatePostV1AddressesNetwork($this->extend($request, $paramsNetworkCode));
-        $results = $this->parse_deposit_addresses($response, array( $codeValue ), false, array( 'network' => $networkCode, 'currency' => $codeValue ));
+        $results = $this->parse_deposit_addresses($response, array($codeValue), false, array(
+            'network' => $networkCode,
+            'currency' => $codeValue,
+        ));
         // one address structure per network, like every other venue (the endpoint is scoped to a
         // single network, so the last address the venue lists for it wins — same as before)
         return $this->index_by($results, 'network');
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $url = '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
         $headersSigned = null;
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $apiKey = $this->apiKey;
-            if (mb_strpos($apiKey, 'account') === false) {
+            if (mb_strpos($this->apiKey, 'account') === false) {
                 throw new AuthenticationError($this->id . ' sign() requires an account-key, master-keys are not-supported');
             }
             // gemini rejects a nonce that is not greater than the previously used one (InvalidNonce)
-            $nonce = (string) $this->incrementing_nonce();
+            $nonceValue = $this->incrementing_nonce();
+            $nonce = $this->number_to_string($nonceValue);
             $finalUrl = $url;
             $request = $this->extend(array(
                 'request' => $finalUrl,
@@ -2063,27 +2323,29 @@ class gemini extends Exchange {
                 'X-GEMINI-PAYLOAD' => $payload,
                 'X-GEMINI-SIGNATURE' => $signature,
             );
-        } else {
-            if (count($query) > 0) {
-                $url .= '?' . $this->urlencode($query);
-            }
+        } elseif (!($this->is_empty($query))) {
+            $url .= '?' . $this->urlencode($query);
         }
         $apiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $fullUrl = $apiUrl . $url;
-        $headersResolved = ($apiName === 'private') ? $headersSigned : null;
         $bodyResolved = null;
         if (($method === 'POST') || ($method === 'DELETE')) {
             $bodyResolved = $this->json($query);
         }
-        return array( 'url' => $fullUrl, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $fullUrl,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersSigned,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
-            if (gettype($body) === 'string') {
+            if (is_string($body)) {
                 $feedback = $this->id . ' ' . $body;
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
             }
@@ -2099,7 +2361,7 @@ class gemini extends Exchange {
         $result = $this->safe_string($response, 'result');
         if ($result === 'error') {
             $reasonInner = $this->safe_string($response, 'reason');
-            $message = $this->safe_string($response, 'message');
+            $message = $this->safe_string($response, 'message', '');
             $feedback = $this->id . ' ' . $message;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $reasonInner, $feedback);
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
@@ -2111,13 +2373,13 @@ class gemini extends Exchange {
 
     public function create_deposit_address(string $code, $params = array()): array {
         /**
-         * create a $currency deposit $address
+         * create a currency deposit address
          *
-         * @see https://docs.gemini.com/rest-api/#new-deposit-$address
+         * @see https://docs.gemini.com/rest-api/#new-deposit-address
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit $address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2140,16 +2402,16 @@ class gemini extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
          *
-         * @see https://docs.gemini.com/rest-api/#$candles
+         * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+         * @param {int} [$limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2168,11 +2430,7 @@ class gemini extends Exchange {
         //         [1591514400000,0.02503,0.02503,0.02503,0.02503,0],
         //     ]
         //
-        $candles = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $candles = $response;
-        }
-        return $this->parse_ohlcvs($candles, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($response, $market, $timeframe, $since, $limit);
     }
 
     public function fetch_open_interest(string $symbol, $params = array()): array {
@@ -2181,9 +2439,9 @@ class gemini extends Exchange {
          *
          * @see https://docs.gemini.com/rest/derivatives#get-risk-stats
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2205,7 +2463,7 @@ class gemini extends Exchange {
         return $this->parse_open_interest($response, $market);
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //    {
         //        product_type: 'PerpetualSwapContract',

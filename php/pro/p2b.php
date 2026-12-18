@@ -6,15 +6,15 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
 use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class p2b extends \ccxt\async\p2b {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -53,10 +53,10 @@ class p2b extends \ccxt\async\p2b {
                     '1d' => 86400,
                 ),
                 'watchTicker' => array(
-                    'name' => 'state',  // or 'price'
+                    'name' => 'state',
                 ),
                 'watchTickers' => array(
-                    'name' => 'state',  // or 'price'
+                    'name' => 'state',
                 ),
                 'tickerSubs' => $this->create_safe_dictionary(),
             ),
@@ -66,7 +66,7 @@ class p2b extends \ccxt\async\p2b {
         ));
     }
 
-    public function subscribe(string $name, string $messageHash, array $request, $params = array()) {
+    public function subscribe(string $name, string $messageHash, array $request, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe(...))($name, $messageHash, $request, $params);
     }
 
@@ -76,7 +76,7 @@ class p2b extends \ccxt\async\p2b {
          * connects to a websocket channel
          * @param {string} $name name of the channel
          * @param {string} $messageHash string to look up in handler
-         * @param {stringarray()|float[]} $request endpoint parameters
+         * @param {string[]|float[]} $request endpoint parameters
          * @param {array} [$params] extra parameters specific to the p2b api
          * @return {array} data from the websocket stream
          */
@@ -96,11 +96,11 @@ class p2b extends \ccxt\async\p2b {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '15m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market-> Can only subscribe to one $timeframe at a time for each $symbol
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market. Can only subscribe to one timeframe at a time for each symbol
          *
          * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#kline-candlestick
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe 15m, 30m, 1h or 1d
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -110,16 +110,13 @@ class p2b extends \ccxt\async\p2b {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
+        $timeframes = $this->options['timeframes'];
         $channel = $this->safe_integer($timeframes, $timeframe);
         if ($channel === null) {
             throw new BadRequest($this->id . ' watchOHLCV cannot take a timeframe of ' . $timeframe);
         }
         $market = $this->market($symbol);
-        $request = array(
-            $market['id'],
-            $channel,
-        );
+        $request = array($market['id'], $channel);
         $messageHash = 'kline::' . $market['symbol'];
         $ohlcv = Async\await($this->subscribe('kline.subscribe', $messageHash, $request, $params));
         $limitResolved = $limit;
@@ -135,28 +132,29 @@ class p2b extends \ccxt\async\p2b {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#last-price
-         * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#$market-status
+         * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#market-status
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->method] 'state' (default) or 'price'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {array} [$params.method] 'state' (default) or 'price'
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $watchTickerOptions = $this->safe_dict($this->options, 'watchTicker');
-        $name = $this->safe_string($watchTickerOptions, 'name', 'state');  // or price
+        $watchTickerOptions = $this->options['watchTicker'];
+        $name = $this->safe_string($watchTickerOptions, 'name', 'state'); // or price
         list($nameOption, $paramsName) = $this->handle_option_string_and_params($params, 'watchTicker', 'name', $name);
         $market = $this->market($symbol);
-        $this->options['tickerSubs'][$market['id']] = true; // we need to re-subscribe to all tickers upon watching a new ticker
-        $tickerSubs = $this->options['tickerSubs'];
-        $request = is_array($tickerSubs) ? array_keys($tickerSubs) : array();
-        $messageHash = $nameOption . '::' . $market['symbol'];
-        return Async\await($this->subscribe($nameOption . '.subscribe', $messageHash, $request, $paramsName));
+        $tickerSubs = $this->safe_dict($this->options, 'tickerSubs', array());
+        $tickerSubId = $this->safe_string($market, 'id', '');
+        $tickerSubs[$tickerSubId] = true; // we need to re-subscribe to all tickers upon watching a new ticker
+        $request = (is_array($tickerSubs) ? array_keys($tickerSubs) : array());
+        $this->options['tickerSubs'] = $tickerSubs;
+        return Async\await($this->subscribe($nameOption . '.subscribe', $nameOption . '::' . $market['symbol'], $request, $paramsName));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -165,27 +163,26 @@ class p2b extends \ccxt\async\p2b {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#last-price
-         * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#$market-status
+         * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#market-status
          *
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-         * @param {string[]} [$symbols] unified symbol of the $market to fetch the ticker for
+         * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->method] 'state' (default) or 'price'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {array} [$params.method] 'state' (default) or 'price'
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
-        $watchTickerOptions = $this->safe_dict($this->options, 'watchTicker');
-        $name = $this->safe_string($watchTickerOptions, 'name', 'state');  // or price
+        $watchTickerOptions = $this->options['watchTicker'];
+        $name = $this->safe_string($watchTickerOptions, 'name', 'state'); // or price
         list($nameOption, $paramsName) = $this->handle_option_string_and_params($params, 'watchTickers', 'name', $name);
         $messageHashes = array();
         $args = array();
-        for ($i = 0; $i < count(($symbolsNormalized)); $i++) {
-            $market = $this->market(($symbolsNormalized)[$i]);
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $market = $this->market($symbolsNormalized[$i]);
             $messageHashes[] = $nameOption . '::' . $market['symbol'];
             $args[] = $market['id'];
         }
@@ -200,18 +197,22 @@ class p2b extends \ccxt\async\p2b {
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#deals
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return $this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params);
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -220,15 +221,15 @@ class p2b extends \ccxt\async\p2b {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#deals
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -266,13 +267,13 @@ class p2b extends \ccxt\async\p2b {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#depth-of-$market
+         * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#depth-of-market
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] 1-100, default=100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, $interval of precision for order, default=0.001
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {float} [$params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -282,11 +283,7 @@ class p2b extends \ccxt\async\p2b {
         $messageHash = 'orderbook::' . $market['symbol'];
         $interval = $this->safe_string($params, 'interval', '0.001');
         $limitResolved = ($limit === null) ? 100 : $limit;
-        $request = array(
-            $market['id'],
-            $limitResolved,
-            $interval,
-        );
+        $request = array($market['id'], $limitResolved, $interval);
         $orderbook = Async\await($this->subscribe($name, $messageHash, $request, $params));
         return $orderbook->limit();
     }
@@ -310,30 +307,30 @@ class p2b extends \ccxt\async\p2b {
         //        "id": null
         //    }
         //
-        $data = $this->safe_list($message, 'params');
-        $data = $this->safe_list($data, 0);
+        $params = $this->safe_list($message, 'params');
+        $data = $this->safe_list($params, 0);
         $method = $this->safe_string($message, 'method');
-        $splitMethod = explode('.', $method);
+        $splitMethod = explode('.', ($method));
         $channel = $this->safe_string($splitMethod, 0);
         $marketId = $this->safe_string($data, 7);
         $market = $this->safe_market($marketId);
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
-        $timeframe = $this->find_timeframe($channel, $timeframes);
+        $timeframes = $this->options['timeframes'];
+        $timeframeId = $this->find_timeframe($channel, $timeframes);
         $symbol = $this->safe_string($market, 'symbol');
         $parsed = $this->parse_ohlcv($data, $market);
-        $this->ohlcvs[$symbol] = $this->safe_value($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-        if ($symbol !== null) {
-            if ($stored === null) {
+        if (($symbol !== null) && ($channel !== null)) {
+            // kline.update does not include the subscribed interval
+            $timeframe = ($timeframeId === null) ? $channel : $timeframeId;
+            $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+            if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
                 $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
+                $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
             }
+            $stored = $this->ohlcvs[$symbol][$timeframe];
             $stored->append($parsed);
-            if ($channel !== null) {
-                $messageHash = $channel . '::' . $symbol;
-                $client->resolve($stored, $messageHash);
-            }
+            $messageHash = $channel . '::' . $symbol;
+            $client->resolve($stored, $messageHash);
         }
         return $message;
     }
@@ -359,19 +356,17 @@ class p2b extends \ccxt\async\p2b {
         //    }
         //
         $data = $this->safe_list($message, 'params', array());
-        $trades = $this->safe_list($data, 1);
+        $trades = $this->safe_list($data, 1, array());
         $marketId = $this->safe_string($data, 0);
         $market = $this->safe_market($marketId);
-        $symbol = $this->safe_string($market, 'symbol');
-        $tradesArray = $this->safe_value($this->trades, $symbol);
-        if ($tradesArray === null) {
+        $symbol = $this->safe_string($market, 'symbol', '');
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $tradesArray = new ArrayCache($tradesLimit);
-            $this->trades[$symbol] = $tradesArray;
+            $this->trades[$symbol] = new ArrayCache($tradesLimit);
         }
-        for ($i = 0; $i < count(($trades)); $i++) {
-            $item = ($trades)[$i];
-            $trade = $this->parse_trade($item, $market);
+        $tradesArray = $this->trades[$symbol];
+        for ($i = 0; $i < count($trades); $i++) {
+            $trade = $this->parse_trade($this->safe_dict($trades, $i, array()), $market);
             $tradesArray->append($trade);
         }
         $messageHash = 'deals::' . $symbol;
@@ -416,9 +411,10 @@ class p2b extends \ccxt\async\p2b {
         $marketId = $this->safe_string($data, 0);
         $market = $this->safe_market($marketId);
         $method = $this->safe_string($message, 'method');
-        $splitMethod = explode('.', $method);
+        $splitMethod = explode('.', ($method));
         $messageHashStart = $this->safe_string($splitMethod, 0);
         $tickerData = $this->safe_dict($data, 1);
+        $ticker = null;
         if ($method === 'price.update') {
             $lastPrice = $this->safe_string($data, 1);
             $ticker = $this->safe_ticker(array(
@@ -429,7 +425,7 @@ class p2b extends \ccxt\async\p2b {
         } else {
             $ticker = $this->parse_ticker($tickerData, $market);
         }
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol', '');
         $this->tickers[$symbol] = $ticker;
         if ($messageHashStart !== null) {
             $messageHash = $messageHashStart . '::' . $symbol;
@@ -438,7 +434,7 @@ class p2b extends \ccxt\async\p2b {
         return $message;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //    {
         //        "method": "depth.update",
@@ -464,21 +460,24 @@ class p2b extends \ccxt\async\p2b {
         $bids = $this->safe_list($data, 'bids');
         $marketId = $this->safe_string($params, 2);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        $messageHash = 'orderbook::' . $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $messageHash = 'orderbook::' . $symbol;
         $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
         $limit = $this->safe_integer($subscription, 'limit');
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
-            $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
-            $orderbook = $this->orderbooks[$symbol];
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            $this->orderbooks[$symbol] = $this->order_book(array(
+                'symbol' => $symbol,
+            ), $limit);
         }
-        if ($isFullUpdate === true) {
+        $orderbook = $this->orderbooks[$symbol];
+        if ($isFullUpdate) {
             // the first parameter signals whether the message carries all
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger
             // and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-            $orderbook->reset(array());
+            $orderbook->reset(array(
+                'symbol' => $symbol,
+            ));
         }
         if ($bids !== null) {
             for ($i = 0; $i < count($bids); $i++) {
@@ -498,11 +497,10 @@ class p2b extends \ccxt\async\p2b {
                 $bookside->store($price, $amount);
             }
         }
-        $orderbook['symbol'] = $symbol;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -512,23 +510,21 @@ class p2b extends \ccxt\async\p2b {
             return;
         }
         $method = $this->safe_string($message, 'method');
-        $methods = array(
-            'depth.update' => array($this, 'handle_order_book'),
-            'price.update' => array($this, 'handle_ticker'),
-            'kline.update' => array($this, 'handle_ohlcv'),
-            'state.update' => array($this, 'handle_ticker'),
-            'deals.update' => array($this, 'handle_trade'),
-        );
-        $endpoint = $this->safe_value($methods, $method);
-        if ($endpoint !== null) {
-            $endpoint($client, $message);
+        if ($method === 'depth.update') {
+            $this->handle_order_book($client, $message);
+        } elseif (($method === 'price.update') || ($method === 'state.update')) {
+            $this->handle_ticker($client, $message);
+        } elseif ($method === 'kline.update') {
+            $this->handle_ohlcv($client, $message);
+        } elseif ($method === 'deals.update') {
+            $this->handle_trade($client, $message);
         }
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         $error = $this->safe_string($message, 'error');
         if ($error !== null) {
-            throw new ExchangeError($this->id . ' error => ' . $this->json($error));
+            throw new ExchangeError($this->id . ' error: ' . $this->json($error));
         }
         return false;
     }
@@ -536,7 +532,7 @@ class p2b extends \ccxt\async\p2b {
     public function ping(Client $client): array {
         /**
          * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#ping
-         * @param $client
+         * @param client
          */
         return array(
             'method' => 'server.ping',
@@ -557,13 +553,17 @@ class p2b extends \ccxt\async\p2b {
         return $message;
     }
 
-    public function on_error(Client $client, mixed $error) {
+    public function reset_ticker_subscriptions(): void {
         $this->options['tickerSubs'] = $this->create_safe_dictionary();
+    }
+
+    public function on_error(Client $client, mixed $error): void {
+        $this->reset_ticker_subscriptions();
         parent::on_error($client, $error);
     }
 
-    public function on_close(Client $client, mixed $error) {
-        $this->options['tickerSubs'] = $this->create_safe_dictionary();
+    public function on_close(Client $client, mixed $error): void {
+        $this->reset_ticker_subscriptions();
         parent::on_close($client, $error);
     }
 }

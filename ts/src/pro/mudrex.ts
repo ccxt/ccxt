@@ -4,13 +4,13 @@
 import mudrexRest from '../mudrex.js';
 import { ExchangeError, NotSupported, RateLimitExceeded } from '../base/errors.js';
 import { ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Strings, Ticker, Tickers, Dict } from '../base/types.js';
+import type { Int, OHLCV, Strings, Ticker, Tickers, Dict, int } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 
 // ---------------------------------------------------------------------------
 
 export default class mudrex extends mudrexRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -33,14 +33,14 @@ export default class mudrex extends mudrexRest {
         });
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): Dict {
         return {
             'id': this.requestId (),
             'method': 'PING',
         };
     }
 
-    requestId (): number {
+    requestId (): int {
         const reqid = this.sum (this.safeInteger (this.options, 'correlationId', 0), 1);
         this.options['correlationId'] = reqid;
         return reqid;
@@ -51,7 +51,7 @@ export default class mudrex extends mudrexRest {
      * @method
      * @description injects the broker Partner-Id into the websocket connection headers
      */
-    setBrokerHeaders () {
+    setBrokerHeaders (): void {
         const brokerId = this.safeString (this.options, 'broker');
         if (brokerId === undefined) {
             return;
@@ -72,11 +72,12 @@ export default class mudrex extends mudrexRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const messageHash = 'ticker:' + symbolValue;
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         this.setBrokerHeaders ();
-        const baseIdString = (market['baseId'] !== undefined) ? market['baseId'] : '';
-        const quoteIdString = (market['quoteId'] !== undefined) ? market['quoteId'] : '';
-        const assetId = baseIdString.toLowerCase () + quoteIdString.toLowerCase ();
+        const baseIdString = this.safeString (market, 'baseId', '');
+        const quoteIdString = this.safeString (market, 'quoteId', '');
+        let assetId: string = baseIdString.toLowerCase ();
+        assetId = assetId + quoteIdString.toLowerCase ();
         const subscribe: Dict = {
             'id': this.requestId (),
             'method': 'SUBSCRIBE',
@@ -98,12 +99,14 @@ export default class mudrex extends mudrexRest {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const market = this.market (symbolsNormalized[i]);
                 messageHashes.push ('ticker:' + market['symbol']);
-                const baseIdString = (market['baseId'] !== undefined) ? market['baseId'] : '';
-                const quoteIdString = (market['quoteId'] !== undefined) ? market['quoteId'] : '';
-                assets.push (baseIdString.toLowerCase () + quoteIdString.toLowerCase ());
+                const baseIdString = this.safeString (market, 'baseId', '');
+                const quoteIdString = this.safeString (market, 'quoteId', '');
+                let assetId: string = baseIdString.toLowerCase ();
+                assetId = assetId + quoteIdString.toLowerCase ();
+                assets.push (assetId);
             }
         }
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         this.setBrokerHeaders ();
         const subscribe: Dict = {
             'id': this.requestId (),
@@ -140,11 +143,11 @@ export default class mudrex extends mudrexRest {
         if (priceType === 'mark') {
             prefix = 'markKline';
         }
-        const streamBaseId = (market['baseId'] !== undefined) ? market['baseId'] : '';
-        const streamQuoteId = (market['quoteId'] !== undefined) ? market['quoteId'] : '';
+        const streamBaseId = this.safeString (market, 'baseId', '');
+        const streamQuoteId = this.safeString (market, 'quoteId', '');
         const stream = prefix + '@' + interval + '@' + streamBaseId.toLowerCase () + streamQuoteId.toLowerCase ();
         const messageHash = stream;
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         this.setBrokerHeaders ();
         const subscribe: Dict = {
             'id': this.requestId (),
@@ -160,7 +163,7 @@ export default class mudrex extends mudrexRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    override handleMessage (client: Client, message: any) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.safeString (message, 'method') === 'PONG') {
             return;
         }
@@ -179,10 +182,10 @@ export default class mudrex extends mudrexRest {
         }
     }
 
-    handleErrorMessage (client: Client, message: Dict) {
+    handleErrorMessage (client: Client, message: Dict): void {
         const error = this.safeDict (message, 'error', {});
         const code = this.safeString (error, 'code');
-        const msg = this.safeString (error, 'msg');
+        const msg = this.safeString (error, 'msg', '');
         const feedback = this.id + ' ' + msg;
         if (code === '429') {
             throw new RateLimitExceeded (feedback);
@@ -190,7 +193,7 @@ export default class mudrex extends mudrexRest {
         throw new ExchangeError (feedback);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         const stream = this.safeString (message, 'stream');
         if (stream === undefined) {
             return;
@@ -200,7 +203,7 @@ export default class mudrex extends mudrexRest {
         const tf = this.findTimeframe (interval);
         const data = this.safeDict (message, 'data', {});
         const s = this.safeString (data, 's');
-        if (s === undefined) {
+        if ((s === undefined) || (tf === undefined)) {
             return;
         }
         const market = this.safeMarket (s.toUpperCase ());
@@ -213,21 +216,19 @@ export default class mudrex extends mudrexRest {
             this.safeNumber (data, 'c'),
             this.safeNumber (data, 'v'),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), tf);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(tf in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && tf !== undefined) {
-                this.ohlcvs[symbol][tf] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][tf] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][tf];
         stored.append (parsed);
         const messageHash = stream;
         client.resolve (stored, messageHash);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         const data: Dict[] = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const t = data[i];

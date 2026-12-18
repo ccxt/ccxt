@@ -25,7 +25,7 @@ async function testWatchBidsAsksHelper(exchange, skippedProperties, argSymbols, 
         let response = {};
         const startTime = exchange.milliseconds();
         try {
-            response = await exchange.watchBidsAsks(argSymbols, argParams);
+            response = await exchange.watchBidsAsks(argSymbols);
         }
         catch (e) {
             // for some exchanges, multi symbol methods might require symbols array to be present, so
@@ -45,7 +45,7 @@ async function testWatchBidsAsksHelper(exchange, skippedProperties, argSymbols, 
         if (shouldReturn) {
             return false;
         }
-        if (success === true) {
+        if (success) {
             assert(exchange.isDictionary(response), exchange.id + ' ' + method + ' ' + exchange.json(argSymbols) + ' must return a dictionary. ' + exchange.json(response));
             const values = Object.values(response);
             let checkedSymbol = undefined;

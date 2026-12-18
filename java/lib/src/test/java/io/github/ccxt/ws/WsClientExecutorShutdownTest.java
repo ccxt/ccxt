@@ -35,7 +35,7 @@ class WsClientExecutorShutdownTest {
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> clientsMap(Exchange ex) {
-        return (Map<String, Object>) ex.clients;
+        return (Map<String, Object>) (Map<String, ?>) ex.clients;
     }
 
     /** onMessage is package-private on WsClient; reach it without the Client subtype in the way. */
@@ -138,7 +138,7 @@ class WsClientExecutorShutdownTest {
                 "reconnected client must still process frames");
 
         // Once the redial is gone, a later disconnect re-arms the shutdown.
-        client.startedConnecting.set(false);
+        client.startedConnecting = false;
         clientsMap(ex).put(client.url, client);
         ex.onError(client, new RuntimeException("second disconnect"));
         awaitShutdown(client, 5_000);

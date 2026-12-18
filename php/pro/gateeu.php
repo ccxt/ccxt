@@ -8,7 +8,7 @@ namespace ccxt\pro;
 use Exception; // a common import
 
 class gateeu extends \ccxt\pro\gate {
-    public function describe(): mixed {
+    public function describe(): array {
         // eslint-disable-next-line new-cap
         $restInstance = new \ccxt\async\gateeu();
         $restDescribe = $restInstance->describe();
@@ -20,7 +20,7 @@ class gateeu extends \ccxt\pro\gate {
         return $this->deep_extend($extended, array(
             'id' => 'gateeu',
             'name' => 'Gate EU',
-            'countries' => array( 'EU' ),
+            'countries' => array('EU'),
             'certified' => false,
             'urls' => array(
                 'api' => array(

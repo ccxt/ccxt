@@ -9,11 +9,11 @@ use Exception; // a common import
 use ccxt\abstract\p2b as Exchange;
 
 class p2b extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'p2b',
             'name' => 'p2b',
-            'countries' => array( 'LT' ),
+            'countries' => array('LT'),
             'rateLimit' => 100,
             'version' => 'v2',
             'pro' => true,
@@ -153,28 +153,64 @@ class p2b extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'markets' => array( 'cost' => 1 ),
-                        'market' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
-                        'book' => array( 'cost' => 1 ),
-                        'history' => array( 'cost' => 1 ),
-                        'depth/result' => array( 'cost' => 1 ),
-                        'market/kline' => array( 'cost' => 1 ),
+                        'markets' => array(
+                            'cost' => 1,
+                        ),
+                        'market' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'book' => array(
+                            'cost' => 1,
+                        ),
+                        'history' => array(
+                            'cost' => 1,
+                        ),
+                        'depth/result' => array(
+                            'cost' => 1,
+                        ),
+                        'market/kline' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'account/balances' => array( 'cost' => 1 ),
-                        'account/balance' => array( 'cost' => 1 ),
-                        'order/new' => array( 'cost' => 1 ),
-                        'order/cancel' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'account/market_order_history' => array( 'cost' => 1 ),
-                        'account/market_deal_history' => array( 'cost' => 1 ),
-                        'account/order' => array( 'cost' => 1 ),
-                        'account/order_history' => array( 'cost' => 1 ),
-                        'account/executed_history' => array( 'cost' => 1 ),
+                        'account/balances' => array(
+                            'cost' => 1,
+                        ),
+                        'account/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'order/new' => array(
+                            'cost' => 1,
+                        ),
+                        'order/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'account/market_order_history' => array(
+                            'cost' => 1,
+                        ),
+                        'account/market_deal_history' => array(
+                            'cost' => 1,
+                        ),
+                        'account/order' => array(
+                            'cost' => 1,
+                        ),
+                        'account/order_history' => array(
+                            'cost' => 1,
+                        ),
+                        'account/executed_history' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -182,31 +218,35 @@ class p2b extends Exchange {
                 'trading' => array(
                     'tierBased' => true,
                     'percentage' => true,
-                    'taker' => array(
-                        array( $this->parse_number('0'), $this->parse_number('0.2') ),
-                        array( $this->parse_number('1'), $this->parse_number('0.19') ),
-                        array( $this->parse_number('5'), $this->parse_number('0.18') ),
-                        array( $this->parse_number('10'), $this->parse_number('0.17') ),
-                        array( $this->parse_number('25'), $this->parse_number('0.16') ),
-                        array( $this->parse_number('75'), $this->parse_number('0.15') ),
-                        array( $this->parse_number('100'), $this->parse_number('0.14') ),
-                        array( $this->parse_number('150'), $this->parse_number('0.13') ),
-                        array( $this->parse_number('300'), $this->parse_number('0.12') ),
-                        array( $this->parse_number('450'), $this->parse_number('0.11') ),
-                        array( $this->parse_number('500'), $this->parse_number('0.1') ),
-                    ),
-                    'maker' => array(
-                        array( $this->parse_number('0'), $this->parse_number('0.2') ),
-                        array( $this->parse_number('1'), $this->parse_number('0.18') ),
-                        array( $this->parse_number('5'), $this->parse_number('0.16') ),
-                        array( $this->parse_number('10'), $this->parse_number('0.14') ),
-                        array( $this->parse_number('25'), $this->parse_number('0.12') ),
-                        array( $this->parse_number('75'), $this->parse_number('0.1') ),
-                        array( $this->parse_number('100'), $this->parse_number('0.08') ),
-                        array( $this->parse_number('150'), $this->parse_number('0.06') ),
-                        array( $this->parse_number('300'), $this->parse_number('0.04') ),
-                        array( $this->parse_number('450'), $this->parse_number('0.02') ),
-                        array( $this->parse_number('500'), $this->parse_number('0.01') ),
+                    'taker' => $this->parse_number('0.002'),
+                    'maker' => $this->parse_number('0.002'),
+                    'tiers' => array(
+                        'taker' => array(
+                            array($this->parse_number('0'), $this->parse_number('0.002')),
+                            array($this->parse_number('1'), $this->parse_number('0.0019')),
+                            array($this->parse_number('5'), $this->parse_number('0.0018')),
+                            array($this->parse_number('10'), $this->parse_number('0.0017')),
+                            array($this->parse_number('25'), $this->parse_number('0.0016')),
+                            array($this->parse_number('75'), $this->parse_number('0.0015')),
+                            array($this->parse_number('100'), $this->parse_number('0.0014')),
+                            array($this->parse_number('150'), $this->parse_number('0.0013')),
+                            array($this->parse_number('300'), $this->parse_number('0.0012')),
+                            array($this->parse_number('450'), $this->parse_number('0.0011')),
+                            array($this->parse_number('500'), $this->parse_number('0.001')),
+                        ),
+                        'maker' => array(
+                            array($this->parse_number('0'), $this->parse_number('0.002')),
+                            array($this->parse_number('1'), $this->parse_number('0.0018')),
+                            array($this->parse_number('5'), $this->parse_number('0.0016')),
+                            array($this->parse_number('10'), $this->parse_number('0.0014')),
+                            array($this->parse_number('25'), $this->parse_number('0.0012')),
+                            array($this->parse_number('75'), $this->parse_number('0.001')),
+                            array($this->parse_number('100'), $this->parse_number('0.0008')),
+                            array($this->parse_number('150'), $this->parse_number('0.0006')),
+                            array($this->parse_number('300'), $this->parse_number('0.0004')),
+                            array($this->parse_number('450'), $this->parse_number('0.0002')),
+                            array($this->parse_number('500'), $this->parse_number('0.0001')),
+                        ),
                     ),
                 ),
             ),
@@ -239,11 +279,11 @@ class p2b extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 90,
                         'untilDays' => 1,
                         'symbolRequired' => true,
                     ),
-                    'fetchOrder' => null, // todo
+                    'fetchOrder' => null,
                     'fetchOpenOrders' => array(
                         'marginMode' => false,
                         'limit' => 100,
@@ -251,12 +291,12 @@ class p2b extends Exchange {
                         'trailing' => false,
                         'symbolRequired' => true,
                     ),
-                    'fetchOrders' => null, // todo
+                    'fetchOrders' => null,
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
-                        'daysBackCanceled' => 1 / 12, // todo
+                        'daysBack' => 90,
+                        'daysBackCanceled' => null,
                         'untilDays' => 1,
                         'trigger' => false,
                         'trailing' => false,
@@ -275,64 +315,62 @@ class p2b extends Exchange {
                     'inverse' => null,
                 ),
             ),
-            'commonCurrencies' => array(
-            ),
+            'commonCurrencies' => array(),
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    '1001' => '\\ccxt\\AuthenticationError',    // Key not provided. X-TXC-APIKEY header is missing in the request or empty.
-                    '1002' => '\\ccxt\\AuthenticationError',    // Payload not provided. X-TXC-PAYLOAD header is missing in the request or empty.
-                    '1003' => '\\ccxt\\AuthenticationError',    // Signature not provided. X-TXC-SIGNATURE header is missing in the request or empty.
-                    '1004' => '\\ccxt\\AuthenticationError',    // Nonce and url not provided. Request body is empty. Missing required parameters "request", "nonce".
-                    '1005' => '\\ccxt\\AuthenticationError',    // Invalid body data. Invalid request body
-                    '1006' => '\\ccxt\\AuthenticationError',    // Nonce not provided. Request body missing required parameter "nonce".
-                    '1007' => '\\ccxt\\AuthenticationError',    // Request not provided. Request body missing required parameter "request".
-                    '1008' => '\\ccxt\\AuthenticationError',    // Invalid request in body. The passed request parameter does not match the URL of this request.
-                    '1009' => '\\ccxt\\AuthenticationError',    // Invalid payload. The transmitted payload value (X-TXC-PAYLOAD header) does not match the request body.
-                    '1010' => '\\ccxt\\AuthenticationError',    // This action is unauthorized. - API key passed in the X-TXC-APIKEY header does not exist. - Access to API is not activated. Go to profile and activate access.
-                    '1011' => '\\ccxt\\AuthenticationError',    // This action is unauthorized. Please, enable two-factor authentication. Two-factor authentication is not activated for the user.
-                    '1012' => '\\ccxt\\AuthenticationError',    // Invalid nonce. Parameter "nonce" is not a number.
-                    '1013' => '\\ccxt\\RateLimitExceeded',      // Too many requests. - A request came with a repeated value of nonce. - Received more than the limited value of requests (10) within one second.
-                    '1014' => '\\ccxt\\AuthenticationError',    // Unauthorized request. Signature value passed (in the X-TXC-SIGNATURE header) does not match the request body.
-                    '1015' => '\\ccxt\\ExchangeNotAvailable',   // Temporary block. Temporary blocking. There is a cancellation of orders.
-                    '1016' => '\\ccxt\\AuthenticationError',    // Not unique nonce. The request was sent with a repeated parameter "nonce" within 10 seconds.
-                    '2010' => '\\ccxt\\BadRequest',             // Currency not found. Currency not found.
-                    '2020' => '\\ccxt\\BadRequest',             // Market is not available. Market is not available.
-                    '2021' => '\\ccxt\\BadRequest',             // Unknown market. Unknown market.
-                    '2030' => '\\ccxt\\BadRequest',             // Order not found. Order not found.
-                    '2040' => '\\ccxt\\InsufficientFunds',      // Balance not enough. Insufficient balance.
-                    '2050' => '\\ccxt\\BadRequest',             // Amount less than the permitted minimum. Amount less than the permitted minimum.
-                    '2051' => '\\ccxt\\BadRequest',             // Amount is greater than the maximum allowed. Amount exceeds the allowed maximum.
-                    '2052' => '\\ccxt\\BadRequest',             // Amount step size error. Amount step size error.
-                    '2060' => '\\ccxt\\BadRequest',             // Price less than the permitted minimum. Price is less than the permitted minimum.
-                    '2061' => '\\ccxt\\BadRequest',             // Price is greater than the maximum allowed. Price exceeds the allowed maximum.
-                    '2062' => '\\ccxt\\BadRequest',             // Price pick size error. Price pick size error.
-                    '2070' => '\\ccxt\\BadRequest',             // Total less than the permitted minimum. Total less than the permitted minimum.
-                    '3001' => '\\ccxt\\BadRequest',             // Validation exception. The given data was invalid.
-                    '3020' => '\\ccxt\\BadRequest',             // Invalid currency value. Incorrect parameter, check your request.
-                    '3030' => '\\ccxt\\BadRequest',             // Invalid market value. Incorrect "market" parameter, check your request.
-                    '3040' => '\\ccxt\\BadRequest',             // Invalid amount value. Incorrect "amount" parameter, check your request.
-                    '3050' => '\\ccxt\\BadRequest',             // Invalid price value. Incorrect "price" parameter, check your request.
-                    '3060' => '\\ccxt\\BadRequest',             // Invalid limit value. Incorrect "limit" parameter, check your request.
-                    '3070' => '\\ccxt\\BadRequest',             // Invalid offset value. Incorrect "offset" parameter, check your request.
-                    '3080' => '\\ccxt\\BadRequest',             // Invalid orderId value. Incorrect "orderId" parameter, check your request.
-                    '3090' => '\\ccxt\\BadRequest',             // Invalid lastId value. Incorrect "lastId" parameter, check your request.
-                    '3100' => '\\ccxt\\BadRequest',             // Invalid side value. Incorrect "side" parameter, check your request.
-                    '3110' => '\\ccxt\\BadRequest',             // Invalid interval value. Incorrect "interval" parameter, check your request.
-                    '4001' => '\\ccxt\\ExchangeNotAvailable',   // Service temporary unavailable. An unexpected system error has occurred. Try again after a while. If the error persists, please contact support.
-                    '6010' => '\\ccxt\\InsufficientFunds',      // Balance not enough. Insufficient balance.
+                    '1001' => '\\ccxt\\AuthenticationError',
+                    '1002' => '\\ccxt\\AuthenticationError',
+                    '1003' => '\\ccxt\\AuthenticationError',
+                    '1004' => '\\ccxt\\AuthenticationError',
+                    '1005' => '\\ccxt\\AuthenticationError',
+                    '1006' => '\\ccxt\\AuthenticationError',
+                    '1007' => '\\ccxt\\AuthenticationError',
+                    '1008' => '\\ccxt\\AuthenticationError',
+                    '1009' => '\\ccxt\\AuthenticationError',
+                    '1010' => '\\ccxt\\AuthenticationError',
+                    '1011' => '\\ccxt\\AuthenticationError',
+                    '1012' => '\\ccxt\\AuthenticationError',
+                    '1013' => '\\ccxt\\RateLimitExceeded',
+                    '1014' => '\\ccxt\\AuthenticationError',
+                    '1015' => '\\ccxt\\ExchangeNotAvailable',
+                    '1016' => '\\ccxt\\AuthenticationError',
+                    '2010' => '\\ccxt\\BadRequest',
+                    '2020' => '\\ccxt\\BadRequest',
+                    '2021' => '\\ccxt\\BadRequest',
+                    '2030' => '\\ccxt\\BadRequest',
+                    '2040' => '\\ccxt\\InsufficientFunds',
+                    '2050' => '\\ccxt\\BadRequest',
+                    '2051' => '\\ccxt\\BadRequest',
+                    '2052' => '\\ccxt\\BadRequest',
+                    '2060' => '\\ccxt\\BadRequest',
+                    '2061' => '\\ccxt\\BadRequest',
+                    '2062' => '\\ccxt\\BadRequest',
+                    '2070' => '\\ccxt\\BadRequest',
+                    '3001' => '\\ccxt\\BadRequest',
+                    '3020' => '\\ccxt\\BadRequest',
+                    '3030' => '\\ccxt\\BadRequest',
+                    '3040' => '\\ccxt\\BadRequest',
+                    '3050' => '\\ccxt\\BadRequest',
+                    '3060' => '\\ccxt\\BadRequest',
+                    '3070' => '\\ccxt\\BadRequest',
+                    '3080' => '\\ccxt\\BadRequest',
+                    '3090' => '\\ccxt\\BadRequest',
+                    '3100' => '\\ccxt\\BadRequest',
+                    '3110' => '\\ccxt\\BadRequest',
+                    '4001' => '\\ccxt\\ExchangeNotAvailable',
+                    '6010' => '\\ccxt\\InsufficientFunds',
                 ),
             ),
-            'options' => array(
-            ),
+            'options' => array(),
         ));
     }
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves data on all $markets for p2b
+         * retrieves data on all markets for p2b
          *
-         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#$markets
+         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#markets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
@@ -371,7 +409,7 @@ class p2b extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $marketId = $this->safe_string($market, 'name');
         $baseId = $this->safe_string($market, 'stock');
         $quoteId = $this->safe_string($market, 'money');
@@ -380,7 +418,7 @@ class p2b extends Exchange {
         if (($base === null) || ($quote === null)) {
             return null;
         }
-        $limits = $this->safe_dict($market, 'limits');
+        $limits = $this->safe_dict($market, 'limits', array());
         $maxAmount = $this->safe_string($limits, 'max_amount');
         $maxPrice = $this->safe_string($limits, 'max_price');
         return array(
@@ -440,9 +478,9 @@ class p2b extends Exchange {
          *
          * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -479,13 +517,13 @@ class p2b extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -519,7 +557,7 @@ class p2b extends Exchange {
         return $this->parse_ticker($result, $market);
     }
 
-    public function parse_ticker(mixed $ticker, ?array $market = null) {
+    public function parse_ticker(?array $ticker, ?array $market = null): array {
         //
         // parseTickers
         //
@@ -552,10 +590,7 @@ class p2b extends Exchange {
         //    }
         //
         $timestamp = $this->safe_integer_product($ticker, 'at', 1000);
-        $tickerInner = $ticker;
-        if (is_array($ticker) && array_key_exists('ticker' ?? '', $ticker)) {
-            $tickerInner = $this->safe_dict($ticker, 'ticker');
-        }
+        $tickerInner = $this->safe_dict($ticker, 'ticker', $ticker);
         $last = $this->safe_string($tickerInner, 'last');
         return $this->safe_ticker(array(
             'symbol' => $this->safe_string($market, 'symbol'),
@@ -585,15 +620,15 @@ class p2b extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#depth-$result
+         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#depth-result
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string} [$params->interval] 0 (default), 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, 1
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.interval] 0 (default), 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, 1
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -638,16 +673,16 @@ class p2b extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] 1-100, default=50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} $params->lastId order id
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {int} $params.lastId order id
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -758,16 +793,16 @@ class p2b extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#kline
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe 1m, 1h, or 1d
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] 1-500, default=50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->offset] default=0, with this value the last candles are returned
+         * @param {int} [$params.offset] default=0, with this value the last candles are returned
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -779,7 +814,7 @@ class p2b extends Exchange {
             'interval' => $timeframe,
         );
         if ($limit !== null) {
-            $request['limit'] = $limit;
+            $request['limit'] = min($limit, 500);
         }
         $response = $this->publicGetMarketKline($this->extend($request, $params));
         //
@@ -838,7 +873,7 @@ class p2b extends Exchange {
          * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#all-balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -865,7 +900,7 @@ class p2b extends Exchange {
         return $this->parse_balance($result);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         //    {
         //        "USDT": {
@@ -881,10 +916,10 @@ class p2b extends Exchange {
         $result = array(
             'info' => $response,
         );
-        $keys = is_array($response) ? array_keys($response) : array();
+        $keys = (is_array($response) ? array_keys($response) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $currencyId = $keys[$i];
-            $balance = $this->safe_dict($response, $currencyId);
+            $balance = $this->safe_dict($response, $currencyId, array());
             $code = $this->safe_currency_code($currencyId);
             $used = $this->safe_string($balance, 'freeze');
             $available = $this->safe_string($balance, 'available');
@@ -903,13 +938,13 @@ class p2b extends Exchange {
          *
          * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} $price the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} $price the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -948,7 +983,7 @@ class p2b extends Exchange {
         //    }
         //
         $result = $this->safe_dict($response, 'result');
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -957,10 +992,10 @@ class p2b extends Exchange {
          *
          * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -997,7 +1032,7 @@ class p2b extends Exchange {
         //    }
         //
         $result = $this->safe_dict($response, 'result');
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1006,14 +1041,14 @@ class p2b extends Exchange {
          *
          * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#open-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {int} [$params->offset] 0-10000, default=0
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.offset] 0-10000, default=0
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders () requires the symbol argument');
@@ -1062,17 +1097,17 @@ class p2b extends Exchange {
         /**
          * fetch all the trades made from a single order
          *
-         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#deals-by-order-$id
+         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#deals-by-order-id
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] 1-100, default=50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {int} [$params->offset] 0-10000, default=0
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @param {int} [$params.offset] 0-10000, default=0
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1115,19 +1150,19 @@ class p2b extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all trades made by the user, only the transaction records in the past 3 month can be queried, the time between $since and $params["until"] cannot be longer than 24 hours
+         * fetch all trades made by the user, only the transaction records in the past 3 month can be queried, the time between since and params["until"] cannot be longer than 24 hours
          *
-         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#$deals-history-by-$market
+         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#deals-history-by-market
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch orders for, default = $params["until"] - 86400000
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for, default = params["until"] - 86400000
          * @param {int} [$limit] 1-100, default=50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch orders for, default = current timestamp or $since + 86400000
+         * @param {int} [$params.until] the latest time in ms to fetch orders for, default = current timestamp or since + 86400000
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {int} [$params->offset] 0-10000, default=0
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {int} [$params.offset] 0-10000, default=0
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1135,18 +1170,27 @@ class p2b extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $until = $this->safe_integer($params, 'until');
+        $untilParam = $this->safe_integer($params, 'until');
         $paramsOmitted = $this->omit($params, 'until');
-        if ($until === null) {
-            if ($since === null) {
-                $until = $this->milliseconds();
+        $until = 0;
+        $sinceResolved = 0;
+        if ($untilParam !== null) {
+            $until = $this->parse_to_int($untilParam);
+            if ($since !== null) {
+                if (($untilParam - $since) > 86400000) {
+                    throw new BadRequest($this->id . ' fetchMyTrades () the time between since and params["until"] cannot be greater than 24 hours');
+                }
+                $sinceResolved = $this->parse_to_int($since);
             } else {
-                $until = $since + 86400000;
+                $sinceResolved = $untilParam - 86400000;
             }
-        }
-        $sinceResolved = ($since === null) ? ($until - 86400000) : $since;
-        if (($until - $sinceResolved) > 86400000) {
-            throw new BadRequest($this->id . ' fetchMyTrades () the time between since and params["until"] cannot be greater than 24 hours');
+        } elseif ($since !== null) {
+            $until = $this->parse_to_int($since + 86400000);
+            $sinceResolved = $this->parse_to_int($since);
+        } else {
+            $now = $this->milliseconds();
+            $until = $this->parse_to_int($now);
+            $sinceResolved = $now - 86400000;
         }
         $market = $this->market($symbol);
         $sinceSec = $this->parse_to_int($sinceResolved / 1000);
@@ -1193,39 +1237,48 @@ class p2b extends Exchange {
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple closed $orders made by the user, the time between $since and $params["until"] cannot be longer than 24 hours
+         * fetches information on multiple closed orders made by the user, the time between since and params["until"] cannot be longer than 24 hours
          *
-         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#$orders-history-by-$market
+         * @see https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#orders-history-by-market
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for, default = $params["until"] - 86400000
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for, default = params["until"] - 86400000
          * @param {int} [$limit] 1-100, default=50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $orders for, default = current timestamp or $since + 86400000
+         * @param {int} [$params.until] the latest time in ms to fetch orders for, default = current timestamp or since + 86400000
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {int} [$params->offset] 0-10000, default=0
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.offset] 0-10000, default=0
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $until = $this->safe_integer($params, 'until');
+        $untilParam = $this->safe_integer($params, 'until');
         $paramsOmitted = $this->omit($params, 'until');
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        if ($until === null) {
-            if ($since === null) {
-                $until = $this->milliseconds();
+        $until = 0;
+        $sinceResolved = 0;
+        if ($untilParam !== null) {
+            $until = $this->parse_to_int($untilParam);
+            if ($since !== null) {
+                if (($untilParam - $since) > 86400000) {
+                    throw new BadRequest($this->id . ' fetchClosedOrders () the time between since and params["until"] cannot be greater than 24 hours');
+                }
+                $sinceResolved = $this->parse_to_int($since);
             } else {
-                $until = $since + 86400000;
+                $sinceResolved = $untilParam - 86400000;
             }
-        }
-        $sinceResolved = ($since === null) ? ($until - 86400000) : $since;
-        if (($until - $sinceResolved) > 86400000) {
-            throw new BadRequest($this->id . ' fetchClosedOrders () the time between since and params["until"] cannot be greater than 24 hours');
+        } elseif ($since !== null) {
+            $until = $this->parse_to_int($since + 86400000);
+            $sinceResolved = $this->parse_to_int($since);
+        } else {
+            $now = $this->milliseconds();
+            $until = $this->parse_to_int($now);
+            $sinceResolved = $now - 86400000;
         }
         $sinceSec = $this->parse_to_int($sinceResolved / 1000);
         $untilSec = $this->parse_to_int($until / 1000);
@@ -1268,12 +1321,12 @@ class p2b extends Exchange {
         //
         $result = $this->safe_dict($response, 'result', array());
         $orders = array();
-        $keys = is_array($result) ? array_keys($result) : array();
+        $keys = (is_array($result) ? array_keys($result) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $marketId = $keys[$i];
             $marketOrders = $result[$marketId];
             $parsedOrders = $this->parse_orders($marketOrders, $market, $sinceResolved, $limit);
-            $orders = $this->array_concat($orders, $parsedOrders);
+            $orders = array_merge($orders, $parsedOrders);
         }
         return $orders;
     }
@@ -1347,7 +1400,7 @@ class p2b extends Exchange {
         ), $marketResolved);
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($baseApiUrl === null) {
@@ -1362,11 +1415,13 @@ class p2b extends Exchange {
             }
         }
         if ($apiName === 'private') {
-            $paramsOmitted['request'] = '/api/v2/' . $path;
             // p2b rejects a repeated nonce within 10 seconds (error 1016) — a dedup window, not a server-time check, so the counter drifting ahead of the clock under bursts is harmless
             // the nonce deliberately stays on the second-resolution base nonce: the venue documents second-scale (int32-range) nonce values and millisecond nonces are unverified against the live API
-            $paramsOmitted['nonce'] = (string) $this->incrementing_nonce();
-            $payload = base64_encode($this->json($paramsOmitted));  // Body json encoded in base64
+            $paramsOmitted = $this->extend($paramsOmitted, array(
+                'request' => '/api/v2/' . $path,
+                'nonce' => ((string) $this->incrementing_nonce()),
+            ));
+            $payload = base64_encode($this->json($paramsOmitted)); // Body json encoded in base64
             $headersSigned = array(
                 'Content-Type' => 'application/json',
                 'X-TXC-APIKEY' => $this->apiKey,
@@ -1374,12 +1429,22 @@ class p2b extends Exchange {
                 'X-TXC-SIGNATURE' => $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha512'),
             );
             $bodyJson = $this->json($paramsOmitted);
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodyJson, 'headers' => $headersSigned );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodyJson,
+                'headers' => $headersSigned,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -1389,16 +1454,16 @@ class p2b extends Exchange {
         //     {"success":true,"errorCode":"","message":"","result":{...},"cache_time":1787611797.535462,"current_time":1787611797.535973}
         //
         $success = $this->safe_bool($response, 'success', true);
-        if ($success !== true) {
+        if (!$success) {
             $errorCode = $this->safe_string($response, 'errorCode');
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
-            $codeAsString = (string) $code;
-            if (($code < 400) || !(is_array($this->httpExceptions) && array_key_exists($codeAsString ?? '', $this->httpExceptions))) {
+            $codeAsString = ((string) $code);
+            $statusCode = $this->parse_to_int($code);
+            if (($statusCode < 400) || !(is_array($this->httpExceptions) && array_key_exists($codeAsString ?? '', $this->httpExceptions))) {
                 // an error envelope must always throw — also for statuses the http-status handler has no entry for
                 throw new ExchangeError($feedback);
             }
-            // unmapped codes on the remaining error statuses fall through to the default http-status handler
         }
         return null;
     }

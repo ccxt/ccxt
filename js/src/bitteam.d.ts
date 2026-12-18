@@ -1,11 +1,11 @@
 import Exchange from './abstract/bitteam.js';
-import { Balances, Currencies, Currency, CurrencyInterface, Dict, NullableDict, int, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction } from './base/types.js';
+import { Balances, Currencies, Currency, CurrencyInterface, Dict, NullableDict, int, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, Bool } from './base/types.js';
 /**
  * @class bitteam
  * @augments Exchange
  */
 export default class bitteam extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name bitteam#fetchMarkets
@@ -38,7 +38,7 @@ export default class bitteam extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name bitteam#fetchOrderBook
@@ -148,7 +148,7 @@ export default class bitteam extends Exchange {
     parseOrder(order: Dict, market?: Market): Order;
     parseOrderStatus(status: Str): Str;
     parseOrderType(status: Str): Str;
-    parseValueToPricision(valueObject: Dict, valueKey: string, preciseObject: NullableDict, precisionKey: string): string | undefined;
+    parseValueToPricision(valueObject: Dict, valueKey: string, preciseObject: NullableDict, precisionKey: string): Str;
     /**
      * @method
      * @name bitteam#fetchTickers
@@ -159,6 +159,7 @@ export default class bitteam extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    parseSummaryTickers(response: List | Dict, symbols: Strings): Tickers;
     /**
      * @method
      * @name bitteam#fetchTicker
@@ -197,14 +198,14 @@ export default class bitteam extends Exchange {
     parseTrade(trade: Dict, market?: Market): Trade;
     /**
      * @method
-     * @name betteam#fetchBalance
+     * @name bitteam#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtBalance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     /**
      * @method
      * @name bitteam#fetchDepositsWithdrawals
@@ -221,5 +222,5 @@ export default class bitteam extends Exchange {
     parseTransactionType(type: Str): Str;
     parseTransactionStatus(status: Str): Str;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

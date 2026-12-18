@@ -8,7 +8,7 @@ namespace ccxt\pro;
 use Exception; // a common import
 
 class binancecoinm extends \ccxt\pro\binance {
-    public function describe(): mixed {
+    public function describe(): array {
         // eslint-disable-next-line new-cap
         $restInstance = new \ccxt\async\binancecoinm();
         $restDescribe = $restInstance->describe();
@@ -23,7 +23,7 @@ class binancecoinm extends \ccxt\pro\binance {
             ),
             'options' => array(
                 'fetchMarkets' => array(
-                    'types' => array( 'inverse' ),
+                    'types' => array('inverse'),
                 ),
                 'defaultSubType' => 'inverse',
             ),

@@ -21,6 +21,7 @@ pub async fn baseTestsInit() {
     testDecimalToPrecision();
     testCapitalize();
     testIncrementingNonce();
+    testArraySlice();
     testIsDictionary();
     testNumberToString();
     testPrecise();
@@ -66,9 +67,9 @@ pub async fn baseTestsInit() {
     testImplodeParams();
     testUnique();
     testUrlencodeNested();
-    testSleep().await;
     testFetchHistory().await;
     testIo();
     testIsJsonEncodedObject();
     testEncodeDecode();
+    testModPow();
 }

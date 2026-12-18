@@ -8,8 +8,8 @@ namespace ccxt\async;
 use Exception; // a common import
 use ccxt\async\abstract\revolutx as Exchange;
 use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\InvalidOrder;
+use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -17,11 +17,11 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class revolutx extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'revolutx',
             'name' => 'Revolut X',
-            'countries' => array( 'GB' ),
+            'countries' => array('GB'),
             'rateLimit' => 1000,
             'certified' => false,
             'pro' => false,
@@ -77,33 +77,59 @@ class revolutx extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        '2.0/public/order-book/{symbol}' => array( 'cost' => 1 ),
-                        '1.0/public/tickers' => array( 'cost' => 1 ),
-                        '1.0/public/candles/{symbol}' => array( 'cost' => 1 ),
-                        '1.0/public/trades/all' => array( 'cost' => 1 ),
-                        '1.0/public/configuration/currencies' => array( 'cost' => 1 ),
-                        '1.0/public/configuration/pairs' => array( 'cost' => 1 ),
+                        '2.0/public/order-book/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        '1.0/public/tickers' => array(
+                            'cost' => 1,
+                        ),
+                        '1.0/public/candles/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        '1.0/public/trades/all' => array(
+                            'cost' => 1,
+                        ),
+                        '1.0/public/configuration/currencies' => array(
+                            'cost' => 1,
+                        ),
+                        '1.0/public/configuration/pairs' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
                         '1.0/balances' => 1,
-                        '1.0/orders/active' => array( 'cost' => 1 ),
-                        '1.0/orders/historical' => array( 'cost' => 1 ),
-                        '1.0/orders/{venue_order_id}' => array( 'cost' => 1 ),
+                        '1.0/orders/active' => array(
+                            'cost' => 1,
+                        ),
+                        '1.0/orders/historical' => array(
+                            'cost' => 1,
+                        ),
+                        '1.0/orders/{venue_order_id}' => array(
+                            'cost' => 1,
+                        ),
                         '1.0/orders/fills/{venue_order_id}' => 1,
-                        '1.0/trades/private/{symbol}' => array( 'cost' => 1 ),
+                        '1.0/trades/private/{symbol}' => array(
+                            'cost' => 1,
+                        ),
                         '1.0/transactions' => 1,
                     ),
                     'post' => array(
-                        '1.0/orders' => array( 'cost' => 1 ),
+                        '1.0/orders' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        '1.0/orders/{venue_order_id}' => array( 'cost' => 1 ),
+                        '1.0/orders/{venue_order_id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
                         '1.0/orders' => 1,
-                        '1.0/orders/{venue_order_id}' => array( 'cost' => 1 ),
+                        '1.0/orders/{venue_order_id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -129,11 +155,11 @@ class revolutx extends Exchange {
                     'sandbox' => false,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => false,
+                        'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false,
-                        'takeProfitPrice' => false,
+                        'stopLossPrice' => true,
+                        'takeProfitPrice' => true,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'GTC' => true,
@@ -167,7 +193,7 @@ class revolutx extends Exchange {
                     'fetchOpenOrders' => array(
                         'marginMode' => false,
                         'limit' => 300,
-                        'trigger' => false,
+                        'trigger' => true,
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
@@ -176,7 +202,7 @@ class revolutx extends Exchange {
                         'limit' => 1900,
                         'daysBack' => 30,
                         'untilDays' => null,
-                        'trigger' => false,
+                        'trigger' => true,
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
@@ -186,7 +212,7 @@ class revolutx extends Exchange {
                         'daysBack' => 30,
                         'daysBackCanceled' => null,
                         'untilDays' => null,
-                        'trigger' => false,
+                        'trigger' => true,
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
@@ -214,13 +240,10 @@ class revolutx extends Exchange {
         ));
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $requestHeaders = null;
-        $requestBody = null;
         $implodedPath = $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
-        $queryKeys = is_array($query) ? array_keys($query) : array();
-        $queryLength = count($queryKeys);
         $apiName = $api[0];
         $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($baseApiUrl === null) {
@@ -229,25 +252,24 @@ class revolutx extends Exchange {
         $baseUrl = $baseApiUrl;
         $url = $baseUrl . '/' . $implodedPath;
         $queryString = '';
+        $bodyString = '';
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $timestamp = (string) $this->milliseconds();
+            $timestamp = ((string) $this->milliseconds());
             if ($method === 'GET') {
-                if ($queryLength > 0) {
-                    $queryString = $this->urlencode($query);
+                $queryString = $this->urlencode($query);
+                if ($queryString !== '') {
                     $url .= '?' . $queryString;
                 }
             } elseif ($method === 'DELETE') {
-                if ($queryLength > 0) {
-                    $queryString = $this->urlencode($query);
+                $queryString = $this->urlencode($query);
+                if ($queryString !== '') {
                     $url .= '?' . $queryString;
                 }
             } else {
-                $requestBody = $this->json($query);
+                $bodyString = $this->json($query);
             }
             $requestPath = '/api/' . $implodedPath;
-            $bodyValue = $requestBody;
-            $bodyString = ($bodyValue !== null) ? $bodyValue : '';
             $message = $timestamp . strtoupper($method) . $requestPath . $queryString . $bodyString;
             $signature = $this->eddsa($this->encode($message), $this->privateKey, 'ed25519');
             $requestHeaders = array(
@@ -256,30 +278,37 @@ class revolutx extends Exchange {
                 'X-Revx-Signature' => $signature,
             );
             if ($method === 'POST' || $method === 'PUT') {
-                $requestHeaders['Content-Type'] = 'application/json';
+                $requestHeaders = $this->extend($requestHeaders, array(
+                    'Content-Type' => 'application/json',
+                ));
+            }
+        } elseif ($method === 'GET') {
+            $queryString = $this->urlencode($query);
+            if ($queryString !== '') {
+                $url .= '?' . $queryString;
             }
         } else {
-            if ($method === 'GET') {
-                if ($queryLength > 0) {
-                    $queryString = $this->urlencode($query);
-                    $url .= '?' . $queryString;
-                }
-            } else {
-                $requestBody = $this->json($query);
-                $requestHeaders = array( 'Content-Type' => 'application/json' );
-            }
+            $bodyString = $this->json($query);
+            $requestHeaders = array(
+                'Content-Type' => 'application/json',
+            );
         }
         $headersResult = $requestHeaders;
-        $bodyResult = $requestBody;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
+        $bodyResult = ($bodyString !== '') ? $bodyString : null;
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersResult,
+        );
     }
 
     public function parse_market(array $market): array {
         /**
-         * parses a $market from the exchange's $market data
+         * parses a market from the exchange's market data
          * @ignore
-         * @param {array} $market the raw $market data from the exchange
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=$market-structure $market structure~
+         * @param {array} $market the raw market data from the exchange
+         * @return {array} a {@link https://docs.ccxt.com/?id=market-structure market structure}
          */
         $id = $this->safe_string($market, 'id');
         $base = $this->safe_string($market, 'base', '');
@@ -357,13 +386,13 @@ class revolutx extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves all available $markets on the exchange
+         * retrieves all available markets on the exchange
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-$market-data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->region] the $region to filter $markets by (e.g. EEA, UK)
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=$market-structure $market structures~
+         * @param {string} [$params.region] the region to filter markets by (e.g. EEA, UK)
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=market-structure market structures}
          */
         $request = array();
         $region = $this->safe_string_2($params, 'region', 'region', $this->options['region']);
@@ -382,7 +411,7 @@ class revolutx extends Exchange {
         //     }
         //
         $markets = $this->safe_dict($response, 'data', $response);
-        $keys = is_array($markets) ? array_keys($markets) : array();
+        $keys = (is_array($markets) ? array_keys($markets) : array());
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
@@ -393,18 +422,20 @@ class revolutx extends Exchange {
                 continue;
             }
             $marketId = $base . '-' . $quote;
-            $marketData = $this->extend($market, array( 'id' => $marketId ));
+            $marketData = $this->extend($market, array(
+                'id' => $marketId,
+            ));
             $result[] = $this->parse_market($marketData);
         }
         return $result;
     }
 
-    public function parse_currency(array $currency): array {
+    public function parse_currency(array $currency): ?array {
         /**
-         * parses a $currency from the exchange's $currency data
+         * parses a currency from the exchange's currency data
          * @ignore
-         * @param {array} $currency the raw $currency data from the exchange
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=$currency-structure $currency structure~
+         * @param {array} $currency the raw currency data from the exchange
+         * @return {array} a {@link https://docs.ccxt.com/?id=currency-structure currency structure}
          */
         $id = $this->safe_string_2($currency, 'id', 'symbol', '');
         $code = $this->safe_currency_code($id);
@@ -450,13 +481,13 @@ class revolutx extends Exchange {
 
     private function do_fetch_currencies($params = array()) {
         /**
-         * fetches all available $currencies on the exchange
+         * fetches all available currencies on the exchange
          *
          * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->region] the $region to filter $currencies by
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$currency-structure $currency structures~
+         * @param {string} [$params.region] the region to filter currencies by
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=currency-structure currency structures}
          */
         $request = array();
         $region = $this->safe_string_2($params, 'region', 'region', $this->options['region']);
@@ -471,12 +502,14 @@ class revolutx extends Exchange {
         //     }
         //
         $currencies = $this->safe_dict($response, 'data', $response);
-        $keys = is_array($currencies) ? array_keys($currencies) : array();
+        $keys = (is_array($currencies) ? array_keys($currencies) : array());
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $currency = $this->safe_dict($currencies, $key, array());
-            $currencyData = $this->extend($currency, array( 'id' => $key ));
+            $currencyData = $this->extend($currency, array(
+                'id' => $key,
+            ));
             $parsed = $this->parse_currency($currencyData);
             $code = $this->safe_string($parsed, 'code', '');
             if ($code === '') {
@@ -489,11 +522,11 @@ class revolutx extends Exchange {
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
         /**
-         * parses a $ticker from the exchange's $ticker data
+         * parses a ticker from the exchange's ticker data
          * @ignore
-         * @param {array} $ticker the raw $ticker data from the exchange
-         * @param {array} [$market] the $market the $ticker is for
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {array} $ticker the raw ticker data from the exchange
+         * @param {array} [$market] the market the ticker is for
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $tickerSymbol = $this->safe_string($ticker, 'symbol');
         $symbol = $this->safe_symbol($tickerSymbol, $market, '/');
@@ -544,14 +577,14 @@ class revolutx extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-$market-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->region] the $region to fetch tickers for (e.g. EEA, UK)
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @param {string} [$params.region] the region to fetch tickers for (e.g. EEA, UK)
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -562,7 +595,7 @@ class revolutx extends Exchange {
             for ($i = 0; $i < count($symbols); $i++) {
                 $symbol = $symbols[$i];
                 $market = $this->market($symbol);
-                $marketIds[] = $market['id'];
+                $marketIds[] = $this->safe_string($market, 'id', '');
             }
             $request['symbols'] = implode(',', $marketIds);
         }
@@ -614,19 +647,19 @@ class revolutx extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker for a given market $symbol
+         * fetches a price ticker for a given market symbol
          *
          * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->region] the region to fetch the $ticker for
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string} [$params.region] the region to fetch the ticker for
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $tickers = Async\await($this->fetch_tickers(array( $symbol ), $params));
+        $tickers = Async\await($this->fetch_tickers(array($symbol), $params));
         $ticker = $this->safe_dict($tickers, $symbol);
         if ($ticker === null) {
             throw new ExchangeError($this->id . ' fetchTicker() could not find ticker for symbol ' . $symbol);
@@ -640,15 +673,15 @@ class revolutx extends Exchange {
 
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         * fetches the current order book snapshot for a given $market $symbol
+         * fetches the current order book snapshot for a given market symbol
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-$market-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum number of orders to return (1-50, default 50)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->region] the $region to fetch the order book for
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.region] the region to fetch the order book for
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -685,8 +718,8 @@ class revolutx extends Exchange {
          * parses an OHLCV candle from the exchange's candle data
          * @ignore
          * @param {array} $ohlcv the raw candle data from the exchange
-         * @param {array} [$market] the $market the candle is for
-         * @return {int[]} an ~@link https://docs.ccxt.com/?id=$ohlcv-structure OHLCV structure~
+         * @param {array} [$market] the market the candle is for
+         * @return {int[]} an {@link https://docs.ccxt.com/?id=ohlcv-structure OHLCV structure}
          */
         $timestamp = $this->safe_integer($ohlcv, 'start');
         $open = $this->safe_number($ohlcv, 'open');
@@ -694,7 +727,7 @@ class revolutx extends Exchange {
         $low = $this->safe_number($ohlcv, 'low');
         $close = $this->safe_number($ohlcv, 'close');
         $volume = $this->safe_number($ohlcv, 'volume');
-        return array( $timestamp, $open, $high, $low, $close, $volume );
+        return array($timestamp, $open, $high, $low, $close, $volume);
     }
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -703,18 +736,18 @@ class revolutx extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick $data for a given $market $symbol
+         * fetches historical candlestick data for a given market symbol
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-$market-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents (e.g. 1m, 5m, 1h, 1d)
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum number of candles to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {string} [$params->region] the $region to fetch candles for
-         * @return {int[][]} a list of ~@link https://docs.ccxt.com/?id=ohlcv-structure OHLCV structures~
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {string} [$params.region] the region to fetch candles for
+         * @return {int[][]} a list of {@link https://docs.ccxt.com/?id=ohlcv-structure OHLCV structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -727,11 +760,17 @@ class revolutx extends Exchange {
         if ($since !== null) {
             $request['since'] = $since;
         }
+        $defaultLimit = 1000; // default max limit if not specified
+        $limitValue = ($limit !== null) ? $limit : $defaultLimit;
+        $duration = $this->parse_timeframe($timeframe) * 1000;
         $until = $this->safe_integer_2($params, 'until', 'until');
         if ($until !== null) {
             $request['until'] = $until;
-        } else {
-            $request['until'] = $this->milliseconds();
+        }
+        if ($since !== null && $until === null) {
+            $request['until'] = ($since + ($limitValue * $duration));
+        } elseif ($since === null && $until !== null) {
+            $request['since'] = $until - $limitValue * $duration;
         }
         $region = $this->safe_string_2($params, 'region', 'region', $this->options['region']);
         if ($region !== null) {
@@ -753,22 +792,24 @@ class revolutx extends Exchange {
 
     public function parse_trade(array $trade, ?array $market = null): array {
         /**
-         * parses a $trade from the exchange's public $trade data
+         * parses a trade from the exchange's public trade data
          * @ignore
-         * @param {array} $trade the raw $trade data from the exchange
-         * @param {array} [$market] the $market the $trade was executed in
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=$trade-structure $trade structure~
+         * @param {array} $trade the raw trade data from the exchange
+         * @param {array} [$market] the market the trade was executed in
+         * @return {array} a {@link https://docs.ccxt.com/?id=trade-structure trade structure}
          */
         $id = $this->safe_string($trade, 'id');
         $tradeSymbol = $this->safe_string($trade, 'symbol');
         $symbol = $this->safe_symbol($tradeSymbol, $market, '/');
-        $price = $this->safe_number($trade, 'price');
-        $amount = $this->safe_number($trade, 'quantity');
+        $priceString = $this->safe_string($trade, 'price');
+        $amountString = $this->safe_string($trade, 'quantity');
+        $price = $this->parse_number($priceString);
+        $amount = $this->parse_number($amountString);
         $side = $this->safe_string_lower($trade, 'side');
         $timestamp = $this->safe_integer($trade, 'timestamp');
         $cost = null;
-        if ($price !== null && $amount !== null) {
-            $cost = $price * $amount;
+        if ($priceString !== null && $amountString !== null) {
+            $cost = $this->parse_number(Precise::string_mul($priceString, $amountString));
         }
         return array(
             'info' => $trade,
@@ -794,25 +835,22 @@ class revolutx extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the public $trade history for a given $market $symbol
+         * fetches the public trade history for a given market symbol
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-$market-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
-         * @param {int} [$since] timestamp in ms of the earliest $trade to fetch
+         * @param {string} $symbol unified symbol of the market to fetch trades for
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum number of trades to return (1-100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest $trade to fetch
-         * @param {string} [$params->cursor] pagination $cursor from the previous $response
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$trade-structure $trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @param {string} [$params.cursor] pagination cursor from the previous response
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $market = null;
-        if ($symbol !== null) {
-            $market = $this->market($symbol);
-        }
+        $market = $this->market($symbol);
         $request = array();
         if ($market !== null) {
             $request['symbol'] = $market['id'];
@@ -858,12 +896,12 @@ class revolutx extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * fetches the current $balance for the authenticated user
+         * fetches the current balance for the authenticated user
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-$account-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -875,8 +913,16 @@ class revolutx extends Exchange {
         //         { "currency": "USD", "available": "50000.00", "reserved": "1000.00", "total": "51000.00", "staked": "32.00000000" }
         //     ]
         //
-        $data = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response))) ? $response : $this->safe_list($response, 'data', array());
-        $result = array( 'info' => $response );
+        $payload = $response;
+        if (gettype($payload) === 'array' && array_is_list($payload)) {
+            $payload = array(
+                'data' => $payload,
+            );
+        }
+        $data = $this->safe_list($payload, 'data', array());
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($data); $i++) {
             $balance = $this->safe_dict($data, $i, array());
             $currency = $this->safe_string($balance, 'currency');
@@ -899,12 +945,12 @@ class revolutx extends Exchange {
         return $this->safe_balance($result);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         /**
-         * parses the order $status from the exchange's $status to the unified ccxt $status
+         * parses the order status from the exchange's status to the unified ccxt status
          * @ignore
-         * @param {string} $status the exchange-specific order $status
-         * @return {string|null} the unified order $status
+         * @param {string} $status the exchange-specific order status
+         * @return {string|undefined} the unified order status
          */
         $statuses = array(
             'pending_new' => 'open',
@@ -921,11 +967,11 @@ class revolutx extends Exchange {
 
     public function parse_order(array $order, ?array $market = null): array {
         /**
-         * parses an $order from the exchange's $order data
+         * parses an order from the exchange's order data
          * @ignore
-         * @param {array} $order the raw $order data from the exchange
-         * @param {array} [$market] the $market the $order was placed in
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {array} $order the raw order data from the exchange
+         * @param {array} [$market] the market the order was placed in
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $orderId = $this->safe_string_2($order, 'id', 'venue_order_id');
         $clientOrderId = $this->safe_string($order, 'client_order_id');
@@ -938,6 +984,39 @@ class revolutx extends Exchange {
         $leavesQuantity = $this->safe_string($order, 'leaves_quantity');
         $price = $this->safe_string($order, 'price');
         $averageFillPrice = $this->safe_string($order, 'average_fill_price');
+        //
+        // conditional and TP/SL orders carry their triggers, e.g.
+        //
+        //     "conditional": { "trigger_price": "118000.00", "type": "limit", "trigger_direction": "le", "limit_price": "117900.00", ... }
+        //     "take_profit": { "trigger_price": "125000.00", "type": "limit", "trigger_direction": "ge", "limit_price": "124900.00", ... }
+        //     "stop_loss": { "trigger_price": "115000.00", "type": "market", "trigger_direction": "le", ... }
+        //
+        $conditional = $this->safe_dict($order, 'conditional');
+        $takeProfit = $this->safe_dict($order, 'take_profit');
+        $stopLoss = $this->safe_dict($order, 'stop_loss');
+        $triggerPrice = null;
+        if ($orderType === 'conditional') {
+            $triggerPrice = $this->safe_string($conditional, 'trigger_price');
+            $orderType = $this->safe_string_lower($conditional, 'type');
+            if ($price === null) {
+                $price = $this->safe_string($conditional, 'limit_price');
+            }
+        } elseif ($orderType === 'tpsl') {
+            // a single leg tells us the order type and limit price, with both legs they can differ
+            $leg = null;
+            if (($takeProfit !== null) && ($stopLoss === null)) {
+                $leg = $takeProfit;
+            } elseif (($stopLoss !== null) && ($takeProfit === null)) {
+                $leg = $stopLoss;
+            }
+            $orderType = null;
+            if ($leg !== null) {
+                $orderType = $this->safe_string_lower($leg, 'type');
+                if ($price === null) {
+                    $price = $this->safe_string($leg, 'limit_price');
+                }
+            }
+        }
         $amount = $this->safe_string($order, 'amount');
         $filledAmount = $this->safe_string($order, 'filled_amount');
         $totalFee = $this->safe_string($order, 'total_fee');
@@ -982,6 +1061,9 @@ class revolutx extends Exchange {
             'remaining' => $this->parse_number($remainingValue),
             'status' => $status,
             'timeInForce' => $timeInForce,
+            'triggerPrice' => $this->parse_number($triggerPrice),
+            'stopLossPrice' => $this->parse_number($this->safe_string($stopLoss, 'trigger_price')),
+            'takeProfitPrice' => $this->parse_number($this->safe_string($takeProfit, 'trigger_price')),
             'timestamp' => $createdDate,
             'datetime' => $this->iso8601($createdDate),
             'lastUpdateTimestamp' => $updatedDate,
@@ -996,21 +1078,26 @@ class revolutx extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order
+         * create a trade order
          *
          * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the base currency you want to trade
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a custom client $order id (UUID)
-         * @param {float} [$params->cost] the $order $cost in units of the quote currency (alternative to $amount)
-         * @param {string} [$params->timeInForce] 'gtc' or 'ioc' for limit orders
-         * @param {string[]} [$params->executionInstructions] limit $order instructions, e.g. ['post_only'] or ['allow_taker']
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a custom client order id (UUID)
+         * @param {float} [$params.cost] the order cost in units of the quote currency (alternative to amount)
+         * @param {string} [$params.timeInForce] 'gtc' or 'ioc' for limit orders
+         * @param {string[]} [$params.executionInstructions] limit order instructions, e.g. ['post_only'] or ['allow_taker']
+         * @param {float} [$params.triggerPrice] place a conditional order that is submitted once the market reaches this price, as a limit order at `price` for type 'limit' or as a market order for type 'market'
+         * @param {float} [$params.stopLossPrice] place a Take Profit/Stop Loss order with a stop loss leg that triggers at this price
+         * @param {float} [$params.takeProfitPrice] place a Take Profit/Stop Loss order with a take profit leg that triggers at this price
+         * @param {array} [$params.stopLoss] stop loss leg as *{ triggerPrice, price }*, a leg `price` makes it a limit leg
+         * @param {array} [$params.takeProfit] take profit leg as *{ triggerPrice, price }*, a leg `price` makes it a limit leg; with a single leg, type 'limit' and `price` do the same
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1020,8 +1107,56 @@ class revolutx extends Exchange {
         $cost = $this->safe_string_2($params, 'cost', 'quote_size');
         $timeInForce = $this->safe_string_lower_2($params, 'timeInForce', 'time_in_force');
         $executionInstructions = $this->safe_list($params, 'executionInstructions', $this->safe_list($params, 'execution_instructions'));
+        $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
+        $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
+        $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
+        $stopLoss = $this->safe_dict($params, 'stopLoss');
+        $takeProfit = $this->safe_dict($params, 'takeProfit');
+        $hasStopLoss = ($stopLossPrice !== null) || ($stopLoss !== null);
+        $hasTakeProfit = ($takeProfitPrice !== null) || ($takeProfit !== null);
+        $isTpsl = $hasStopLoss || $hasTakeProfit;
+        if (($triggerPrice !== null) || $isTpsl) {
+            if (($type !== 'limit') && ($type !== 'market')) {
+                throw new InvalidOrder($this->id . ' createOrder() does not support order type ' . $type);
+            }
+            if (($timeInForce !== null) || ($executionInstructions !== null)) {
+                throw new InvalidOrder($this->id . ' createOrder() timeInForce and executionInstructions are not supported for trigger and TP/SL orders');
+            }
+        }
         $orderConfiguration = array();
-        if ($type === 'limit') {
+        if (($triggerPrice !== null) && $isTpsl) {
+            throw new InvalidOrder($this->id . ' createOrder() triggerPrice cannot be combined with stopLossPrice or takeProfitPrice');
+        } elseif ($triggerPrice !== null) {
+            $conditionalConfig = array();
+            if ($cost !== null) {
+                $conditionalConfig['quote_size'] = $this->cost_to_precision($symbol, $cost);
+            } else {
+                $conditionalConfig['base_size'] = $this->amount_to_precision($symbol, $amount);
+            }
+            if ($type === 'limit') {
+                if ($price === null) {
+                    throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for limit trigger orders');
+                }
+                $conditionalConfig['limit_price'] = $this->price_to_precision($symbol, $price);
+            }
+            $conditionalConfig['trigger_price'] = $this->price_to_precision($symbol, $triggerPrice);
+            $orderConfiguration['conditional'] = $conditionalConfig;
+        } elseif ($isTpsl) {
+            if ($cost !== null) {
+                throw new InvalidOrder($this->id . ' createOrder() TP/SL orders are sized in the base currency only, cost is not supported');
+            }
+            $singleLeg = !($hasStopLoss && $hasTakeProfit);
+            $tpslConfig = array(
+                'base_size' => $this->amount_to_precision($symbol, $amount),
+            );
+            if ($hasTakeProfit) {
+                $tpslConfig['take_profit'] = $this->create_trigger_leg_request($symbol, $type, $price, $takeProfitPrice, $takeProfit, $singleLeg);
+            }
+            if ($hasStopLoss) {
+                $tpslConfig['stop_loss'] = $this->create_trigger_leg_request($symbol, $type, $price, $stopLossPrice, $stopLoss, $singleLeg);
+            }
+            $orderConfiguration['tpsl'] = $tpslConfig;
+        } elseif ($type === 'limit') {
             $limitConfig = array();
             if ($cost !== null) {
                 $limitConfig['quote_size'] = $this->cost_to_precision($symbol, $cost);
@@ -1059,7 +1194,22 @@ class revolutx extends Exchange {
             'side' => $side,
             'order_configuration' => $orderConfiguration,
         );
-        $response = Async\await($this->privatePost10Orders($this->extend($request, $this->omit($params, array( 'cost', 'quote_size', 'clientOrderId', 'client_order_id', 'timeInForce', 'time_in_force', 'executionInstructions', 'execution_instructions' )))));
+        $response = Async\await($this->privatePost10Orders($this->extend($request, $this->omit($params, array(
+            'cost',
+            'quote_size',
+            'clientOrderId',
+            'client_order_id',
+            'timeInForce',
+            'time_in_force',
+            'executionInstructions',
+            'execution_instructions',
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLoss',
+            'takeProfit',
+        )))));
         //
         //     {
         //         "data": [
@@ -1067,8 +1217,8 @@ class revolutx extends Exchange {
         //         ]
         //     }
         //
-        $data = $this->safe_value($response, 'data', array());
-        $orderData = (gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data))) ? $this->safe_dict($data, 0, array()) : $this->safe_dict($response, 'data', array());
+        $orders = $this->safe_list($response, 'data');
+        $orderData = ($orders !== null) ? $this->safe_dict($orders, 0, array()) : $this->safe_dict($response, 'data', array());
         $venueOrderId = $this->safe_string($orderData, 'venue_order_id');
         $state = $this->safe_string($orderData, 'state');
         $order = $this->parse_order($this->extend($orderData, array(
@@ -1081,20 +1231,52 @@ class revolutx extends Exchange {
         return $order;
     }
 
+    public function create_trigger_leg_request(string $symbol, string $type, ?float $price, ?string $triggerPrice, ?array $leg, bool $singleLeg): array {
+        /**
+         * builds the take profit or stop loss leg of a TP/SL order request
+         * @ignore
+         * @param {string} $symbol unified market symbol
+         * @param {string} $type 'limit' or 'market'
+         * @param {float} [$price] the createOrder price, used as the limit price of a single limit leg
+         * @param {string} [$triggerPrice] the stopLossPrice or takeProfitPrice param
+         * @param {array} [$leg] the stopLoss or takeProfit param, *{ triggerPrice, price }*
+         * @param {boolean} $singleLeg whether the order has only this leg
+         * @return {array} the leg request
+         */
+        $legTriggerPrice = $this->safe_string_2($leg, 'triggerPrice', 'stopPrice', $triggerPrice);
+        if ($legTriggerPrice === null) {
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a triggerPrice for each stopLoss and takeProfit leg');
+        }
+        $result = array(
+            'trigger_price' => $this->price_to_precision($symbol, $legTriggerPrice),
+        );
+        $legPrice = $this->safe_string($leg, 'price');
+        if (($legPrice === null) && ($type === 'limit')) {
+            if (!$singleLeg || ($price === null)) {
+                throw new ArgumentsRequired($this->id . ' createOrder() limit TP/SL legs require a price, pass it as params.stopLoss.price and params.takeProfit.price when both legs are set');
+            }
+            $legPrice = $this->number_to_string($price);
+        }
+        if ($legPrice !== null) {
+            $result['limit_price'] = $this->price_to_precision($symbol, $legPrice);
+        }
+        return $result;
+    }
+
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_cancel_order(...))($id, $symbol, $params);
     }
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * cancels an open order by its $id
+         * cancels an open order by its id
          *
          * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
          *
-         * @param {string} $id the order $id (venue order $id)
+         * @param {string} $id the order id (venue order id)
          * @param {string} $symbol not used by this exchange
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1122,7 +1304,7 @@ class revolutx extends Exchange {
          *
          * @param {string} [$symbol] not used by this exchange
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an empty ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an empty {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1137,14 +1319,14 @@ class revolutx extends Exchange {
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches an order by its $id
+         * fetches an order by its id
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
          *
-         * @param {string} $id the order $id (venue order $id)
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id (venue order id)
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1182,17 +1364,18 @@ class revolutx extends Exchange {
         /**
          * fetches all open orders for the authenticated user
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
          *
-         * @param {string|null} $symbol unified $symbol of the $market to fetch open orders for
-         * @param {int} [$since] timestamp in ms of the earliest $order to fetch
+         * @param {string|undefined} $symbol unified symbol of the market to fetch open orders for
+         * @param {int} [$since] timestamp in ms of the earliest order to fetch
          * @param {int} [$limit] the maximum number of orders to return (1-300, default 300)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->cursor] pagination $cursor from the previous $response
-         * @param {string[]} [$params->orderStates] filter by $order states, e.g. ['new', 'partially_filled']
-         * @param {string[]} [$params->orderTypes] filter by $order types, e.g. ['limit', 'market']
-         * @param {string} [$params->side] filter by $side, 'buy' or 'sell'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {string} [$params.cursor] pagination cursor from the previous response
+         * @param {string[]} [$params.orderStates] filter by order states, e.g. ['new', 'partially_filled']
+         * @param {string[]} [$params.orderTypes] filter by order types, e.g. ['limit', 'market']
+         * @param {boolean} [$params.trigger] set to true to fetch only conditional and TP/SL orders
+         * @param {string} [$params.side] filter by side, 'buy' or 'sell'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1213,7 +1396,11 @@ class revolutx extends Exchange {
         if ($orderStates !== null) {
             $request['order_states'] = implode(',', $orderStates);
         }
+        $trigger = $this->safe_bool($params, 'trigger', false);
         $orderTypes = $this->safe_list_2($params, 'orderTypes', 'order_types');
+        if (($orderTypes === null) && $trigger) {
+            $orderTypes = array('conditional', 'tpsl');
+        }
         if ($orderTypes !== null) {
             $request['order_types'] = implode(',', $orderTypes);
         }
@@ -1221,7 +1408,15 @@ class revolutx extends Exchange {
         if ($side !== null) {
             $request['side'] = $side;
         }
-        $response = Async\await($this->privateGet10OrdersActive($this->extend($request, $this->omit($params, array( 'cursor', 'orderStates', 'order_states', 'orderTypes', 'order_types', 'side' )))));
+        $response = Async\await($this->privateGet10OrdersActive($this->extend($request, $this->omit($params, array(
+            'cursor',
+            'orderStates',
+            'order_states',
+            'orderTypes',
+            'order_types',
+            'side',
+            'trigger',
+        )))));
         //
         //     {
         //         "data": [ { "id": "uuid", "client_order_id": "uuid", "symbol": "BTC/USD", ... } ],
@@ -1245,17 +1440,18 @@ class revolutx extends Exchange {
         /**
          * fetches historical orders for the authenticated user
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
          *
-         * @param {string|null} $symbol unified $symbol of the $market to fetch orders for
-         * @param {int} [$since] timestamp in ms of the earliest $order to fetch, the lookup window is limited to 30 days
+         * @param {string|undefined} $symbol unified symbol of the market to fetch orders for
+         * @param {int} [$since] timestamp in ms of the earliest order to fetch, the lookup window is limited to 30 days
          * @param {int} [$limit] the maximum number of orders to return (1-1900, default 1900)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest $order to fetch
-         * @param {string} [$params->cursor] pagination $cursor from the previous $response
-         * @param {string[]} [$params->orderStates] filter by $order states, e.g. ['filled', 'cancelled', 'rejected']
-         * @param {string[]} [$params->orderTypes] filter by $order types, e.g. ['limit', 'market']
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest order to fetch
+         * @param {string} [$params.cursor] pagination cursor from the previous response
+         * @param {string[]} [$params.orderStates] filter by order states, e.g. ['filled', 'cancelled', 'rejected']
+         * @param {string[]} [$params.orderTypes] filter by order types, e.g. ['limit', 'market']
+         * @param {boolean} [$params.trigger] set to true to fetch only conditional and TP/SL orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1265,7 +1461,7 @@ class revolutx extends Exchange {
             $market = $this->market($symbol);
             $request['symbols'] = $market['id'];
         }
-        $thirtyDays = 2592000000;
+        $thirtyDays = 30 * 24 * 60 * 60 * 1000;
         $until = $this->safe_integer_2($params, 'until', 'until');
         if ($since !== null) {
             $request['start_date'] = $since;
@@ -1276,8 +1472,8 @@ class revolutx extends Exchange {
             $request['end_date'] = $until;
         } elseif ($since !== null) {
             $now = $this->milliseconds();
-            $defaultEnd = $since . $thirtyDays;
-            $request['end_date'] = ($defaultEnd < $now) ? $defaultEnd : $now;
+            $thirtyDaysAgo = $now - $thirtyDays;
+            $request['end_date'] = ($since < $thirtyDaysAgo) ? $since + $thirtyDays : $now;
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
@@ -1290,11 +1486,23 @@ class revolutx extends Exchange {
         if ($orderStates !== null) {
             $request['order_states'] = implode(',', $orderStates);
         }
+        $trigger = $this->safe_bool($params, 'trigger', false);
         $orderTypes = $this->safe_list_2($params, 'orderTypes', 'order_types');
+        if (($orderTypes === null) && $trigger) {
+            $orderTypes = array('conditional', 'tpsl');
+        }
         if ($orderTypes !== null) {
             $request['order_types'] = implode(',', $orderTypes);
         }
-        $response = Async\await($this->privateGet10OrdersHistorical($this->extend($request, $this->omit($params, array( 'until', 'cursor', 'orderStates', 'order_states', 'orderTypes', 'order_types' )))));
+        $response = Async\await($this->privateGet10OrdersHistorical($this->extend($request, $this->omit($params, array(
+            'until',
+            'cursor',
+            'orderStates',
+            'order_states',
+            'orderTypes',
+            'order_types',
+            'trigger',
+        )))));
         $data = $this->safe_list($response, 'data', array());
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
@@ -1314,14 +1522,14 @@ class revolutx extends Exchange {
          *
          * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
          *
-         * @param {string|null} $symbol unified $symbol of the market to fetch orders for
+         * @param {string|undefined} $symbol unified symbol of the market to fetch orders for
          * @param {int} [$since] timestamp in ms of the earliest order to fetch, the lookup window is limited to 30 days
          * @param {int} [$limit] the maximum number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        $orderStates = $this->safe_list_2($params, 'orderStates', 'order_states', array( 'filled', 'cancelled', 'rejected', 'replaced' ));
-        $requestParams = $this->extend($this->omit($params, array( 'orderStates', 'order_states' )), array(
+        $orderStates = $this->safe_list_2($params, 'orderStates', 'order_states', array('filled', 'cancelled', 'rejected', 'replaced'));
+        $requestParams = $this->extend($this->omit($params, array('orderStates', 'order_states')), array(
             'order_states' => $orderStates,
         ));
         return Async\await($this->fetch_orders($symbol, $since, $limit, $requestParams));
@@ -1329,23 +1537,25 @@ class revolutx extends Exchange {
 
     public function parse_my_trade(array $trade, ?array $market = null): array {
         /**
-         * parses a $trade from the exchange's private $trade format
+         * parses a trade from the exchange's private trade format
          * @ignore
-         * @param {array} $trade the raw $trade data from the exchange
-         * @param {array} [$market] the $market the $trade was executed in
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=$trade-structure $trade structure~
+         * @param {array} $trade the raw trade data from the exchange
+         * @param {array} [$market] the market the trade was executed in
+         * @return {array} a {@link https://docs.ccxt.com/?id=trade-structure trade structure}
          */
         $id = $this->safe_string($trade, 'tid');
         $orderId = $this->safe_string($trade, 'oid');
-        $price = $this->safe_number($trade, 'p');
-        $amount = $this->safe_number($trade, 'q');
+        $priceString = $this->safe_string($trade, 'p');
+        $amountString = $this->safe_string($trade, 'q');
+        $price = $this->parse_number($priceString);
+        $amount = $this->parse_number($amountString);
         $side = $this->safe_string_lower($trade, 's');
         $timestamp = $this->safe_integer_2($trade, 'tdt', 'pdt');
         $isMaker = $this->safe_bool($trade, 'im', false);
         $takerOrMaker = ($isMaker) ? 'maker' : 'taker';
         $cost = null;
-        if ($price !== null && $amount !== null) {
-            $cost = $price * $amount;
+        if ($priceString !== null && $amountString !== null) {
+            $cost = $this->parse_number(Precise::string_mul($priceString, $amountString));
         }
         $symbol = $this->safe_symbol(null, $market);
         return array(
@@ -1372,17 +1582,17 @@ class revolutx extends Exchange {
 
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the $trade history for the authenticated user
+         * fetches the trade history for the authenticated user
          *
-         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-$data
+         * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
-         * @param {int} [$since] timestamp in ms of the earliest $trade to fetch, the lookup window is limited to 30 days
+         * @param {string} $symbol unified symbol of the market to fetch trades for
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch, the lookup window is limited to 30 days
          * @param {int} [$limit] the maximum number of trades to return (1-1900, default 1900)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest $trade to fetch
-         * @param {string} [$params->cursor] pagination $cursor from the previous $response
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$trade-structure $trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @param {string} [$params.cursor] pagination cursor from the previous response
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1394,7 +1604,7 @@ class revolutx extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $thirtyDays = 2592000000;
+        $thirtyDays = 30 * 24 * 60 * 60 * 1000;
         $until = $this->safe_integer_2($params, 'until', 'until');
         if ($since !== null) {
             $request['start_date'] = $since;
@@ -1405,8 +1615,8 @@ class revolutx extends Exchange {
             $request['end_date'] = $until;
         } elseif ($since !== null) {
             $now = $this->milliseconds();
-            $defaultEnd = $since . $thirtyDays;
-            $request['end_date'] = ($defaultEnd < $now) ? $defaultEnd : $now;
+            $thirtyDaysAgo = $now - $thirtyDays;
+            $request['end_date'] = ($since < $thirtyDaysAgo) ? $since + $thirtyDays : $now;
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
@@ -1415,7 +1625,7 @@ class revolutx extends Exchange {
         if ($cursor !== null) {
             $request['cursor'] = $cursor;
         }
-        $response = Async\await($this->privateGet10TradesPrivateSymbol($this->extend($request, $this->omit($params, array( 'until' )))));
+        $response = Async\await($this->privateGet10TradesPrivateSymbol($this->extend($request, $this->omit($params, array('until')))));
         //
         //     {
         //         "data": [
@@ -1441,22 +1651,22 @@ class revolutx extends Exchange {
 
     private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * replaces an existing $order
+         * replaces an existing order
          *
          * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
          *
-         * @param {string} $id the $order $id (venue $order $id) to replace
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $id the order id (venue order id) to replace
+         * @param {string} $symbol unified symbol of the market
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount the new $amount
-         * @param {float} [$price] the new $price
+         * @param {float} $amount the new amount
+         * @param {float} [$price] the new price
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a custom client $order $id (UUID)
-         * @param {float} [$params->cost] the new $order $cost in units of the quote currency
-         * @param {string} [$params->timeInForce] e.g. gtc
-         * @param {string[]} [$params->executionInstructions] e.g. ['post_only']
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a custom client order id (UUID)
+         * @param {float} [$params.cost] the new order cost in units of the quote currency
+         * @param {string} [$params.timeInForce] e.g. gtc
+         * @param {string[]} [$params.executionInstructions] e.g. ['post_only']
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         // note: the exchange assigns a new venue_order_id on replace — the returned order carries the new id
         if ($this->markets === null) {
@@ -1485,7 +1695,16 @@ class revolutx extends Exchange {
         if ($executionInstructions !== null) {
             $request['execution_instructions'] = $executionInstructions;
         }
-        $response = Async\await($this->privatePut10OrdersVenueOrderId($this->extend($request, $this->omit($params, array( 'clientOrderId', 'client_order_id', 'cost', 'quote_size', 'timeInForce', 'time_in_force', 'executionInstructions', 'execution_instructions' )))));
+        $response = Async\await($this->privatePut10OrdersVenueOrderId($this->extend($request, $this->omit($params, array(
+            'clientOrderId',
+            'client_order_id',
+            'cost',
+            'quote_size',
+            'timeInForce',
+            'time_in_force',
+            'executionInstructions',
+            'execution_instructions',
+        )))));
         //
         //     {
         //         "data": [
@@ -1493,8 +1712,8 @@ class revolutx extends Exchange {
         //         ]
         //     }
         //
-        $data = $this->safe_value($response, 'data', array());
-        $orderData = (gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data))) ? $this->safe_dict($data, 0, array()) : $this->safe_dict($response, 'data', array());
+        $orders = $this->safe_list($response, 'data');
+        $orderData = ($orders !== null) ? $this->safe_dict($orders, 0, array()) : $this->safe_dict($response, 'data', array());
         $newVenueOrderId = $this->safe_string($orderData, 'venue_order_id');
         $state = $this->safe_string($orderData, 'state');
         $order = $this->parse_order($this->extend($orderData, array(
@@ -1507,16 +1726,14 @@ class revolutx extends Exchange {
         return $order;
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
-        if ($code >= 400) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
+        $statusCode = $this->parse_to_int($code);
+        if ($statusCode >= 400) {
             if ($response === null) {
                 return null;
             }
             $feedback = $this->id . ' ' . $body;
-            $errorMessage = null;
-            if (gettype($response) === 'array') {
-                $errorMessage = $this->safe_string_2($response, 'message', 'error');
-            }
+            $errorMessage = $this->safe_string_2($response, 'message', 'error');
             if ($errorMessage !== null) {
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorMessage, $feedback);
             }

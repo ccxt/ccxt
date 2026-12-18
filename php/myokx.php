@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\myokx as okx;
 
 class myokx extends okx {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'myokx',
             'name' => 'MyOKX (EEA)',
@@ -53,7 +53,7 @@ class myokx extends okx {
             'options' => array(
                 'mica' => true,
                 'fetchMarkets' => array(
-                    'types' => array( 'spot', 'swap' ),
+                    'types' => array('spot', 'swap'),
                 ),
             ),
         ));

@@ -8,7 +8,7 @@ import { ExchangeError, AuthenticationError, BadRequest, BadSymbol, RateLimitExc
 import { TICK_SIZE, ROUND, TRUNCATE, SIGNIFICANT_DIGITS } from './base/functions/number.js';
 import { ecdsa } from './base/functions/crypto.js';
 import { Precise } from './base/Precise.js';
-import type { Dict, Int, Str, Strings, Num, Market, Currencies, Currency, Ticker, Tickers, OrderBook, Trade, OHLCV, FundingRate, FundingRates, FundingRateHistory, OpenInterest, OpenInterests, TradingFees, Status, List, Endpoint, int, Order, OrderType, OrderSide, OrderRequest, Balances, Position, Transaction, FundingHistory, Leverage, MarginMode, MarginModification } from './base/types.js';
+import type { NullableDict, NullableList, Dict, Int, Str, Strings, Num, Market, MarketInterface, BalanceAccount, Currencies, Currency, Ticker, Tickers, OrderBook, Trade, OHLCV, FundingRate, FundingRates, FundingRateHistory, OpenInterest, OpenInterests, TradingFees, Status, List, Endpoint, int, Order, OrderType, OrderSide, OrderRequest, Balances, Position, Transaction, FundingHistory, Leverage, MarginMode, MarginModification, Fee, FeeString, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -18,7 +18,7 @@ import type { Dict, Int, Str, Strings, Num, Market, Currencies, Currency, Ticker
  * @augments Exchange
  */
 export default class polymarket extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'polymarket',
             'name': 'Polymarket',
@@ -358,7 +358,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    override async fetchTime (params = {}): Promise<Int> {
+    override async fetchTime (params: Dict = {}): Promise<Int> {
         const response = await this.publicGetInfoTime (params);
         //
         //     { "time": 1788524530209 }
@@ -374,7 +374,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [status structure]{@link https://docs.ccxt.com/#/?id=exchange-status-structure}
      */
-    override async fetchStatus (params = {}): Promise<Status> {
+    override async fetchStatus (params: Dict = {}): Promise<Status> {
         const response = await this.publicGetInfoExchange (params);
         //
         //     {
@@ -387,8 +387,9 @@ export default class polymarket extends Exchange {
         //     }
         //
         const cancelOnly = this.safeBool (response, 'cancel_only', false);
+        const status = (cancelOnly) ? 'maintenance' : 'ok';
         return {
-            'status': (cancelOnly === true) ? 'maintenance' : 'ok',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -404,14 +405,14 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    override async fetchCurrencies (params = {}): Promise<Currencies> {
+    override async fetchCurrencies (params: Dict = {}): Promise<Currencies> {
         const promises = [
             this.publicGetInfoInstruments (params),
             this.publicGetInfoAssets (params),
         ];
         const responses = await Promise.all (promises);
-        const instruments = responses[0];
-        const assets = responses[1];
+        const instruments: Dict[] = this.safeList (responses, 0, []);
+        const assets: Dict[] = this.safeList (responses, 1, []);
         const result: Dict = {};
         for (let i = 0; i < instruments.length; i++) {
             const instrument = instruments[i];
@@ -487,7 +488,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    override async fetchMarkets (params = {}): Promise<Market[]> {
+    override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const response = await this.publicGetInfoInstruments (params);
         //
         //     [
@@ -528,6 +529,9 @@ export default class polymarket extends Exchange {
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
         const settle = this.safeCurrencyCode (settleId);
+        if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
+            return undefined;
+        }
         const crossAllowed = !(this.safeBool (market, 'isolated_only', false));
         return this.safeMarketStructure ({
             'id': numericId,
@@ -598,7 +602,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/#/?id=ticker-structure}
      */
-    override async fetchTicker (symbol: string, params = {}): Promise<Ticker> {
+    override async fetchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const symbolResolved: string = market['symbol'];
@@ -622,7 +626,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/#/?id=ticker-structure}
      */
-    override async fetchTickers (symbols: Strings = undefined, params = {}): Promise<Tickers> {
+    override async fetchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const promises = [
@@ -675,14 +679,14 @@ export default class polymarket extends Exchange {
         //     ]
         //
         const merged: Dict = {};
-        const statistics = responses[1];
+        const statistics: Dict[] = this.safeList (responses, 1, []);
         for (let i = 0; i < statistics.length; i++) {
             const entry = statistics[i];
             const instrumentId = this.safeString (entry, 'instrument_id');
             // the 24 hourly kline rows are dropped from the merged payload to keep tickers light, candles are served by fetchOHLCV
             merged[instrumentId as string] = this.omit (entry, 'klines');
         }
-        const bbos = responses[2];
+        const bbos: Dict[] = this.safeList (responses, 2, []);
         for (let i = 0; i < bbos.length; i++) {
             const entry = bbos[i];
             const instrumentId = this.safeString (entry, 'instrument_id');
@@ -690,7 +694,7 @@ export default class polymarket extends Exchange {
             // the tickers endpoint timestamp wins the merge below because most unified fields come from it - bbo rows carry a slightly newer sampling time
             merged[instrumentId as string] = this.extend (previous, entry);
         }
-        const tickers = responses[0];
+        const tickers: Dict[] = this.safeList (responses, 0, []);
         const result = [];
         for (let i = 0; i < tickers.length; i++) {
             const entry = tickers[i];
@@ -763,7 +767,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/#/?id=ticker-structure}
      */
-    override async fetchBidsAsks (symbols: Strings = undefined, params = {}): Promise<Tickers> {
+    override async fetchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetInfoBbo (params);
@@ -792,7 +796,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/#/?id=order-book-structure} indexed by market symbols
      */
-    override async fetchOrderBook (symbol: string, limit: Int = undefined, params = {}): Promise<OrderBook> {
+    override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const request: Dict = {
@@ -829,7 +833,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
      */
-    override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
+    override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const request: Dict = {
@@ -889,10 +893,10 @@ export default class polymarket extends Exchange {
         const isTaker = this.safeBool (trade, 'taker');
         let takerOrMaker: Str = undefined;
         if (isTaker !== undefined) {
-            takerOrMaker = (isTaker === true) ? 'taker' : 'maker';
+            takerOrMaker = (isTaker) ? 'taker' : 'maker';
         }
         const feeCost = this.safeString (trade, 'fee');
-        let fee = undefined;
+        let fee: FeeString = undefined;
         if (feeCost !== undefined) {
             const feeCurrencyId = this.safeString2 (trade, 'fee_asset', 'fea');
             fee = {
@@ -931,11 +935,11 @@ export default class polymarket extends Exchange {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling the endpoint multiple times
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async fetchOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
+    override async fetchOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         await this.loadMarkets ();
-        let paginate = false;
         let paramsOmitted: Dict = params;
-        [ paginate, paramsOmitted ] = this.handleOptionAndParams (paramsOmitted, 'fetchOHLCV', 'paginate');
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (paramsOmitted, 'fetchOHLCV', 'paginate', false);
+        paramsOmitted = paramsPaginate;
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsOmitted, 1000) as OHLCV[];
         }
@@ -973,7 +977,7 @@ export default class polymarket extends Exchange {
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         // rows carry the timestamp, open, high, low, close, base volume and the trade count
         //
@@ -998,7 +1002,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/#/?id=funding-rate-structure}
      */
-    override async fetchFundingRate (symbol: string, params = {}): Promise<FundingRate> {
+    override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const symbolResolved: string = market['symbol'];
@@ -1022,15 +1026,15 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/#/?id=funding-rate-structure}
      */
-    override async fetchFundingRates (symbols: Strings = undefined, params = {}): Promise<FundingRates> {
+    override async fetchFundingRates (symbols: Strings = undefined, params: Dict = {}): Promise<FundingRates> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetInfoTickers (params);
         const result = this.parseFundingRates (response);
-        return this.filterByArray (result, 'symbol', symbolsNormalized);
+        return this.indexBy (this.filterByArray (result, 'symbol', symbolsNormalized, false), 'symbol');
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         //     {
         //         "instrument_id": 1,
@@ -1085,14 +1089,14 @@ export default class polymarket extends Exchange {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling the endpoint multiple times
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/#/?id=funding-rate-history-structure}
      */
-    override async fetchFundingRateHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<FundingRateHistory[]> {
+    override async fetchFundingRateHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingRateHistory[]> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchFundingRateHistory() requires a symbol argument');
         }
         await this.loadMarkets ();
-        let paginate = false;
         let paramsOmitted: Dict = params;
-        [ paginate, paramsOmitted ] = this.handleOptionAndParams (paramsOmitted, 'fetchFundingRateHistory', 'paginate');
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (paramsOmitted, 'fetchFundingRateHistory', 'paginate', false);
+        paramsOmitted = paramsPaginate;
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic ('fetchFundingRateHistory', symbol, since, limit, '1h', paramsOmitted, 100) as FundingRateHistory[];
         }
@@ -1117,7 +1121,7 @@ export default class polymarket extends Exchange {
         //         "more": false
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data: Dict[] = this.safeList (response, 'data', []);
         const rates = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -1143,7 +1147,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/#/?id=open-interest-structure}
      */
-    override async fetchOpenInterest (symbol: string, params = {}): Promise<OpenInterest> {
+    override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const symbolResolved: string = market['symbol'];
@@ -1167,15 +1171,15 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/#/?id=open-interest-structure}
      */
-    override async fetchOpenInterests (symbols: Strings = undefined, params = {}): Promise<OpenInterests> {
+    override async fetchOpenInterests (symbols: Strings = undefined, params: Dict = {}): Promise<OpenInterests> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetInfoTickers (params);
         const result = this.parseOpenInterests (response);
-        return this.filterByArray (result, 'symbol', symbolsNormalized);
+        return this.indexBy (this.filterByArray (result, 'symbol', symbolsNormalized, false), 'symbol');
     }
 
-    override parseOpenInterest (interest: any, market: Market = undefined) {
+    override parseOpenInterest (interest: NullableDict, market: Market = undefined): OpenInterest {
         //
         //     {
         //         "instrument_id": 1,
@@ -1211,7 +1215,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/#/?id=fee-structure} indexed by market symbols
      */
-    override async fetchTradingFees (params = {}): Promise<TradingFees> {
+    override async fetchTradingFees (params: Dict = {}): Promise<TradingFees> {
         await this.loadMarkets ();
         const response = await this.publicGetInfoFees (params);
         //
@@ -1237,7 +1241,7 @@ export default class polymarket extends Exchange {
         const fallback = this.safeDict (schedule, 0, {});
         const result: Dict = {};
         for (let i = 0; i < this.symbols.length; i++) {
-            const symbol = this.symbols[i];
+            const symbol = this.safeString (this.symbols, i, '');
             const market = this.market (symbol);
             const category = this.safeString (market['info'], 'category');
             const entry = this.safeDict (byCategory, category, fallback);
@@ -1266,10 +1270,10 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dict with the signable row and the body entry
      */
-    createOrderRequest (market: Market, type: OrderType, side: OrderSide, amount: any, price: any = undefined, params = {}): Dict {
+    createOrderRequest (market: MarketInterface, type: OrderType, side: OrderSide, amount: Str, price: Str = undefined, params: Dict = {}): Dict {
         const triggerPrice = this.safeStringN (params, [ 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount' ]);
-        const attached = this.safeValueN (params, [ 'stopLoss', 'takeProfit' ]);
-        if ((triggerPrice !== undefined) || (attached !== undefined)) {
+        const attached = this.safeDict2 (params, 'stopLoss', 'takeProfit');
+        if ((triggerPrice !== undefined) || (attached !== undefined) || (this.safeString2 (params, 'stopLoss', 'takeProfit') !== undefined)) {
             throw new NotSupported (this.id + ' createOrder() does not support trigger or attached stop orders yet');
         }
         const symbol = this.safeSymbol (undefined, market);
@@ -1298,19 +1302,29 @@ export default class polymarket extends Exchange {
         const reduceOnly = this.safeBool (paramsOmitted, 'reduceOnly', false);
         const clientOrderId = this.safeString2 (paramsOmitted, 'clientOrderId', 'c');
         paramsOmitted = this.omit (paramsOmitted, [ 'timeInForce', 'reduceOnly', 'clientOrderId' ]);
-        const instrumentId = this.parseToInt ((market as Dict)['id']);
+        const instrumentId = this.parseToInt (market['id']);
         const isBuy = (side === 'buy');
         const quantity = this.amountToPrecision (symbol, amount);
-        let priceString: Str = undefined;
-        if (price !== undefined) {
-            priceString = this.priceToPrecision (symbol, price);
-        }
-        const reduceOnlyValue = (reduceOnly === true) ? true : undefined;
+        const priceString = this.priceToPrecision (symbol, price);
+        const reduceOnlyValue = (reduceOnly) ? true : undefined;
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        const row = [ instrumentId, isBuy, priceString, quantity, tif, postOnly, reduceOnlyValue, clientOrderId ];
-        const signable = this.compactSignable (row);
+        const signable: List = [ instrumentId, isBuy ];
+        if (priceString !== undefined) {
+            signable.push (priceString);
+        }
+        if (quantity !== undefined) {
+            signable.push (quantity);
+        }
+        signable.push (tif);
+        signable.push (postOnly);
+        if (reduceOnlyValue !== undefined) {
+            signable.push (reduceOnlyValue);
+        }
+        if (clientOrderId !== undefined) {
+            signable.push (clientOrderId);
+        }
         const entry: Dict = {
             'iid': instrumentId,
             'buy': isBuy,
@@ -1352,7 +1366,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.exp] expiry timestamp of the signed command in ms, bounds how long the gateway may hold the request
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params = {}): Promise<Order> {
+    override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const order: Dict = {
             'symbol': symbol,
@@ -1363,10 +1377,12 @@ export default class polymarket extends Exchange {
             'params': params,
         };
         const orders = await this.createOrders ([ order as OrderRequest ], params);
-        const first = orders[0];
-        if (first['status'] === 'rejected') {
-            const errorId = this.safeString (first['info'], 'error');
-            const feedback = this.id + ' createOrder() rejected: ' + this.json (first['info']);
+        const first = this.safeDict (orders, 0, {});
+        const firstStatus = this.safeString (first, 'status');
+        if (firstStatus === 'rejected') {
+            const firstInfo = this.safeDict (first, 'info', {});
+            const errorId = this.safeString (firstInfo, 'error');
+            const feedback = this.id + ' createOrder() rejected: ' + this.json (firstInfo);
             this.throwExactlyMatchedException (this.exceptions['exact'], errorId, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], errorId, feedback);
             throw new InvalidOrder (feedback);
@@ -1385,16 +1401,15 @@ export default class polymarket extends Exchange {
      * @param {int} [params.exp] expiry timestamp of the signed command in ms, bounds how long the gateway may hold the request
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async createOrders (orders: OrderRequest[], params = {}): Promise<Order[]> {
+    override async createOrders (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         const rows = [];
         const entries = [];
-        const ordersMarkets = [];
+        const ordersMarkets: MarketInterface[] = [];
         const ordersEntries = [];
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = orders[i];
-            const symbol = this.safeString (rawOrder, 'symbol');
-            const market = this.market (symbol);
+            const market = this.market (this.safeString (rawOrder, 'symbol'));
             const type = this.safeStringLower (rawOrder, 'type');
             const side = this.safeStringLower (rawOrder, 'side');
             const amount = this.safeString (rawOrder, 'amount');
@@ -1412,7 +1427,7 @@ export default class polymarket extends Exchange {
             'args': entries,
         };
         const signed = await this.signPerpsOp (signable, bodyOp, params);
-        const response = await this.tradePostTradeOrders (signed);
+        const response: List = await this.tradePostTradeOrders (signed);
         //
         //     [
         //         { "status": "ok", "oid": 1234567890, "coid": "aabbccdd..." }
@@ -1420,9 +1435,9 @@ export default class polymarket extends Exchange {
         //
         const results = [];
         for (let i = 0; i < response.length; i++) {
-            const ack = response[i];
-            const marketInner = ordersMarkets[i];
-            const echo = ordersEntries[i];
+            const ack = this.safeDict (response, i, {});
+            const marketInner = this.safeDict (ordersMarkets, i) as Market;
+            const echo = this.safeDict (ordersEntries, i, {});
             const status = this.safeString (ack, 'status');
             const merged = this.extend (echo, {
                 'oid': this.safeInteger (ack, 'oid'),
@@ -1451,7 +1466,7 @@ export default class polymarket extends Exchange {
      * @param {string} [params.clientOrderId] cancel by the client order id instead of the exchange order id
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async cancelOrder (id: string, symbol: Str = undefined, params = {}): Promise<Order> {
+    override async cancelOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         const orders = await this.cancelOrders ([ id ], symbol, params);
         const canceled = this.safeDict (orders, 0);
         return canceled as Order;
@@ -1468,7 +1483,7 @@ export default class polymarket extends Exchange {
      * @param {string[]} [params.clientOrderIds] cancel by client order ids instead of the exchange order ids
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async cancelOrders (ids: string[], symbol: Str = undefined, params = {}): Promise<Order[]> {
+    override async cancelOrders (ids: string[], symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         let clientOrderIds = this.safeList2 (params, 'clientOrderIds', 'clientOrderId');
         if (clientOrderIds === undefined) {
@@ -1478,30 +1493,27 @@ export default class polymarket extends Exchange {
             }
         }
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderIds', 'clientOrderId' ]);
-        let signable = undefined;
-        let bodyOp = undefined;
-        let response = undefined;
+        let signable: NullableList = undefined;
+        let bodyOp: NullableDict = undefined;
         if (clientOrderIds !== undefined) {
             signable = [ 'cancelOrdersCOID', clientOrderIds ];
             bodyOp = {
                 'type': 'cancelOrdersCOID',
                 'args': clientOrderIds,
             };
-            const signed = await this.signPerpsOp (signable, bodyOp, paramsOmitted);
-            response = await this.tradeDeleteTradeOrdersCoid (signed);
         } else {
             const numericIds = [];
             for (let i = 0; i < ids.length; i++) {
-                numericIds.push (this.parseToInt (ids[i]));
+                numericIds.push (this.parseToInt (this.safeString (ids, i)));
             }
             signable = [ 'cancelOrders', numericIds ];
             bodyOp = {
                 'type': 'cancelOrders',
                 'args': numericIds,
             };
-            const signed = await this.signPerpsOp (signable, bodyOp, paramsOmitted);
-            response = await this.tradeDeleteTradeOrders (signed);
         }
+        const signed = await this.signPerpsOp (signable, bodyOp, paramsOmitted);
+        const response: List = (clientOrderIds !== undefined) ? await this.tradeDeleteTradeOrdersCoid (signed) : await this.tradeDeleteTradeOrders (signed);
         //
         //     [
         //         { "status": "ok", "oid": 1234567890, "ts": 1788546565789 }
@@ -1509,7 +1521,7 @@ export default class polymarket extends Exchange {
         //
         const results = [];
         for (let i = 0; i < response.length; i++) {
-            const ack = response[i];
+            const ack = this.safeDict (response, i, {});
             const status = this.safeString (ack, 'status');
             const unified = (status === 'err') ? 'rejected' : 'canceled';
             const merged: Dict = {
@@ -1534,10 +1546,10 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list with the raw acknowledgement of the venue
      */
-    override async cancelAllOrders (symbol: Str = undefined, params = {}): Promise<Order[]> {
+    override async cancelAllOrders (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         const args: Dict = {};
-        let signableArgs: any[] = [];
+        let signableArgs: List = [];
         if (symbol !== undefined) {
             const market = this.market (symbol);
             const instrumentId = this.parseToInt (market['id']);
@@ -1566,7 +1578,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw acknowledgement of the venue
      */
-    override async cancelAllOrdersAfter (timeout: Int, params = {}): Promise<any> {
+    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         await this.loadMarkets ();
         let deadline = 0;
         if ((timeout !== undefined) && (timeout > 0)) {
@@ -1601,15 +1613,16 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params = {}): Promise<Order> {
+    override async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
+        const precisionSymbol: string = market['symbol'];
         if ((amount === undefined) || (price === undefined)) {
             throw new ArgumentsRequired (this.id + ' editOrder() requires both the amount and the price arguments');
         }
         const orderId = this.parseToInt (id);
-        const priceString = this.priceToPrecision (market['symbol'], price);
-        const quantity = this.amountToPrecision (market['symbol'], amount);
+        const priceString = this.priceToPrecision (precisionSymbol, price);
+        const quantity = this.amountToPrecision (precisionSymbol, amount);
         const signable = [ 'modifyOrders', [ [ orderId, priceString, quantity ] ] ];
         const bodyOp: Dict = {
             'type': 'modifyOrders',
@@ -1724,7 +1737,7 @@ export default class polymarket extends Exchange {
         const isBuy = this.safeBool (order, 'buy');
         let side: Str = undefined;
         if (isBuy !== undefined) {
-            side = (isBuy === true) ? 'buy' : 'sell';
+            side = (isBuy) ? 'buy' : 'sell';
         }
         const price = this.omitZero (this.safeString2 (order, 'price', 'p'));
         let type: Str = undefined;
@@ -1781,7 +1794,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/#/?id=balance-structure}
      */
-    override async fetchBalance (params = {}): Promise<Balances> {
+    override async fetchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         const response = await this.privateGetAccountPortfolio (params);
@@ -1807,7 +1820,7 @@ export default class polymarket extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['total'] = this.safeString (margin, 'total_account_value');
         account['free'] = this.safeString (margin, 'available_order_margin');
         account['used'] = this.safeString (margin, 'total_initial_margin');
@@ -1825,7 +1838,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
-    override async fetchPositions (symbols: Strings = undefined, params = {}): Promise<Position[]> {
+    override async fetchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
@@ -1850,7 +1863,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [position structure]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
-    override async fetchPosition (symbol: string, params = {}): Promise<Position> {
+    override async fetchPosition (symbol: string, params: Dict = {}): Promise<Position> {
         const positions = await this.fetchPositions ([ symbol ], params);
         const position = this.safeDict (positions, 0);
         return position as Position;
@@ -1886,11 +1899,11 @@ export default class polymarket extends Exchange {
         const isCross = this.safeBool (position, 'cross');
         let marginMode: Str = undefined;
         if (isCross !== undefined) {
-            marginMode = (isCross === true) ? 'cross' : 'isolated';
+            marginMode = (isCross) ? 'cross' : 'isolated';
         }
         const timestamp = this.safeInteger (position, 'timestamp');
         const roe = this.safeString (position, 'return_on_equity');
-        let percentage = undefined;
+        let percentage: Num = undefined;
         if (roe !== undefined) {
             percentage = this.parseNumber (Precise.stringMul (roe, '100'));
         }
@@ -1937,7 +1950,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async fetchOpenOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
+    override async fetchOpenOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         const request: Dict = {};
@@ -1963,7 +1976,7 @@ export default class polymarket extends Exchange {
      * @param {string} [params.clientOrderId] fetch the order with this client order id only
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async fetchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
+    override async fetchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         const request: Dict = {};
@@ -2000,7 +2013,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async fetchOrder (id: string, symbol: Str = undefined, params = {}): Promise<Order> {
+    override async fetchOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         let market: Market = undefined;
@@ -2010,11 +2023,11 @@ export default class polymarket extends Exchange {
         const request: Dict = {
             'order_id': id,
         };
-        const response = await this.privateGetAccountOrders (this.extend (request, params));
+        const response: List = await this.privateGetAccountOrders (this.extend (request, params));
         // select the requested row explicitly in case the documented
         // order_id filter is ever ignored the way the tickers one is
         for (let i = 0; i < response.length; i++) {
-            const row = response[i];
+            const row = this.safeDict (response, i, {});
             const rowId = this.safeString (row, 'order_id');
             if (rowId === id) {
                 return this.parseOrder (row, market);
@@ -2036,7 +2049,7 @@ export default class polymarket extends Exchange {
      * @param {string} [params.cursor] opaque pagination cursor returned by the previous page
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
-    override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
+    override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         let market: Market = undefined;
@@ -2096,14 +2109,15 @@ export default class polymarket extends Exchange {
      * @param {int} [params.until] timestamp in ms of the latest funding payment
      * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/#/?id=funding-history-structure}
      */
-    override async fetchFundingHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<FundingHistory[]> {
+    override async fetchFundingHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingHistory[]> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         let market: Market = undefined;
         const request: Dict = {};
         if (symbol !== undefined) {
-            market = this.market (symbol);
-            request['instrument_id'] = market['id'];
+            const symbolMarket: Market = this.market (symbol);
+            market = symbolMarket;
+            request['instrument_id'] = symbolMarket['id'];
         }
         if (since !== undefined) {
             request['start_timestamp'] = since;
@@ -2131,7 +2145,7 @@ export default class polymarket extends Exchange {
         //         "more": false
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data: Dict[] = this.safeList (response, 'data', []);
         const result = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -2201,7 +2215,7 @@ export default class polymarket extends Exchange {
         // the venue reports the literal 0x prefix while the transaction is unmined
         const txid = (rawHash === '0x') ? undefined : rawHash;
         const feeCost = this.safeString (transaction, 'fee');
-        let fee = undefined;
+        let fee: Fee = undefined;
         if (feeCost !== undefined) {
             fee = {
                 'cost': this.parseNumber (feeCost),
@@ -2244,7 +2258,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.until] timestamp in ms of the latest deposit
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
-    override async fetchDeposits (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Transaction[]> {
+    override async fetchDeposits (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         const request: Dict = {};
@@ -2278,7 +2292,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.until] timestamp in ms of the latest withdrawal
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
-    override async fetchWithdrawals (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Transaction[]> {
+    override async fetchWithdrawals (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         const request: Dict = {};
@@ -2390,21 +2404,21 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/#/?id=leverage-structure}
      */
-    override async fetchLeverage (symbol: string, params = {}): Promise<Leverage> {
+    override async fetchLeverage (symbol: string, params: Dict = {}): Promise<Leverage> {
         await this.loadMarkets ();
         await this.loadProxyCredentials ();
         const market = this.market (symbol);
         const request: Dict = {
             'instrument_id': market['id'],
         };
-        const response = await this.privateGetAccountConfig (this.extend (request, params));
+        const response: List = await this.privateGetAccountConfig (this.extend (request, params));
         //
         //     [ { "instrument_id": 1, "leverage": 10, "cross": true } ]
         //
         // select the requested row explicitly in case the documented
         // instrument_id filter is ever ignored the way the tickers one is
         for (let i = 0; i < response.length; i++) {
-            const row = response[i];
+            const row = this.safeDict (response, i, {});
             const rowId = this.safeString (row, 'instrument_id');
             if (rowId === market['id']) {
                 return this.parseLeverage (row, market);
@@ -2419,7 +2433,7 @@ export default class polymarket extends Exchange {
         const isCross = this.safeBool (leverage, 'cross');
         let marginMode: Str = undefined;
         if (isCross !== undefined) {
-            marginMode = (isCross === true) ? 'cross' : 'isolated';
+            marginMode = (isCross) ? 'cross' : 'isolated';
         }
         const value = this.safeInteger (leverage, 'leverage');
         return {
@@ -2440,12 +2454,12 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [margin mode structure]{@link https://docs.ccxt.com/#/?id=margin-mode-structure}
      */
-    override async fetchMarginMode (symbol: string, params = {}): Promise<MarginMode> {
+    override async fetchMarginMode (symbol: string, params: Dict = {}): Promise<MarginMode> {
         const leverage = await this.fetchLeverage (symbol, params);
         return {
-            'info': leverage['info'],
-            'symbol': leverage['symbol'],
-            'marginMode': leverage['marginMode'],
+            'info': this.safeDict (leverage, 'info'),
+            'symbol': this.safeString (leverage, 'symbol'),
+            'marginMode': this.safeString (leverage, 'marginMode'),
         } as MarginMode;
     }
 
@@ -2460,7 +2474,7 @@ export default class polymarket extends Exchange {
      * @param {string} [params.marginMode] 'cross' or 'isolated', the venue keeps the current mode when omitted is not supported - the default is cross
      * @returns {object} the raw acknowledgement of the venue
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params = {}): Promise<any> {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -2500,7 +2514,7 @@ export default class polymarket extends Exchange {
      * @param {float} params.leverage the rate of leverage to set together with the mode
      * @returns {object} the raw acknowledgement of the venue
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params = {}): Promise<any> {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -2527,7 +2541,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/#/?id=add-margin-structure}
      */
-    async modifyMarginHelper (symbol: string, amount: any, type: string, params = {}): Promise<MarginModification> {
+    async modifyMarginHelper (symbol: string, amount: number, type: string, params: Dict = {}): Promise<MarginModification> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const instrumentId = this.parseToInt (market['id']);
@@ -2575,7 +2589,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/#/?id=add-margin-structure}
      */
-    override async addMargin (symbol: string, amount: number, params = {}): Promise<MarginModification> {
+    override async addMargin (symbol: string, amount: number, params: Dict = {}): Promise<MarginModification> {
         return await this.modifyMarginHelper (symbol, amount, 'add', params);
     }
 
@@ -2589,23 +2603,23 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/#/?id=reduce-margin-structure}
      */
-    override async reduceMargin (symbol: string, amount: number, params = {}): Promise<MarginModification> {
+    override async reduceMargin (symbol: string, amount: number, params: Dict = {}): Promise<MarginModification> {
         return await this.modifyMarginHelper (symbol, amount, 'reduce', params);
     }
 
-    hashMessage (message: any) {
+    hashMessage (message: string | Uint8Array): string {
         return '0x' + this.hash (message, keccak, 'hex');
     }
 
-    signHash (hash: any, privateKey: any) {
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
-        const r = signature['r'];
-        const sVal = signature['s'];
+    signHash (hash: string, privateKey: string): string {
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const r = this.safeString (signature, 'r', '');
+        const sVal = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));
         return '0x' + r.padStart (64, '0') + sVal.padStart (64, '0') + v;
     }
 
-    signMessage (message: any, privateKey: any) {
+    signMessage (message: string | Uint8Array, privateKey: string): string {
         return this.signHash (this.hashMessage (message), privateKey);
     }
 
@@ -2617,7 +2631,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the session credentials, holding the proxy address, the proxy private key, the secret and the expiry timestamp
      */
-    async createProxyCredentials (params = {}): Promise<Dict> {
+    async createProxyCredentials (params: Dict = {}): Promise<Dict> {
         this.checkRequiredCredentials ();
         // the session key derives from an ecdsa signature under the wallet
         // key over a timestamped nonce - unpredictable without the wallet
@@ -2688,7 +2702,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the session credentials, holding the proxy address, the proxy private key, the secret and the expiry timestamp
      */
-    async loadProxyCredentials (params = {}): Promise<Dict> {
+    async loadProxyCredentials (params: Dict = {}): Promise<Dict> {
         const credentials = this.safeDict (this.options, 'proxyCredentials');
         if (credentials !== undefined) {
             const expires = this.safeInteger (credentials, 'expires');
@@ -2696,7 +2710,7 @@ export default class polymarket extends Exchange {
             if (expires === undefined) {
                 return credentials;
             }
-            const refreshAfter = expires - margin;
+            const refreshAfter = this.parseToInt (expires - margin);
             if (this.milliseconds () < refreshAfter) {
                 return credentials;
             }
@@ -2713,7 +2727,7 @@ export default class polymarket extends Exchange {
      * @param {object} bodyOp the structured operation object transmitted to the venue
      * @returns {object} the signed request body with the op, sig, salt and ts fields
      */
-    async signPerpsOp (signable: any, bodyOp: any, params = {}): Promise<Dict> {
+    async signPerpsOp (signable: List, bodyOp: Dict, params: Dict = {}): Promise<Dict> {
         const credentials = await this.loadProxyCredentials ();
         const packed = this.packb (signable);
         const dataHash = this.hashMessage (packed);
@@ -2738,7 +2752,7 @@ export default class polymarket extends Exchange {
             'ts': ts,
         };
         const encoded = this.ethEncodeStructuredData (domain, messageTypes, message);
-        const proxyPrivateKey = this.safeString (credentials, 'privateKey');
+        const proxyPrivateKey = this.safeString (credentials, 'privateKey', '');
         const signature = this.signMessage (encoded, proxyPrivateKey);
         const envelope: Dict = {
             'op': bodyOp,
@@ -2755,66 +2769,59 @@ export default class polymarket extends Exchange {
         return envelope;
     }
 
-    /**
-     * @method
-     * @ignore
-     * @name polymarket#compactSignable
-     * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-     * @param {any[]} row the positional array to compact
-     * @returns {any[]} the compacted array
-     */
-    compactSignable (row: any[]) {
-        const result = [];
-        for (let i = 0; i < row.length; i++) {
-            if (row[i] !== undefined) {
-                result.push (row[i]);
-            }
-        }
-        return result;
-    }
-
-    override priceToPrecision (symbol: Str, price: any): Str {
-        if (price === undefined) {
+    override priceToPrecision (symbol: Str, price: Num | Str): Str {
+        const priceString = this.numberToString (price);
+        if (priceString === undefined) {
             return undefined;
         }
         // the venue caps prices at five significant figures on top of the
         // per-instrument decimals, deliberately for any magnitude - a six
         // digit integer price coarsens to an effective step of ten
         const market = this.market (symbol);
-        const significant = this.decimalToPrecision (price, ROUND, 5, SIGNIFICANT_DIGITS);
-        const result = this.decimalToPrecision (significant, ROUND, market['precision']['price'], TICK_SIZE);
+        const precision = this.safeDict (market, 'precision', {});
+        const significant = this.decimalToPrecision (priceString, ROUND, 5, SIGNIFICANT_DIGITS);
+        const result = this.decimalToPrecision (significant, ROUND, precision['price'], TICK_SIZE);
         if (result === '0') {
-            throw new InvalidOrder (this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + this.numberToString (market['precision']['price']));
+            const minPrecision: string = this.safeString (precision, 'price', '');
+            throw new InvalidOrder (this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + minPrecision);
         }
         return result;
     }
 
-    override amountToPrecision (symbol: Str, amount: any): Str {
-        if (amount === undefined) {
+    override amountToPrecision (symbol: Str, amount: Num | Str): Str {
+        const amountString = this.numberToString (amount);
+        if (amountString === undefined) {
             return undefined;
         }
         // quantities carry the same five significant figures cap
         const market = this.market (symbol);
-        const significant = this.decimalToPrecision (amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
-        const result = this.decimalToPrecision (significant, TRUNCATE, market['precision']['amount'], TICK_SIZE);
+        const precision = this.safeDict (market, 'precision', {});
+        const significant = this.decimalToPrecision (amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS);
+        const result = this.decimalToPrecision (significant, TRUNCATE, precision['amount'], TICK_SIZE);
         if (result === '0') {
-            throw new InvalidOrder (this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + this.numberToString (market['precision']['amount']));
+            const minPrecision: string = this.safeString (precision, 'amount', '');
+            throw new InvalidOrder (this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision);
         }
         return result;
     }
 
-    override calculateRateLimiterCost (api: string[], method: any, path: any, params: any, config = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): Num {
         if (path === 'account/orders') {
-            return ('order_id' in params) ? 1 : 10;
+            if (this.safeString (params, 'order_id') !== undefined) {
+                return 1;
+            }
+            return 10;
         }
         if (path === 'account/open-orders') {
-            return ('instrument_id' in params) ? 1 : 20;
+            if (this.safeString (params, 'instrument_id') !== undefined) {
+                return 1;
+            }
+            return 20;
         }
         if ((path === 'trade/orders') || (path === 'trade/orders-coid')) {
             const op = this.safeDict (params, 'op', {});
             const args = this.safeList (op, 'args', []);
-            const argsLength = args.length;
-            return this.sum (1, this.parseToInt (argsLength / 20));
+            return this.sum (1, this.parseToInt (args.length / 20));
         }
         if (path === 'info/book') {
             const depth = this.safeInteger (params, 'depth', 100);
@@ -2827,12 +2834,14 @@ export default class polymarket extends Exchange {
             }
             return 20;
         }
-        return this.safeValue (config, 'cost', 1);
+        return this.safeNumber (config, 'cost', 1);
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiType = api[0];
-        let url = this.urls['api'][apiType] + '/' + this.implodeParams (path, params);
+        const baseUrl = this.safeString (this.urls['api'], apiType, '');
+        const implodedPath = this.implodeParams (path, params);
+        let url = baseUrl + '/' + implodedPath;
         const query = this.omit (params, this.extractParams (path));
         const headersResolved: Dict = {
             'Accept': 'application/json',
@@ -2845,10 +2854,11 @@ export default class polymarket extends Exchange {
             headersResolved['Content-Type'] = 'application/json';
         } else {
             if (method === 'GET') {
-                const keys = Object.keys (query);
+                const queryCopy: Dict = this.extend ({}, query);
+                const keys = Object.keys (queryCopy);
                 const keysLength = keys.length;
                 if (keysLength > 0) {
-                    url += '?' + this.urlencode (query);
+                    url = baseUrl + '/' + implodedPath + '?' + this.urlencode (query);
                 }
             }
             if (apiType === 'private') {
@@ -2860,7 +2870,7 @@ export default class polymarket extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

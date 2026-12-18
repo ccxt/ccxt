@@ -14,7 +14,7 @@ use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
 
 class luno extends \ccxt\async\luno {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -23,7 +23,7 @@ class luno extends \ccxt\async\luno {
                 'watchTrades' => true,
                 'watchTradesForSymbols' => false,
                 'watchMyTrades' => false,
-                'watchOrders' => null, // is in beta
+                'watchOrders' => null,
                 'watchOrderBook' => true,
                 'watchOHLCV' => false,
             ),
@@ -35,10 +35,8 @@ class luno extends \ccxt\async\luno {
             'options' => array(
                 'sequenceNumbers' => array(),
             ),
-            'streaming' => array(
-            ),
-            'exceptions' => array(
-            ),
+            'streaming' => array(),
+            'exceptions' => array(),
         ));
     }
 
@@ -48,15 +46,15 @@ class luno extends \ccxt\async\luno {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.luno.com/en/developers/api#tag/Streaming-API
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of    $trades to fetch
+         * @param {int} [$limit] the maximum amount of    trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $this->check_required_credentials();
         if ($this->markets === null) {
@@ -64,9 +62,12 @@ class luno extends \ccxt\async\luno {
         }
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $subscriptionHash = '/stream/' . $market['id'];
-        $subscription = array( 'symbol' => $symbolValue );
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $marketId = $this->safe_string($market, 'id', '');
+        $subscriptionHash = '/stream/' . $marketId;
+        $subscription = array(
+            'symbol' => $symbolValue,
+        );
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchTrades() has no websocket url');
         }
@@ -85,7 +86,7 @@ class luno extends \ccxt\async\luno {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message, array $subscription) {
+    public function handle_trades(Client $client, array $message, array $subscription): void {
         //
         //     {
         //         "sequence": "110980825",
@@ -106,22 +107,21 @@ class luno extends \ccxt\async\luno {
         if ($length === 0) {
             return;
         }
-        $symbol = $subscription['symbol'];
+        $symbol = $this->safe_string($subscription, 'symbol', '');
         $market = $this->market($symbol);
-        $messageHash = 'trades:' . $symbol;
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        $symbolValue = $market['symbol'];
+        $messageHash = 'trades:' . $symbolValue;
+        if (!(is_array($this->trades) && array_key_exists($symbolValue ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbolValue] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbolValue];
         for ($i = 0; $i < count($rawTrades); $i++) {
             $rawTrade = $rawTrades[$i];
             $trade = $this->parse_trade($rawTrade, $market);
             $stored->append($trade);
         }
-        $this->trades[$symbol] = $stored;
-        $client->resolve($this->trades[$symbol], $messageHash);
+        $client->resolve($stored, $messageHash);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -136,12 +136,7 @@ class luno extends \ccxt\async\luno {
         //       "order_id": "BXEEU4S2BWF5WRB"
         //     }
         //
-        $symbol = null;
-        if ($market === null) {
-            $symbol = null;
-        } else {
-            $symbol = $market['symbol'];
-        }
+        $symbol = $this->safe_string($market, 'symbol');
         return $this->safe_trade(array(
             'info' => $trade,
             'id' => null,
@@ -170,11 +165,11 @@ class luno extends \ccxt\async\luno {
          *
          * @see https://www.luno.com/en/developers/api#tag/Streaming-API
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
-         * @param {arrayConstructor} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] accepts l2 or l3 for level 2 or level 3 order book
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {objectConstructor} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.type] accepts l2 or l3 for level 2 or level 3 order book
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $this->check_required_credentials();
         if ($this->markets === null) {
@@ -182,9 +177,12 @@ class luno extends \ccxt\async\luno {
         }
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $subscriptionHash = '/stream/' . $market['id'];
-        $subscription = array( 'symbol' => $symbolValue );
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $marketId = $this->safe_string($market, 'id', '');
+        $subscriptionHash = '/stream/' . $marketId;
+        $subscription = array(
+            'symbol' => $symbolValue,
+        );
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchOrderBook() has no websocket url');
         }
@@ -199,7 +197,7 @@ class luno extends \ccxt\async\luno {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message, array $subscription) {
+    public function handle_order_book(Client $client, array $message, array $subscription): void {
         //
         //     {
         //         "sequence": "24352",
@@ -232,7 +230,7 @@ class luno extends \ccxt\async\luno {
         //         "timestamp": 1660598775360
         //     }
         //
-        $symbol = $subscription['symbol'];
+        $symbol = $this->safe_string($subscription, 'symbol', '');
         $messageHash = 'orderbook:' . $symbol;
         $timestamp = $this->safe_integer($message, 'timestamp');
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
@@ -241,7 +239,7 @@ class luno extends \ccxt\async\luno {
         $orderbook = $this->orderbooks[$symbol];
         $asks = $this->safe_list($message, 'asks');
         if ($asks === null) {
-            $inSequence = $this->is_order_book_delta_in_sequence($client, $message, $symbol);
+            $inSequence = $this->handle_order_book_sequence($client, $message, $symbol, $orderbook);
             if (!$inSequence) {
                 return;
             }
@@ -259,7 +257,7 @@ class luno extends \ccxt\async\luno {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function custom_parse_order_book(array $orderbook, ?string $symbol, ?int $timestamp = null, ?string $bidsKey = 'bids', int|string $asksKey = 'asks', int|string $priceKey = 'price', int|string $amountKey = 'volume', int|string $countOrIdKey = 2) {
+    public function custom_parse_order_book(array $orderbook, ?string $symbol, ?int $timestamp = null, ?string $bidsKey = 'bids', int|string $asksKey = 'asks', int|string $priceKey = 'price', int|string $amountKey = 'volume', int|string $countOrIdKey = 2): array {
         $bids = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
         $asks = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
         return array(
@@ -272,7 +270,7 @@ class luno extends \ccxt\async\luno {
         );
     }
 
-    public function parse_order_book_bids_asks(mixed $bidasks, int|string $priceKey = 'price', int|string $amountKey = 'volume', int|string $thirdKey = 2) {
+    public function parse_order_book_bids_asks(mixed $bidasks, mixed $priceKey = 'price', mixed $amountKey = 'volume', mixed $thirdKey = 2): array {
         $bidasksValue = $this->to_array($bidasks);
         $result = array();
         for ($i = 0; $i < count($bidasksValue); $i++) {
@@ -281,18 +279,17 @@ class luno extends \ccxt\async\luno {
         return $result;
     }
 
-    public function custom_parse_bid_ask(mixed $bidask, int|string $priceKey = 'price', int|string $amountKey = 'volume', int|string $thirdKey = 2) {
+    public function custom_parse_bid_ask(mixed $bidask, int|string $priceKey = 'price', int|string $amountKey = 'volume', int|string $thirdKey = 2): array {
         $price = $this->safe_number($bidask, $priceKey);
         $amount = $this->safe_number($bidask, $amountKey);
-        $result = array( $price, $amount );
+        $result = array($price, $amount);
         if ($thirdKey !== null) {
-            $thirdValue = $this->safe_string($bidask, $thirdKey);
-            $result[] = $thirdValue;
+            $result[] = $this->safe_string($bidask, $thirdKey);
         }
         return $result;
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $message) {
+    public function handle_book_delta(mixed $orderbook, mixed $message): void {
         //
         //  create
         //     {
@@ -368,33 +365,34 @@ class luno extends \ccxt\async\luno {
         $deleteUpdate = $this->safe_dict($message, 'delete_update');
         if ($deleteUpdate !== null) {
             $orderId = $this->safe_string($deleteUpdate, 'order_id');
-            $asksOrderSide->storeArray(array( 0, 0, $orderId ));
-            $bidsOrderSide->storeArray(array( 0, 0, $orderId ));
+            $asksOrderSide->storeArray(array(0, 0, $orderId));
+            $bidsOrderSide->storeArray(array(0, 0, $orderId));
         }
     }
 
     public function reduce_order_volume(mixed $orderSide, string $orderId, string $tradedAmount): bool {
         /**
          * @ignore
-         * reduces the outstanding volume of the $order with the given id inside one side of a level-3 orderbook after a trade, deleting the $order when it is fully filled
+         * reduces the outstanding volume of the order with the given id inside one side of a level-3 orderbook after a trade, deleting the order when it is fully filled
          * @param {array} $orderSide the bids or asks side of an indexed orderbook
-         * @param {string} $orderId the exchange-specific id of the maker $order that traded
+         * @param {string} $orderId the exchange-specific id of the maker order that traded
          * @param {string} $tradedAmount the traded amount in base currency, as a string
-         * @return {boolean} true if the $order was property_exists($this, found) side, false otherwise
+         * @return {boolean} true if the order was found in this side, false otherwise
          */
-        $sideLength = count($orderSide);
-        for ($i = 0; $i < $sideLength; $i++) {
-            $order = $orderSide[$i];
+        $searching = true;
+        for ($i = 0; $searching; $i++) {
+            $order = $this->safe_list($orderSide, $i);
+            $searching = ($order !== null);
             $entryId = $this->safe_string($order, 2);
-            if ($entryId === $orderId) {
+            if ($searching && ($entryId === $orderId)) {
                 $price = $this->safe_number($order, 0);
                 $currentAmount = $this->safe_string($order, 1);
                 $remainingAmount = Precise::string_sub($currentAmount, $tradedAmount);
                 if (Precise::string_le($remainingAmount, '0')) {
                     // fully filled, storing a zero amount deletes the order
-                    $orderSide->storeArray(array( $price, 0, $orderId ));
+                    $orderSide->storeArray(array($price, 0, $orderId));
                 } else {
-                    $orderSide->storeArray(array( $price, $this->parse_number($remainingAmount), $orderId ));
+                    $orderSide->storeArray(array($price, $this->parse_number($remainingAmount), $orderId));
                 }
                 return true;
             }
@@ -402,16 +400,16 @@ class luno extends \ccxt\async\luno {
         return false;
     }
 
-    public function is_order_book_delta_in_sequence(Client $client, array $message, string $symbol): bool {
+    public function handle_order_book_sequence(Client $client, array $message, string $symbol, mixed $orderbook): bool {
         /**
          * @ignore
-         * checks the sequence number of an $orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
-         * @param {array} $client the websocket $client the frame arrived on
+         * checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
+         * @param {array} $client the websocket client the frame arrived on
          * @param {array} $message the delta frame
-         * @param {string} $symbol unified $market $symbol of the book
+         * @param {string} $symbol unified market symbol of the book
+         * @param {array} $orderbook the stored book for this symbol
          * @return {boolean} true if the delta can be applied to the stored book, false if it must be discarded
          */
-        $orderbook = $this->orderbooks[$symbol];
         $storedNonce = $this->safe_integer($orderbook, 'nonce');
         if ($storedNonce === null) {
             // no snapshot was received yet, deltas cannot be applied to an
@@ -427,7 +425,7 @@ class luno extends \ccxt\async\luno {
             // an old or replayed frame, discard it
             return false;
         }
-        $expectedSequence = $storedNonce + 1;
+        $expectedSequence = $this->parse_to_int($storedNonce) + 1;
         if ($messageSequence !== $expectedSequence) {
             // a gap in the sequence means a lost message and the book is
             // unrecoverable on a live connection, because luno only sends
@@ -440,13 +438,15 @@ class luno extends \ccxt\async\luno {
             // the cached book is kept so references returned by earlier
             // watchOrderBook calls stay live: clearing its nonce discards
             // deltas until the fresh snapshot resets the book in place
-            $error = new InvalidNonce($this->id . ' watchOrderBook() received an out-of-sequence update for ' . $symbol . ', expected ' . (string) $expectedSequence . ' but got ' . (string) $messageSequence);
             $orderbook['nonce'] = null;
             $market = $this->market($symbol);
-            $subscriptionHash = '/stream/' . $market['id'];
+            $symbolValue = $market['symbol'];
+            $marketId = $this->safe_string($market, 'id', '');
+            $subscriptionHash = '/stream/' . $marketId;
             if (is_array($client->subscriptions) && array_key_exists($subscriptionHash ?? '', $client->subscriptions)) {
                 unset($client->subscriptions[$subscriptionHash]);
             }
+            $error = new InvalidNonce($this->id . ' watchOrderBook() received an out-of-sequence update for ' . $symbolValue . ', expected ' . ((string) $expectedSequence) . ' but got ' . ((string) $messageSequence));
             $client->reset($error);
             unset($this->clients[$client->url]);
             return false;
@@ -454,21 +454,17 @@ class luno extends \ccxt\async\luno {
         return true;
     }
 
-    public function handle_message(Client $client, mixed $message) {
-        if ($message === '') {
-            return;
-        }
-        $subscriptions = is_array($client->subscriptions) ? array_values($client->subscriptions) : array();
-        $subscriptionsLength = count($subscriptions);
-        if ($subscriptionsLength === 0) {
-            // the subscription was dropped after a sequence gap, ignore the
-            // frames still arriving until the client resubscribes
-            return;
-        }
-        $handlers = array( array($this, 'handle_order_book'), array($this, 'handle_trades'));
-        for ($j = 0; $j < count($handlers); $j++) {
-            $handler = $handlers[$j];
-            $handler($client, $message, $subscriptions[0]);
+    public function handle_message(Client $client, array $message): void {
+        $subscriptionsByHash = $client->subscriptions;
+        $subscriptions = (is_array($subscriptionsByHash) ? array_values($subscriptionsByHash) : array());
+        // After a sequence gap, ignore frames until the stream has a subscription again.
+        for ($i = 0; $i < count($subscriptions); $i++) {
+            $subscription = $this->safe_dict($subscriptions, $i);
+            if ($subscription !== null) {
+                $this->handle_order_book($client, $message, $subscription);
+                $this->handle_trades($client, $message, $subscription);
+                return;
+            }
         }
     }
 }

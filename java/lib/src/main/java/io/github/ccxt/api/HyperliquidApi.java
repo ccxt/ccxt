@@ -21,26 +21,7 @@ public class HyperliquidApi extends Exchange
         super(options);
     }
 
-    /**
-     * Calls the publicPostInfo endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object, a JSON array or a JSON scalar, so this endpoint keeps Object
-     */
-    public CompletableFuture<Object>  publicPostInfo (Object... optionalArgs)
-    {
-        return this.callAsync ("publicPostInfo", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostExchange endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePostExchange (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostExchange", optionalArgs);
-    }
-
+    /** a JSON object, a JSON array or a JSON scalar, so this endpoint keeps Object */
+    public CompletableFuture<Object> publicPostInfo (Object... optionalArgs) { return this.callAsync ("publicPostInfo", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePostExchange (Object... optionalArgs) { return this.callAsync ("privatePostExchange", optionalArgs); }
 }

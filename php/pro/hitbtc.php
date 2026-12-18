@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\NotSupported;
+use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -16,11 +16,11 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class hitbtc extends \ccxt\async\hitbtc {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), $this->describe_data());
     }
 
-    public function describe_data(): mixed {
+    public function describe_data(): array {
         return array(
             'has' => array(
                 'ws' => true,
@@ -34,6 +34,8 @@ class hitbtc extends \ccxt\async\hitbtc {
                 'watchOrders' => true,
                 'watchOHLCV' => true,
                 'watchMyTrades' => false,
+                'unWatchTrades' => true,
+                'unWatchOHLCV' => true,
                 'createOrderWs' => true,
                 'cancelOrderWs' => true,
                 'fetchOpenOrdersWs' => true,
@@ -56,16 +58,16 @@ class hitbtc extends \ccxt\async\hitbtc {
             'options' => array(
                 'tradesLimit' => 1000,
                 'watchTicker' => array(
-                    'method' => 'ticker/{speed}',  // 'ticker/{speed}' or 'ticker/price/{speed}'
+                    'method' => 'ticker/{speed}',
                 ),
                 'watchTickers' => array(
-                    'method' => 'ticker/{speed}',  // 'ticker/{speed}', 'ticker/price/{speed}', 'ticker/{speed}/batch', or 'ticker/price/{speed}/batch'
+                    'method' => 'ticker/{speed}',
                 ),
                 'watchBidsAsks' => array(
-                    'method' => 'orderbook/top/{speed}',  // 'orderbook/top/{speed}', 'orderbook/top/{speed}/batch'
+                    'method' => 'orderbook/top/{speed}',
                 ),
                 'watchOrderBook' => array(
-                    'method' => 'orderbook/full',  // 'orderbook/full', 'orderbook/{depth}/{speed}', 'orderbook/{depth}/{speed}/batch'
+                    'method' => 'orderbook/full',
                 ),
             ),
             'timeframes' => array(
@@ -86,7 +88,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         );
     }
 
-    public function authenticate() {
+    public function authenticate(): PromiseInterface {
         return Async\async(self::do_authenticate(...))();
     }
 
@@ -104,7 +106,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         $messageHash = 'authenticated';
         $client = $this->client($url);
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_bool($client->subscriptions, $messageHash);
         if ($authenticated === null) {
             $timestamp = $this->milliseconds();
             $timestampString = $this->number_to_string($timestamp);
@@ -123,35 +125,18 @@ class hitbtc extends \ccxt\async\hitbtc {
                 ),
             );
             $this->watch($url, $messageHash, $request, $messageHash);
-            //
-            //    {
-            //        "jsonrpc": "2.0",
-            //        "result": true
-            //    }
-            //
-            //    # Failure to return results
-            //
-            //    {
-            //        "jsonrpc": "2.0",
-            //        "error": {
-            //            "code": 1002,
-            //            "message": "Authorization is required or has been failed",
-            //            "description": "invalid signature format"
-            //        }
-            //    }
-            //
         }
         return Async\await($future);
     }
 
-    public function subscribe_public(string $name, string $messageHashPrefix, ?array $symbols = null, $params = array()) {
+    public function subscribe_public(string $name, string $messageHashPrefix, ?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_public(...))($name, $messageHashPrefix, $symbols, $params);
     }
 
     private function do_subscribe_public(string $name, string $messageHashPrefix, ?array $symbols = null, $params = array()) {
         /**
          * @ignore
-         * @param {string} $name websocket endpoint $name
+         * @param {string} $name websocket endpoint name
          * @param {string} $messageHashPrefix prefix for the message hash
          * @param {string[]} [$symbols] unified CCXT symbol(s)
          * @param {array} [$params] extra parameters specific to the hitbtc api
@@ -166,7 +151,8 @@ class hitbtc extends \ccxt\async\hitbtc {
         $messageHashes = array();
         if ($symbolsNormalized !== null && $resolvedPerSymbol) {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
-                $messageHashes[] = $messageHashPrefix . '::' . $symbolsNormalized[$i];
+                $symbolId = $symbolsNormalized[$i];
+                $messageHashes[] = $messageHashPrefix . '::' . $symbolId;
             }
         } else {
             $messageHashes[] = $messageHashPrefix;
@@ -184,15 +170,56 @@ class hitbtc extends \ccxt\async\hitbtc {
         return Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes, $subscription));
     }
 
-    public function subscribe_private(string $name, ?string $symbol = null, $params = array()) {
+    public function un_subscribe_public(string $name, string $messageHashPrefix, array $symbols, array $subscription, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_subscribe_public(...))($name, $messageHashPrefix, $symbols, $subscription, $params);
+    }
+
+    private function do_un_subscribe_public(string $name, string $messageHashPrefix, array $symbols, array $subscription, $params = array()) {
+        /**
+         * @ignore
+         * unsubscribes from a public websocket channel
+         * @param {string} $name websocket endpoint name
+         * @param {string} $messageHashPrefix prefix of the message hashes the matching watch method subscribed with
+         * @param {string[]} $symbols unified CCXT symbols
+         * @param {array} $subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+         * @param {array} [$params] extra parameters specific to the hitbtc api
+         * @return {boolean} true once the exchange acknowledges the unsubscribe
+         */
+        $url = $this->urls['api']['ws']['public'];
+        $subMessageHashes = array();
+        $messageHashes = array();
+        for ($i = 0; $i < count($symbols); $i++) {
+            $subMessageHash = $messageHashPrefix . '::' . $symbols[$i];
+            $subMessageHashes[] = $subMessageHash;
+            $messageHashes[] = 'unsubscribe:' . $subMessageHash;
+        }
+        $requestId = $this->incrementing_nonce();
+        $request = array(
+            'method' => 'unsubscribe',
+            'id' => $requestId,
+            'ch' => $name,
+            'params' => array(
+                'symbols' => $this->market_ids($symbols),
+            ),
+        );
+        $unsubscription = $this->extend($subscription, array(
+            'id' => $requestId,
+            'unsubscribe' => true,
+            'subMessageHashes' => $subMessageHashes,
+            'messageHashes' => $messageHashes,
+        ));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), $messageHashes, $unsubscription));
+    }
+
+    public function subscribe_private(string $name, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_private(...))($name, $symbol, $params);
     }
 
     private function do_subscribe_private(string $name, ?string $symbol = null, $params = array()) {
         /**
          * @ignore
-         * @param {string} $name websocket endpoint $name
-         * @param {string} [$symbol] unified CCXT $symbol
+         * @param {string} $name websocket endpoint name
+         * @param {string} [$symbol] unified CCXT symbol
          * @param {array} [$params] extra parameters specific to the hitbtc api
          */
         if ($this->markets === null) {
@@ -201,9 +228,10 @@ class hitbtc extends \ccxt\async\hitbtc {
         Async\await($this->authenticate());
         $url = $this->urls['api']['ws']['private'];
         $splitName = explode('_subscribe', $name);
-        $messageHash = $this->safe_string($splitName, 0, '');
+        $messageHashBase = $this->safe_string($splitName, 0, '');
+        $messageHash = $messageHashBase;
         if ($symbol !== null) {
-            $messageHash = $messageHash . '::' . $symbol;
+            $messageHash = $messageHashBase . '::' . $symbol;
         }
         $requestId = $this->incrementing_nonce();
         $subscribe = array(
@@ -217,14 +245,14 @@ class hitbtc extends \ccxt\async\hitbtc {
         return Async\await($this->watch($url, $messageHash, $subscribe, $messageHash, $subscription));
     }
 
-    public function trade_request(string $name, $params = array()) {
+    public function trade_request(string $name, $params = array()): PromiseInterface {
         return Async\async(self::do_trade_request(...))($name, $params);
     }
 
     private function do_trade_request(string $name, $params = array()) {
         /**
          * @ignore
-         * @param {string} $name websocket endpoint $name
+         * @param {string} $name websocket endpoint name
          * @param {array} [$params] extra parameters specific to the hitbtc api
          */
         if ($this->markets === null) {
@@ -232,7 +260,8 @@ class hitbtc extends \ccxt\async\hitbtc {
         }
         Async\await($this->authenticate());
         $url = $this->urls['api']['ws']['private'];
-        $messageHash = (string) $this->incrementing_nonce();
+        $requestId = $this->incrementing_nonce();
+        $messageHash = $this->number_to_string($requestId);
         $subscribe = array(
             'method' => $name,
             'params' => $params,
@@ -255,20 +284,20 @@ class hitbtc extends \ccxt\async\hitbtc {
          * @see https://api.hitbtc.com/#subscribe-to-top-of-book
          * @see https://api.hitbtc.com/#subscribe-to-top-of-book-in-batches
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'orderbook/full', 'orderbook/{depth}/{speed}', 'orderbook/{depth}/{speed}/batch'
-         * @param {int} [$params->depth] 5 , 10, or 20 (default)
-         * @param {int} [$params->speed] 100 (default), 500, or 1000
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.method] 'orderbook/full', 'orderbook/{depth}/{speed}', 'orderbook/{depth}/{speed}/batch'
+         * @param {int} [$params.depth] 5 , 10, or 20 (default)
+         * @param {int} [$params.speed] 100 (default), 500, or 1000
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
-        $options = $this->safe_dict($this->options, 'watchOrderBook');
+        $options = $this->options['watchOrderBook'];
         $defaultMethod = $this->safe_string($options, 'method', 'orderbook/full');
         $name = $this->safe_string_2($params, 'method', 'defaultMethod', $defaultMethod);
         $depthValue = $this->safe_string($params, 'depth', '20'); // not named depth: the php transpiler would turn the '{depth}' literals into '{$depth}'
         $speedValue = $this->safe_string($params, 'speed', '100'); // not named speed: the php transpiler would turn the '{speed}' literals into '{$speed}'
-        $paramsOmitted = $this->omit($params, array( 'method', 'defaultMethod', 'depth', 'speed' ));
+        $paramsOmitted = $this->omit($params, array('method', 'defaultMethod', 'depth', 'speed'));
         if ($name === 'orderbook/{depth}/{speed}') {
             $name = 'orderbook/D' . $depthValue . '/' . $speedValue . 'ms';
         } elseif ($name === 'orderbook/{depth}/{speed}/batch') {
@@ -277,14 +306,14 @@ class hitbtc extends \ccxt\async\hitbtc {
         $market = $this->market($symbol);
         $request = array(
             'params' => array(
-                'symbols' => array( $market['id'] ),
+                'symbols' => array($market['id']),
             ),
         );
-        $orderbook = Async\await($this->subscribe_public($name, 'orderbooks', array( $symbol ), $this->deep_extend($request, $paramsOmitted)));
+        $orderbook = Async\await($this->subscribe_public($name, 'orderbooks', array($symbol), $this->deep_extend($request, $paramsOmitted)));
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //    {
         //        "ch": "orderbook/full",                 // Channel
@@ -331,11 +360,11 @@ class hitbtc extends \ccxt\async\hitbtc {
         if ($snapshot !== null && $snapshot !== null) {
             $type = 'snapshot';
         }
-        $marketIds = is_array($data) ? array_keys($data) : array();
+        $marketIds = (is_array($data) ? array_keys($data) : array());
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_symbol($marketId, $market);
             $item = $data[$marketId];
             $messageHash = 'orderbooks::' . $symbol;
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
@@ -348,7 +377,8 @@ class hitbtc extends \ccxt\async\hitbtc {
             $nonce = $this->safe_integer($item, 's');
             if ($type === 'snapshot') {
                 $parsedSnapshot = $this->parse_order_book($item, $symbol, $timestamp, 'b', 'a');
-                $orderbook->reset($parsedSnapshot);
+                $snapshotBook = $this->orderbooks[$symbol];
+                $snapshotBook->reset($parsedSnapshot);
             } else {
                 $asks = $this->safe_list($item, 'a', array());
                 $bids = $this->safe_list($item, 'b', array());
@@ -359,21 +389,14 @@ class hitbtc extends \ccxt\async\hitbtc {
             $orderbook['datetime'] = $this->iso8601($timestamp);
             $orderbook['nonce'] = $nonce;
             $orderbook['symbol'] = $symbol;
-            $this->orderbooks[$symbol] = $orderbook;
             $client->resolve($orderbook, $messageHash);
         }
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $price = $this->safe_number($delta, 0);
         $amount = $this->safe_number($delta, 1);
         $bookside->store($price, $amount);
-    }
-
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
-        for ($i = 0; $i < count($deltas); $i++) {
-            $this->handle_delta($bookside, $deltas[$i]);
-        }
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -382,21 +405,23 @@ class hitbtc extends \ccxt\async\hitbtc {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://api.hitbtc.com/#subscribe-to-$ticker
-         * @see https://api.hitbtc.com/#subscribe-to-$ticker-in-batches
-         * @see https://api.hitbtc.com/#subscribe-to-mini-$ticker
-         * @see https://api.hitbtc.com/#subscribe-to-mini-$ticker-in-batches
+         * @see https://api.hitbtc.com/#subscribe-to-ticker
+         * @see https://api.hitbtc.com/#subscribe-to-ticker-in-batches
+         * @see https://api.hitbtc.com/#subscribe-to-mini-ticker
+         * @see https://api.hitbtc.com/#subscribe-to-mini-ticker-in-batches
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'ticker/{speed}' (default), or 'ticker/price/{speed}'
-         * @param {string} [$params->speed] '1s' (default), or '3s'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string} [$params.method] 'ticker/{speed}' (default), or 'ticker/price/{speed}'
+         * @param {string} [$params.speed] '1s' (default), or '3s'
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        $ticker = Async\await($this->watch_tickers(array( $symbol ), $this->extend($params, array( 'callerMethodName' => 'watchTicker' ))));
-        return $this->safe_value($ticker, $symbol);
+        $ticker = Async\await($this->watch_tickers(array($symbol), $this->extend($params, array(
+            'callerMethodName' => 'watchTicker',
+        ))));
+        return $this->safe_dict($ticker, $symbol);
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -412,11 +437,11 @@ class hitbtc extends \ccxt\async\hitbtc {
          * @see https://api.hitbtc.com/#subscribe-to-mini-ticker
          * @see https://api.hitbtc.com/#subscribe-to-mini-ticker-in-batches
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $tickers for, all markets are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the tickers for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'ticker/{speed}' (default), 'ticker/price/{speed}', 'ticker/{speed}/batch', or 'ticker/price/{speed}/batch'
-         * @param {string} [$params->speed] '1s' (default), or '3s'
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.method] 'ticker/{speed}' (default), 'ticker/price/{speed}', 'ticker/{speed}/batch', or 'ticker/price/{speed}/batch'
+         * @param {string} [$params.speed] '1s' (default), or '3s'
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -427,8 +452,10 @@ class hitbtc extends \ccxt\async\hitbtc {
         $defaultMethod = $this->safe_string($options, 'method', 'ticker/{speed}/batch');
         $method = $this->safe_string_2($paramsMethod, 'method', 'defaultMethod', $defaultMethod);
         $speedValue = $this->safe_string($paramsMethod, 'speed', '1s'); // not named speed: the php transpiler would turn the '{speed}' literals into '{$speed}'
-        $name = $this->implode_params($method, array( 'speed' => $speedValue ));
-        $paramsOmitted = $this->omit($paramsMethod, array( 'method', 'defaultMethod', 'speed' ));
+        $name = $this->implode_params($method, array(
+            'speed' => $speedValue,
+        ));
+        $paramsOmitted = $this->omit($paramsMethod, array('method', 'defaultMethod', 'speed'));
         $marketIds = array();
         if ($symbolsNormalized === null) {
             $marketIds[] = '*';
@@ -446,8 +473,11 @@ class hitbtc extends \ccxt\async\hitbtc {
             ),
         );
         $newTickers = Async\await($this->subscribe_public($name, 'tickers', $symbolsNormalized, $this->deep_extend($request, $paramsOmitted)));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        $isBatch = mb_strpos($name, 'batch') !== false;
+        $resolvedPerSymbol = !$isBatch && ($symbolsNormalized !== null);
         if ($this->newUpdates) {
-            if ((gettype($newTickers) !== 'array' || array_keys($newTickers) !== array_keys(array_keys($newTickers)))) {
+            if ($resolvedPerSymbol) {
                 $tickers = array();
                 $newTickersSymbol = $this->safe_string($newTickers, 'symbol');
                 if ($newTickersSymbol !== null) {
@@ -459,7 +489,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         return $this->filter_by_array($newTickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //    {
         //        "ch": "ticker/1s",
@@ -499,16 +529,16 @@ class hitbtc extends \ccxt\async\hitbtc {
         //    }
         //
         $data = $this->safe_dict($message, 'data', array());
-        $marketIds = is_array($data) ? array_keys($data) : array();
+        $marketIds = (is_array($data) ? array_keys($data) : array());
         $result = array();
         $topic = 'tickers';
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $ticker = $this->parse_ws_ticker($data[$marketId], $market);
+            $symbol = $this->safe_symbol($marketId, $market);
+            $ticker = $this->parse_ws_ticker($this->safe_dict($data, $marketId, array()), $market);
             $this->tickers[$symbol] = $ticker;
-            $result[] = $ticker;
+            $result[$symbol] = $ticker;
             $messageHash = $topic . '::' . $symbol;
             $client->resolve($ticker, $messageHash);
         }
@@ -577,26 +607,28 @@ class hitbtc extends \ccxt\async\hitbtc {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://api.hitbtc.com/#subscribe-to-top-of-book
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'orderbook/top/{speed}' (default) or 'orderbook/top/{speed}/batch'
-         * @param {string} [$params->speed] '100ms' (default) or '500ms' or '1000ms'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.method] 'orderbook/top/{speed}' (default) or 'orderbook/top/{speed}/batch'
+         * @param {string} [$params.speed] '100ms' (default) or '500ms' or '1000ms'
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
-        $options = $this->safe_dict($this->options, 'watchBidsAsks');
+        $options = $this->options['watchBidsAsks'];
         $defaultMethod = $this->safe_string($options, 'method', 'orderbook/top/{speed}/batch');
         $method = $this->safe_string_2($params, 'method', 'defaultMethod', $defaultMethod);
         $speedValue = $this->safe_string($params, 'speed', '100ms'); // not named speed: the php transpiler would turn the '{speed}' literals into '{$speed}'
-        $name = $this->implode_params($method, array( 'speed' => $speedValue ));
-        $paramsOmitted = $this->omit($params, array( 'method', 'defaultMethod', 'speed' ));
+        $name = $this->implode_params($method, array(
+            'speed' => $speedValue,
+        ));
+        $paramsOmitted = $this->omit($params, array('method', 'defaultMethod', 'speed'));
         $marketIds = $this->market_ids($symbolsNormalized);
         $request = array(
             'params' => array(
@@ -604,8 +636,10 @@ class hitbtc extends \ccxt\async\hitbtc {
             ),
         );
         $newTickers = Async\await($this->subscribe_public($name, 'bidask', $symbolsNormalized, $this->deep_extend($request, $paramsOmitted)));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        $isBatch = mb_strpos($name, 'batch') !== false;
         if ($this->newUpdates) {
-            if ((gettype($newTickers) !== 'array' || array_keys($newTickers) !== array_keys(array_keys($newTickers)))) {
+            if (!$isBatch) {
                 $tickers = array();
                 $newTickersSymbol = $this->safe_string($newTickers, 'symbol');
                 if ($newTickersSymbol !== null) {
@@ -617,7 +651,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         return $this->filter_by_array($newTickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         //     {
         //         "ch": "orderbook/top/100ms", // or 'orderbook/top/100ms/batch'
@@ -633,16 +667,16 @@ class hitbtc extends \ccxt\async\hitbtc {
         //     }
         //
         $data = $this->safe_dict($message, 'data', array());
-        $marketIds = is_array($data) ? array_keys($data) : array();
+        $marketIds = (is_array($data) ? array_keys($data) : array());
         $result = array();
         $topic = 'bidask';
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $ticker = $this->parse_ws_bid_ask($data[$marketId], $market);
+            $symbol = $this->safe_symbol($marketId, $market);
+            $ticker = $this->parse_ws_bid_ask($this->safe_dict($data, $marketId, array()), $market);
             $this->bidsasks[$symbol] = $ticker;
-            $result[] = $ticker;
+            $result[$symbol] = $ticker;
             $messageHash = $topic . '::' . $symbol;
             $client->resolve($ticker, $messageHash);
         }
@@ -653,7 +687,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         $timestamp = $this->safe_integer($ticker, 't');
         $bidAskSymbol = null;
         if ($market !== null) {
-            $bidAskSymbol = $market['symbol'];
+            $bidAskSymbol = $this->safe_string($market, 'symbol');
         }
         return $this->safe_ticker(array(
             'symbol' => $bidAskSymbol,
@@ -673,15 +707,15 @@ class hitbtc extends \ccxt\async\hitbtc {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://api.hitbtc.com/#subscribe-to-$trades
+         * @see https://api.hitbtc.com/#subscribe-to-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -689,19 +723,42 @@ class hitbtc extends \ccxt\async\hitbtc {
         $market = $this->market($symbol);
         $request = array(
             'params' => array(
-                'symbols' => array( $market['id'] ),
+                'symbols' => array($market['id']),
             ),
         );
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
         $name = 'trades';
-        $trades = Async\await($this->subscribe_public($name, 'trades', array( $symbol ), $this->deep_extend($request, $params)));
+        $trades = Async\await($this->subscribe_public($name, 'trades', array($symbol), $this->deep_extend($request, $params)));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbol, $limit);
         }
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp');
+    }
+
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * unWatches the list of most recent trades for a particular symbol
+         *
+         * @see https://api.hitbtc.com/#subscribe-to-trades
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch the trades for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} true once hitbtc acknowledges the unsubscribe
+         */
+        Async\await($this->load_markets());
+        $market = $this->market($symbol);
+        $subscription = array(
+            'topic' => 'trades',
+            'symbols' => array($market['symbol']),
+        );
+        return Async\await($this->un_subscribe_public('trades', 'trades', array($market['symbol']), $subscription, $params));
     }
 
     public function handle_trades(Client $client, array $message): array {
@@ -745,18 +802,17 @@ class hitbtc extends \ccxt\async\hitbtc {
         //    }
         //
         $data = $this->safe_dict_2($message, 'snapshot', 'update', array());
-        $marketIds = is_array($data) ? array_keys($data) : array();
+        $marketIds = (is_array($data) ? array_keys($data) : array());
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
             $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $symbol = $market['symbol'];
-            $stored = $this->safe_value($this->trades, $symbol);
-            if ($stored === null) {
-                $stored = new ArrayCache($tradesLimit);
-                $this->trades[$symbol] = $stored;
+            $symbol = $this->safe_symbol($marketId, $market);
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+                $this->trades[$symbol] = new ArrayCache($tradesLimit);
             }
-            $trades = $this->parse_ws_trades($data[$marketId], $market);
+            $stored = $this->trades[$symbol];
+            $trades = $this->parse_ws_trades($this->safe_list($data, $marketId, array()), $market);
             for ($j = 0; $j < count($trades); $j++) {
                 $stored->append($trades[$j]);
             }
@@ -812,11 +868,11 @@ class hitbtc extends \ccxt\async\hitbtc {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://api.hitbtc.com/#subscribe-to-candles
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} [$timeframe] the length of time each candle represents
          * @param {int} [$since] not used by hitbtc watchOHLCV
          * @param {int} [$limit] 0 – 1000, default value = 0 (no history returned)
@@ -826,20 +882,49 @@ class hitbtc extends \ccxt\async\hitbtc {
         $period = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $name = 'candles/' . $period;
         $market = $this->market($symbol);
-        $request = array(
-            'params' => array(
-                'symbols' => array( $market['id'] ),
-            ),
+        $subscribeParams = array(
+            'symbols' => array($market['id']),
         );
         if ($limit !== null) {
-            $request['params']['limit'] = $limit;
+            $subscribeParams['limit'] = $limit;
         }
-        $ohlcv = Async\await($this->subscribe_public($name, 'candles', array( $symbol ), $this->deep_extend($request, $params)));
+        $request = array(
+            'params' => $subscribeParams,
+        );
+        $ohlcv = Async\await($this->subscribe_public($name, $name, array($symbol), $this->deep_extend($request, $params)));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $ohlcv->getLimit($symbol, $limit);
         }
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0);
+    }
+
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
+    }
+
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+        /**
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         *
+         * @see https://api.hitbtc.com/#subscribe-to-candles
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch the OHLCV data for
+         * @param {string} [$timeframe] the length of time each candle represents
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} true once hitbtc acknowledges the unsubscribe
+         */
+        Async\await($this->load_markets());
+        $market = $this->market($symbol);
+        $period = $this->safe_string($this->timeframes, $timeframe, $timeframe);
+        $name = 'candles/' . $period;
+        $subscription = array(
+            'topic' => 'ohlcv',
+            'symbolsAndTimeframes' => array(
+                array($market['symbol'], $timeframe),
+            ),
+        );
+        return Async\await($this->un_subscribe_public($name, $name, array($market['symbol']), $subscription, $params));
     }
 
     public function handle_ohlcv(Client $client, array $message): array {
@@ -877,7 +962,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         //    }
         //
         $data = $this->safe_dict_2($message, 'snapshot', 'update', array());
-        $marketIds = is_array($data) ? array_keys($data) : array();
+        $marketIds = (is_array($data) ? array_keys($data) : array());
         $channel = $this->safe_string($message, 'ch', '');
         $splitChannel = explode('/', $channel);
         $period = $this->safe_string($splitChannel, 1);
@@ -888,19 +973,20 @@ class hitbtc extends \ccxt\async\hitbtc {
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_symbol($marketId, $market);
             $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-            if ($stored === null) {
+            if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
                 $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
+                $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
             }
-            $ohlcvs = $this->parse_ws_ohlcvs($data[$marketId], $market);
-            for ($j = 0; $j < count($ohlcvs); $j++) {
-                $stored->append($ohlcvs[$j]);
+            $stored = $this->ohlcvs[$symbol][$timeframe];
+            // parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
+            $rawOhlcvs = $this->safe_list($data, $marketId, array());
+            for ($j = 0; $j < count($rawOhlcvs); $j++) {
+                $parsed = $this->parse_ws_ohlcv($rawOhlcvs[$j], $market);
+                $stored->append($parsed);
             }
-            $messageHash = 'candles::' . $symbol;
+            $messageHash = $channel . '::' . $symbol;
             $client->resolve($stored, $messageHash);
         }
         return $message;
@@ -934,15 +1020,15 @@ class hitbtc extends \ccxt\async\hitbtc {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://api.hitbtc.com/#subscribe-to-reports
          * @see https://api.hitbtc.com/#subscribe-to-reports-2
          * @see https://api.hitbtc.com/#subscribe-to-reports-3
          *
-         * @param {string} [$symbol] unified CCXT $market $symbol
+         * @param {string} [$symbol] unified CCXT market symbol
          * @param {int} [$since] timestamp in ms of the earliest order to fetch
-         * @param {int} [$limit] the maximum amount of $orders to fetch
+         * @param {int} [$limit] the maximum amount of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#order-structure order structures}
          */
@@ -1034,29 +1120,30 @@ class hitbtc extends \ccxt\async\hitbtc {
             $limit = $this->safe_integer($this->options, 'ordersLimit');
             $this->orders = new ArrayCacheBySymbolById($limit);
         }
-        $data = $this->safe_value($message, 'params', array());
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
+        $dataDict = $this->safe_dict($message, 'params');
+        if ($dataDict !== null) {
+            $this->handle_order_helper($client, $message, $dataDict);
+        } else {
+            $data = $this->safe_list($message, 'params', array());
             for ($i = 0; $i < count($data); $i++) {
                 $order = $data[$i];
                 $this->handle_order_helper($client, $message, $order);
             }
-        } else {
-            $this->handle_order_helper($client, $message, $data);
         }
         return $message;
     }
 
-    public function handle_order_helper(Client $client, array $message, array $order) {
-        $orders = $this->orders;
-        if ($orders === null) {
+    public function handle_order_helper(Client $client, array $message, array $order): void {
+        if ($this->orders === null) {
             return;
         }
+        $orders = $this->orders;
         $marketId = $this->safe_string_lower_2($order, 'instrument', 'symbol');
         $method = $this->safe_string($message, 'method', '');
         $splitMethod = explode('_order', $method);
         $messageHash = $this->safe_string($splitMethod, 0);
         $symbol = $this->safe_symbol($marketId);
-        $parsed = $this->parse_order($order);
+        $parsed = $this->parse_order($this->extend(array(), $order));
         $orders->append($parsed);
         $client->resolve($orders, $messageHash);
         if ($messageHash !== null) {
@@ -1148,7 +1235,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         $trades = null;
         if ($tradeId !== null) {
             $trade = $this->parse_ws_order_trade($order, $marketResolved);
-            $trades = array( $trade );
+            $trades = array($trade);
         }
         $rawStatus = $this->safe_string($order, 'status');
         $report_type = $this->safe_string($order, 'report_type');
@@ -1195,11 +1282,11 @@ class hitbtc extends \ccxt\async\hitbtc {
          * @see https://api.hitbtc.com/#subscribe-to-futures-balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot', 'swap', or 'future'
+         * @param {string} [$params.type] 'spot', 'swap', or 'future'
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string} [$params->mode] 'updates' or 'batches' (default), 'updates' = messages arrive after balance updates, 'batches' = messages arrive at equal intervals if there were any updates
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=balance-structure balance structures~
+         * @param {string} [$params.mode] 'updates' or 'batches' (default), 'updates' = messages arrive after balance updates, 'batches' = messages arrive at equal intervals if there were any updates
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=balance-structure balance structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1230,17 +1317,17 @@ class hitbtc extends \ccxt\async\hitbtc {
          * @see https://api.hitbtc.com/#create-margin-order
          * @see https://api.hitbtc.com/#create-futures-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' only 'isolated' is supported for spot-margin, swap supports both, default is 'cross'
-         * @param {bool} [$params->margin] true for creating a margin order
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately
-         * @param {string} [$params->timeInForce] "GTC", "IOC", "FOK", "Day", "GTD"
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' only 'isolated' is supported for spot-margin, swap supports both, default is 'cross'
+         * @param {bool} [$params.margin] true for creating a margin order
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+         * @param {string} [$params.timeInForce] "GTC", "IOC", "FOK", "Day", "GTD"
          * @return {array} an {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structure}
          */
         if ($this->markets === null) {
@@ -1266,18 +1353,17 @@ class hitbtc extends \ccxt\async\hitbtc {
 
     private function do_cancel_order_ws(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://api.hitbtc.com/#cancel-spot-order-2
          * @see https://api.hitbtc.com/#cancel-futures-order-2
          * @see https://api.hitbtc.com/#cancel-margin-order-2
          *
          * cancels an open order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' only 'isolated' is supported
-         * @param {bool} [$params->margin] true for canceling a margin order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
+         * @param {bool} [$params.margin] true for canceling a margin order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1307,16 +1393,15 @@ class hitbtc extends \ccxt\async\hitbtc {
 
     private function do_cancel_all_orders_ws(?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://api.hitbtc.com/#cancel-spot-orders
          * @see https://api.hitbtc.com/#cancel-futures-order-3
          *
          * cancel all open orders
-         * @param {string} $symbol unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} $symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' only 'isolated' is supported
-         * @param {bool} [$params->margin] true for canceling margin orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
+         * @param {bool} [$params.margin] true for canceling margin orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1342,19 +1427,18 @@ class hitbtc extends \ccxt\async\hitbtc {
 
     private function do_fetch_open_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://api.hitbtc.com/#get-active-futures-orders-2
          * @see https://api.hitbtc.com/#get-margin-orders
          * @see https://api.hitbtc.com/#get-active-spot-orders
          *
          * fetch all unfilled currently open orders
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' only 'isolated' is supported
-         * @param {bool} [$params->margin] true for fetching open margin orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
+         * @param {bool} [$params.margin] true for fetching open margin orders
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1366,7 +1450,7 @@ class hitbtc extends \ccxt\async\hitbtc {
             $request['symbol'] = $market['id'];
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrdersWs', $market, $params);
-        $marginMode = $this->handle_margin_mode_and_params('fetchOpenOrdersWs', $paramsMarketType)[0];
+        list($marginMode) = $this->handle_margin_mode_and_params('fetchOpenOrdersWs', $paramsMarketType);
         if ($marketType === 'swap') {
             return Async\await($this->trade_request('futures_get_orders', $request));
         } elseif (($marketType === 'margin') || ($marginMode !== null)) {
@@ -1376,7 +1460,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         }
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //    {
         //        "jsonrpc": "2.0",
@@ -1394,8 +1478,27 @@ class hitbtc extends \ccxt\async\hitbtc {
         //
         $messageHash = $this->safe_string($message, 'method');
         $params = $this->safe_list($message, 'params', array());
-        $balance = $this->parse_balance($params);
-        $this->balance = $this->deep_extend($this->balance, $balance);
+        // merge the parsed update into the existing balance object instead of
+        // replacing it: a consumer awakened by an earlier message holds a
+        // reference to this.balance, and Client.resolve is a no-op while
+        // nobody is awaiting, so a replaced object would make updates landing
+        // in that window invisible to the consumer forever (same class as
+        // issue #26773); the free/used/total aggregates are rebuilt from the
+        // merged currencies by safeBalance
+        $balance = $this->parse_balance_list($params);
+        if ($this->balance === null) {
+            $this->balance = array();
+        }
+        $reserved = array('free', 'used', 'total');
+        $keys = (is_array($balance) ? array_keys($balance) : array());
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            if (in_array($key, $reserved, true)) {
+                continue;
+            }
+            $this->balance[$key] = $balance[$key];
+        }
+        $this->balance = $this->safe_balance($this->balance);
         $client->resolve($this->balance, $messageHash);
     }
 
@@ -1435,22 +1538,23 @@ class hitbtc extends \ccxt\async\hitbtc {
         //    }
         //
         $messageHash = $this->safe_string($message, 'id');
-        $result = $this->safe_value($message, 'result', array());
-        if ((gettype($result) === 'array' && array_keys($result) === array_keys(array_keys($result)))) {
+        $rows = $this->safe_list($message, 'result');
+        if ($rows === null) {
+            $parsedOrder = $this->parse_ws_order($this->safe_dict($message, 'result', array()));
+            $client->resolve($parsedOrder, $messageHash);
+        } else {
             $parsedOrders = array();
-            for ($i = 0; $i < count($result); $i++) {
-                $parsedOrder = $this->parse_ws_order($result[$i]);
+            $rowsLength = count($rows);
+            for ($i = 0; $i < $rowsLength; $i++) {
+                $parsedOrder = $this->parse_ws_order($this->safe_dict($rows, $i, array()));
                 $parsedOrders[] = $parsedOrder;
             }
             $client->resolve($parsedOrders, $messageHash);
-        } else {
-            $parsedOrder = $this->parse_ws_order($result);
-            $client->resolve($parsedOrder, $messageHash);
         }
         return $message;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error($client, $message)) {
             return;
         }
@@ -1479,26 +1583,66 @@ class hitbtc extends \ccxt\async\hitbtc {
                 'spot_balance' => array($this, 'handle_balance'),
                 'futures_balance' => array($this, 'handle_balance'),
             );
-            $method = ($channel === null) ? null : $this->safe_value($methods, $channel);
-            if ($method !== null) {
+            if (($channel !== null) && (is_array($methods) && array_key_exists($channel ?? '', $methods))) {
+                $method = $methods[$channel];
                 $method($client, $message);
             }
         } else {
-            $result = $this->safe_value($message, 'result');
+            $result = $this->safe_dict($message, 'result');
+            $resultChannel = $this->safe_string($result, 'ch');
+            if ($resultChannel !== null) {
+                $this->handle_un_subscription($client, $message);
+                return;
+            }
             $clientOrderId = $this->safe_string($result, 'client_order_id');
             if ($clientOrderId !== null) {
                 $this->handle_order_request($client, $message);
             }
-            if (($result === true) && !(is_array($message) && array_key_exists('id' ?? '', $message))) {
+            $resultBool = $this->safe_bool($message, 'result', false);
+            if ($resultBool && !(is_array($message) && array_key_exists('id', $message))) {
                 $this->handle_authenticate($client, $message);
             }
-            if ((gettype($result) === 'array' && array_keys($result) === array_keys(array_keys($result)))) {
+            $rows = $this->safe_list($message, 'result');
+            if ($rows !== null) {
                 // to do improve this, not very reliable right now
-                $first = $this->safe_dict($result, 0, array());
-                $arrayLength = count($result);
-                if (($arrayLength === 0) || (is_array($first) && array_key_exists('client_order_id' ?? '', $first))) {
+                $first = $this->safe_dict($rows, 0, array());
+                $arrayLength = count($rows);
+                if (($arrayLength === 0) || (is_array($first) && array_key_exists('client_order_id', $first))) {
                     $this->handle_order_request($client, $message);
                 }
+            }
+        }
+    }
+
+    public function handle_un_subscription(Client $client, array $message): void {
+        //
+        // hitbtc answers subscribe and unsubscribe requests alike, listing the symbols still subscribed on the channel
+        //
+        //    {
+        //        "result": {
+        //            "ch": "trades",
+        //            "subscriptions": [ "ETHUSDT" ]
+        //        },
+        //        "id": 1793679985268
+        //    }
+        //
+        // the answers can arrive in a different order than the requests, so they are matched by id
+        //
+        $id = $this->safe_string($message, 'id');
+        $subscriptionsByHash = $client->subscriptions;
+        $subscriptionHashes = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
+        for ($i = 0; $i < count($subscriptionHashes); $i++) {
+            $subscription = $this->safe_dict($subscriptionsByHash, $subscriptionHashes[$i]);
+            $isUnSubscription = $this->safe_bool($subscription, 'unsubscribe', false);
+            $subscriptionId = $this->safe_string($subscription, 'id');
+            if ($isUnSubscription && ($subscriptionId !== null) && ($subscriptionId === $id)) {
+                $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
+                $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+                for ($j = 0; $j < count($subMessageHashes); $j++) {
+                    $this->clean_unsubscription($client, $this->safe_string($subMessageHashes, $j), $this->safe_string($messageHashes, $j));
+                }
+                $this->clean_cache($subscription);
+                return;
             }
         }
     }
@@ -1510,11 +1654,13 @@ class hitbtc extends \ccxt\async\hitbtc {
         //        "result": true
         //    }
         //
-        $success = $this->safe_bool($message, 'result');
+        $success = $this->safe_bool($message, 'result', false);
         $messageHash = 'authenticated';
-        if ($success === true) {
-            $future = $this->safe_value($client->futures, $messageHash);
-            $future->resolve(true);
+        if ($success) {
+            if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                $future = $client->futures[$messageHash];
+                $future->resolve(true);
+            }
         } else {
             $error = new AuthenticationError($this->id . ' ' . $this->json($message));
             $client->reject($error, $messageHash);
@@ -1542,7 +1688,7 @@ class hitbtc extends \ccxt\async\hitbtc {
             try {
                 $code = $this->safe_string($error, 'code');
                 $errorMessage = $this->safe_string($error, 'message');
-                $description = $this->safe_string($error, 'description');
+                $description = $this->safe_string($error, 'description', '');
                 $feedback = $this->id . ' ' . $description;
                 $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorMessage, $feedback);
@@ -1561,10 +1707,11 @@ class hitbtc extends \ccxt\async\hitbtc {
                 // subscriptions keep the request id, reject the futures waiting for a subscription refused by the exchange,
                 // authentication errors included: a private channel the api key has no access to is refused with 1003
                 // the login request has no id, so a login error matches no subscription
-                $subscriptionHashes = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+                $subscriptionsByHash = $client->subscriptions;
+                $subscriptionHashes = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
                 for ($i = 0; $i < count($subscriptionHashes); $i++) {
                     $subscriptionHash = $subscriptionHashes[$i];
-                    $subscriptionId = $this->safe_string($client->subscriptions[$subscriptionHash], 'id');
+                    $subscriptionId = $this->safe_string($this->safe_dict($client->subscriptions, $subscriptionHash), 'id');
                     if (($subscriptionId !== null) && ($subscriptionId === $id)) {
                         $client->reject($e, $subscriptionHash);
                         unset($client->subscriptions[$subscriptionHash]); // so a retry sends the subscribe request again

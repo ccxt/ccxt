@@ -2,31 +2,37 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchOrderBooks(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method: Value = Value::Str("fetchOrderBooks".into());
-    let mut symbols: Value = get_value(&exchange, &Value::Str("symbols".into()));
-    assert!(ccxt::runtime::is_true(&((symbols != Value::Null))));
-    let mut symbol: Value = symbols.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
-    let mut orderBooks: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::from(vec![symbol.clone()])]).await;
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), orderBooks.clone()]);
-    let mut orderBookKeys: Value = object_keys(&orderBooks);
-    assert!(ccxt::runtime::is_true(&((Value::Int(orderBookKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1558: bool = true;
-        while { if !__for_first_1558 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); } __for_first_1558 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(orderBookKeys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut symbolInner: Value = orderBookKeys.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), orderBooks.as_map().and_then(|__m| symbolInner.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), symbolInner.clone());
-    }
+pub async fn testFetchOrderBooks(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "fetchOrderBooks";
+    let symbols = exchange.symbols();
+    assert!(!matches!(&symbols, Value::Null));
+    let symbol = symbols.read(&Value::Int(0i64));
+    let orderBooks = live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::Array(vec![symbol])]).await;
+    shared::assert_dictionary_response(&exchange, &[Value::from(method), orderBooks.clone()]);
+    let orderBookKeys = Arc::new(orderBooks.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    assert!(((orderBookKeys.len() as i64) > 0i64));
+    for i in 0i64..(orderBookKeys.len() as i64) {
+        let symbolInner = orderBookKeys.get(i as usize).and_then(Value::as_str);
+        { let __v0 = exchange.safe_value(&orderBooks, symbolInner, &[]); testOrderBook(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbolInner) };
     }
     return Value::Bool(true);
-
-    Value::Null
 }

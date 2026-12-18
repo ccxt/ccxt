@@ -6,7 +6,7 @@ import Exchange from './abstract/coinmate.js';
 import { ExchangeError, InvalidOrder, OrderNotFound, RateLimitExceeded, InsufficientFunds, AuthenticationError, ArgumentsRequired } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, List, Int, Market, NullableDict, FeeString, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, int, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, Dict, List, Int, Market, NullableDict, FeeString, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, int, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type { Balances, Currency, Dict, List, Int, Market, NullableDict, FeeStri
  * @augments Exchange
  */
 export default class coinmate extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'coinmate',
             'name': 'CoinMate',
@@ -451,15 +451,15 @@ export default class coinmate extends Exchange {
         return result;
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const balances = this.safeDict (response, 'data', {});
         const result: Dict = { 'info': response };
         const currencyIds = Object.keys (balances);
         for (let i = 0; i < currencyIds.length; i++) {
             const currencyId = currencyIds[i];
             const code = this.safeCurrencyCode (currencyId);
-            const balance = this.safeDict (balances, currencyId);
-            const account = this.account ();
+            const balance = this.safeDict (balances, currencyId, {});
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'available');
             account['used'] = this.safeString (balance, 'reserved');
             account['total'] = this.safeString (balance, 'balance');
@@ -544,7 +544,7 @@ export default class coinmate extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeDict (response, 'data') as Dict;
+        const data = this.safeDict (response, 'data', {});
         return this.parseTicker (data, market);
     }
 
@@ -587,8 +587,11 @@ export default class coinmate extends Exchange {
         const result: Dict = {};
         for (let i = 0; i < keys.length; i++) {
             const market = this.market (keys[i]);
-            const ticker = this.parseTicker (this.safeValue (data, keys[i]), market);
-            result[market['symbol']] = ticker;
+            const ticker = this.parseTicker (this.safeDict (data, keys[i], {}), market);
+            const symbol = market['symbol'];
+            if (symbol !== undefined) {
+                result[symbol] = ticker;
+            }
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
     }
@@ -620,12 +623,12 @@ export default class coinmate extends Exchange {
             'ask': this.safeNumber (ticker, 'ask'),
             'vwap': undefined,
             'askVolume': undefined,
-            'open': undefined,
+            'open': this.safeNumber (ticker, 'open'),
             'close': last,
             'last': last,
             'previousClose': undefined,
             'change': undefined,
-            'percentage': undefined,
+            'percentage': this.safeNumber (ticker, 'change'),
             'average': undefined,
             'baseVolume': this.safeNumber (ticker, 'amount'),
             'quoteVolume': undefined,
@@ -666,7 +669,7 @@ export default class coinmate extends Exchange {
         return this.parseTransactions (items, undefined, since, limit);
     }
 
-    parseTransactionStatus (status: Str) {
+    parseTransactionStatus (status: Str): Str {
         const statuses: Dict = {
             'COMPLETED': 'ok',
             'WAITING': 'pending',
@@ -775,7 +778,7 @@ export default class coinmate extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const withdrawOptions = this.safeDict (this.options, 'withdraw', {});
+        const withdrawOptions: Dict = this.options['withdraw'];
         const methods = this.safeDict (withdrawOptions, 'methods', {});
         const method = this.safeString (methods, code);
         if (method === undefined) {
@@ -789,29 +792,7 @@ export default class coinmate extends Exchange {
         if (tagWithdrawTag !== undefined) {
             request['destinationTag'] = tagWithdrawTag;
         }
-        const requestParams = this.extend (request, paramsWithdrawTag);
-        let response = undefined;
-        if (method === 'privatePostBitcoinWithdrawal') {
-            response = await this.privatePostBitcoinWithdrawal (requestParams);
-        } else if (method === 'privatePostLitecoinWithdrawal') {
-            response = await this.privatePostLitecoinWithdrawal (requestParams);
-        } else if (method === 'privatePostBitcoinCashWithdrawal') {
-            response = await this.privatePostBitcoinCashWithdrawal (requestParams);
-        } else if (method === 'privatePostEthereumWithdrawal') {
-            response = await this.privatePostEthereumWithdrawal (requestParams);
-        } else if (method === 'privatePostRippleWithdrawal') {
-            response = await this.privatePostRippleWithdrawal (requestParams);
-        } else if (method === 'privatePostDashWithdrawal') {
-            response = await this.privatePostDashWithdrawal (requestParams);
-        } else if (method === 'privatePostDaiWithdrawal') {
-            response = await this.privatePostDaiWithdrawal (requestParams);
-        } else if (method === 'privatePostAdaWithdrawal') {
-            response = await this.privatePostAdaWithdrawal (requestParams);
-        } else if (method === 'privatePostSolWithdrawal') {
-            response = await this.privatePostSolWithdrawal (requestParams);
-        } else {
-            throw new ExchangeError (this.id + ' withdraw() does not support the ' + method + ' method');
-        }
+        const response: Dict = await this.withdrawByMethod (method, this.extend (request, paramsWithdrawTag));
         //
         //     {
         //         "error": false,
@@ -824,7 +805,7 @@ export default class coinmate extends Exchange {
         const data = this.safeDict (response, 'data', {});
         const transaction = this.parseTransaction (data, currency);
         const fillResponseFromRequest = this.safeBool (withdrawOptions, 'fillResponseFromRequest', true);
-        if (fillResponseFromRequest === true) {
+        if (fillResponseFromRequest) {
             transaction['amount'] = amount;
             transaction['currency'] = code;
             transaction['address'] = address;
@@ -833,6 +814,29 @@ export default class coinmate extends Exchange {
             transaction['status'] = 'pending';
         }
         return transaction;
+    }
+
+    async withdrawByMethod (method: string, request: Dict): Promise<Dict> {
+        if (method === 'privatePostBitcoinWithdrawal') {
+            return await this.privatePostBitcoinWithdrawal (request);
+        } else if (method === 'privatePostLitecoinWithdrawal') {
+            return await this.privatePostLitecoinWithdrawal (request);
+        } else if (method === 'privatePostBitcoinCashWithdrawal') {
+            return await this.privatePostBitcoinCashWithdrawal (request);
+        } else if (method === 'privatePostEthereumWithdrawal') {
+            return await this.privatePostEthereumWithdrawal (request);
+        } else if (method === 'privatePostRippleWithdrawal') {
+            return await this.privatePostRippleWithdrawal (request);
+        } else if (method === 'privatePostDashWithdrawal') {
+            return await this.privatePostDashWithdrawal (request);
+        } else if (method === 'privatePostDaiWithdrawal') {
+            return await this.privatePostDaiWithdrawal (request);
+        } else if (method === 'privatePostAdaWithdrawal') {
+            return await this.privatePostAdaWithdrawal (request);
+        } else if (method === 'privatePostSolWithdrawal') {
+            return await this.privatePostSolWithdrawal (request);
+        }
+        throw new ExchangeError (this.id + ' withdraw() does not support the ' + method + ' method');
     }
 
     /**
@@ -862,7 +866,7 @@ export default class coinmate extends Exchange {
             request['timestampFrom'] = since;
         }
         const response = await this.privatePostTradeHistory (this.extend (request, params));
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         return this.parseTrades (data, undefined, since, limitResolved);
     }
 
@@ -967,7 +971,7 @@ export default class coinmate extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -1060,7 +1064,7 @@ export default class coinmate extends Exchange {
         return this.parseOrders (data, market, since, limit);
     }
 
-    parseOrderStatus (status: Str) {
+    parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'FILLED': 'closed',
             'CANCELLED': 'canceled',
@@ -1070,7 +1074,7 @@ export default class coinmate extends Exchange {
         return this.safeString (statuses, status as string, status);
     }
 
-    parseOrderType (type: Str) {
+    parseOrderType (type: Str): Str {
         const types: Dict = {
             'LIMIT': 'limit',
             'MARKET': 'market',
@@ -1202,24 +1206,25 @@ export default class coinmate extends Exchange {
             request['price'] = this.priceToPrecision (symbol, price);
             method += this.capitalize (type);
         }
-        const requestParams = this.extend (request, params);
-        let response = undefined;
-        if (method === 'privatePostBuyInstant') {
-            response = await this.privatePostBuyInstant (requestParams);
-        } else if (method === 'privatePostSellInstant') {
-            response = await this.privatePostSellInstant (requestParams);
-        } else if (method === 'privatePostBuyLimit') {
-            response = await this.privatePostBuyLimit (requestParams);
-        } else if (method === 'privatePostSellLimit') {
-            response = await this.privatePostSellLimit (requestParams);
-        } else {
-            throw new InvalidOrder (this.id + ' createOrder() does not support order type ' + type);
-        }
+        const response: Dict = await this.createOrderByMethod (method, type, this.extend (request, params));
         const id = this.safeString (response, 'data');
         return this.safeOrder ({
             'info': response,
             'id': id,
         }, market);
+    }
+
+    async createOrderByMethod (method: string, type: OrderType, request: Dict): Promise<Dict> {
+        if (method === 'privatePostBuyInstant') {
+            return await this.privatePostBuyInstant (request);
+        } else if (method === 'privatePostSellInstant') {
+            return await this.privatePostSellInstant (request);
+        } else if (method === 'privatePostBuyLimit') {
+            return await this.privatePostBuyLimit (request);
+        } else if (method === 'privatePostSellLimit') {
+            return await this.privatePostSellLimit (request);
+        }
+        throw new InvalidOrder (this.id + ' createOrder() does not support order type ' + type);
     }
 
     /**
@@ -1245,7 +1250,7 @@ export default class coinmate extends Exchange {
             market = this.market (symbol);
         }
         const response = await this.privatePostOrderById (this.extend (request, params));
-        const data = this.safeDict (response, 'data') as Dict;
+        const data = this.safeDict (response, 'data', {});
         return this.parseOrder (data, market);
     }
 
@@ -1273,26 +1278,27 @@ export default class coinmate extends Exchange {
         //        }
         //    }
         //
-        const data = this.safeDict (response, 'data') as Dict;
+        const data = this.safeDict (response, 'data', {});
         return this.parseOrder (data);
     }
 
-    override nonce (): number {
+    override nonce (): int {
         return this.milliseconds ();
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
         let bodySigned: Str = undefined;
         let headersSigned: NullableDict = undefined;
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
         let url = apiUrl + '/' + path;
         if (apiName === 'public') {
-            if (Object.keys (params).length > 0) {
-                url += '?' + this.urlencode (params);
+            const publicQuery = this.extend ({}, params);
+            if (Object.keys (publicQuery).length > 0) {
+                url += '?' + this.urlencode (publicQuery);
             }
         } else {
             this.checkRequiredCredentials ();
@@ -1315,7 +1321,7 @@ export default class coinmate extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

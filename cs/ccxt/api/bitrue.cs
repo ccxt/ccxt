@@ -180,10 +180,10 @@ public partial class bitrue : Exchange
     }
 
     /// <summary>Calls the spotV2PrivateGetMyTrades endpoint.</summary>
-    /// <returns>a JSON object</returns>
-    public async Task<Dictionary<string, object>> spotV2PrivateGetMyTrades (object parameters = null)
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> spotV2PrivateGetMyTrades (object parameters = null)
     {
-        return await this.callAsync<Dictionary<string, object>> ("spotV2PrivateGetMyTrades",parameters);
+        return await this.callAsync<List<object>> ("spotV2PrivateGetMyTrades",parameters);
     }
 
     /// <summary>Calls the fapiV1PublicGetPing endpoint.</summary>

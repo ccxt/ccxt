@@ -2,49 +2,45 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testBase16ToBinary() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    assert!(ccxt::runtime::is_true(&((exchange.parse_number(Value::Null, &[]) == Value::Null))));
-    // @SKIP_START_GO
-    // Test 1: simple known bytes
-    // 'ff' => [255]
-    let mut binary1: Value = exchange.base16_to_binary(Value::Str("ff".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base16(binary1.clone(), &[]).as_str() == Some("ff")))));
-    // Test 2: all zeros
-    // '0000' => [0, 0]
-    let mut binary2: Value = exchange.base16_to_binary(Value::Str("0000".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base16(binary2.clone(), &[]).as_str() == Some("0000")))));
-    // Test 3: ascending bytes 01 02 03 04
-    let mut binary3: Value = exchange.base16_to_binary(Value::Str("01020304".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base16(binary3.clone(), &[]).as_str() == Some("01020304")))));
-    // Test 4: single byte zero
-    let mut binary4: Value = exchange.base16_to_binary(Value::Str("00".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base16(binary4.clone(), &[]).as_str() == Some("00")))));
-    // Test 5: single byte max
-    let mut binary5: Value = exchange.base16_to_binary(Value::Str("ff".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_length(binary5.clone(), &[]).as_f64() == Some(1.0)))));
-    assert!(ccxt::runtime::is_true(&(exchange.is_binary_message(binary5.clone(), &[]))));
-    // Test 6: 8 bytes (like a timestamp encoding)
-    // 00 00 00 00 49 96 02 d2 = 1234567890
-    let mut binary6: Value = exchange.base16_to_binary(Value::Str("00000000499602d2".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base16(binary6.clone(), &[]).as_str() == Some("00000000499602d2")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_length(binary6.clone(), &[]).as_f64() == Some(8.0)))));
-    // Test 7: roundtrip with deadbeef
-    let mut binary7: Value = exchange.base16_to_binary(Value::Str("deadbeef".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base16(binary7.clone(), &[]).as_str() == Some("deadbeef")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_length(binary7.clone(), &[]).as_f64() == Some(4.0)))));
-    // Test 8: roundtrip binaryToBase16 -> base16ToBinary
-    let mut hex8: Value = Value::Str("cafebabe".into());
-    let mut binary8: Value = exchange.base16_to_binary(hex8.clone(), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base16(binary8.clone(), &[]).as_str() == hex8.as_str()))));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!(matches!(&exchange.parse_number(&NULL, &[]), Value::Null));
+    let binary1 = exchange.base16_to_binary(Value::Str("ff".into()), &[]);
+    assert!((exchange.binary_to_base16(binary1, &[]).as_str() == "ff"));
+    let binary2 = exchange.base16_to_binary(Value::Str("0000".into()), &[]);
+    assert!((exchange.binary_to_base16(binary2, &[]).as_str() == "0000"));
+    let binary3 = exchange.base16_to_binary(Value::Str("01020304".into()), &[]);
+    assert!((exchange.binary_to_base16(binary3, &[]).as_str() == "01020304"));
+    let binary4 = exchange.base16_to_binary(Value::Str("00".into()), &[]);
+    assert!((exchange.binary_to_base16(binary4, &[]).as_str() == "00"));
+    let binary5 = exchange.base16_to_binary(Value::Str("ff".into()), &[]);
+    assert!((exchange.binary_length(&binary5, &[]) == 1i64));
+    assert!(Truthy::truthy(&exchange.is_binary_message(binary5, &[])));
+    let binary6 = exchange.base16_to_binary(Value::Str("00000000499602d2".into()), &[]);
+    assert!((exchange.binary_to_base16(&binary6, &[]).as_str() == "00000000499602d2"));
+    assert!((exchange.binary_length(binary6, &[]) == 8i64));
+    let binary7 = exchange.base16_to_binary(Value::Str("deadbeef".into()), &[]);
+    assert!((exchange.binary_to_base16(&binary7, &[]).as_str() == "deadbeef"));
+    assert!((exchange.binary_length(binary7, &[]) == 4i64));
+    let hex8 = "cafebabe";
+    let binary8 = exchange.base16_to_binary(Value::from(hex8), &[]);
+    assert!((&Value::from(exchange.binary_to_base16(binary8, &[])) == &Value::from(hex8)));
 }

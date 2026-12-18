@@ -314,17 +314,19 @@ export default class btcmarkets extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        let response = undefined;
+        const response = await this.fetchTransferHistory(method, this.extend(request, params));
+        return this.parseTransactions(response, currency, since, limit);
+    }
+    async fetchTransferHistory(method, request) {
         if (method === 'privateGetTransfers') {
-            response = await this.privateGetTransfers(this.extend(request, params));
+            return await this.privateGetTransfers(request);
         }
         else if (method === 'privateGetDeposits') {
-            response = await this.privateGetDeposits(this.extend(request, params));
+            return await this.privateGetDeposits(request);
         }
         else {
-            response = await this.privateGetWithdrawals(this.extend(request, params));
+            return await this.privateGetWithdrawals(request);
         }
-        return this.parseTransactions(response, currency, since, limit);
     }
     /**
      * @method
@@ -439,20 +441,20 @@ export default class btcmarkets extends Exchange {
         }
         const cryptoPaymentDetail = this.safeDict(transaction, 'paymentDetail', {});
         const txid = this.safeString(cryptoPaymentDetail, 'txId');
-        let address = this.safeString(cryptoPaymentDetail, 'address');
+        const addressRaw = this.safeString(cryptoPaymentDetail, 'address');
+        let address = undefined;
         let tag = undefined;
-        if (address !== undefined) {
-            const addressParts = address.split('?dt=');
+        if (addressRaw !== undefined) {
+            const addressParts = addressRaw.split('?dt=');
             const numParts = addressParts.length;
             if (numParts > 1) {
                 address = addressParts[0];
                 tag = addressParts[1];
             }
+            else {
+                address = addressRaw;
+            }
         }
-        const addressTo = address;
-        const tagTo = tag;
-        const addressFrom = undefined;
-        const tagFrom = undefined;
         const fee = this.safeString(transaction, 'fee');
         const status = this.parseTransactionStatus(this.safeString(transaction, 'status'));
         const currencyId = this.safeString(transaction, 'assetName');
@@ -468,11 +470,11 @@ export default class btcmarkets extends Exchange {
             'datetime': this.iso8601(timestamp),
             'network': undefined,
             'address': address,
-            'addressTo': addressTo,
-            'addressFrom': addressFrom,
+            'addressTo': address,
+            'addressFrom': undefined,
             'tag': tag,
-            'tagTo': tagTo,
-            'tagFrom': tagFrom,
+            'tagTo': tag,
+            'tagFrom': undefined,
             'type': type,
             'amount': this.parseNumber(amount),
             'currency': code,
@@ -524,7 +526,7 @@ export default class btcmarkets extends Exchange {
             return undefined;
         }
         const symbol = base + '/' + quote;
-        const fees = this.safeDict(this.safeDict(this.options, 'fees', {}), quote, this.fees);
+        const fees = this.safeDict(this.options['fees'], quote, this.fees);
         const pricePrecision = this.parseNumber(this.parsePrecision(this.safeString(market, 'priceDecimals')));
         const minAmount = this.safeNumber(market, 'minOrderAmount');
         const maxAmount = this.safeNumber(market, 'maxOrderAmount');
@@ -552,8 +554,8 @@ export default class btcmarkets extends Exchange {
             'contract': false,
             'linear': undefined,
             'inverse': undefined,
-            'taker': fees['taker'],
-            'maker': fees['maker'],
+            'taker': this.safeNumber(fees, 'taker'),
+            'maker': this.safeNumber(fees, 'maker'),
             'contractSize': undefined,
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -602,7 +604,7 @@ export default class btcmarkets extends Exchange {
         //
         return this.parse8601(this.safeString(response, 'timestamp'));
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const result = { 'info': response };
         for (let i = 0; i < response.length; i++) {
             const balance = this.safeDict(response, i);
@@ -630,7 +632,7 @@ export default class btcmarkets extends Exchange {
             await this.loadMarkets();
         }
         const response = await this.privateGetAccountsMeBalances(params);
-        return this.parseBalance(response);
+        return this.parseBalanceList(response);
     }
     parseOHLCV(ohlcv, market = undefined) {
         //
@@ -754,7 +756,6 @@ export default class btcmarkets extends Exchange {
         //
         const marketId = this.safeString(ticker, 'marketId');
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
         const timestamp = this.parse8601(this.safeString(ticker, 'timestamp'));
         const last = this.safeString(ticker, 'lastPrice');
         const baseVolume = this.safeString(ticker, 'volume24h');
@@ -762,7 +763,7 @@ export default class btcmarkets extends Exchange {
         const change = this.safeString(ticker, 'price24h');
         const percentage = this.safeString(ticker, 'pricePct24h');
         return this.safeTicker({
-            'symbol': symbol,
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'high': this.safeString(ticker, 'high24h'),
@@ -862,10 +863,10 @@ export default class btcmarkets extends Exchange {
         const marketResolved = this.safeMarket(marketId, market, '-');
         let feeCurrencyCode = undefined;
         if (marketResolved['quote'] === 'AUD') {
-            feeCurrencyCode = marketResolved['quote'];
+            feeCurrencyCode = this.safeString(marketResolved, 'quote');
         }
         else {
-            feeCurrencyCode = marketResolved['base'];
+            feeCurrencyCode = this.safeString(marketResolved, 'base');
         }
         let side = this.safeString(trade, 'side');
         if (side === 'Bid') {
@@ -952,12 +953,13 @@ export default class btcmarkets extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const sideValue = (side === 'buy') ? 'Bid' : 'Ask';
         const request = {
             'marketId': market['id'],
             // 'price': this.priceToPrecision (symbol, price),
             'amount': this.amountToPrecision(symbol, amount),
             // 'type': 'Limit', // "Limit", "Market", "Stop Limit", "Stop", "Take Profit"
-            'side': (side === 'buy') ? 'Bid' : 'Ask',
+            'side': sideValue,
             // 'triggerPrice': this.priceToPrecision (symbol, triggerPrice), // required for Stop, Stop Limit, Take Profit orders
             // 'targetAmount': this.amountToPrecision (symbol, targetAmount), // target amount when a desired target outcome is required for order execution
             // 'timeInForce': 'GTC', // GTC, FOK, IOC
@@ -1015,7 +1017,7 @@ export default class btcmarkets extends Exchange {
         }
         let paramsTriggerPrice = params;
         if (triggerPriceIsRequired) {
-            paramsTriggerPrice = this.omit(params, 'triggerPrice');
+            paramsTriggerPrice = this.omit(paramsTriggerPrice, 'triggerPrice');
         }
         const paramsOmitted = this.omit(paramsTriggerPrice, 'clientOrderId');
         const response = await this.privatePostOrders(this.extend(request, paramsOmitted));
@@ -1057,7 +1059,7 @@ export default class btcmarkets extends Exchange {
         const numericIds = [];
         for (let i = 0; i < ids.length; i++) {
             // numericIds[i] = parseInt (ids[i]);
-            numericIds.push(parseInt(ids[i]));
+            numericIds.push(this.parseToInt(this.safeString(ids, i)));
         }
         const request = {
             'ids': numericIds,
@@ -1115,6 +1117,7 @@ export default class btcmarkets extends Exchange {
     calculateFee(symbol, type, side, amount, price, takerOrMaker = 'taker', params = {}) {
         /**
          * @method
+         * @name btcmarkets#calculateFee
          * @description calculates the presumptive fee that would be charged for an order
          * @param {string} symbol unified market symbol
          * @param {string} type not used by btcmarkets.calculateFee
@@ -1129,17 +1132,14 @@ export default class btcmarkets extends Exchange {
         let currency = undefined;
         let cost = undefined;
         if (market['quote'] === 'AUD') {
-            currency = this.safeString(market, 'quote');
-            const amountString = this.numberToString(amount);
-            const priceString = this.numberToString(price);
-            const otherUnitsAmount = Precise.stringMul(amountString, priceString);
-            cost = this.costToPrecision(symbol, otherUnitsAmount);
+            currency = market['quote'];
+            cost = this.costToPrecision(symbol, Precise.stringMul(this.numberToString(amount), this.numberToString(price)));
         }
         else {
-            currency = this.safeString(market, 'base');
+            currency = market['base'];
             cost = this.amountToPrecision(symbol, amount);
         }
-        const rate = this.safeValue(market, takerOrMaker);
+        const rate = this.safeNumber(market, takerOrMaker);
         const rateCost = Precise.stringMul(this.numberToString(rate), cost);
         let feeCost = this.feeToPrecision(symbol, rateCost);
         if (feeCost === undefined) {
@@ -1149,7 +1149,7 @@ export default class btcmarkets extends Exchange {
             'type': takerOrMaker,
             'currency': currency,
             'rate': rate,
-            'cost': parseFloat(feeCost),
+            'cost': this.parseNumber(feeCost),
         };
     }
     parseOrderStatus(status) {
@@ -1381,7 +1381,8 @@ export default class btcmarkets extends Exchange {
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async withdraw(code, amount, address, params = {}) {
-        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        const tagWithdrawTag = this.safeString(params, 'tag');
+        const paramsWithdrawTag = this.omit(params, 'tag');
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1436,8 +1437,9 @@ export default class btcmarkets extends Exchange {
                 }
             }
             else {
-                requestBody = this.json(query);
-                auth += requestBody;
+                const jsonBody = this.json(query);
+                requestBody = jsonBody;
+                auth = method + request + nonce + jsonBody;
             }
             const signature = this.hmac(this.encode(auth), secret, sha512, 'base64');
             requestHeaders = {

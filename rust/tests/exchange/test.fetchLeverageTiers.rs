@@ -2,40 +2,38 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchLeverageTiers(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchLeverageTiers".into());
-    let mut tiers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_leverage_tiers", vec![Value::from(vec![symbol.clone()])]).await;
-    // const format = {
-    //     'RAY/USDT': [
-    //       {},
-    //     ],
-    // }
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), tiers.clone(), symbol.clone()]);
-    let mut tierKeys: Value = object_keys(&tiers);
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tierKeys.clone(), symbol.clone()]);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1547: bool = true;
-        while { if !__for_first_1547 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); } __for_first_1547 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(tierKeys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut tiersForSymbol: Value = get_value(&tiers, &tierKeys.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null));
-        crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tiersForSymbol.clone(), symbol.clone()]);
-        {
-                        let mut j: Value = Value::Int(0);
-            let mut __for_first_1546: bool = true;
-            while { if !__for_first_1546 { j = (match (&(j), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); } __for_first_1546 = false; j.as_f64().unwrap_or(f64::NAN) < Value::Int(tiersForSymbol.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), tiersForSymbol.as_array().and_then(|__arr| match &j { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null));
+pub async fn testFetchLeverageTiers(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchLeverageTiers";
+    let tiers = live_dispatch::dispatch(&mut exchange, "fetch_leverage_tiers", vec![Value::Array(vec![Value::from(symbol)])]).await;
+    shared::assert_dictionary_response(&exchange, &[Value::from(method), tiers.clone(), Value::from(symbol)]);
+    let tierKeys = Arc::new(tiers.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&tierKeys), Value::from(symbol)]);
+    for i in 0i64..(tierKeys.len() as i64) {
+        let tiersForSymbol = if let Value::Arr(__a) = exchange.safe_list(&tiers, Value::from(tierKeys.get(i as usize).and_then(Value::as_str)), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+        shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&tiersForSymbol), Value::from(symbol)]);
+        for j in 0i64..(tiersForSymbol.len() as i64) {
+            testLeverageTier(&exchange, skippedProperties, method, match tiersForSymbol.get(j as usize).unwrap_or(&NULL) { Value::Dict(d) => Some(d), _ => None });
         }
-        }
-    }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

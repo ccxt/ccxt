@@ -54,11 +54,13 @@ class independentreserve extends independentreserve$1["default"] {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const wsUrl = this.safeString(this.urls['api'], 'ws');
+        const wsUrl = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchTrades() has no websocket url');
         }
-        const url = wsUrl + '?subscribe=ticker-' + market['base'] + '-' + market['quote'];
+        const baseId = market['base'];
+        const quoteId = market['quote'];
+        const url = wsUrl + '?subscribe=ticker-' + baseId + '-' + quoteId;
         const messageHash = 'trades:' + symbolValue;
         const trades = await this.watch(url, messageHash, undefined, messageHash);
         return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
@@ -86,16 +88,14 @@ class independentreserve extends independentreserve$1["default"] {
         const marketId = this.safeString(data, 'Pair');
         const symbol = this.safeSymbol(marketId, undefined, '-');
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const trade = this.parseWsTrade(data);
         stored.append(trade);
-        this.trades[symbol] = stored;
-        client.resolve(this.trades[symbol], messageHash);
+        client.resolve(stored, messageHash);
     }
     parseWsTrade(trade, market = undefined) {
         //
@@ -145,11 +145,13 @@ class independentreserve extends independentreserve$1["default"] {
         const symbolValue = market['symbol'];
         const limitResolved = (limit === undefined) ? 100 : limit;
         const limitString = this.numberToString(limitResolved);
-        const wsUrl = this.safeString(this.urls['api'], 'ws');
+        const wsUrl = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchOrderBook() has no websocket url');
         }
-        const url = wsUrl + '/orderbook/' + limitString + '?subscribe=' + market['base'] + '-' + market['quote'];
+        const baseId = market['base'];
+        const quoteId = market['quote'];
+        const url = wsUrl + '/orderbook/' + limitString + '?subscribe=' + baseId + '-' + quoteId;
         const messageHash = 'orderbook:' + symbolValue + ':' + limitString;
         const subscription = {
             'receivedSnapshot': false,
@@ -186,7 +188,7 @@ class independentreserve extends independentreserve$1["default"] {
             return;
         }
         const parts = channel.split('/');
-        const depth = this.safeString(parts, 1);
+        const depth = this.safeString(parts, 1, '');
         const baseId = this.safeString(parts, 2);
         const quoteId = this.safeString(parts, 3);
         const base = this.safeCurrencyCode(baseId);
@@ -200,7 +202,6 @@ class independentreserve extends independentreserve$1["default"] {
         const subscription = this.safeDict(client.subscriptions, messageHash, {});
         const receivedSnapshot = this.safeBool(subscription, 'receivedSnapshot', false);
         const timestamp = this.safeInteger(message, 'Time');
-        // let orderbook = this.safeValue (this.orderbooks, symbol);
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook({});
         }
@@ -223,21 +224,23 @@ class independentreserve extends independentreserve$1["default"] {
             orderbook['datetime'] = this.iso8601(timestamp);
         }
         const checksum = this.handleOption('watchOrderBook', 'checksum', true);
-        if ((checksum === true) && (receivedSnapshot === true)) {
+        if ((checksum === true) && (receivedSnapshot)) {
             const storedAsks = orderbook['asks'];
             const storedBids = orderbook['bids'];
             const asksLength = storedAsks.length;
             const bidsLength = storedBids.length;
             let payload = '';
-            for (let i = 0; i < 10; i++) {
-                if (i < bidsLength) {
-                    payload = payload + this.valueToChecksum(storedBids[i][0]) + this.valueToChecksum(storedBids[i][1]);
+            for (let i = 0; i < bidsLength; i++) {
+                if (i >= 10) {
+                    break;
                 }
+                payload = payload + this.valueToChecksum(this.safeNumber(storedBids[i], 0)) + this.valueToChecksum(this.safeNumber(storedBids[i], 1));
             }
-            for (let i = 0; i < 10; i++) {
-                if (i < asksLength) {
-                    payload = payload + this.valueToChecksum(storedAsks[i][0]) + this.valueToChecksum(storedAsks[i][1]);
+            for (let i = 0; i < asksLength; i++) {
+                if (i >= 10) {
+                    break;
                 }
+                payload = payload + this.valueToChecksum(this.safeNumber(storedAsks[i], 0)) + this.valueToChecksum(this.safeNumber(storedAsks[i], 1));
             }
             const calculatedChecksum = this.crc32(payload, false);
             const responseChecksum = this.safeInteger(orderBook, 'Crc32');
@@ -249,7 +252,7 @@ class independentreserve extends independentreserve$1["default"] {
                 return;
             }
         }
-        if (receivedSnapshot === true) {
+        if (receivedSnapshot) {
             client.resolve(orderbook, messageHash);
         }
     }
@@ -257,11 +260,13 @@ class independentreserve extends independentreserve$1["default"] {
         // toFixed returns a zero-padded *string* in js but a *number* in
         // go/c#/java, dropping trailing zeros. decimalToPrecision with
         // PAD_WITH_ZERO is string-typed everywhere and emits the same digits.
-        let result = this.decimalToPrecision(value, number.ROUND, 8, number.DECIMAL_PLACES, number.PAD_WITH_ZERO);
-        result = result.replace('.', '');
+        const padded = this.decimalToPrecision(value, number.ROUND, 8, number.DECIMAL_PLACES, number.PAD_WITH_ZERO);
+        const digits = padded.replace('.', '');
         // remove leading zeros
-        result = this.parseNumber(result);
-        result = this.numberToString(result);
+        const result = this.numberToString(this.parseNumber(digits));
+        if (result === undefined) {
+            return '';
+        }
         return result;
     }
     handleDelta(bookside, delta) {
@@ -294,19 +299,21 @@ class independentreserve extends independentreserve$1["default"] {
     }
     handleMessage(client, message) {
         const event = this.safeString(message, 'Event');
-        const handlers = {
-            'Subscriptions': this.handleSubscriptions,
-            'Heartbeat': this.handleHeartbeat,
-            'Trade': this.handleTrades,
-            'OrderBookSnapshot': this.handleOrderBook,
-            'OrderBookChange': this.handleOrderBook,
-        };
-        const handler = (event === undefined) ? undefined : this.safeValue(handlers, event);
-        if (handler !== undefined) {
-            handler.call(this, client, message);
-            return;
+        if (event === 'Subscriptions') {
+            this.handleSubscriptions(client, message);
         }
-        throw new errors.NotSupported(this.id + ' received an unsupported message: ' + this.json(message));
+        else if (event === 'Heartbeat') {
+            this.handleHeartbeat(client, message);
+        }
+        else if (event === 'Trade') {
+            this.handleTrades(client, message);
+        }
+        else if ((event === 'OrderBookSnapshot') || (event === 'OrderBookChange')) {
+            this.handleOrderBook(client, message);
+        }
+        else {
+            throw new errors.NotSupported(this.id + ' received an unsupported message: ' + this.json(message));
+        }
     }
 }
 

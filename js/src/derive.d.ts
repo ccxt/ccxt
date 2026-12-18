@@ -1,11 +1,11 @@
 import Exchange from './abstract/derive.js';
-import type { Dict, List, Currencies, Transaction, Currency, CurrencyInterface, FundingHistory, Market, Str, Strings, Ticker, Int, int, Trade, OrderType, OrderSide, Num, FundingRateHistory, FundingRate, Balances, Order, Position, OHLCV, OpenInterest, Account, TransferEntry, Greeks, Option, BorrowInterest } from './base/types.js';
+import type { NullableDict, Dict, List, Currencies, Transaction, Currency, CurrencyInterface, FundingHistory, NullableList, Market, Bool, Str, Strings, Ticker, Int, int, Trade, OrderType, OrderSide, Num, FundingRateHistory, FundingRate, Balances, Order, Position, OHLCV, OpenInterest, Account, TransferEntry, Greeks, Option, BorrowInterest } from './base/types.js';
 /**
  * @class derive
  * @augments Exchange
  */
 export default class derive extends Exchange {
-    describe(): any;
+    describe(): Dict;
     setSandboxMode(enable: boolean): void;
     /**
      * @method
@@ -78,7 +78,7 @@ export default class derive extends Exchange {
      * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     fetchOpenInterest(symbol: string, params?: Dict): Promise<OpenInterest>;
-    parseOpenInterest(interest: any, market?: Market): OpenInterest;
+    parseOpenInterest(interest: NullableDict, market?: Market): OpenInterest;
     /**
      * @method
      * @name derive#fetchGreeks
@@ -127,7 +127,7 @@ export default class derive extends Exchange {
      */
     fetchMySettlementHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Dict[]>;
     parseSettlement(settlement: Dict, market?: Market): Dict;
-    parseSettlements(settlements: any[], market?: Market): List;
+    parseSettlements(settlements: Dict[], market?: Market): List;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
@@ -161,7 +161,7 @@ export default class derive extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     parseTrade(trade: Dict, market?: Market): Trade;
     /**
      * @method
@@ -185,9 +185,9 @@ export default class derive extends Exchange {
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
     fetchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
-    hashOrderMessage(order: any): string;
-    signOrder(order: any, privateKey: string): string;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
+    hashOrderMessage(order: List): string;
+    signOrder(order: List, privateKey: string): string;
     /**
      * @method
      * @ignore
@@ -196,9 +196,9 @@ export default class derive extends Exchange {
      * @returns {string} a nanosecond-scale nonce as a decimal string
      */
     nonceString(): string;
-    hashMessage(message: any): string;
+    hashMessage(message: string): string;
     signHash(hash: string, privateKey: string): string;
-    signMessage(message: any, privateKey: string): string;
+    signMessage(message: string, privateKey: string): string;
     parseUnits(num: string, dec?: string): Str;
     /**
      * @method
@@ -222,6 +222,7 @@ export default class derive extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitOrder(test: boolean, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name derive#editOrder
@@ -251,6 +252,7 @@ export default class derive extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    requestOrderCancellation(id: string, label: Str, trigger: boolean, request: Dict, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name derive#cancelAllOrders
@@ -305,6 +307,7 @@ export default class derive extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOpenOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    requestOpenOrders(trigger: boolean, request: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name derive#fetchClosedOrders
@@ -332,7 +335,7 @@ export default class derive extends Exchange {
      */
     fetchCanceledOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     parseTimeInForce(timeInForce: Str): Str;
-    parseOrderStatus(status: Str): string | undefined;
+    parseOrderStatus(status: Str): Str;
     parseOrder(rawOrder: Dict, market?: Market): Order;
     /**
      * @method
@@ -400,7 +403,7 @@ export default class derive extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalance(response: any): Balances;
+    parseBalanceList(response: NullableList): Balances;
     /**
      * @method
      * @name derive#transfer
@@ -446,7 +449,7 @@ export default class derive extends Exchange {
      * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     fetchBorrowRateHistory(code: string, since?: Int, limit?: Int, params?: Dict): Promise<Dict[]>;
-    parseBorrowRate(info: any, currency?: Currency): Dict;
+    parseBorrowRate(info: Dict | List, currency?: Currency): Dict;
     /**
      * @method
      * @name derive#fetchBorrowInterest
@@ -506,9 +509,9 @@ export default class derive extends Exchange {
     fetchWithdrawals(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
     parseTransaction(transaction: Dict, currency?: Currency): Transaction;
     parseTransactionStatus(status: Str): Str;
-    handleDeriveSubaccountId(methodName: string, params: Dict): [any, Dict];
+    handleDeriveSubaccountId(methodName: string, params: Dict): [Int, Dict];
     handleDeriveWalletAddress(methodName: string, params: Dict): [Str, Dict];
-    handleErrors(httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
-    nonce(): number;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
+    nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

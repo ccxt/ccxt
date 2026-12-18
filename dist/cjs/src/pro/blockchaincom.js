@@ -103,7 +103,13 @@ class blockchaincom extends blockchaincom$1["default"] {
         if (event === 'subscribed') {
             return;
         }
-        const result = { 'info': message };
+        // merge updates into the existing balance object instead of building a
+        // fresh one: a consumer awakened by an earlier message holds a
+        // reference to this.balance, and Client.resolve is a no-op while
+        // nobody is awaiting, so a replaced object would make updates landing
+        // in that window invisible to the consumer forever (same class as
+        // issue #26773)
+        this.balance['info'] = message;
         const balances = this.safeList(message, 'balances', []);
         for (let i = 0; i < balances.length; i++) {
             const entry = this.safeDict(balances, i);
@@ -113,11 +119,11 @@ class blockchaincom extends blockchaincom$1["default"] {
             account['free'] = this.safeString(entry, 'available');
             account['total'] = this.safeString(entry, 'balance');
             if (code !== undefined) {
-                result[code] = account;
+                this.balance[code] = account;
             }
         }
         const messageHash = 'balance';
-        this.balance = this.safeBalance(result);
+        this.balance = this.safeBalance(this.balance);
         client.resolve(this.balance, messageHash);
     }
     /**
@@ -140,13 +146,13 @@ class blockchaincom extends blockchaincom$1["default"] {
         const symbolValue = market['symbol'];
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv:' + symbolValue;
-        let request = {
+        const subscribe = {
             'action': 'subscribe',
             'channel': 'prices',
             'symbol': market['id'],
             'granularity': this.parseNumber(interval),
         };
-        request = this.deepExtend(request, params);
+        const request = this.deepExtend(subscribe, params);
         const url = this.urls['api']['ws'];
         const ohlcv = await this.watch(url, messageHash, request, messageHash, request);
         let limitResolved = limit;
@@ -177,8 +183,7 @@ class blockchaincom extends blockchaincom$1["default"] {
         //
         const event = this.safeString(message, 'event');
         if (event === 'rejected') {
-            const jsonMessage = this.json(message);
-            throw new errors.ExchangeError(this.id + ' ' + jsonMessage);
+            throw new errors.ExchangeError(this.id + ' ' + this.json(message));
         }
         else if (event === 'updated') {
             const marketId = this.safeString(message, 'symbol');
@@ -188,13 +193,16 @@ class blockchaincom extends blockchaincom$1["default"] {
             const timeframeId = this.safeString(request, 'granularity');
             const timeframe = this.findTimeframe(timeframeId);
             const ohlcv = this.safeList(message, 'price', []);
-            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-            let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
-            if (stored === undefined) {
-                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                stored = new Cache.ArrayCacheByTimestamp(limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+            if (timeframe === undefined) {
+                return;
             }
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append(ohlcv);
             client.resolve(stored, messageHash);
         }
@@ -219,12 +227,12 @@ class blockchaincom extends blockchaincom$1["default"] {
         const symbolValue = market['symbol'];
         const url = this.urls['api']['ws'];
         const messageHash = 'ticker:' + symbolValue;
-        let request = {
+        const subscribe = {
             'action': 'subscribe',
             'channel': 'ticker',
             'symbol': market['id'],
         };
-        request = this.deepExtend(request, params);
+        const request = this.deepExtend(subscribe, params);
         return await this.watch(url, messageHash, request, messageHash);
     }
     handleTicker(client, message) {
@@ -259,7 +267,7 @@ class blockchaincom extends blockchaincom$1["default"] {
         const event = this.safeString(message, 'event');
         const marketId = this.safeString(message, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         let ticker = undefined;
         if (event === 'subscribed') {
             return;
@@ -330,12 +338,12 @@ class blockchaincom extends blockchaincom$1["default"] {
         const symbolValue = market['symbol'];
         const url = this.urls['api']['ws'];
         const messageHash = 'trades:' + symbolValue;
-        let request = {
+        const subscribe = {
             'action': 'subscribe',
             'channel': 'trades',
             'symbol': market['id'],
         };
-        request = this.deepExtend(request, params);
+        const request = this.deepExtend(subscribe, params);
         const trades = await this.watch(url, messageHash, request, messageHash, request);
         return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
     }
@@ -369,16 +377,14 @@ class blockchaincom extends blockchaincom$1["default"] {
         const symbol = this.safeSymbol(marketId);
         const market = this.safeMarket(marketId);
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const parsed = this.parseWsTrade(message, market);
         stored.append(parsed);
-        this.trades[symbol] = stored;
-        client.resolve(this.trades[symbol], messageHash);
+        client.resolve(stored, messageHash);
     }
     parseWsTrade(trade, market = undefined) {
         //
@@ -431,7 +437,7 @@ class blockchaincom extends blockchaincom$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         const url = this.urls['api']['ws'];
         const message = {
@@ -523,12 +529,11 @@ class blockchaincom extends blockchaincom$1["default"] {
         //
         const event = this.safeString(message, 'event');
         const messageHash = 'orders';
-        let cachedOrders = this.orders;
-        if (cachedOrders === undefined) {
+        if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
-            cachedOrders = new Cache.ArrayCacheBySymbolById(limit);
-            this.orders = cachedOrders;
+            this.orders = new Cache.ArrayCacheBySymbolById(limit);
         }
+        const cachedOrders = this.orders;
         if (event === 'subscribed') {
             return;
         }
@@ -695,17 +700,17 @@ class blockchaincom extends blockchaincom$1["default"] {
         //         "timestamp": "2022-08-08T22:03:19.014680Z"
         //     }
         //
-        const event = this.safeString(message, 'event');
+        const event = this.safeString(message, 'event', '');
         if (event === 'subscribed') {
             return;
         }
-        const type = this.safeString(message, 'channel');
+        const type = this.safeString(message, 'channel', '');
         const marketId = this.safeString(message, 'symbol');
         const symbol = this.safeSymbol(marketId);
         const messageHash = 'orderbook:' + symbol + ':' + type;
         const datetime = this.safeString(message, 'timestamp');
         const timestamp = this.parse8601(datetime);
-        if (this.safeValue(this.orderbooks, symbol) === undefined) {
+        if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.countedOrderBook();
         }
         const orderbook = this.orderbooks[symbol];
@@ -737,22 +742,30 @@ class blockchaincom extends blockchaincom$1["default"] {
     }
     handleMessage(client, message) {
         const channel = this.safeString(message, 'channel');
-        const handlers = {
-            'ticker': this.handleTicker,
-            'trades': this.handleTrades,
-            'prices': this.handleOHLCV,
-            'l2': this.handleOrderBook,
-            'l3': this.handleOrderBook,
-            'auth': this.handleAuthenticationMessage,
-            'balances': this.handleBalance,
-            'trading': this.handleOrders,
-        };
-        const handler = this.safeValue(handlers, channel);
-        if (handler !== undefined) {
-            handler.call(this, client, message);
-            return;
+        if (channel === 'ticker') {
+            this.handleTicker(client, message);
         }
-        throw new errors.NotSupported(this.id + ' received an unsupported message: ' + this.json(message));
+        else if (channel === 'trades') {
+            this.handleTrades(client, message);
+        }
+        else if (channel === 'prices') {
+            this.handleOHLCV(client, message);
+        }
+        else if (channel === 'l2' || channel === 'l3') {
+            this.handleOrderBook(client, message);
+        }
+        else if (channel === 'auth') {
+            this.handleAuthenticationMessage(client, message);
+        }
+        else if (channel === 'balances') {
+            this.handleBalance(client, message);
+        }
+        else if (channel === 'trading') {
+            this.handleOrders(client, message);
+        }
+        else {
+            throw new errors.NotSupported(this.id + ' received an unsupported message: ' + this.json(message));
+        }
     }
     handleAuthenticationMessage(client, message) {
         //
@@ -767,9 +780,8 @@ class blockchaincom extends blockchaincom$1["default"] {
         if (event !== 'subscribed') {
             throw new errors.AuthenticationError(this.id + ' received an authentication error: ' + this.json(message));
         }
-        const future = this.safeValue(client.futures, 'authenticated');
-        if (future !== undefined) {
-            future.resolve(true);
+        if ('authenticated' in client.futures) {
+            client.reusableFuture('authenticated').resolve(true);
         }
     }
     async authenticate(params = {}) {
@@ -777,7 +789,7 @@ class blockchaincom extends blockchaincom$1["default"] {
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture(messageHash);
-        const isAuthenticated = this.safeValue(client.subscriptions, messageHash);
+        const isAuthenticated = this.safeBool(client.subscriptions, messageHash);
         if (isAuthenticated === undefined) {
             this.checkRequiredCredentials();
             const request = {
@@ -785,7 +797,7 @@ class blockchaincom extends blockchaincom$1["default"] {
                 'channel': 'auth',
                 'token': this.secret,
             };
-            return this.watch(url, messageHash, this.extend(request, params), messageHash);
+            return await this.watch(url, messageHash, this.extend(request, params), messageHash);
         }
         return await future;
     }

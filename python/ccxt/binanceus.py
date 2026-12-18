@@ -9,13 +9,13 @@ from ccxt.abstract.binanceus import ImplicitAPI
 
 class binanceus(binance, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(binanceus, self).describe(), {
             'id': 'binanceus',
             'name': 'Binance US',
-            'countries': ['US'],  # US
+            'countries': ['US'],
             'hostname': 'binance.us',
-            'rateLimit': 50,  # 1200 req per min
+            'rateLimit': 50,
             'certified': False,
             'pro': True,
             'urls': {
@@ -37,8 +37,8 @@ class binanceus(binance, ImplicitAPI):
                 'trading': {
                     'tierBased': True,
                     'percentage': True,
-                    'taker': self.parse_number('0.001'),  # 0.1% trading fee, zero fees for all trading pairs before November 1.
-                    'maker': self.parse_number('0.001'),  # 0.1% trading fee, zero fees for all trading pairs before November 1.
+                    'taker': self.parse_number('0.001'),
+                    'maker': self.parse_number('0.001'),
                 },
             },
             'options': {
@@ -121,127 +121,328 @@ class binanceus(binance, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'ping': {'cost': 1},
-                        'time': {'cost': 1},
-                        'exchangeInfo': {'cost': 10},
-                        'trades': {'cost': 1},
-                        'historicalTrades': {'cost': 5},
-                        'aggTrades': {'cost': 1},
-                        'depth': {'cost': 1, 'byLimit': [[100, 1], [500, 5], [1000, 10], [5000, 50]]},
-                        'klines': {'cost': 1},
-                        'ticker/price': {'cost': 1, 'noSymbol': 2},
-                        'avgPrice': {'cost': 1},
-                        'ticker/bookTicker': {'cost': 1, 'noSymbol': 2},
-                        'ticker/24hr': {'cost': 1, 'noSymbol': 40},
-                        'ticker': {'cost': 2, 'noSymbol': 100},
-                        'ticker/tradingDay': {'cost': 4},
+                        'ping': {
+                            'cost': 1,
+                        },
+                        'time': {
+                            'cost': 1,
+                        },
+                        'exchangeInfo': {
+                            'cost': 10,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'historicalTrades': {
+                            'cost': 5,
+                        },
+                        'aggTrades': {
+                            'cost': 1,
+                        },
+                        'depth': {
+                            'cost': 1,
+                            'byLimit': [
+                                [100, 1],
+                                [500, 5],
+                                [1000, 10],
+                                [5000, 50],
+                            ],
+                        },
+                        'klines': {
+                            'cost': 1,
+                        },
+                        'ticker/price': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
+                        'avgPrice': {
+                            'cost': 1,
+                        },
+                        'ticker/bookTicker': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
+                        'ticker/24hr': {
+                            'cost': 1,
+                            'noSymbol': 40,
+                        },
+                        'ticker': {
+                            'cost': 2,
+                            'noSymbol': 100,
+                        },
+                        'ticker/tradingDay': {
+                            'cost': 4,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'account': {'cost': 10},
-                        'account/commission': {'cost': 20},
-                        'rateLimit/order': {'cost': 20},
-                        'order': {'cost': 2},
-                        'openOrders': {'cost': 3, 'noSymbol': 40},
-                        'myTrades': {'cost': 10},
-                        'myPreventedMatches': {'cost': 10},  # with ID it has weight 1, but we don't have that complex handling yet
-                        'myFilters': {'cost': 40},
-                        'allOrders': {'cost': 10},
-                        'orderList': {'cost': 2},
-                        'allOrderList': {'cost': 10},
-                        'openOrderList': {'cost': 3},
+                        'account': {
+                            'cost': 10,
+                        },
+                        'account/commission': {
+                            'cost': 20,
+                        },
+                        'rateLimit/order': {
+                            'cost': 20,
+                        },
+                        'order': {
+                            'cost': 2,
+                        },
+                        'openOrders': {
+                            'cost': 3,
+                            'noSymbol': 40,
+                        },
+                        'myTrades': {
+                            'cost': 10,
+                        },
+                        'myPreventedMatches': {
+                            'cost': 10,
+                        },
+                        'myFilters': {
+                            'cost': 40,
+                        },
+                        'allOrders': {
+                            'cost': 10,
+                        },
+                        'orderList': {
+                            'cost': 2,
+                        },
+                        'allOrderList': {
+                            'cost': 10,
+                        },
+                        'openOrderList': {
+                            'cost': 3,
+                        },
                     },
                     'post': {
-                        'order': {'cost': 1},
-                        'order/test': {'cost': 1},
-                        'order/cancelReplace': {'cost': 1},
-                        'order/oco': {'cost': 1},
+                        'order': {
+                            'cost': 1,
+                        },
+                        'order/test': {
+                            'cost': 1,
+                        },
+                        'order/cancelReplace': {
+                            'cost': 1,
+                        },
+                        'order/oco': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'order': {'cost': 1},
-                        'openOrders': {'cost': 1},
-                        'orderList': {'cost': 1},
+                        'order': {
+                            'cost': 1,
+                        },
+                        'openOrders': {
+                            'cost': 1,
+                        },
+                        'orderList': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'sapi': {
                     'get': {
-                        'system/status': {'cost': 1},
-                        'asset/assetDistributionHistory': {'cost': 1},
-                        'asset/query/trading-fee': {'cost': 1},
-                        'asset/query/trading-volume': {'cost': 1},
-                        'sub-account/spotSummary': {'cost': 1},
-                        'sub-account/status': {'cost': 1},
-                        'otc/coinPairs': {'cost': 1},
-                        'otc/orders/{orderId}': {'cost': 1},
-                        'otc/orders': {'cost': 1},
-                        'ocbs/orders': {'cost': 1},
-                        'capital/config/getall': {'cost': 1},
-                        'capital/withdraw/history': {'cost': 1},
-                        'fiatpayment/query/withdraw/history': {'cost': 1},
-                        'capital/deposit/address': {'cost': 1},
-                        'capital/deposit/hisrec': {'cost': 1},
-                        'fiatpayment/query/deposit/history': {'cost': 1},
-                        'capital/sub-account/deposit/address': {'cost': 1},
-                        'capital/sub-account/deposit/history': {'cost': 1},
-                        'asset/query/dust-logs': {'cost': 1},
-                        'asset/query/dust-assets': {'cost': 1},
-                        'marketing/referral/reward/history': {'cost': 1},
-                        'staking/asset': {'cost': 1},
-                        'staking/stakingBalance': {'cost': 1},
-                        'staking/history': {'cost': 1},
-                        'staking/stakingRewardsHistory': {'cost': 1},
-                        'custodian/balance': {'cost': 1},
-                        'custodian/supportedAssetList': {'cost': 1},
-                        'custodian/walletTransferHistory': {'cost': 1},
-                        'custodian/custodianTransferHistory': {'cost': 1},
-                        'custodian/openOrders': {'cost': 1},
-                        'custodian/order': {'cost': 1},
-                        'custodian/orderHistory': {'cost': 1},
-                        'custodian/tradeHistory': {'cost': 1},
-                        'custodian/settlementSetting': {'cost': 1},
-                        'custodian/settlementHistory': {'cost': 1},
-                        'cl/transferHistory': {'cost': 1},
-                        'apipartner/checkEligibility': {'cost': 1},
-                        'apipartner/rebateHistory': {'cost': 1},
+                        'system/status': {
+                            'cost': 1,
+                        },
+                        'asset/assetDistributionHistory': {
+                            'cost': 1,
+                        },
+                        'asset/query/trading-fee': {
+                            'cost': 1,
+                        },
+                        'asset/query/trading-volume': {
+                            'cost': 1,
+                        },
+                        'sub-account/spotSummary': {
+                            'cost': 1,
+                        },
+                        'sub-account/status': {
+                            'cost': 1,
+                        },
+                        'otc/coinPairs': {
+                            'cost': 1,
+                        },
+                        'otc/orders/{orderId}': {
+                            'cost': 1,
+                        },
+                        'otc/orders': {
+                            'cost': 1,
+                        },
+                        'ocbs/orders': {
+                            'cost': 1,
+                        },
+                        'capital/config/getall': {
+                            'cost': 1,
+                        },
+                        'capital/withdraw/history': {
+                            'cost': 1,
+                        },
+                        'fiatpayment/query/withdraw/history': {
+                            'cost': 1,
+                        },
+                        'capital/deposit/address': {
+                            'cost': 1,
+                        },
+                        'capital/deposit/hisrec': {
+                            'cost': 1,
+                        },
+                        'fiatpayment/query/deposit/history': {
+                            'cost': 1,
+                        },
+                        'capital/sub-account/deposit/address': {
+                            'cost': 1,
+                        },
+                        'capital/sub-account/deposit/history': {
+                            'cost': 1,
+                        },
+                        'asset/query/dust-logs': {
+                            'cost': 1,
+                        },
+                        'asset/query/dust-assets': {
+                            'cost': 1,
+                        },
+                        'marketing/referral/reward/history': {
+                            'cost': 1,
+                        },
+                        'staking/asset': {
+                            'cost': 1,
+                        },
+                        'staking/stakingBalance': {
+                            'cost': 1,
+                        },
+                        'staking/history': {
+                            'cost': 1,
+                        },
+                        'staking/stakingRewardsHistory': {
+                            'cost': 1,
+                        },
+                        'custodian/balance': {
+                            'cost': 1,
+                        },
+                        'custodian/supportedAssetList': {
+                            'cost': 1,
+                        },
+                        'custodian/walletTransferHistory': {
+                            'cost': 1,
+                        },
+                        'custodian/custodianTransferHistory': {
+                            'cost': 1,
+                        },
+                        'custodian/openOrders': {
+                            'cost': 1,
+                        },
+                        'custodian/order': {
+                            'cost': 1,
+                        },
+                        'custodian/orderHistory': {
+                            'cost': 1,
+                        },
+                        'custodian/tradeHistory': {
+                            'cost': 1,
+                        },
+                        'custodian/settlementSetting': {
+                            'cost': 1,
+                        },
+                        'custodian/settlementHistory': {
+                            'cost': 1,
+                        },
+                        'cl/transferHistory': {
+                            'cost': 1,
+                        },
+                        'apipartner/checkEligibility': {
+                            'cost': 1,
+                        },
+                        'apipartner/rebateHistory': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'otc/quotes': {'cost': 1},
-                        'otc/orders': {'cost': 1},
-                        'fiatpayment/withdraw/apply': {'cost': 1},
-                        'capital/withdraw/apply': {'cost': 1},
-                        'asset/dust': {'cost': 10},
-                        'staking/stake': {'cost': 1},
-                        'staking/unstake': {'cost': 1},
-                        'custodian/walletTransfer': {'cost': 1},
-                        'custodian/custodianTransfer': {'cost': 1},
-                        'custodian/undoTransfer': {'cost': 1},
-                        'custodian/order': {'cost': 1},
-                        'custodian/ocoOrder': {'cost': 1},
-                        'cl/transfer': {'cost': 1},
+                        'otc/quotes': {
+                            'cost': 1,
+                        },
+                        'otc/orders': {
+                            'cost': 1,
+                        },
+                        'fiatpayment/withdraw/apply': {
+                            'cost': 1,
+                        },
+                        'capital/withdraw/apply': {
+                            'cost': 1,
+                        },
+                        'asset/dust': {
+                            'cost': 10,
+                        },
+                        'staking/stake': {
+                            'cost': 1,
+                        },
+                        'staking/unstake': {
+                            'cost': 1,
+                        },
+                        'custodian/walletTransfer': {
+                            'cost': 1,
+                        },
+                        'custodian/custodianTransfer': {
+                            'cost': 1,
+                        },
+                        'custodian/undoTransfer': {
+                            'cost': 1,
+                        },
+                        'custodian/order': {
+                            'cost': 1,
+                        },
+                        'custodian/ocoOrder': {
+                            'cost': 1,
+                        },
+                        'cl/transfer': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'custodian/cancelOrder': {'cost': 1},
-                        'custodian/cancelOrdersBySymbol': {'cost': 1},
-                        'custodian/cancelOcoOrder': {'cost': 1},
+                        'custodian/cancelOrder': {
+                            'cost': 1,
+                        },
+                        'custodian/cancelOrdersBySymbol': {
+                            'cost': 1,
+                        },
+                        'custodian/cancelOcoOrder': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'sapiV2': {
                     'get': {
-                        'cl/account': {'cost': 10},
-                        'cl/alertHistory': {'cost': 1},
+                        'cl/account': {
+                            'cost': 10,
+                        },
+                        'cl/alertHistory': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'sapiV3': {
                     'get': {
-                        'accountStatus': {'cost': 1},
-                        'apiTradingStatus': {'cost': 1},
-                        'sub-account/list': {'cost': 1},
-                        'sub-account/transfer/history': {'cost': 1},
-                        'sub-account/assets': {'cost': 1},
+                        'accountStatus': {
+                            'cost': 1,
+                        },
+                        'apiTradingStatus': {
+                            'cost': 1,
+                        },
+                        'sub-account/list': {
+                            'cost': 1,
+                        },
+                        'sub-account/transfer/history': {
+                            'cost': 1,
+                        },
+                        'sub-account/assets': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'sub-account/transfer': {'cost': 1},
+                        'sub-account/transfer': {
+                            'cost': 1,
+                        },
                     },
                 },
             },

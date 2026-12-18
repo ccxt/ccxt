@@ -6,15 +6,15 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
 use ccxt\NotSupported;
 use ccxt\RateLimitExceeded;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class mudrex extends \ccxt\async\mudrex {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -37,23 +37,23 @@ class mudrex extends \ccxt\async\mudrex {
         ));
     }
 
-    public function ping(Client $client) {
+    public function ping(Client $client): array {
         return array(
             'id' => $this->request_id(),
             'method' => 'PING',
         );
     }
 
-    public function request_id(): float {
-        $reqid = $this->sum($this->safe_integer($this->options, 'correlationId', 0), 1);
+    public function request_id(): int {
+        $reqid = ($this->safe_integer($this->options, 'correlationId', 0) + 1);
         $this->options['correlationId'] = $reqid;
         return $reqid;
     }
 
-    public function set_broker_headers() {
+    public function set_broker_headers(): void {
         /**
          * @ignore
-         * injects the broker Partner-Id into the websocket connection $headers
+         * injects the broker Partner-Id into the websocket connection headers
          */
         $brokerId = $this->safe_string($this->options, 'broker');
         if ($brokerId === null) {
@@ -81,14 +81,15 @@ class mudrex extends \ccxt\async\mudrex {
         $messageHash = 'ticker:' . $symbolValue;
         $url = $this->urls['api']['ws'];
         $this->set_broker_headers();
-        $baseIdString = ($market['baseId'] !== null) ? $market['baseId'] : '';
-        $quoteIdString = ($market['quoteId'] !== null) ? $market['quoteId'] : '';
-        $assetId = strtolower($baseIdString) . strtolower($quoteIdString);
+        $baseIdString = $this->safe_string($market, 'baseId', '');
+        $quoteIdString = $this->safe_string($market, 'quoteId', '');
+        $assetId = strtolower($baseIdString);
+        $assetId = $assetId . strtolower($quoteIdString);
         $subscribe = array(
             'id' => $this->request_id(),
             'method' => 'SUBSCRIBE',
-            'params' => array( 'ticker@1s' ),
-            'assets' => array( $assetId ),
+            'params' => array('ticker@1s'),
+            'assets' => array($assetId),
         );
         $request = $this->extend($subscribe, $params);
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
@@ -109,9 +110,11 @@ class mudrex extends \ccxt\async\mudrex {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $market = $this->market($symbolsNormalized[$i]);
                 $messageHashes[] = 'ticker:' . $market['symbol'];
-                $baseIdString = ($market['baseId'] !== null) ? $market['baseId'] : '';
-                $quoteIdString = ($market['quoteId'] !== null) ? $market['quoteId'] : '';
-                $assets[] = strtolower($baseIdString) . strtolower($quoteIdString);
+                $baseIdString = $this->safe_string($market, 'baseId', '');
+                $quoteIdString = $this->safe_string($market, 'quoteId', '');
+                $assetId = strtolower($baseIdString);
+                $assetId = $assetId . strtolower($quoteIdString);
+                $assets[] = $assetId;
             }
         }
         $url = $this->urls['api']['ws'];
@@ -119,7 +122,7 @@ class mudrex extends \ccxt\async\mudrex {
         $subscribe = array(
             'id' => $this->request_id(),
             'method' => 'SUBSCRIBE',
-            'params' => array( 'ticker@1s' ),
+            'params' => array('ticker@1s'),
             'assets' => $assets,
         );
         $request = $this->extend($subscribe, $params);
@@ -155,8 +158,8 @@ class mudrex extends \ccxt\async\mudrex {
         if ($priceType === 'mark') {
             $prefix = 'markKline';
         }
-        $streamBaseId = ($market['baseId'] !== null) ? $market['baseId'] : '';
-        $streamQuoteId = ($market['quoteId'] !== null) ? $market['quoteId'] : '';
+        $streamBaseId = $this->safe_string($market, 'baseId', '');
+        $streamQuoteId = $this->safe_string($market, 'quoteId', '');
         $stream = $prefix . '@' . $interval . '@' . strtolower($streamBaseId) . strtolower($streamQuoteId);
         $messageHash = $stream;
         $url = $this->urls['api']['ws'];
@@ -164,7 +167,7 @@ class mudrex extends \ccxt\async\mudrex {
         $subscribe = array(
             'id' => $this->request_id(),
             'method' => 'SUBSCRIBE',
-            'params' => array( $stream ),
+            'params' => array($stream),
         );
         $request = $this->extend($subscribe, $paramsOmitted);
         $ohlcv = Async\await($this->watch($url, $messageHash, $request, $messageHash));
@@ -175,7 +178,7 @@ class mudrex extends \ccxt\async\mudrex {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_message(Client $client, mixed $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->safe_string($message, 'method') === 'PONG') {
             return;
         }
@@ -194,10 +197,10 @@ class mudrex extends \ccxt\async\mudrex {
         }
     }
 
-    public function handle_error_message(Client $client, array $message) {
+    public function handle_error_message(Client $client, array $message): void {
         $error = $this->safe_dict($message, 'error', array());
         $code = $this->safe_string($error, 'code');
-        $msg = $this->safe_string($error, 'msg');
+        $msg = $this->safe_string($error, 'msg', '');
         $feedback = $this->id . ' ' . $msg;
         if ($code === '429') {
             throw new RateLimitExceeded($feedback);
@@ -205,7 +208,7 @@ class mudrex extends \ccxt\async\mudrex {
         throw new ExchangeError($feedback);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         $stream = $this->safe_string($message, 'stream');
         if ($stream === null) {
             return;
@@ -215,7 +218,7 @@ class mudrex extends \ccxt\async\mudrex {
         $tf = $this->find_timeframe($interval);
         $data = $this->safe_dict($message, 'data', array());
         $s = $this->safe_string($data, 's');
-        if ($s === null) {
+        if (($s === null) || ($tf === null)) {
             return;
         }
         $market = $this->safe_market(strtoupper($s));
@@ -228,21 +231,19 @@ class mudrex extends \ccxt\async\mudrex {
             $this->safe_number($data, 'c'),
             $this->safe_number($data, 'v'),
         );
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $tf);
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($tf ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            if ($symbol !== null && $tf !== null) {
-                $this->ohlcvs[$symbol][$tf] = $stored;
-            }
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$tf] = new ArrayCacheByTimestamp($limit);
         }
+        $stored = $this->ohlcvs[$symbol][$tf];
         $stored->append($parsed);
         $messageHash = $stream;
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $t = $data[$i];

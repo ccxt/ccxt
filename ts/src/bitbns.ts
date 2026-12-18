@@ -6,7 +6,7 @@ import Exchange from './abstract/bitbns.js';
 import { ExchangeError, ArgumentsRequired, InsufficientFunds, OrderNotFound, BadRequest, BadSymbol } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, Fee, FeeString, Status, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, Fee, FeeString, Status, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type { Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Or
  * @augments Exchange
  */
 export default class bitbns extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'bitbns',
             'name': 'Bitbns',
@@ -291,7 +291,7 @@ export default class bitbns extends Exchange {
         //     ]
         //
         const result: List = [];
-        const rawMarkets = this.toArray (response);
+        const rawMarkets: Dict[] = this.toArray (response);
         for (let i = 0; i < rawMarkets.length; i++) {
             const market = rawMarkets[i];
             const id = this.safeString (market, 'id');
@@ -311,7 +311,7 @@ export default class bitbns extends Exchange {
             // INR markets don't need a _INR prefix
             let uppercaseId: Str = baseId;
             if (usdt) {
-                uppercaseId = (baseId + '_' + quoteId);
+                uppercaseId = (baseId + '_USDT');
             }
             result.push ({
                 'id': id,
@@ -516,7 +516,7 @@ export default class bitbns extends Exchange {
         return this.parseTickers (response, symbols);
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const timestamp: Int = undefined;
         const result: Dict = {
             'info': response,
@@ -530,11 +530,12 @@ export default class bitbns extends Exchange {
             const parts = key.split ('availableorder');
             const numParts = parts.length;
             if (numParts > 1) {
+                const usedCurrencyId = this.safeString (parts, 1, '');
                 let currencyId = this.safeString (parts, 1);
                 // note that "Money" stands for INR - the only fiat in bitbns
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (data, key);
-                account['used'] = this.safeString (data, 'inorder' + currencyId);
+                account['used'] = this.safeString (data, 'inorder' + usedCurrencyId);
                 if (currencyId === 'Money') {
                     currencyId = 'INR';
                 }
@@ -579,7 +580,7 @@ export default class bitbns extends Exchange {
         return this.parseBalance (response);
     }
 
-    parseStatus (status: Str) {
+    parseStatus (status: Str): Str {
         const statuses: Dict = {
             '-1': 'cancelled',
             '0': 'open',
@@ -724,12 +725,8 @@ export default class bitbns extends Exchange {
         if (trailRate !== undefined) {
             request['trail_rate'] = this.priceToPrecision (symbol, trailRate);
         }
-        let response = undefined;
-        if (type === 'limit') {
-            response = await this.v2PostOrders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.v1PostPlaceMarketOrderQntySymbol (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (type === 'limit') ? await this.v2PostOrders (requestParams) : await this.v1PostPlaceMarketOrderQntySymbol (requestParams);
         //
         //     {
         //         "data":"Successfully placed bid to purchase currency",
@@ -863,10 +860,11 @@ export default class bitbns extends Exchange {
         if (market['quoteId'] === 'USDT') {
             quoteSide = 'usdtListOpen';
         }
+        const side = (isTrigger === true) ? (quoteSide + 'StopOrders') : (quoteSide + 'Orders');
         const request: Dict = {
             'symbol': market['uppercaseId'],
             'page': 0,
-            'side': (isTrigger === true) ? (quoteSide + 'StopOrders') : (quoteSide + 'Orders'),
+            'side': side,
         };
         const response = await this.v2PostGetordersnew (this.extend (request, paramsOmitted));
         //
@@ -947,11 +945,11 @@ export default class bitbns extends Exchange {
             amountString = this.safeString (trade, 'base_volume');
             costString = this.safeString (trade, 'quote_volume');
         }
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         let fee: FeeString = undefined;
         const feeCostString = this.safeString (trade, 'fee');
         if (feeCostString !== undefined) {
-            const feeCurrencyCode = marketResolved['quote'];
+            const feeCurrencyCode = this.safeString (marketResolved, 'quote');
             fee = {
                 'cost': feeCostString,
                 'currency': feeCurrencyCode,
@@ -1158,7 +1156,7 @@ export default class bitbns extends Exchange {
         return this.parseTransactions (data, currency, since, limit);
     }
 
-    parseTransactionStatusByType (status: Str, type: Str = undefined) {
+    parseTransactionStatusByType (status: Str, type: Str = undefined): Str {
         const statusesByType: Dict = {
             'deposit': {
                 '0': 'pending',
@@ -1286,31 +1284,27 @@ export default class bitbns extends Exchange {
         } as DepositAddress;
     }
 
-    override nonce (): number {
+    override nonce (): int {
         return this.milliseconds ();
     }
 
-    override sign (path: string, api: string[] = [ 'www' ], method = 'GET', params: Dict = {}): Dict {
-        const urls = this.urls;
+    override sign (path: string, api: string[] = [ 'www' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        if (!(apiName in urls['api'])) {
+        const baseApiUrl = this.safeString (this.urls['api'], apiName);
+        if (baseApiUrl === undefined) {
             throw new ExchangeError (this.id + ' does not have a testnet/sandbox URL for ' + apiName + ' endpoints');
         }
         if (apiName !== 'www') {
             this.checkRequiredCredentials ();
         }
-        const apiKeyHeaders: Dict = {
-            'X-BITBNS-APIKEY': this.apiKey,
-        };
-        let requestHeaders: NullableDict = (apiName !== 'www') ? apiKeyHeaders : undefined;
-        const baseApiUrl = this.safeString (this.urls['api'], apiName);
-        if (baseApiUrl === undefined) {
-            throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
+        const requestHeaders: Dict = {};
+        if (apiName !== 'www') {
+            requestHeaders['X-BITBNS-APIKEY'] = this.apiKey;
         }
         const baseUrl = this.implodeHostname (baseApiUrl);
         let url = baseUrl + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
-        const nonce = this.nonce ().toString ();
+        const nonce = this.numberToString (this.nonce ());
         const queryLength = Object.keys (query).length;
         let postBody = '{}';
         if (queryLength > 0) {
@@ -1328,7 +1322,6 @@ export default class bitbns extends Exchange {
             };
             const payload = this.stringToBase64 (this.json (auth));
             const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha512);
-            requestHeaders = (requestHeaders === undefined) ? {} : requestHeaders;
             requestHeaders['X-BITBNS-PAYLOAD'] = payload;
             requestHeaders['X-BITBNS-SIGNATURE'] = signature;
             requestHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -1336,7 +1329,7 @@ export default class bitbns extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -1344,12 +1337,12 @@ export default class bitbns extends Exchange {
         //     {"msg":"Invalid Request","status":-1,"code":400}
         //     {"data":[],"status":0,"error":"Nothing to show","code":417}
         //
-        const code = this.safeString (response, 'code');
+        const codeError = this.safeString (response, 'code');
         const message = this.safeString (response, 'msg');
-        const error = (code !== undefined) && (code !== '200') && (code !== '204');
+        const error = (codeError !== undefined) && (codeError !== '200') && (codeError !== '204');
         if (error || (message !== undefined)) {
             const feedback = this.id + ' ' + body;
-            this.throwExactlyMatchedException (this.exceptions['exact'], code, feedback);
+            this.throwExactlyMatchedException (this.exceptions['exact'], codeError, feedback);
             this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
             throw new ExchangeError (feedback); // unknown message

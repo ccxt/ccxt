@@ -7,25 +7,25 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.coinbase import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Account, Balances, Conversion, Currencies, Currency, DepositAddress, DepositAddresses, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, TransferEntry
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Account, Balances, Bool, Conversion, Currencies, Currency, DepositAddress, DepositAddresses, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class coinbase(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinbase, self).describe(), {
             'id': 'coinbase',
             'name': 'Coinbase Advanced',
@@ -113,7 +113,7 @@ class coinbase(Exchange, ImplicitAPI):
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
                 'fetchIsolatedPositions': False,
-                'fetchL2OrderBook': False,
+                'fetchL2OrderBook': True,
                 'fetchLedger': True,
                 'fetchLeverage': False,
                 'fetchLeverages': False,
@@ -196,130 +196,306 @@ class coinbase(Exchange, ImplicitAPI):
                 'v2': {
                     'public': {
                         'get': {
-                            'currencies': {'cost': 10.6},
-                            'currencies/crypto': {'cost': 10.6},
-                            'time': {'cost': 10.6},
-                            'exchange-rates': {'cost': 10.6},
-                            'users/{user_id}': {'cost': 10.6},
-                            'prices/{symbol}/buy': {'cost': 10.6},
-                            'prices/{symbol}/sell': {'cost': 10.6},
-                            'prices/{symbol}/spot': {'cost': 10.6},
+                            'currencies': {
+                                'cost': 10.6,
+                            },
+                            'currencies/crypto': {
+                                'cost': 10.6,
+                            },
+                            'time': {
+                                'cost': 10.6,
+                            },
+                            'exchange-rates': {
+                                'cost': 10.6,
+                            },
+                            'users/{user_id}': {
+                                'cost': 10.6,
+                            },
+                            'prices/{symbol}/buy': {
+                                'cost': 10.6,
+                            },
+                            'prices/{symbol}/sell': {
+                                'cost': 10.6,
+                            },
+                            'prices/{symbol}/spot': {
+                                'cost': 10.6,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'accounts': {'cost': 10.6},
-                            'accounts/{account_id}': {'cost': 10.6},
-                            'accounts/{account_id}/addresses': {'cost': 10.6},
-                            'accounts/{account_id}/addresses/{address_id}': {'cost': 10.6},
-                            'accounts/{account_id}/addresses/{address_id}/transactions': {'cost': 10.6},
-                            'accounts/{account_id}/transactions': {'cost': 10.6},
-                            'accounts/{account_id}/transactions/{transaction_id}': {'cost': 10.6},
-                            'accounts/{account_id}/buys': {'cost': 10.6},
-                            'accounts/{account_id}/buys/{buy_id}': {'cost': 10.6},
-                            'accounts/{account_id}/sells': {'cost': 10.6},
-                            'accounts/{account_id}/sells/{sell_id}': {'cost': 10.6},
-                            'accounts/{account_id}/deposits': {'cost': 10.6},
-                            'accounts/{account_id}/deposits/{deposit_id}': {'cost': 10.6},
-                            'accounts/{account_id}/withdrawals': {'cost': 10.6},
-                            'accounts/{account_id}/withdrawals/{withdrawal_id}': {'cost': 10.6},
-                            'payment-methods': {'cost': 10.6},
-                            'payment-methods/{payment_method_id}': {'cost': 10.6},
-                            'user': {'cost': 10.6},
-                            'user/auth': {'cost': 10.6},
-                            'subscriptions/coinbase-one': {'cost': 10.6},
+                            'accounts': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/addresses': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/addresses/{address_id}': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/addresses/{address_id}/transactions': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/transactions': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/transactions/{transaction_id}': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/buys': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/buys/{buy_id}': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/sells': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/sells/{sell_id}': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/deposits': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/deposits/{deposit_id}': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/withdrawals': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/withdrawals/{withdrawal_id}': {
+                                'cost': 10.6,
+                            },
+                            'payment-methods': {
+                                'cost': 10.6,
+                            },
+                            'payment-methods/{payment_method_id}': {
+                                'cost': 10.6,
+                            },
+                            'user': {
+                                'cost': 10.6,
+                            },
+                            'user/auth': {
+                                'cost': 10.6,
+                            },
+                            'subscriptions/coinbase-one': {
+                                'cost': 10.6,
+                            },
                         },
                         'post': {
-                            'accounts': {'cost': 10.6},
-                            'accounts/{account_id}/primary': {'cost': 10.6},
-                            'accounts/{account_id}/addresses': {'cost': 10.6},
-                            'accounts/{account_id}/transactions': {'cost': 10.6},
-                            'accounts/{account_id}/transactions/{transaction_id}/complete': {'cost': 10.6},
-                            'accounts/{account_id}/transactions/{transaction_id}/resend': {'cost': 10.6},
-                            'accounts/{account_id}/buys': {'cost': 10.6},
-                            'accounts/{account_id}/buys/{buy_id}/commit': {'cost': 10.6},
-                            'accounts/{account_id}/sells': {'cost': 10.6},
-                            'accounts/{account_id}/sells/{sell_id}/commit': {'cost': 10.6},
-                            'accounts/{account_id}/deposits': {'cost': 10.6},
-                            'accounts/{account_id}/deposits/{deposit_id}/commit': {'cost': 10.6},
-                            'accounts/{account_id}/withdrawals': {'cost': 10.6},
-                            'accounts/{account_id}/withdrawals/{withdrawal_id}/commit': {'cost': 10.6},
+                            'accounts': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/primary': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/addresses': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/transactions': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/transactions/{transaction_id}/complete': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/transactions/{transaction_id}/resend': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/buys': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/buys/{buy_id}/commit': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/sells': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/sells/{sell_id}/commit': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/deposits': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/deposits/{deposit_id}/commit': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/withdrawals': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/withdrawals/{withdrawal_id}/commit': {
+                                'cost': 10.6,
+                            },
                         },
                         'put': {
-                            'accounts/{account_id}': {'cost': 10.6},
-                            'user': {'cost': 10.6},
+                            'accounts/{account_id}': {
+                                'cost': 10.6,
+                            },
+                            'user': {
+                                'cost': 10.6,
+                            },
                         },
                         'delete': {
-                            'accounts/{id}': {'cost': 10.6},
-                            'accounts/{account_id}/transactions/{transaction_id}': {'cost': 10.6},
+                            'accounts/{id}': {
+                                'cost': 10.6,
+                            },
+                            'accounts/{account_id}/transactions/{transaction_id}': {
+                                'cost': 10.6,
+                            },
                         },
                     },
                 },
                 'v3': {
                     'public': {
                         'get': {
-                            'brokerage/time': {'cost': 3},
-                            'brokerage/market/product_book': {'cost': 3},
-                            'brokerage/market/products': {'cost': 3},
-                            'brokerage/market/products/{product_id}': {'cost': 3},
-                            'brokerage/market/products/{product_id}/candles': {'cost': 3},
-                            'brokerage/market/products/{product_id}/ticker': {'cost': 3},
+                            'brokerage/time': {
+                                'cost': 3,
+                            },
+                            'brokerage/market/product_book': {
+                                'cost': 3,
+                            },
+                            'brokerage/market/products': {
+                                'cost': 3,
+                            },
+                            'brokerage/market/products/{product_id}': {
+                                'cost': 3,
+                            },
+                            'brokerage/market/products/{product_id}/candles': {
+                                'cost': 3,
+                            },
+                            'brokerage/market/products/{product_id}/ticker': {
+                                'cost': 3,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'brokerage/accounts': {'cost': 1},
-                            'brokerage/accounts/{account_uuid}': {'cost': 1},
-                            'brokerage/orders/historical/batch': {'cost': 1},
-                            'brokerage/orders/historical/fills': {'cost': 1},
-                            'brokerage/orders/historical/{order_id}': {'cost': 1},
-                            'brokerage/products': {'cost': 3},
-                            'brokerage/products/{product_id}': {'cost': 3},
-                            'brokerage/products/{product_id}/candles': {'cost': 3},
-                            'brokerage/products/{product_id}/ticker': {'cost': 3},
-                            'brokerage/best_bid_ask': {'cost': 3},
-                            'brokerage/product_book': {'cost': 3},
-                            'brokerage/transaction_summary': {'cost': 3},
-                            'brokerage/portfolios': {'cost': 1},
-                            'brokerage/portfolios/{portfolio_uuid}': {'cost': 1},
-                            'brokerage/convert/trade/{trade_id}': {'cost': 1},
-                            'brokerage/cfm/balance_summary': {'cost': 1},
-                            'brokerage/cfm/positions': {'cost': 1},
-                            'brokerage/cfm/positions/{product_id}': {'cost': 1},
-                            'brokerage/cfm/sweeps': {'cost': 1},
-                            'brokerage/cfm/intraday/current_margin_window': {'cost': 1},
-                            'brokerage/cfm/intraday/margin_setting': {'cost': 1},
-                            'brokerage/intx/balances/{portfolio_uuid}': {'cost': 1},
-                            'brokerage/intx/portfolio/{portfolio_uuid}': {'cost': 1},
-                            'brokerage/intx/positions/{portfolio_uuid}': {'cost': 1},
-                            'brokerage/intx/positions/{portfolio_uuid}/{symbol}': {'cost': 1},
-                            'brokerage/payment_methods': {'cost': 1},
-                            'brokerage/payment_methods/{payment_method_id}': {'cost': 1},
-                            'brokerage/key_permissions': {'cost': 1},
+                            'brokerage/accounts': {
+                                'cost': 1,
+                            },
+                            'brokerage/accounts/{account_uuid}': {
+                                'cost': 1,
+                            },
+                            'brokerage/orders/historical/batch': {
+                                'cost': 1,
+                            },
+                            'brokerage/orders/historical/fills': {
+                                'cost': 1,
+                            },
+                            'brokerage/orders/historical/{order_id}': {
+                                'cost': 1,
+                            },
+                            'brokerage/products': {
+                                'cost': 3,
+                            },
+                            'brokerage/products/{product_id}': {
+                                'cost': 3,
+                            },
+                            'brokerage/products/{product_id}/candles': {
+                                'cost': 3,
+                            },
+                            'brokerage/products/{product_id}/ticker': {
+                                'cost': 3,
+                            },
+                            'brokerage/best_bid_ask': {
+                                'cost': 3,
+                            },
+                            'brokerage/product_book': {
+                                'cost': 3,
+                            },
+                            'brokerage/transaction_summary': {
+                                'cost': 3,
+                            },
+                            'brokerage/portfolios': {
+                                'cost': 1,
+                            },
+                            'brokerage/portfolios/{portfolio_uuid}': {
+                                'cost': 1,
+                            },
+                            'brokerage/convert/trade/{trade_id}': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/balance_summary': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/positions': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/positions/{product_id}': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/sweeps': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/intraday/current_margin_window': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/intraday/margin_setting': {
+                                'cost': 1,
+                            },
+                            'brokerage/payment_methods': {
+                                'cost': 1,
+                            },
+                            'brokerage/payment_methods/{payment_method_id}': {
+                                'cost': 1,
+                            },
+                            'brokerage/key_permissions': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'brokerage/orders': {'cost': 1},
-                            'brokerage/orders/batch_cancel': {'cost': 1},
-                            'brokerage/orders/edit': {'cost': 1},
-                            'brokerage/orders/edit_preview': {'cost': 1},
-                            'brokerage/orders/preview': {'cost': 1},
-                            'brokerage/portfolios': {'cost': 1},
-                            'brokerage/portfolios/move_funds': {'cost': 1},
-                            'brokerage/convert/quote': {'cost': 1},
-                            'brokerage/convert/trade/{trade_id}': {'cost': 1},
-                            'brokerage/cfm/sweeps/schedule': {'cost': 1},
-                            'brokerage/cfm/intraday/margin_setting': {'cost': 1},
-                            'brokerage/intx/allocate': {'cost': 1},
-                            'brokerage/intx/multi_asset_collateral': {'cost': 1},
+                            'brokerage/orders': {
+                                'cost': 1,
+                            },
+                            'brokerage/orders/batch_cancel': {
+                                'cost': 1,
+                            },
+                            'brokerage/orders/edit': {
+                                'cost': 1,
+                            },
+                            'brokerage/orders/edit_preview': {
+                                'cost': 1,
+                            },
+                            'brokerage/orders/preview': {
+                                'cost': 1,
+                            },
+                            'brokerage/portfolios': {
+                                'cost': 1,
+                            },
+                            'brokerage/portfolios/move_funds': {
+                                'cost': 1,
+                            },
+                            'brokerage/convert/quote': {
+                                'cost': 1,
+                            },
+                            'brokerage/convert/trade/{trade_id}': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/sweeps/schedule': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/intraday/margin_setting': {
+                                'cost': 1,
+                            },
                             # futures
-                            'brokerage/orders/close_position': {'cost': 1},
+                            'brokerage/orders/close_position': {
+                                'cost': 1,
+                            },
                         },
                         'put': {
-                            'brokerage/portfolios/{portfolio_uuid}': {'cost': 1},
+                            'brokerage/portfolios/{portfolio_uuid}': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'brokerage/portfolios/{portfolio_uuid}': {'cost': 1},
-                            'brokerage/cfm/sweeps': {'cost': 1},
+                            'brokerage/portfolios/{portfolio_uuid}': {
+                                'cost': 1,
+                            },
+                            'brokerage/cfm/sweeps': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -327,7 +503,7 @@ class coinbase(Exchange, ImplicitAPI):
             'fees': {
                 'trading': {
                     'taker': self.parse_number('0.012'),
-                    'maker': self.parse_number('0.006'),  # {"pricing_tier":"Advanced 1","usd_from":"0","usd_to":"1000","taker_fee_rate":"0.012","maker_fee_rate":"0.006","aop_from":"","aop_to":""}
+                    'maker': self.parse_number('0.006'),
                     'tierBased': True,
                     'percentage': True,
                     'tiers': {
@@ -359,26 +535,26 @@ class coinbase(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    'two_factor_required': AuthenticationError,  # 402 When sending money over 2fa limit
-                    'param_required': ExchangeError,  # 400 Missing parameter
-                    'validation_error': ExchangeError,  # 400 Unable to validate POST/PUT
-                    'invalid_request': ExchangeError,  # 400 Invalid request
-                    'personal_details_required': AuthenticationError,  # 400 User’s personal detail required to complete this request
-                    'identity_verification_required': AuthenticationError,  # 400 Identity verification is required to complete this request
-                    'jumio_verification_required': AuthenticationError,  # 400 Document verification is required to complete this request
-                    'jumio_face_match_verification_required': AuthenticationError,  # 400 Document verification including face match is required to complete this request
-                    'unverified_email': AuthenticationError,  # 400 User has not verified their email
-                    'authentication_error': AuthenticationError,  # 401 Invalid auth (generic)
-                    'unauthorized': AuthenticationError,  # 401 Not authorized to perform this operation
-                    'invalid_authentication_method': AuthenticationError,  # 401 API access is blocked for deleted users.
-                    'invalid_token': AuthenticationError,  # 401 Invalid Oauth token
-                    'revoked_token': AuthenticationError,  # 401 Revoked Oauth token
-                    'expired_token': AuthenticationError,  # 401 Expired Oauth token
-                    'invalid_scope': AuthenticationError,  # 403 User hasn’t authenticated necessary scope
-                    'not_found': ExchangeError,  # 404 Resource not found
-                    'rate_limit_exceeded': RateLimitExceeded,  # 429 Rate limit exceeded
-                    'resource_exhausted': RateLimitExceeded,  # 429 Resource has been exhausted
-                    'internal_server_error': ExchangeError,  # 500 Internal server error
+                    'two_factor_required': AuthenticationError,
+                    'param_required': ExchangeError,
+                    'validation_error': ExchangeError,
+                    'invalid_request': ExchangeError,
+                    'personal_details_required': AuthenticationError,
+                    'identity_verification_required': AuthenticationError,
+                    'jumio_verification_required': AuthenticationError,
+                    'jumio_face_match_verification_required': AuthenticationError,
+                    'unverified_email': AuthenticationError,
+                    'authentication_error': AuthenticationError,
+                    'unauthorized': AuthenticationError,
+                    'invalid_authentication_method': AuthenticationError,
+                    'invalid_token': AuthenticationError,
+                    'revoked_token': AuthenticationError,
+                    'expired_token': AuthenticationError,
+                    'invalid_scope': AuthenticationError,
+                    'not_found': ExchangeError,
+                    'rate_limit_exceeded': RateLimitExceeded,
+                    'resource_exhausted': RateLimitExceeded,
+                    'internal_server_error': ExchangeError,
                     'UNSUPPORTED_ORDER_CONFIGURATION': BadRequest,
                     'INSUFFICIENT_FUND': InsufficientFunds,
                     'PERMISSION_DENIED': PermissionDenied,
@@ -388,8 +564,8 @@ class coinbase(Exchange, ImplicitAPI):
                 },
                 'broad': {
                     'Insufficient balance in source account': InsufficientFunds,
-                    'request timestamp expired': InvalidNonce,  # {"errors":[{"id":"authentication_error","message":"request timestamp expired"}]}
-                    'order with self orderID was not found': OrderNotFound,  # {"error":"unknown","error_details":"order with this orderID was not found","message":"order with this orderID was not found"}
+                    'request timestamp expired': InvalidNonce,
+                    'order with this orderID was not found': OrderNotFound,
                 },
             },
             'timeframes': {
@@ -409,34 +585,42 @@ class coinbase(Exchange, ImplicitAPI):
                 'mica': True,
                 'usePrivate': False,
                 'brokerId': 'ccxt',
-                'stablePairs': ['BUSD-USD', 'CBETH-ETH', 'DAI-USD', 'GUSD-USD', 'GYEN-USD', 'PAX-USD', 'PAX-USDT', 'USDC-EUR', 'USDC-GBP', 'USDT-EUR', 'USDT-GBP', 'USDT-USD', 'USDT-USDC', 'WBTC-BTC'],
+                'stablePairs': [
+                    'BUSD-USD',
+                    'CBETH-ETH',
+                    'DAI-USD',
+                    'GUSD-USD',
+                    'GYEN-USD',
+                    'PAX-USD',
+                    'PAX-USDT',
+                    'USDC-EUR',
+                    'USDC-GBP',
+                    'USDT-EUR',
+                    'USDT-GBP',
+                    'USDT-USD',
+                    'USDT-USDC',
+                    'WBTC-BTC',
+                ],
                 'fetchCurrencies': {
                     'expires': 5000,
                 },
-                'accounts': [
-                    'wallet',
-                    'fiat',
-                    # 'vault',
-                ],
-                'v3Accounts': [
-                    'ACCOUNT_TYPE_CRYPTO',
-                    'ACCOUNT_TYPE_FIAT',
-                ],
+                'accounts': ['wallet', 'fiat'],
+                'v3Accounts': ['ACCOUNT_TYPE_CRYPTO', 'ACCOUNT_TYPE_FIAT'],
                 'networks': {
                     'ERC20': 'ethereum',
                     'XLM': 'stellar',
                 },
                 'createMarketBuyOrderRequiresPrice': True,
-                'advanced': True,  # set to true if using any v3 endpoints from the advanced trade API
-                'fetchMarkets': 'fetchMarketsV3',  # 'fetchMarketsV3' or 'fetchMarketsV2'
-                'timeDifference': 0,  # the difference between system clock and exchange server clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
-                'fetchTicker': 'fetchTickerV3',  # 'fetchTickerV3' or 'fetchTickerV2'
-                'fetchTickers': 'fetchTickersV3',  # 'fetchTickersV3' or 'fetchTickersV2'
-                'fetchAccounts': 'fetchAccountsV3',  # 'fetchAccountsV3' or 'fetchAccountsV2'
-                'fetchBalance': 'v2PrivateGetAccounts',  # 'v2PrivateGetAccounts' or 'v3PrivateGetBrokerageAccounts'
-                'fetchTime': 'v2PublicGetTime',  # 'v2PublicGetTime' or 'v3PublicGetBrokerageTime'
-                'user_native_currency': 'USD',  # needed to get fees for v3
+                'advanced': True,
+                'fetchMarkets': 'fetchMarketsV3',
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
+                'fetchTicker': 'fetchTickerV3',
+                'fetchTickers': 'fetchTickersV3',
+                'fetchAccounts': 'fetchAccountsV3',
+                'fetchBalance': 'v2PrivateGetAccounts',
+                'fetchTime': 'v2PublicGetTime',
+                'user_native_currency': 'USD',
             },
             'features': {
                 'default': {
@@ -457,7 +641,7 @@ class coinbase(Exchange, ImplicitAPI):
                         },
                         'hedged': False,
                         'trailing': False,
-                        'leverage': True,  # todo implement
+                        'leverage': True,
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': True,
                         'selfTradePrevention': False,
@@ -539,7 +723,6 @@ class coinbase(Exchange, ImplicitAPI):
         defaultMethod = self.safe_string(self.options, 'fetchTime', 'v2PublicGetTime')
         method = self.safe_string(params, 'method', defaultMethod)
         paramsOmitted = self.omit(params, 'method')
-        response = None
         if method == 'v2PublicGetTime':
             response = await self.v2PublicGetTime(paramsOmitted)
             #
@@ -550,7 +733,7 @@ class coinbase(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = self.safe_dict(response, 'data', {})
+            return self.safe_timestamp_2(self.safe_dict(response, 'data', {}), 'epoch', 'epochSeconds')
         else:
             response = await self.v3PublicGetBrokerageTime(paramsOmitted)
             #
@@ -560,7 +743,7 @@ class coinbase(Exchange, ImplicitAPI):
             #         "epochMillis": "1709005034333"
             #     }
             #
-        return self.safe_timestamp_2(response, 'epoch', 'epochSeconds')
+            return self.safe_timestamp_2(response, 'epoch', 'epochSeconds')
 
     async def fetch_accounts(self, params: dict = {}) -> list[Account]:
         """
@@ -570,7 +753,7 @@ class coinbase(Exchange, ImplicitAPI):
         https://docs.cdp.coinbase.com/coinbase-app/track-apis/accounts
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a dictionary of `account structures <https://docs.ccxt.com/?id=account-structure>` indexed by the account type
         """
         method = self.safe_string(self.options, 'fetchAccounts', 'fetchAccountsV3')
@@ -637,11 +820,11 @@ class coinbase(Exchange, ImplicitAPI):
         cursor = self.safe_string(pagination, 'next_starting_after')
         accounts = self.safe_list(response, 'data', [])
         length = len(accounts)
-        lastIndex = length - 1
-        last = self.safe_dict(accounts, lastIndex, {})
-        if (cursor is not None) and (cursor != ''):
-            last['next_starting_after'] = cursor
-            accounts[lastIndex] = last
+        if (length > 0) and (cursor is not None) and (cursor != ''):
+            lastIndex = length - 1
+            accounts[lastIndex] = self.extend(self.safe_dict(accounts, lastIndex, {}), {
+                'next_starting_after': cursor,
+            })
         return self.parse_accounts(data, paramsPaginate)
 
     async def fetch_accounts_v3(self, params: dict = {}) -> list[Account]:
@@ -689,9 +872,9 @@ class coinbase(Exchange, ImplicitAPI):
         cursor = self.safe_string(response, 'cursor')
         if (accountsLength > 0) and (cursor is not None) and (cursor != ''):
             lastIndex = accountsLength - 1
-            last = self.safe_dict(accounts, lastIndex, {})
-            last['cursor'] = cursor
-            accounts[lastIndex] = last
+            accounts[lastIndex] = self.extend(self.safe_dict(accounts, lastIndex, {}), {
+                'cursor': cursor,
+            })
         return self.parse_accounts(accounts, paramsPaginate)
 
     async def fetch_portfolios(self, params: dict = {}) -> list[Account]:
@@ -778,10 +961,12 @@ class coinbase(Exchange, ImplicitAPI):
         currencyId = self.safe_string(currency, 'code', currencyIdV3)
         typeV3 = self.safe_string(account, 'name')
         typeV2 = self.safe_string(account, 'type')
-        parts = typeV3.split(' ')
+        parts = (typeV3).split(' ')
+        accountId = self.safe_string_2(account, 'id', 'uuid')
+        accountType = self.safe_string_lower(parts, 1) if (active is not None) else typeV2
         return {
-            'id': self.safe_string_2(account, 'id', 'uuid'),
-            'type': self.safe_string_lower(parts, 1) if (active is not None) else typeV2,
+            'id': accountId,
+            'type': accountType,
             'code': self.safe_currency_code(currencyId),
             'info': account,
         }
@@ -799,10 +984,10 @@ class coinbase(Exchange, ImplicitAPI):
         accountId = self.safe_string(params, 'account_id')
         paramsOmitted = self.omit(params, 'account_id')
         if accountId is None:
-            await self.load_accounts()
-            for i in range(0, len(self.accounts)):
-                account = self.accounts[i]
-                if account['code'] == code and account['type'] == 'wallet':
+            accounts = await self.load_accounts()
+            for i in range(0, len(accounts)):
+                account = accounts[i]
+                if (self.safe_string(account, 'code') == code) and (self.safe_string(account, 'type') == 'wallet'):
                     accountId = self.safe_string(account, 'id')
                     break
         if accountId is None:
@@ -860,12 +1045,12 @@ class coinbase(Exchange, ImplicitAPI):
 
     async def fetch_my_sells(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
- @ignore
+        @ignore
         fetch sells
 
         https://docs.cdp.coinbase.com/coinbase-app/oauth2-integration/available-apis
 
-        :param str symbol: not used by fetchMySells()
+        :param str symbol: not used by fetchMySells ()
         :param int [since]: timestamp in ms of the earliest sell, default is None
         :param int [limit]: max number of sells to return, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -882,12 +1067,12 @@ class coinbase(Exchange, ImplicitAPI):
 
     async def fetch_my_buys(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
- @ignore
+        @ignore
         fetch buys
 
         https://docs.cdp.coinbase.com/coinbase-app/oauth2-integration/available-apis
 
-        :param str symbol: not used by fetchMyBuys()
+        :param str symbol: not used by fetchMyBuys ()
         :param int [since]: timestamp in ms of the earliest buy, default is None
         :param int [limit]: max number of buys to return, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -906,14 +1091,15 @@ class coinbase(Exchange, ImplicitAPI):
         request, paramsValue = await self.prepare_account_request_with_currency_code(code, limit, params)
         if self.markets is None:
             await self.load_markets()
-        response = None
+        response = await self.request_account_transactions(method, self.extend(request, paramsValue))
+        return self.parse_transactions(self.safe_list(response, 'data', []), None, since, limit)
+
+    async def request_account_transactions(self, method: str, request: dict) -> dict:
         if method == 'v2PrivateGetAccountsAccountIdTransactions':
-            response = await self.v2PrivateGetAccountsAccountIdTransactions(self.extend(request, paramsValue))
+            return await self.v2PrivateGetAccountsAccountIdTransactions(request)
         elif method == 'v2PrivateGetAccountsAccountIdWithdrawals':
-            response = await self.v2PrivateGetAccountsAccountIdWithdrawals(self.extend(request, paramsValue))
-        else:
-            response = await self.v2PrivateGetAccountsAccountIdDeposits(self.extend(request, paramsValue))
-        return self.parse_transactions(response['data'], None, since, limit)
+            return await self.v2PrivateGetAccountsAccountIdWithdrawals(request)
+        return await self.v2PrivateGetAccountsAccountIdDeposits(request)
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -932,7 +1118,7 @@ class coinbase(Exchange, ImplicitAPI):
         currencyType, paramsCurrencyType = self.handle_option_string_and_params(params, 'fetchWithdrawals', 'currencyType')
         if currencyType == 'crypto':
             results = await self.fetch_transactions_with_method('v2PrivateGetAccountsAccountIdTransactions', code, since, limit, paramsCurrencyType)
-            return self.filter_by_array(results, 'type', 'withdrawal', False)
+            return self.to_array(self.filter_by_array(results, 'type', 'withdrawal', False))
         return await self.fetch_transactions_with_method('v2PrivateGetAccountsAccountIdWithdrawals', code, since, limit, paramsCurrencyType)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -952,7 +1138,7 @@ class coinbase(Exchange, ImplicitAPI):
         currencyType, paramsCurrencyType = self.handle_option_string_and_params(params, 'fetchDeposits', 'currencyType')
         if currencyType == 'crypto':
             results = await self.fetch_transactions_with_method('v2PrivateGetAccountsAccountIdTransactions', code, since, limit, paramsCurrencyType)
-            return self.filter_by_array(results, 'type', 'deposit', False)
+            return self.to_array(self.filter_by_array(results, 'type', 'deposit', False))
         return await self.fetch_transactions_with_method('v2PrivateGetAccountsAccountIdDeposits', code, since, limit, paramsCurrencyType)
 
     async def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -970,15 +1156,15 @@ class coinbase(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         results = await self.fetch_transactions_with_method('v2PrivateGetAccountsAccountIdTransactions', code, since, limit, params)
-        return self.filter_by_array(results, 'type', ['deposit', 'withdrawal'], False)
+        return self.to_array(self.filter_by_array(results, 'type', ['deposit', 'withdrawal'], False))
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'created': 'pending',
             'completed': 'ok',
             'canceled': 'canceled',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -1150,15 +1336,15 @@ class coinbase(Exchange, ImplicitAPI):
         amountStringAbs = Precise.string_abs(amountString)
         status = self.parse_transaction_status(self.safe_string(transaction, 'status'))
         if status is None:
-            committed = self.safe_bool(transaction, 'committed')
-            status = 'ok' if (committed is True) else 'pending'
+            committed = self.safe_bool(transaction, 'committed', False)
+            status = 'ok' if committed else 'pending'
         id = self.safe_string(transaction, 'id')
         currencyId = self.safe_string(amountAndCurrencyObject, 'currency')
         feeCurrencyId = self.safe_string(feeObject, 'currency')
         datetime = self.safe_string(transaction, 'created_at')
         resource = self.safe_string(transaction, 'resource')
         type = resource
-        if not self.in_array(type, ['deposit', 'withdrawal']):
+        if (type not in ['deposit', 'withdrawal']):
             if Precise.string_gt(amountString, '0'):
                 type = 'deposit'
             elif Precise.string_lt(amountString, '0'):
@@ -1268,12 +1454,13 @@ class coinbase(Exchange, ImplicitAPI):
             if (baseId is not None) and (quoteId is not None):
                 base = self.safe_currency_code(baseId)
                 quote = self.safe_currency_code(quoteId)
-                symbol = base + '/' + quote
-        sizeInQuote = self.safe_bool(trade, 'size_in_quote')
+                if (base is not None) and (quote is not None):
+                    symbol = base + '/' + quote
+        sizeInQuote = self.safe_bool(trade, 'size_in_quote', False)
         v3Price = self.safe_string(trade, 'price')
         v3Cost = None
         v3Amount = self.safe_string(trade, 'size')
-        if sizeInQuote is True:
+        if sizeInQuote:
             # calculate base size
             v3Cost = v3Amount
             v3Amount = Precise.string_div(v3Amount, v3Price)
@@ -1287,7 +1474,12 @@ class coinbase(Exchange, ImplicitAPI):
         else:
             priceString = v3Price
         if (priceString is not None) and (amountString is not None):
-            cost = Precise.string_mul(priceString, amountString)
+            baseCost = Precise.string_mul(priceString, amountString)
+            contractSize = self.safe_string(marketResolved, 'contractSize')
+            if contractSize is not None:
+                cost = Precise.string_mul(baseCost, contractSize)
+            else:
+                cost = baseCost
         else:
             cost = costString
         feeCurrencyId = self.safe_string(feeObject, 'currency')
@@ -1297,16 +1489,26 @@ class coinbase(Exchange, ImplicitAPI):
         datetime = self.safe_string_n(trade, ['created_at', 'trade_time', 'time'])
         side = self.safe_string_lower_2(trade, 'resource', 'side')
         takerOrMaker = self.safe_string_lower(trade, 'liquidity_indicator')
+        orderId = self.safe_string(trade, 'order_id')
+        entryId = self.safe_string(trade, 'entry_id')
+        if (orderId is None) and (entryId is None) and (self.safe_string(trade, 'resource') is None):
+            # public market trades carry the maker side, the unified side of a public trade is the taker side
+            if side == 'buy':
+                side = 'sell'
+            elif side == 'sell':
+                side = 'buy'
+        sideValue = None if (side == 'unknown_order_side') else side
+        takerOrMakerValue = None if (takerOrMaker == 'unknown_liquidity_indicator') else takerOrMaker
         return self.safe_trade({
             'info': trade,
             'id': self.safe_string_2(trade, 'id', 'trade_id'),
-            'order': self.safe_string(trade, 'order_id'),
+            'order': orderId,
             'timestamp': self.parse8601(datetime),
             'datetime': datetime,
             'symbol': symbol,
             'type': None,
-            'side': None if (side == 'unknown_order_side') else side,
-            'takerOrMaker': None if (takerOrMaker == 'unknown_liquidity_indicator') else takerOrMaker,
+            'side': sideValue,
+            'takerOrMaker': takerOrMakerValue,
             'price': priceString,
             'amount': amountString,
             'cost': cost,
@@ -1318,7 +1520,6 @@ class coinbase(Exchange, ImplicitAPI):
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-
         https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/list-products
         https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/list-public-products
         https://docs.cdp.coinbase.com/coinbase-app/track-apis/currencies
@@ -1359,7 +1560,7 @@ class coinbase(Exchange, ImplicitAPI):
                     quoteCurrency = data[j]
                     quoteId = self.safe_string(quoteCurrency, 'id')
                     quote = self.safe_currency_code(quoteId)
-                    if quote is None:
+                    if (quote is None) or (quoteId is None):
                         continue
                     result.append(self.safe_market_structure({
                         'id': baseId + '-' + quoteId,
@@ -1373,8 +1574,8 @@ class coinbase(Exchange, ImplicitAPI):
                         'type': 'spot',
                         'spot': True,
                         'margin': False,
-                        'swap': True,
-                        'future': True,
+                        'swap': False,
+                        'future': False,
                         'option': False,
                         'active': None,
                         'contract': False,
@@ -1410,6 +1611,15 @@ class coinbase(Exchange, ImplicitAPI):
                         'info': quoteCurrency,
                     }))
         return result
+
+    async def request_contract_products(self, params: dict = {}) -> dict:
+        try:
+            # The separate INTX request for perpetual products is deprecated.
+            return await self.v3PublicGetBrokerageMarketProducts(self.extend(params, {
+                'product_type': 'FUTURE',
+            }))
+        except Exception as e:
+            return {}  # some users don't have access to contracts
 
     async def fetch_markets_v3(self, params: dict = {}) -> list[Market]:
         usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(params, 'fetchMarkets', 'usePrivate', False)
@@ -1489,25 +1699,9 @@ class coinbase(Exchange, ImplicitAPI):
         #    }
         #
         promises = await asyncio.gather(*spotUnresolvedPromises)
-        unresolvedContractPromises = []
-        try:
-            unresolvedContractPromises = [
-                self.v3PublicGetBrokerageMarketProducts(self.extend(paramsUsePrivate, {'product_type': 'FUTURE'})),
-                self.v3PublicGetBrokerageMarketProducts(self.extend(paramsUsePrivate, {'product_type': 'FUTURE', 'contract_expiry_type': 'PERPETUAL'})),
-            ]
-        except Exception as e:
-            unresolvedContractPromises = []  # the sync version of ccxt won't have the promise.all line so the request is made here. Some users can't access perpetual products
-        contractPromises = None
-        try:
-            contractPromises = await asyncio.gather(*unresolvedContractPromises)  # some users don't have access to contracts
-        except Exception as e:
-            contractPromises = []
+        contractProducts = await self.request_contract_products(paramsUsePrivate)
         spot = self.safe_dict(promises, 0, {})
         fees = self.safe_dict(promises, 1, {})
-        expiringFutures = self.safe_dict(contractPromises, 0, {})
-        perpetualFutures = self.safe_dict(contractPromises, 1, {})
-        expiringFees = self.safe_dict(contractPromises, 0, {})
-        perpetualFees = self.safe_dict(contractPromises, 1, {})
         #
         #     {
         #         "total_volume": 0,
@@ -1528,24 +1722,17 @@ class coinbase(Exchange, ImplicitAPI):
         #     }
         #
         feeTier = self.safe_dict(fees, 'fee_tier', {})
-        expiringFeeTier = self.safe_dict(expiringFees, 'fee_tier', {})  # fee tier null?
-        perpetualFeeTier = self.safe_dict(perpetualFees, 'fee_tier', {})  # fee tier null?
         data = self.safe_list(spot, 'products', [])
         result = []
         for i in range(0, len(data)):
-            spotMarket = self.parse_spot_market(data[i], feeTier)
+            spotMarket = self.parse_spot_market(self.safe_dict(data, i, {}), feeTier)
             if spotMarket is not None:
                 result.append(spotMarket)
-        futureData = self.safe_list(expiringFutures, 'products', [])
+        futureData = self.safe_list(contractProducts, 'products', [])
         for i in range(0, len(futureData)):
-            futureMarket = self.parse_contract_market(futureData[i], expiringFeeTier)
+            futureMarket = self.parse_contract_market(self.safe_dict(futureData, i, {}))
             if futureMarket is not None:
                 result.append(futureMarket)
-        perpetualData = self.safe_list(perpetualFutures, 'products', [])
-        for i in range(0, len(perpetualData)):
-            perpetualMarket = self.parse_contract_market(perpetualData[i], perpetualFeeTier)
-            if perpetualMarket is not None:
-                result.append(perpetualMarket)
         newMarkets = []
         for i in range(0, len(result)):
             market = result[i]
@@ -1553,10 +1740,13 @@ class coinbase(Exchange, ImplicitAPI):
             realMarketIds = self.safe_list(info, 'alias_to', [])
             length = len(realMarketIds)
             if length > 0:
-                market['alias'] = realMarketIds[0]
+                newMarkets.append(self.extend(market, {
+                    'alias': realMarketIds[0],
+                }))
             else:
-                market['alias'] = None
-            newMarkets.append(market)
+                newMarkets.append(self.extend(market, {
+                    'alias': None,
+                }))
         return newMarkets
 
     def parse_spot_market(self, market: dict, feeTier: dict) -> Market:
@@ -1599,12 +1789,12 @@ class coinbase(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         marketType = self.safe_string_lower(market, 'product_type')
-        tradingDisabled = self.safe_bool(market, 'trading_disabled')
+        tradingDisabled = self.safe_bool(market, 'trading_disabled', False)
         stablePairs = self.safe_list(self.options, 'stablePairs', [])
-        defaultTakerFee = self.safe_number(self.fees['trading'], 'taker')
-        defaultMakerFee = self.safe_number(self.fees['trading'], 'maker')
-        takerFee = 0.00001 if self.in_array(id, stablePairs) else self.safe_number(feeTier, 'taker_fee_rate', defaultTakerFee)
-        makerFee = 0.0 if self.in_array(id, stablePairs) else self.safe_number(feeTier, 'maker_fee_rate', defaultMakerFee)
+        defaultTakerFee = self.fees['trading']['taker']
+        defaultMakerFee = self.fees['trading']['maker']
+        takerFee = 0.00001 if (id in stablePairs) else self.safe_number(feeTier, 'taker_fee_rate', defaultTakerFee)
+        makerFee = 0 if (id in stablePairs) else self.safe_number(feeTier, 'maker_fee_rate', defaultMakerFee)
         return self.safe_market_structure({
             'id': id,
             'symbol': base + '/' + quote,
@@ -1657,7 +1847,7 @@ class coinbase(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def parse_contract_market(self, market: dict, feeTier: dict) -> Market:
+    def parse_contract_market(self, market: dict, feeTier: dict = None) -> Market:
         # expiring
         #
         #        {
@@ -1775,6 +1965,9 @@ class coinbase(Exchange, ImplicitAPI):
         #           }
         #        }
         #
+        # if (this.safeString (market, 'product_venue') === 'INTX') {
+        #     return undefined; // INTX perpetuals were retired from Advanced Trade on 2026-10-01, they trade via coinbaseinternational now
+        # }
         id = self.safe_string(market, 'product_id')
         futureProductDetails = self.safe_dict(market, 'future_product_details', {})
         contractExpiryType = self.safe_string(futureProductDetails, 'contract_expiry_type')
@@ -1782,15 +1975,19 @@ class coinbase(Exchange, ImplicitAPI):
         contractExpire = self.safe_string(futureProductDetails, 'contract_expiry')
         expireTimestamp = self.parse8601(contractExpire)
         expireDateTime = self.iso8601(expireTimestamp)
-        isSwap = (contractExpiryType == 'PERPETUAL')
+        # US perpetual-style futures are listed as EXPIRING with a placeholder expiry, a funding interval, and a PERP display name
+        fundingInterval = self.safe_string(futureProductDetails, 'funding_interval')
+        displayName = self.safe_string(market, 'display_name')
+        isPerpetualDisplayName = (displayName is not None) and displayName.endswith('PERP')
+        isSwap = (contractExpiryType == 'PERPETUAL') or (fundingInterval is not None) or isPerpetualDisplayName
         baseId = self.safe_string(futureProductDetails, 'contract_root_unit')
         quoteId = self.safe_string(market, 'quote_currency_id')
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
         if (base is None) or (quote is None):
             return None
-        isDisabled = self.safe_bool(market, 'is_disabled')
-        tradingDisabled = (isDisabled is True) or (self.safe_bool(market, 'trading_disabled') is True)
+        isDisabled = self.safe_bool(market, 'is_disabled', False)
+        tradingDisabled = isDisabled or (self.safe_bool(market, 'trading_disabled') is True)
         symbol = base + '/' + quote
         type = None
         if isSwap:
@@ -1801,8 +1998,11 @@ class coinbase(Exchange, ImplicitAPI):
             symbol = symbol + ':' + quote + '-' + self.yymmdd(expireTimestamp)
         takerFeeRate = self.safe_number(feeTier, 'taker_fee_rate')
         makerFeeRate = self.safe_number(feeTier, 'maker_fee_rate')
-        taker = takerFeeRate if (takerFeeRate is not None and takerFeeRate is not None and takerFeeRate != 0) else self.parse_number('0.06')
-        maker = makerFeeRate if (makerFeeRate is not None and makerFeeRate is not None and makerFeeRate != 0) else self.parse_number('0.04')
+        # CDE charges a fixed USD fee per side per contract, not a rate; 0.0002 approximates it for nano contracts
+        taker = takerFeeRate if (takerFeeRate is not None and takerFeeRate is not None and takerFeeRate != 0) else self.parse_number('0.0002')
+        maker = makerFeeRate if (makerFeeRate is not None and makerFeeRate is not None and makerFeeRate != 0) else self.parse_number('0.0002')
+        expiry = None if (isSwap) else expireTimestamp
+        expiryDatetime = None if (isSwap) else expireDateTime
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -1818,15 +2018,15 @@ class coinbase(Exchange, ImplicitAPI):
             'swap': isSwap,
             'future': not isSwap,
             'option': False,
-            'active': tradingDisabled is not True,
+            'active': not tradingDisabled,
             'contract': True,
             'linear': True,
             'inverse': False,
             'taker': taker,
             'maker': maker,
             'contractSize': contractSize,
-            'expiry': expireTimestamp,
-            'expiryDatetime': expireDateTime,
+            'expiry': expiry,
+            'expiryDatetime': expiryDatetime,
             'strike': None,
             'optionType': None,
             'precision': {
@@ -1861,10 +2061,7 @@ class coinbase(Exchange, ImplicitAPI):
         expires = self.safe_integer(options, 'expires', 1000)
         now = self.milliseconds()
         if (timestamp is None) or ((now - timestamp) > expires):
-            promises = [
-                self.v2PublicGetCurrencies(params),
-                self.v2PublicGetCurrenciesCrypto(params),
-            ]
+            promises = [self.v2PublicGetCurrencies(params), self.v2PublicGetCurrenciesCrypto(params)]
             promisesResult = await asyncio.gather(*promises)
             fiatResponse = self.safe_dict(promisesResult, 0, {})
             #
@@ -1894,7 +2091,7 @@ class coinbase(Exchange, ImplicitAPI):
             cryptoData = self.safe_list(cryptoResponse, 'data', [])
             exchangeRates = await self.v2PublicGetExchangeRates(params)
             self.options['fetchCurrencies'] = self.extend(options, {
-                'currencies': self.array_concat(fiatData, cryptoData),
+                'currencies': (fiatData + cryptoData),
                 'exchangeRates': exchangeRates,
                 'timestamp': now,
             })
@@ -1949,7 +2146,7 @@ class coinbase(Exchange, ImplicitAPI):
         ratesData = self.safe_dict(ratesResponse, 'data', {})
         rates = self.safe_dict(ratesData, 'rates', {})
         ratesIds = list(rates.keys())
-        currencies = self.array_concat(fiatData, cryptoData)
+        currencies = (fiatData + cryptoData)
         result = {}
         networks = {}
         networksById = {}
@@ -1960,9 +2157,13 @@ class coinbase(Exchange, ImplicitAPI):
             code = self.safe_currency_code(id)
             name = self.safe_string(currency, 'name')
             if code is not None:
-                self.options['networks'][code] = name.lower()
+                networksDict1 = self.safe_dict(self.options, 'networks', {})
+                networksDict1[code] = (name).lower()
+                self.options['networks'] = networksDict1
             if code is not None:
-                self.options['networksById'][code] = name.lower()
+                networksByIdDict2 = self.safe_dict(self.options, 'networksById', {})
+                networksByIdDict2[code] = (name).lower()
+                self.options['networksById'] = networksByIdDict2
             type = 'fiat'
             if assetId is not None:
                 type = 'crypto'
@@ -1978,7 +2179,7 @@ class coinbase(Exchange, ImplicitAPI):
                     'withdraw': None,
                     'fee': None,
                     'precision': None,
-                    'networks': {},  # todo
+                    'networks': {},
                     'limits': {
                         'amount': {
                             'min': self.safe_number(currency, 'min_size'),
@@ -1991,7 +2192,7 @@ class coinbase(Exchange, ImplicitAPI):
                     },
                 })
             if assetId is not None:
-                lowerCaseName = name.lower()
+                lowerCaseName = (name).lower()
                 if code is not None:
                     networks[code] = lowerCaseName
                 networksById[lowerCaseName] = code
@@ -2006,7 +2207,7 @@ class coinbase(Exchange, ImplicitAPI):
                         'id': currencyId,
                         'code': code,
                         'type': 'crypto',
-                        'networks': {},  # todo
+                        'networks': {},
                     })
         self.options['networks'] = self.extend(networks, self.options['networks'])
         self.options['networksById'] = self.extend(networksById, self.options['networksById'])
@@ -2034,9 +2235,7 @@ class coinbase(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
-        request = {
-            # 'currency': 'USD',
-        }
+        request = {}
         response = await self.v2PublicGetExchangeRates(self.extend(request, params))
         #
         #     {
@@ -2052,7 +2251,7 @@ class coinbase(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         rates = self.safe_dict(data, 'rates', {})
-        quoteId = self.safe_string(data, 'currency')
+        quoteId = self.safe_string(data, 'currency', '')
         result = {}
         baseIds = list(rates.keys())
         delimiter = '-'
@@ -2060,9 +2259,15 @@ class coinbase(Exchange, ImplicitAPI):
             baseId = baseIds[i]
             marketId = baseId + delimiter + quoteId
             market = self.safe_market(marketId, None, delimiter)
-            symbol = market['symbol']
-            result[symbol] = self.parse_ticker(rates[baseId], market)
+            symbol = self.safe_string(market, 'symbol', '')
+            result[symbol] = self.parse_ticker(self.safe_dict(rates, baseId, {}), market)
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
+
+    async def request_ticker_products(self, request: dict, params: dict = {}) -> dict:
+        usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(params, 'fetchTickers', 'usePrivate', False)
+        if usePrivate:
+            return await self.v3PrivateGetBrokerageProducts(self.extend(request, paramsUsePrivate))
+        return await self.v3PublicGetBrokerageMarketProducts(self.extend(request, paramsUsePrivate))
 
     async def fetch_tickers_v3(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         if self.markets is None:
@@ -2074,12 +2279,7 @@ class coinbase(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchTickers', self.get_market_from_symbols(symbolsNormalized), params, 'default')
         if marketType is not None and marketType != 'default':
             request['product_type'] = 'FUTURE' if (marketType == 'swap') else 'SPOT'
-        response = None
-        usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(paramsMarketType, 'fetchTickers', 'usePrivate', False)
-        if usePrivate:
-            response = await self.v3PrivateGetBrokerageProducts(self.extend(request, paramsUsePrivate))
-        else:
-            response = await self.v3PublicGetBrokerageMarketProducts(self.extend(request, paramsUsePrivate))
+        response = await self.request_ticker_products(request, paramsMarketType)
         #
         #     {
         #         "products": [
@@ -2120,11 +2320,10 @@ class coinbase(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'products', [])
         result = {}
         for i in range(0, len(data)):
-            entry = data[i]
-            marketId = self.safe_string(entry, 'product_id')
+            marketId = self.safe_string(data[i], 'product_id')
             market = self.safe_market(marketId, None, '-')
-            symbol = market['symbol']
-            result[symbol] = self.parse_ticker(entry, market)
+            symbol = self.safe_string(market, 'symbol', '')
+            result[symbol] = self.parse_ticker(self.safe_dict(data, i, {}), market)
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -2174,6 +2373,12 @@ class coinbase(Exchange, ImplicitAPI):
         }
         return self.parse_ticker(bidAskLast, market)
 
+    async def request_product_trades(self, method: str, request: dict, params: dict = {}) -> dict:
+        usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(params, method, 'usePrivate', False)
+        if usePrivate:
+            return await self.v3PrivateGetBrokerageProductsProductIdTicker(self.extend(request, paramsUsePrivate))
+        return await self.v3PublicGetBrokerageMarketProductsProductIdTicker(self.extend(request, paramsUsePrivate))
+
     async def fetch_ticker_v3(self, symbol: str, params: dict = {}) -> Ticker:
         if self.markets is None:
             await self.load_markets()
@@ -2182,12 +2387,7 @@ class coinbase(Exchange, ImplicitAPI):
             'product_id': market['id'],
             'limit': 1,
         }
-        usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(params, 'fetchTicker', 'usePrivate', False)
-        response = None
-        if usePrivate:
-            response = await self.v3PrivateGetBrokerageProductsProductIdTicker(self.extend(request, paramsUsePrivate))
-        else:
-            response = await self.v3PublicGetBrokerageMarketProductsProductIdTicker(self.extend(request, paramsUsePrivate))
+        response = await self.request_product_trades('fetchTicker', request, params)
         #
         #     {
         #         "trades": [
@@ -2308,8 +2508,8 @@ class coinbase(Exchange, ImplicitAPI):
         ask = self.safe_number(ticker, 'ask')
         bidVolume = None
         askVolume = None
-        if ('bids' in ticker):
-            bids = self.safe_list(ticker, 'bids', [])
+        bids = self.safe_list(ticker, 'bids')
+        if bids is not None:
             asks = self.safe_list(ticker, 'asks', [])
             firstBid = self.safe_dict(bids, 0, {})
             firstAsk = self.safe_dict(asks, 0, {})
@@ -2345,14 +2545,34 @@ class coinbase(Exchange, ImplicitAPI):
         }, marketResolved)
 
     def parse_custom_balance(self, response: dict, params: dict = {}) -> Balances:
+        summary = self.safe_dict(response, 'balance_summary', {})
+        totalUsdBalanceData = self.safe_dict(summary, 'total_usd_balance', {})
+        futuresBuyingPowerData = self.safe_dict(summary, 'futures_buying_power', {})
+        totalUsdBalance = self.safe_string(totalUsdBalanceData, 'value')
+        futuresBuyingPower = self.safe_string(futuresBuyingPowerData, 'value')
+        if (totalUsdBalance is not None) or (futuresBuyingPower is not None):
+            usdTotal = totalUsdBalance if (totalUsdBalance is not None) else futuresBuyingPower
+            usdFree = futuresBuyingPower if (futuresBuyingPower is not None) else usdTotal
+            usdUsed = Precise.string_sub(usdTotal, usdFree)
+            balanceResult = {
+                'info': response,
+            }
+            balanceResult['USD'] = {
+                'free': usdFree,
+                'used': usdUsed,
+                'total': usdTotal,
+            }
+            return self.safe_balance(balanceResult)
         balances = self.safe_list_2(response, 'data', 'accounts', [])
         accounts = self.safe_list(params, 'type', self.options['accounts'])
         v3Accounts = self.safe_list(params, 'type', self.options['v3Accounts'])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for b in range(0, len(balances)):
             balance = self.safe_dict(balances, b)
             type = self.safe_string(balance, 'type')
-            if self.in_array(type, accounts):
+            if (type in accounts):
                 value = self.safe_dict(balance, 'balance')
                 if value is not None:
                     currencyId = self.safe_string(value, 'currency')
@@ -2361,33 +2581,39 @@ class coinbase(Exchange, ImplicitAPI):
                     free = total
                     account = self.safe_dict(result, code)
                     if account is None:
-                        account = self.account()
-                        account['free'] = free
-                        account['total'] = total
+                        account = self.extend(self.account(), {
+                            'free': free,
+                            'total': total,
+                        })
                     else:
-                        account['free'] = Precise.string_add(account['free'], total)
-                        account['total'] = Precise.string_add(account['total'], total)
+                        account = self.extend(account, {
+                            'free': Precise.string_add(self.safe_string(account, 'free'), total),
+                            'total': Precise.string_add(self.safe_string(account, 'total'), total),
+                        })
                     if code is not None:
                         result[code] = account
-            elif self.in_array(type, v3Accounts):
+            elif (type in v3Accounts):
                 available = self.safe_dict(balance, 'available_balance')
                 hold = self.safe_dict(balance, 'hold')
                 if available is not None and hold is not None:
                     currencyId = self.safe_string(available, 'currency')
                     code = self.safe_currency_code(currencyId)
-                    used = self.safe_string(hold, 'value')
-                    free = self.safe_string(available, 'value')
-                    total = Precise.string_add(used, free)
+                    v3Used = self.safe_string(hold, 'value')
+                    v3Free = self.safe_string(available, 'value')
+                    v3Total = Precise.string_add(v3Used, v3Free)
                     account = self.safe_dict(result, code)
                     if account is None:
-                        account = self.account()
-                        account['free'] = free
-                        account['used'] = used
-                        account['total'] = total
+                        account = self.extend(self.account(), {
+                            'free': v3Free,
+                            'used': v3Used,
+                            'total': v3Total,
+                        })
                     else:
-                        account['free'] = Precise.string_add(account['free'], free)
-                        account['used'] = Precise.string_add(account['used'], used)
-                        account['total'] = Precise.string_add(account['total'], total)
+                        account = self.extend(account, {
+                            'free': Precise.string_add(self.safe_string(account, 'free'), v3Free),
+                            'used': Precise.string_add(self.safe_string(account, 'used'), v3Used),
+                            'total': Precise.string_add(self.safe_string(account, 'total'), v3Total),
+                        })
                     if code is not None:
                         result[code] = account
         return self.safe_balance(result)
@@ -2398,25 +2624,27 @@ class coinbase(Exchange, ImplicitAPI):
 
         https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/accounts/list-accounts
         https://docs.cdp.coinbase.com/coinbase-app/track-apis/accounts
-        https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/us-derivatives/get-futures-balance-summary
+        https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/get-futures-balance-summary
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.v3]: default False, set True to use v3 api endpoint
-        :param str [params.type]: "spot"(default) or "swap" or "future"
+        :param str [params.type]: "spot" (default) or "swap" or "future"
         :param int [params.limit]: default 250, maximum number of accounts to return
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         request = {}
-        response = None
         isV3 = self.safe_bool(params, 'v3', False)
         paramsOmitted = self.omit(params, ['v3'])
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, paramsOmitted)
         method = self.safe_string(self.options, 'fetchBalance', 'v3PrivateGetBrokerageAccounts')
-        if marketType == 'future':
-            response = await self.v3PrivateGetBrokerageCfmBalanceSummary(self.extend(request, paramsMarketType))
-        elif (isV3 is True) or (method == 'v3PrivateGetBrokerageAccounts'):
+        balanceParams = self.extend(paramsMarketType, {
+            'type': marketType,
+        })
+        if (marketType == 'future') or (marketType == 'swap'):
+            return self.parse_custom_balance(await self.v3PrivateGetBrokerageCfmBalanceSummary(self.extend(request, paramsMarketType)), balanceParams)
+        elif (isV3) or (method == 'v3PrivateGetBrokerageAccounts'):
             request['limit'] = 250
             response = await self.v3PrivateGetBrokerageAccounts(self.extend(request, paramsMarketType))
             # an explicit params.cursor means the caller pages manually
@@ -2424,18 +2652,23 @@ class coinbase(Exchange, ImplicitAPI):
                 accounts = self.safe_list(response, 'accounts', [])
                 page = response
                 cursor = self.safe_string(page, 'cursor')
-                while(self.safe_bool(page, 'has_next', False) and (cursor is not None) and (cursor != '')):
+                while self.safe_bool(page, 'has_next', False) and (cursor is not None) and (cursor != ''):
                     request['cursor'] = cursor
                     page = await self.v3PrivateGetBrokerageAccounts(self.extend(request, paramsMarketType))
-                    accounts = self.array_concat(accounts, self.safe_list(page, 'accounts', []))
+                    accounts = (accounts + self.safe_list(page, 'accounts', []))
                     nextCursor = self.safe_string(page, 'cursor')
-                    cursor = None if (nextCursor == cursor) else nextCursor
-                response['accounts'] = accounts
-                response['has_next'] = self.safe_bool(page, 'has_next', False)
-                response['cursor'] = self.safe_string(page, 'cursor')
-        else:
-            request['limit'] = 250
-            response = await self.v2PrivateGetAccounts(self.extend(request, paramsMarketType))
+                    if nextCursor == cursor:
+                        break
+                    cursor = nextCursor
+                combined = self.extend(response, {
+                    'accounts': accounts,
+                    'has_next': self.safe_bool(page, 'has_next', False),
+                    'cursor': self.safe_string(page, 'cursor'),
+                })
+                return self.parse_custom_balance(combined, balanceParams)
+            return self.parse_custom_balance(response, balanceParams)
+        request['limit'] = 250
+        accountsV2 = await self.v2PrivateGetAccounts(self.extend(request, paramsMarketType))
         #
         # v2PrivateGetAccounts
         #     {
@@ -2507,8 +2740,7 @@ class coinbase(Exchange, ImplicitAPI):
         #         "size": 9
         #     }
         #
-        paramsMarketType['type'] = marketType
-        return self.parse_custom_balance(response, paramsMarketType)
+        return self.parse_custom_balance(accountsV2, balanceParams)
 
     async def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -2520,7 +2752,7 @@ class coinbase(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest ledger entry, default is None
         :param int [limit]: max number of ledger entries to return, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
@@ -2539,16 +2771,17 @@ class coinbase(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         ledger = self.parse_ledger(data, currency, since, limit)
         length = len(ledger)
-        if length == 0:
-            return ledger
-        lastIndex = length - 1
-        last = self.safe_dict(ledger, lastIndex)
-        pagination = self.safe_dict(response, 'pagination', {})
-        cursor = self.safe_string(pagination, 'next_starting_after')
-        if (cursor is not None) and (cursor != ''):
-            last['info']['next_starting_after'] = cursor
-            ledger[lastIndex] = last
-        return ledger
+        if length > 0:
+            lastIndex = length - 1
+            last = self.extend({}, self.safe_dict(ledger, lastIndex))
+            pagination = self.safe_dict(response, 'pagination', {})
+            cursor = self.safe_string(pagination, 'next_starting_after')
+            if (cursor is not None) and (cursor != ''):
+                lastInfo = self.safe_dict(last, 'info', {})
+                lastInfo['next_starting_after'] = cursor
+                last['info'] = lastInfo
+                ledger[lastIndex] = last
+        return self.to_array(ledger)
 
     def parse_ledger_entry_status(self, status: Str) -> Str:
         types = {
@@ -2562,13 +2795,13 @@ class coinbase(Exchange, ImplicitAPI):
             'sell': 'trade',
             'fiat_deposit': 'transaction',
             'fiat_withdrawal': 'transaction',
-            'exchange_deposit': 'transaction',  # fiat withdrawal (from coinbase to coinbasepro)
-            'exchange_withdrawal': 'transaction',  # fiat deposit (to coinbase from coinbasepro)
-            'send': 'transaction',  # crypto deposit OR withdrawal
-            'pro_deposit': 'transaction',  # crypto withdrawal (from coinbase to coinbasepro)
-            'pro_withdrawal': 'transaction',  # crypto deposit (to coinbase from coinbasepro)
+            'exchange_deposit': 'transaction',
+            'exchange_withdrawal': 'transaction',
+            'send': 'transaction',
+            'pro_deposit': 'transaction',
+            'pro_withdrawal': 'transaction',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -2878,11 +3111,11 @@ class coinbase(Exchange, ImplicitAPI):
     async def find_account_id(self, code: Str, params: dict = {}) -> Str:
         if self.markets is None:
             await self.load_markets()
-        await self.load_accounts(False, params)
-        for i in range(0, len(self.accounts)):
-            account = self.accounts[i]
-            if account['code'] == code:
-                return account['id']
+        accounts = await self.load_accounts(False, params)
+        for i in range(0, len(accounts)):
+            account = accounts[i]
+            if self.safe_string(account, 'code') == code:
+                return self.safe_string(account, 'id')
         return None
 
     def prepare_account_request(self, limit: Int = None, params: dict = {}) -> dict:
@@ -2899,17 +3132,18 @@ class coinbase(Exchange, ImplicitAPI):
     async def prepare_account_request_with_currency_code(self, code: Str = None, limit: Int = None, params: dict = {}) -> list:
         accountId = self.safe_string_2(params, 'account_id', 'accountId')
         paramsOmitted = self.omit(params, ['account_id', 'accountId'])
-        if accountId is None:
-            if code is None:
-                raise ArgumentsRequired(self.id + ' prepareAccountRequestWithCurrencyCode() method requires an account_id (or accountId) parameter OR a currency code argument')
-            accountId = await self.find_account_id(code, paramsOmitted)
-            if accountId is None:
-                raise ExchangeError(self.id + ' prepareAccountRequestWithCurrencyCode() could not find account id for ' + code + '. You might try to generate the deposit address in the website for that coin first.')
         request = {
             'account_id': accountId,
         }
         if limit is not None:
             request['limit'] = limit
+        if accountId is None:
+            if code is None:
+                raise ArgumentsRequired(self.id + ' prepareAccountRequestWithCurrencyCode() method requires an account_id (or accountId) parameter OR a currency code argument')
+            foundAccountId = await self.find_account_id(code, paramsOmitted)
+            if foundAccountId is None:
+                raise ExchangeError(self.id + ' prepareAccountRequestWithCurrencyCode() could not find account id for ' + code + '. You might try to generate the deposit address in the website for that coin first.')
+            request['account_id'] = foundAccountId
         return [request, paramsOmitted]
 
     async def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
@@ -2926,7 +3160,7 @@ class coinbase(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return await self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -2968,13 +3202,13 @@ class coinbase(Exchange, ImplicitAPI):
         request = {
             'client_order_id': id + '-' + self.uuid(),
             'product_id': market['id'],
-            'side': side.upper(),
+            'side': (side).upper(),
         }
-        reduceOnly = self.safe_bool(params, 'reduceOnly')
-        if reduceOnly is True:
-            paramsClose = self.omit(params, 'reduceOnly')
-            paramsClose['amount'] = amount
-            return await self.close_position(symbol, side, paramsClose)
+        reduceOnly = self.safe_bool(params, 'reduceOnly', False)
+        if reduceOnly:
+            return await self.close_position(symbol, side, self.extend(self.omit(params, 'reduceOnly'), {
+                'amount': amount,
+            }))
         paramsMarketBuy = None
         triggerPrice = self.safe_number_n(params, ['stopPrice', 'stop_price', 'triggerPrice'])
         stopLossPrice = self.safe_number(params, 'stopLossPrice')
@@ -2983,7 +3217,7 @@ class coinbase(Exchange, ImplicitAPI):
         isStopLoss = stopLossPrice is not None
         isTakeProfit = takeProfitPrice is not None
         timeInForce = self.safe_string(params, 'timeInForce')
-        postOnly = None
+        postOnly = False
         if timeInForce == 'PO':
             postOnly = True
         else:
@@ -3033,44 +3267,43 @@ class coinbase(Exchange, ImplicitAPI):
                         'stop_direction': stopDirection,
                     },
                 }
+            elif (timeInForce == 'GTD') or (endTime is not None):
+                if endTime is None:
+                    raise ExchangeError(self.id + ' createOrder() requires an end_time parameter for a GTD order')
+                request['order_configuration'] = {
+                    'limit_limit_gtd': {
+                        'base_size': self.amount_to_precision(symbol, amount),
+                        'limit_price': self.price_to_precision(symbol, price),
+                        'end_time': endTime,
+                        'post_only': postOnly,
+                    },
+                }
+            elif timeInForce == 'IOC':
+                request['order_configuration'] = {
+                    'sor_limit_ioc': {
+                        'base_size': self.amount_to_precision(symbol, amount),
+                        'limit_price': self.price_to_precision(symbol, price),
+                    },
+                }
+            elif timeInForce == 'FOK':
+                request['order_configuration'] = {
+                    'limit_limit_fok': {
+                        'base_size': self.amount_to_precision(symbol, amount),
+                        'limit_price': self.price_to_precision(symbol, price),
+                    },
+                }
             else:
-                if (timeInForce == 'GTD') or (endTime is not None):
-                    if endTime is None:
-                        raise ExchangeError(self.id + ' createOrder() requires an end_time parameter for a GTD order')
-                    request['order_configuration'] = {
-                        'limit_limit_gtd': {
-                            'base_size': self.amount_to_precision(symbol, amount),
-                            'limit_price': self.price_to_precision(symbol, price),
-                            'end_time': endTime,
-                            'post_only': postOnly,
-                        },
-                    }
-                elif timeInForce == 'IOC':
-                    request['order_configuration'] = {
-                        'sor_limit_ioc': {
-                            'base_size': self.amount_to_precision(symbol, amount),
-                            'limit_price': self.price_to_precision(symbol, price),
-                        },
-                    }
-                elif timeInForce == 'FOK':
-                    request['order_configuration'] = {
-                        'limit_limit_fok': {
-                            'base_size': self.amount_to_precision(symbol, amount),
-                            'limit_price': self.price_to_precision(symbol, price),
-                        },
-                    }
-                else:
-                    request['order_configuration'] = {
-                        'limit_limit_gtc': {
-                            'base_size': self.amount_to_precision(symbol, amount),
-                            'limit_price': self.price_to_precision(symbol, price),
-                            'post_only': postOnly,
-                        },
-                    }
+                request['order_configuration'] = {
+                    'limit_limit_gtc': {
+                        'base_size': self.amount_to_precision(symbol, amount),
+                        'limit_price': self.price_to_precision(symbol, price),
+                        'post_only': postOnly,
+                    },
+                }
         else:
             if isStop or isStopLoss or isTakeProfit:
                 raise NotSupported(self.id + ' createOrder() only stop limit orders are supported')
-            if (market['spot'] is True) and (side == 'buy'):
+            if (market['spot']) and (side == 'buy'):
                 total = None
                 createMarketBuyOrderRequiresPrice, paramsRequiresPrice = self.handle_option_bool_and_params(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
                 cost = self.safe_number(paramsRequiresPrice, 'cost')
@@ -3079,7 +3312,7 @@ class coinbase(Exchange, ImplicitAPI):
                     total = self.cost_to_precision(symbol, cost)
                 elif createMarketBuyOrderRequiresPrice:
                     if price is None:
-                        raise InvalidOrder(self.id + ' createOrder() requires a price argument for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
+                        raise InvalidOrder(self.id + ' createOrder() requires a price argument for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
                     else:
                         amountString = self.number_to_string(amount)
                         priceString = self.number_to_string(price)
@@ -3105,14 +3338,22 @@ class coinbase(Exchange, ImplicitAPI):
                 request['margin_type'] = 'ISOLATED'
             elif marginMode == 'cross':
                 request['margin_type'] = 'CROSS'
-        paramsOmitted = self.omit(paramsBase, ['timeInForce', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopPrice', 'stop_price', 'stopDirection', 'stop_direction', 'clientOrderId', 'postOnly', 'post_only', 'end_time', 'marginMode'])
-        preview = self.safe_bool_2(paramsOmitted, 'preview', 'test', False)
-        response = None
-        if preview is True:
-            request = self.omit(request, 'client_order_id')
-            response = await self.v3PrivatePostBrokerageOrdersPreview(self.extend(request, self.omit(paramsOmitted, ['preview', 'test'])))
-        else:
-            response = await self.v3PrivatePostBrokerageOrders(self.extend(request, paramsOmitted))
+        paramsOmitted = self.omit(paramsBase, [
+            'timeInForce',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopPrice',
+            'stop_price',
+            'stopDirection',
+            'stop_direction',
+            'clientOrderId',
+            'postOnly',
+            'post_only',
+            'end_time',
+            'marginMode',
+        ])
+        response = await self.submit_brokerage_order(request, paramsOmitted)
         #
         # successful order
         #
@@ -3150,17 +3391,24 @@ class coinbase(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        success = self.safe_bool(response, 'success')
-        if success is not True:
+        success = self.safe_bool(response, 'success', False)
+        if not success:
             errorResponse = self.safe_dict(response, 'error_response')
             errorTitle = self.safe_string(errorResponse, 'error')
             errorMessage = self.safe_string(errorResponse, 'message')
             if errorResponse is not None:
                 self.throw_exactly_matched_exception(self.exceptions['exact'], errorTitle, errorMessage)
                 self.throw_broadly_matched_exception(self.exceptions['broad'], errorTitle, errorMessage)
-                raise ExchangeError(errorMessage)
+                raise ExchangeError((errorMessage))
         data = self.safe_dict(response, 'success_response', {})
         return self.parse_order(data, market)
+
+    async def submit_brokerage_order(self, request: dict, params: dict = {}) -> dict:
+        preview = self.safe_bool_2(params, 'preview', 'test', False)
+        if preview:
+            previewRequest = self.omit(request, 'client_order_id')
+            return await self.v3PrivatePostBrokerageOrdersPreview(self.extend(previewRequest, self.omit(params, ['preview', 'test'])))
+        return await self.v3PrivatePostBrokerageOrders(self.extend(request, params))
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -3253,7 +3501,11 @@ class coinbase(Exchange, ImplicitAPI):
             amount = self.safe_string(target, 'base_size')
             postOnly = self.safe_bool(target, 'post_only')
         elif isStop:
-            stopTarget = stopLimitGTC if (stopLimitGTC is not None) else stopLimitGTD
+            stopTarget = None
+            if stopLimitGTC is not None:
+                stopTarget = stopLimitGTC
+            else:
+                stopTarget = stopLimitGTD
             price = self.safe_string(stopTarget, 'limit_price')
             amount = self.safe_string(stopTarget, 'base_size')
             postOnly = self.safe_bool(stopTarget, 'post_only')
@@ -3292,7 +3544,7 @@ class coinbase(Exchange, ImplicitAPI):
             'trades': None,
         }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'OPEN': 'open',
             'FILLED': 'closed',
@@ -3301,9 +3553,9 @@ class coinbase(Exchange, ImplicitAPI):
             'FAILED': 'canceled',
             'UNKNOWN_ORDER_STATUS': None,
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         if type == 'UNKNOWN_ORDER_TYPE':
             return None
         types = {
@@ -3312,9 +3564,9 @@ class coinbase(Exchange, ImplicitAPI):
             'STOP': 'limit',
             'STOP_LIMIT': 'limit',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
-    def parse_time_in_force(self, timeInForce: Str):
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
             'GOOD_UNTIL_CANCELLED': 'GTC',
             'GOOD_UNTIL_DATE_TIME': 'GTD',
@@ -3322,7 +3574,7 @@ class coinbase(Exchange, ImplicitAPI):
             'FILL_OR_KILL': 'FOK',
             'UNKNOWN_TIME_IN_FORCE': None,
         }
-        return self.safe_string(timeInForces, timeInForce, timeInForce)
+        return self.safe_string(timeInForces, (timeInForce), timeInForce)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -3374,8 +3626,8 @@ class coinbase(Exchange, ImplicitAPI):
         #
         orders = self.safe_list(response, 'results', [])
         for i in range(0, len(orders)):
-            success = self.safe_bool(orders[i], 'success')
-            if success is not True:
+            success = self.safe_bool(orders[i], 'success', False)
+            if not success:
                 raise BadRequest(self.id + ' cancelOrders() has failed, check your arguments and parameters')
         return self.parse_orders(orders, market)
 
@@ -3406,11 +3658,10 @@ class coinbase(Exchange, ImplicitAPI):
         if price is not None:
             request['price'] = self.price_to_precision(symbol, price)
         preview = self.safe_bool_2(params, 'preview', 'test', False)
-        response = None
-        if preview is True:
-            response = await self.v3PrivatePostBrokerageOrdersEditPreview(self.extend(request, self.omit(params, ['preview', 'test'])))
-        else:
-            response = await self.v3PrivatePostBrokerageOrdersEdit(self.extend(request, params))
+        if preview:
+            previewResponse = await self.v3PrivatePostBrokerageOrdersEditPreview(self.extend(request, self.omit(params, ['preview', 'test'])))
+            return self.parse_order(self.extend({}, previewResponse), market)
+        response = await self.v3PrivatePostBrokerageOrdersEdit(self.extend(request, params))
         #
         #     {
         #         "success": true,
@@ -3420,7 +3671,7 @@ class coinbase(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -3495,7 +3746,7 @@ class coinbase(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -3561,11 +3812,13 @@ class coinbase(Exchange, ImplicitAPI):
         #     }
         #
         orders = self.safe_list(response, 'orders', [])
-        first = self.safe_dict(orders, 0, {})
+        ordersLength = len(orders)
         cursor = self.safe_string(response, 'cursor')
-        if (cursor is not None) and (cursor != ''):
-            first['cursor'] = cursor
-            orders[0] = first
+        if (ordersLength > 0) and (cursor is not None) and (cursor != ''):
+            lastIndex = ordersLength - 1
+            orders[lastIndex] = self.extend(self.safe_dict(orders, lastIndex, {}), {
+                'cursor': cursor,
+            })
         return self.parse_orders(orders, market, since, limit)
 
     async def fetch_orders_by_status(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -3631,11 +3884,13 @@ class coinbase(Exchange, ImplicitAPI):
         #     }
         #
         orders = self.safe_list(response, 'orders', [])
-        first = self.safe_dict(orders, 0, {})
+        ordersLength = len(orders)
         cursor = self.safe_string(response, 'cursor')
-        if (cursor is not None) and (cursor != ''):
-            first['cursor'] = cursor
-            orders[0] = first
+        if (ordersLength > 0) and (cursor is not None) and (cursor != ''):
+            lastIndex = ordersLength - 1
+            orders[lastIndex] = self.extend(self.safe_dict(orders, lastIndex, {}), {
+                'cursor': cursor,
+            })
         return self.parse_orders(orders, market, since, limitResolved)
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -3648,7 +3903,7 @@ class coinbase(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order, default is None
         :param int [limit]: the maximum number of open order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.until]: the latest time in ms to fetch trades for
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -3669,7 +3924,7 @@ class coinbase(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order, default is None
         :param int [limit]: the maximum number of closed order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.until]: the latest time in ms to fetch trades for
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -3707,17 +3962,19 @@ class coinbase(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch, not used by coinbase
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param boolean [params.usePrivate]: default False, when True will use the private endpoint to fetch the candles
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             await self.load_markets()
         maxLimit = 300
-        limitValue = maxLimit if (limit is None) else min(limit, maxLimit)
+        limitValue = self.parse_to_int(maxLimit)
+        if (limit is not None) and (limit < maxLimit):
+            limitValue = self.parse_to_int(limit)
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limitValue, timeframe, paramsPaginate, maxLimit - 1)
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 299)
         market = self.market(symbol)
         request = {
             'product_id': market['id'],
@@ -3734,17 +3991,21 @@ class coinbase(Exchange, ImplicitAPI):
             now = str(self.seconds())
             sinceString = Precise.string_sub(now, str(requestedDuration))
         request['start'] = sinceString
+        # 300 candles max
+        windowEnd = Precise.string_add(sinceString, str(requestedDuration))
         if until is not None:
-            request['end'] = self.number_to_string(self.parse_to_int(until / 1000))
+            endString = self.number_to_string(self.parse_to_int(until / 1000))
+            if (since is not None) and Precise.string_lt(windowEnd, endString):
+                endString = windowEnd
+            request['end'] = endString
         else:
-            # 300 candles max
-            request['end'] = Precise.string_add(sinceString, str(requestedDuration))
-        response = None
+            request['end'] = windowEnd
         usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(paramsOmitted, 'fetchOHLCV', 'usePrivate', False)
         if usePrivate:
-            response = await self.v3PrivateGetBrokerageProductsProductIdCandles(self.extend(request, paramsUsePrivate))
-        else:
-            response = await self.v3PublicGetBrokerageMarketProductsProductIdCandles(self.extend(request, paramsUsePrivate))
+            privateResponse = await self.v3PrivateGetBrokerageProductsProductIdCandles(self.extend(request, paramsUsePrivate))
+            privateCandles = self.safe_list(privateResponse, 'candles', [])
+            return self.parse_ohlcvs(privateCandles, market, timeframe, since, limitValue)
+        response = await self.v3PublicGetBrokerageMarketProductsProductIdCandles(self.extend(request, paramsUsePrivate))
         #
         #     {
         #         "candles": [
@@ -3762,7 +4023,7 @@ class coinbase(Exchange, ImplicitAPI):
         candles = self.safe_list(response, 'candles', [])
         return self.parse_ohlcvs(candles, market, timeframe, since, limitValue)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     [
         #         {
@@ -3813,12 +4074,7 @@ class coinbase(Exchange, ImplicitAPI):
             request['end'] = self.number_to_string(self.parse_to_int(until / 1000))
         elif since is not None:
             raise ArgumentsRequired(self.id + ' fetchTrades() requires a `until` parameter when you use `since` argument')
-        response = None
-        usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(paramsUntil, 'fetchTrades', 'usePrivate', False)
-        if usePrivate:
-            response = await self.v3PrivateGetBrokerageProductsProductIdTicker(self.extend(request, paramsUsePrivate))
-        else:
-            response = await self.v3PublicGetBrokerageMarketProductsProductIdTicker(self.extend(request, paramsUsePrivate))
+        response = await self.request_product_trades('fetchTrades', request, paramsUntil)
         #
         #     {
         #         "trades": [
@@ -3835,8 +4091,7 @@ class coinbase(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        trades = self.safe_list(response, 'trades', [])
-        return self.parse_trades(trades, market, since, limit)
+        return self.parse_trades(self.safe_list(response, 'trades', []), market, since, limit)
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -3849,7 +4104,7 @@ class coinbase(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trade structures to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -3896,16 +4151,18 @@ class coinbase(Exchange, ImplicitAPI):
         #     }
         #
         trades = self.safe_list(response, 'fills', [])
-        first = self.safe_dict(trades, 0, {})
+        tradesLength = len(trades)
         cursor = self.safe_string(response, 'cursor')
-        if (cursor is not None) and (cursor != ''):
-            first['cursor'] = cursor
-            trades[0] = first
+        if (tradesLength > 0) and (cursor is not None) and (cursor != ''):
+            lastIndex = tradesLength - 1
+            trades[lastIndex] = self.extend(self.safe_dict(trades, lastIndex, {}), {
+                'cursor': cursor,
+            })
         return self.parse_trades(trades, market, since, limit)
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/get-product-book
         https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-public-product-book
@@ -3924,12 +4181,7 @@ class coinbase(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = limit
-        response = None
-        usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(params, 'fetchOrderBook', 'usePrivate', False)
-        if usePrivate:
-            response = await self.v3PrivateGetBrokerageProductBook(self.extend(request, paramsUsePrivate))
-        else:
-            response = await self.v3PublicGetBrokerageMarketProductBook(self.extend(request, paramsUsePrivate))
+        response = await self.request_product_book(request, params)
         #
         #     {
         #         "pricebook": {
@@ -3954,6 +4206,12 @@ class coinbase(Exchange, ImplicitAPI):
         time = self.safe_string(data, 'time')
         timestamp = self.parse8601(time)
         return self.parse_order_book(data, symbol, timestamp, 'bids', 'asks', 'price', 'size')
+
+    async def request_product_book(self, request: dict, params: dict = {}) -> dict:
+        usePrivate, paramsUsePrivate = self.handle_option_bool_and_params(params, 'fetchOrderBook', 'usePrivate', False)
+        if usePrivate:
+            return await self.v3PrivateGetBrokerageProductBook(self.extend(request, paramsUsePrivate))
+        return await self.v3PublicGetBrokerageMarketProductBook(self.extend(request, paramsUsePrivate))
 
     async def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -4028,10 +4286,10 @@ class coinbase(Exchange, ImplicitAPI):
         if accountId is None:
             if code is None:
                 raise ArgumentsRequired(self.id + ' withdraw() requires an account_id (or accountId) parameter OR a currency code argument')
-            accountId = await self.find_account_id(code, paramsOmitted)
-            if accountId is None:
+            foundAccountId = await self.find_account_id(code, paramsOmitted)
+            if foundAccountId is None:
                 raise ExchangeError(self.id + ' withdraw() could not find account id for ' + code)
-            request['account_id'] = accountId
+            request['account_id'] = foundAccountId
         else:
             request['account_id'] = accountId
         if tagWithdrawTag is not None:
@@ -4094,7 +4352,7 @@ class coinbase(Exchange, ImplicitAPI):
 
     async def fetch_deposit_addresses_by_network(self, code: str, params: dict = {}) -> DepositAddresses:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/onchain-addresses
 
@@ -4105,7 +4363,7 @@ class coinbase(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        request, paramsValue = await self.prepare_account_request_with_currency_code(self.safe_string(currency, 'code'), None, params)
+        request, paramsValue = await self.prepare_account_request_with_currency_code(currency['code'], None, params)
         response = await self.v2PrivateGetAccountsAccountIdAddresses(self.extend(request, paramsValue))
         #
         #    {
@@ -4260,19 +4518,20 @@ class coinbase(Exchange, ImplicitAPI):
             await self.load_markets()
         accountId = self.safe_string_2(params, 'account_id', 'accountId')
         paramsOmitted = self.omit(params, ['account_id', 'accountId'])
-        if accountId is None:
-            if code is None:
-                raise ArgumentsRequired(self.id + ' deposit() requires an account_id (or accountId) parameter OR a currency code argument')
-            accountId = await self.find_account_id(code, paramsOmitted)
-            if accountId is None:
-                raise ExchangeError(self.id + ' deposit() could not find account id for ' + code)
         request = {
             'account_id': accountId,
             'amount': self.number_to_string(amount),
-            'currency': code.upper(),  # need to use code in case depositing USD etc.
+            'currency': code.upper(),
             'payment_method': id,
-            'commit': True,  # otherwise the deposit does not go through
+            'commit': True,
         }
+        if accountId is None:
+            if code is None:
+                raise ArgumentsRequired(self.id + ' deposit() requires an account_id (or accountId) parameter OR a currency code argument')
+            foundAccountId = await self.find_account_id(code, paramsOmitted)
+            if foundAccountId is None:
+                raise ExchangeError(self.id + ' deposit() could not find account id for ' + code)
+            request['account_id'] = foundAccountId
         response = await self.v2PrivatePostAccountsAccountIdDeposits(self.extend(request, paramsOmitted))
         #
         #     {
@@ -4330,16 +4589,17 @@ class coinbase(Exchange, ImplicitAPI):
             await self.load_markets()
         accountId = self.safe_string_2(params, 'account_id', 'accountId')
         paramsOmitted = self.omit(params, ['account_id', 'accountId'])
-        if accountId is None:
-            if code is None:
-                raise ArgumentsRequired(self.id + ' fetchDeposit() requires an account_id (or accountId) parameter OR a currency code argument')
-            accountId = await self.find_account_id(code, paramsOmitted)
-            if accountId is None:
-                raise ExchangeError(self.id + ' fetchDeposit() could not find account id for ' + code)
         request = {
             'account_id': accountId,
             'deposit_id': id,
         }
+        if accountId is None:
+            if code is None:
+                raise ArgumentsRequired(self.id + ' fetchDeposit() requires an account_id (or accountId) parameter OR a currency code argument')
+            foundAccountId = await self.find_account_id(code, paramsOmitted)
+            if foundAccountId is None:
+                raise ExchangeError(self.id + ' fetchDeposit() could not find account id for ' + code)
+            request['account_id'] = foundAccountId
         response = await self.v2PrivateGetAccountsAccountIdDepositsDepositId(self.extend(request, paramsOmitted))
         #
         #     {
@@ -4383,7 +4643,7 @@ class coinbase(Exchange, ImplicitAPI):
 
     async def fetch_deposit_method_ids(self, params: dict = {}) -> list[dict]:
         """
-        fetch the deposit id for a fiat currency associated with self account
+        fetch the deposit id for a fiat currency associated with this account
 
         https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/payment-methods/list-payment-methods
 
@@ -4417,7 +4677,7 @@ class coinbase(Exchange, ImplicitAPI):
 
     async def fetch_deposit_method_id(self, id: str, params: dict = {}) -> dict:
         """
-        fetch the deposit id for a fiat currency associated with self account
+        fetch the deposit id for a fiat currency associated with this account
 
         https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/payment-methods/get-payment-method
 
@@ -4631,7 +4891,7 @@ class coinbase(Exchange, ImplicitAPI):
         :param str symbol: Unified CCXT market symbol
         :param str [side]: not used by coinbase
         :param dict [params]: extra parameters specific to the exchange API endpoint
- @param {str}  params.clientOrderId *mandatory* the client order id of the position to close
+        :param str params['clientOrderId']: *mandatory* the client order id of the position to close
         :param float [params.size]: the size of the position to close, optional
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -4654,32 +4914,33 @@ class coinbase(Exchange, ImplicitAPI):
         """
         fetch all open positions
 
-        https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/us-derivatives/list-futures-positions
-        https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/international-derivatives/list-perpetuals-positions
+        https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/list-futures-positions
 
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.portfolio]: the portfolio UUID to fetch positions for
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
+        self.check_intx_portfolio_param('fetchPositions', params)
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
-        market = None
-        if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
-        marketType, paramsMarketType = self.handle_market_type_and_params('fetchPositions', market, params)
-        response = None
-        if marketType == 'future':
-            response = await self.v3PrivateGetBrokerageCfmPositions(paramsMarketType)
-        else:
-            portfolio, paramsPortfolio = self.handle_option_string_and_params(paramsMarketType, 'fetchPositions', 'portfolio')
-            if portfolio is None:
-                raise ArgumentsRequired(self.id + ' fetchPositions() requires a "portfolio" value in params (eg: dbcb91e7-2bc9-515), or set as exchange.options["portfolio"]. You can get a list of portfolios with fetchPortfolios()')
-            request = {
-                'portfolio_uuid': portfolio,
-            }
-            response = await self.v3PrivateGetBrokerageIntxPositionsPortfolioUuid(self.extend(request, paramsPortfolio))
+        response = await self.v3PrivateGetBrokerageCfmPositions(params)
+        #
+        #     {
+        #         "positions": [
+        #             {
+        #                 "product_id": "BIT-26APR24-CDE",
+        #                 "expiration_time": "2024-04-26T15:00:00Z",
+        #                 "side": "LONG",
+        #                 "number_of_contracts": "2",
+        #                 "current_price": "71145",
+        #                 "avg_entry_price": "70980",
+        #                 "unrealized_pnl": "33",
+        #                 "daily_realized_pnl": "0"
+        #             }
+        #         ]
+        #     }
+        #
         positions = self.safe_list(response, 'positions', [])
         return self.parse_positions(positions, symbolsNormalized)
 
@@ -4687,159 +4948,69 @@ class coinbase(Exchange, ImplicitAPI):
         """
         fetch data on a single open contract trade position
 
-        https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/international-derivatives/get-perpetuals-position
-        https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/us-derivatives/get-futures-position
+        https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/get-futures-position
 
-        :param str symbol: unified market symbol of the market the position is held in, default is None
+        :param str symbol: unified market symbol of the market the position is held in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.product_id]: *futures only* the product id of the position to fetch, required for futures markets only
-        :param str [params.portfolio]: *perpetual/swaps only* the portfolio UUID to fetch the position for, required for perpetual/swaps markets only
         :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
+        self.check_intx_portfolio_param('fetchPosition', params)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        response = None
-        if market['future'] is True:
-            productId = self.safe_string(market, 'product_id')
-            if productId is None:
-                raise ArgumentsRequired(self.id + ' fetchPosition() requires a "product_id" in params')
-            futureRequest = {
-                'product_id': productId,
-            }
-            response = await self.v3PrivateGetBrokerageCfmPositionsProductId(self.extend(futureRequest, params))
-        else:
-            portfolio, paramsPortfolio = self.handle_option_string_and_params(params, 'fetchPositions', 'portfolio')
-            if portfolio is None:
-                raise ArgumentsRequired(self.id + ' fetchPosition() requires a "portfolio" value in params (eg: dbcb91e7-2bc9-515), or set as exchange.options["portfolio"]. You can get a list of portfolios with fetchPortfolios()')
-            request = {
-                'symbol': market['id'],
-                'portfolio_uuid': portfolio,
-            }
-            response = await self.v3PrivateGetBrokerageIntxPositionsPortfolioUuidSymbol(self.extend(request, paramsPortfolio))
+        request = {
+            'product_id': market['id'],
+        }
+        response = await self.v3PrivateGetBrokerageCfmPositionsProductId(self.extend(request, params))
         position = self.safe_dict(response, 'position', {})
         return self.parse_position(position, market)
 
+    def check_intx_portfolio_param(self, methodName: str, params: dict):
+        """
+        @ignore
+        throws a NotSupported error pointing to coinbaseinternational when an INTX perpetuals portfolio is requested
+        :param str methodName: the name of the calling method
+        :param dict params: the parameters passed to the calling method
+        """
+        portfolio = self.safe_string(params, 'portfolio')
+        if portfolio is not None:
+            raise NotSupported(self.id + ' ' + methodName + '() INTX perpetuals were removed from Coinbase Advanced Trade on 2026-10-01, use the coinbaseinternational exchange class for international perpetuals')
+
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
-        # {
-        #     "product_id": "1r4njf84-0-0",
-        #     "product_uuid": "cd34c18b-3665-4ed8-9305-3db277c49fc5",
-        #     "symbol": "ADA-PERP-INTX",
-        #     "vwap": {
-        #        "value": "0.6171",
-        #        "currency": "USDC"
-        #     },
-        #     "position_side": "POSITION_SIDE_LONG",
-        #     "net_size": "20",
-        #     "buy_order_size": "0",
-        #     "sell_order_size": "0",
-        #     "im_contribution": "0.1",
-        #     "unrealized_pnl": {
-        #        "value": "0.074",
-        #        "currency": "USDC"
-        #     },
-        #     "mark_price": {
-        #        "value": "0.6208",
-        #        "currency": "USDC"
-        #     },
-        #     "liquidation_price": {
-        #        "value": "0",
-        #        "currency": "USDC"
-        #     },
-        #     "leverage": "1",
-        #     "im_notional": {
-        #        "value": "12.342",
-        #        "currency": "USDC"
-        #     },
-        #     "mm_notional": {
-        #        "value": "0.814572",
-        #        "currency": "USDC"
-        #     },
-        #     "position_notional": {
-        #        "value": "12.342",
-        #        "currency": "USDC"
-        #     },
-        #     "margin_type": "MARGIN_TYPE_CROSS",
-        #     "liquidation_buffer": "19.677828",
-        #     "liquidation_percentage": "4689.3506",
-        #     "portfolio_summary": {
-        #        "portfolio_uuid": "018ebd63-1f6d-7c8e-ada9-0761c5a2235f",
-        #        "collateral": "20.4184",
-        #        "position_notional": "12.342",
-        #        "open_position_notional": "12.342",
-        #        "pending_fees": "0",
-        #        "borrow": "0",
-        #        "accrued_interest": "0",
-        #        "rolling_debt": "0",
-        #        "portfolio_initial_margin": "0.1",
-        #        "portfolio_im_notional": {
-        #           "value": "12.342",
-        #           "currency": "USDC"
-        #        },
-        #        "portfolio_maintenance_margin": "0.066",
-        #        "portfolio_mm_notional": {
-        #           "value": "0.814572",
-        #           "currency": "USDC"
-        #        },
-        #        "liquidation_percentage": "4689.3506",
-        #        "liquidation_buffer": "19.677828",
-        #        "margin_type": "MARGIN_TYPE_CROSS",
-        #        "margin_flags": "PORTFOLIO_MARGIN_FLAGS_UNSPECIFIED",
-        #        "liquidation_status": "PORTFOLIO_LIQUIDATION_STATUS_NOT_LIQUIDATING",
-        #        "unrealized_pnl": {
-        #           "value": "0.074",
-        #           "currency": "USDC"
-        #        },
-        #        "buying_power": {
-        #           "value": "8.1504",
-        #           "currency": "USDC"
-        #        },
-        #        "total_balance": {
-        #           "value": "20.4924",
-        #           "currency": "USDC"
-        #        },
-        #        "max_withdrawal": {
-        #           "value": "8.0764",
-        #           "currency": "USDC"
-        #        }
-        #     },
-        #     "entry_vwap": {
-        #        "value": "0.6091",
-        #        "currency": "USDC"
+        #     {
+        #         "product_id": "BIT-26APR24-CDE",
+        #         "expiration_time": "2024-04-26T15:00:00Z",
+        #         "side": "LONG",
+        #         "number_of_contracts": "2",
+        #         "current_price": "71145",
+        #         "avg_entry_price": "70980",
+        #         "unrealized_pnl": "33",
+        #         "daily_realized_pnl": "0"
         #     }
-        # }
         #
-        marketId = self.safe_string(position, 'symbol', '')
+        marketId = self.safe_string(position, 'product_id')
         marketResolved = self.safe_market(marketId, market)
-        rawMargin = self.safe_string(position, 'margin_type')
-        marginMode = None
-        if rawMargin is not None:
-            marginMode = 'cross' if (rawMargin == 'MARGIN_TYPE_CROSS') else 'isolated'
-        notionalObject = self.safe_dict(position, 'position_notional', {})
-        positionSide = self.safe_string(position, 'position_side')
-        side = 'short'
-        if positionSide == 'POSITION_SIDE_LONG':
+        rawSide = self.safe_string(position, 'side')
+        side = None
+        if rawSide == 'LONG':
             side = 'long'
-        unrealizedPNLObject = self.safe_dict(position, 'unrealized_pnl', {})
-        liquidationPriceObject = self.safe_dict(position, 'liquidation_price', {})
-        liquidationPrice = self.safe_number(liquidationPriceObject, 'value')
-        vwapObject = self.safe_dict(position, 'vwap', {})
-        summaryObject = self.safe_dict(position, 'portfolio_summary', {})
+        elif rawSide == 'SHORT':
+            side = 'short'
         return self.safe_position({
             'info': position,
             'id': self.safe_string(position, 'product_id'),
             'symbol': self.safe_symbol(marketId, marketResolved),
-            'notional': self.safe_number(notionalObject, 'value'),
-            'marginMode': marginMode,
-            'liquidationPrice': liquidationPrice,
-            'entryPrice': self.safe_number(vwapObject, 'value'),
-            'unrealizedPnl': self.safe_number(unrealizedPNLObject, 'value'),
-            'realizedPnl': None,
+            'notional': None,
+            'marginMode': None,
+            'liquidationPrice': None,
+            'entryPrice': self.safe_number(position, 'avg_entry_price'),
+            'unrealizedPnl': self.safe_number(position, 'unrealized_pnl'),
+            'realizedPnl': self.safe_number(position, 'daily_realized_pnl'),
             'percentage': None,
-            'contracts': self.safe_number(position, 'net_size'),
+            'contracts': self.safe_number(position, 'number_of_contracts'),
             'contractSize': marketResolved['contractSize'],
-            'markPrice': None,
+            'markPrice': self.safe_number(position, 'current_price'),
             'lastPrice': None,
             'side': side,
             'hedged': None,
@@ -4848,10 +5019,10 @@ class coinbase(Exchange, ImplicitAPI):
             'lastUpdateTimestamp': None,
             'maintenanceMargin': None,
             'maintenanceMarginPercentage': None,
-            'collateral': self.safe_number(summaryObject, 'collateral'),
+            'collateral': None,
             'initialMargin': None,
             'initialMarginPercentage': None,
-            'leverage': self.safe_number(position, 'leverage'),
+            'leverage': None,
             'marginRatio': None,
             'stopLossPrice': None,
             'takeProfitPrice': None,
@@ -4859,7 +5030,6 @@ class coinbase(Exchange, ImplicitAPI):
 
     async def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
-
         https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/fees/get-transaction-summary
 
         fetch the trading fees for multiple markets
@@ -4906,9 +5076,9 @@ class coinbase(Exchange, ImplicitAPI):
         maker_fee = self.safe_number(data, 'maker_fee_rate')
         result = {}
         for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+            symbol = self.safe_string(self.symbols, i, '')
             market = self.market(symbol)
-            if (isSpot and (market['spot'] is True)) or (not isSpot and (market['spot'] is not True)):
+            if (isSpot and (market['spot'])) or (not isSpot and (not market['spot'])):
                 result[symbol] = {
                     'info': response,
                     'symbol': symbol,
@@ -4918,7 +5088,7 @@ class coinbase(Exchange, ImplicitAPI):
                 }
         return result
 
-    async def fetch_portfolio_details(self, portfolioUuid: str, params: dict = {}) -> list[object]:
+    async def fetch_portfolio_details(self, portfolioUuid: str, params: dict = {}) -> list[dict]:
         """
         Fetch details for a specific portfolio by UUID
 
@@ -4937,7 +5107,7 @@ class coinbase(Exchange, ImplicitAPI):
         result = self.parse_portfolio_details(response)
         return result
 
-    def parse_portfolio_details(self, portfolioData: dict):
+    def parse_portfolio_details(self, portfolioData: dict) -> list[dict]:
         breakdown = self.safe_dict(portfolioData, 'breakdown')
         portfolioInfo = self.safe_dict(breakdown, 'portfolio', {})
         portfolioName = self.safe_string(portfolioInfo, 'name', 'Unknown')
@@ -4951,7 +5121,9 @@ class coinbase(Exchange, ImplicitAPI):
             availableBalance = self.parse_number(availableBalanceStr)
             totalBalanceFiatStr = self.safe_string(position, 'total_balance_fiat', '0')
             totalBalanceFiat = self.parse_number(totalBalanceFiatStr)
-            holdAmount = totalBalanceFiat - availableBalance
+            holdAmount = 0
+            if (totalBalanceFiat is not None) and (availableBalance is not None) and (totalBalanceFiat > availableBalance):
+                holdAmount = totalBalanceFiat - availableBalance
             costBasisDict = self.safe_dict(position, 'cost_basis', {})
             costBasisStr = self.safe_string(costBasisDict, 'value', '0')
             averageEntryPriceDict = self.safe_dict(position, 'average_entry_price', {})
@@ -4959,7 +5131,7 @@ class coinbase(Exchange, ImplicitAPI):
             positionData = {
                 'currency': currencyCode,
                 'available_balance': availableBalance,
-                'hold_amount': holdAmount > holdAmount if 0 else 0,
+                'hold_amount': holdAmount,
                 'wallet_name': portfolioName,
                 'account_id': portfolioUuid,
                 'account_uuid': self.safe_string(position, 'account_uuid', ''),
@@ -4983,17 +5155,28 @@ class coinbase(Exchange, ImplicitAPI):
             parsedPositions.append(positionData)
         return parsedPositions
 
-    def create_auth_token(self, seconds: Int, method: Str = None, url: Str = None, useEddsa=False):
+    def is_eddsa_api_key(self) -> bool:
+        """
+        @ignore
+        checks whether the secret is a v2 (Ed25519) CDP api key secret
+        :returns boolean: True if the secret is an Ed25519 key
+        """
+        # using the size might be fragile, so we add an option to force v2 cloud api key if needed
+        return len(self.secret) == 88 or self.safe_bool(self.options, 'v2CloudAPiKey', False) or self.secret.endswith('=')
+
+    def create_auth_token(self, seconds: int, url: str, method: Str = None, useEddsa: bool = False) -> str:
         # v1 https://docs.cdp.coinbase.com/api-reference/authentication#php-2
         # v2  https://docs.cdp.coinbase.com/api-reference/v2/authentication
         uri = None
-        if url is not None:
-            uri = method + ' ' + url.replace('https://', '')
-            quesPos = uri.find('?')
+        if (url != '') and (method is not None):
+            fullUri = method + ' ' + url.replace('https://', '')
+            quesPos = fullUri.find('?')
             # Due to we use mb_strpos, quesPos could be false in php. In that case, the quesPos >= 0 is true
             # Also it's not possible that the question mark is first character, only check > 0 here.
             if quesPos > 0:
-                uri = uri[0:quesPos]
+                uri = fullUri[0:quesPos]
+            else:
+                uri = fullUri
         # eddsa {"sub":"d2efa49a-369c-43d7-a60e-ae26e28853c2","iss":"cdp","aud":["cdp_service"],"uris":["GET api.coinbase.com/api/v3/brokerage/transaction_summary"]}
         nonce = self.random_bytes(16)
         aud = 'retail_rest_api_proxy'
@@ -5017,23 +5200,31 @@ class coinbase(Exchange, ImplicitAPI):
                 request['uris'] = [uri]
         if useEddsa:
             byteArray = self.base64_to_binary(self.secret)
-            seed = self.array_slice(byteArray, 0, 32)
-            return self.jwt(request, seed, 'sha256', False, {'kid': self.apiKey, 'nonce': nonce, 'alg': 'EdDSA'})
+            seed = byteArray[0:32]
+            return self.jwt(request, seed, 'sha256', False, {
+                'kid': self.apiKey,
+                'nonce': nonce,
+                'alg': 'EdDSA',
+            })
         else:
             # ecdsa with p256
-            return self.jwt(request, self.encode(self.secret), 'sha256', False, {'kid': self.apiKey, 'nonce': nonce, 'alg': 'ES256'})
+            return self.jwt(request, self.encode(self.secret), 'sha256', False, {
+                'kid': self.apiKey,
+                'nonce': nonce,
+                'alg': 'ES256',
+            })
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         timeDifference = self.safe_integer(self.options, 'timeDifference')
         if timeDifference is None:
             raise ExchangeError(self.id + ' nonce() requires a numeric options["timeDifference"]')
         return self.milliseconds() - timeDifference
 
-    def sign(self, path: str, api: list[str] = [], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}) -> dict:
         requestBody = None
         requestHeaders = None
-        version = self.safe_string(api, 0)
-        signed = self.safe_string(api, 1) == 'private'
+        version = api[0]
+        signed = api[1] == 'private'
         isV3 = version == 'v3'
         pathPart = 'v2'
         if isV3:
@@ -5041,12 +5232,13 @@ class coinbase(Exchange, ImplicitAPI):
         fullPath = '/' + pathPart + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         savedPath = fullPath
+        queryLength = len(query)
         if method == 'GET':
-            if len(query) > 0:
+            if queryLength > 0:
                 fullPath += '?' + self.urlencode_with_array_repeat(query)
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + fullPath
         if signed:
             authorization = self.safe_string(self.headers, 'Authorization')
@@ -5060,20 +5252,18 @@ class coinbase(Exchange, ImplicitAPI):
                 seconds = self.seconds()
                 payload = ''
                 if method != 'GET':
-                    if len(query) > 0:
-                        requestBody = self.json(query)
-                        payload = requestBody
-                else:
-                    if not isV3:
-                        if len(query) > 0:
-                            payload += '?' + self.urlencode(query)
+                    if queryLength > 0:
+                        payload = self.json(query)
+                        requestBody = payload
+                elif not isV3:
+                    if queryLength > 0:
+                        payload = '?' + self.urlencode(query)
                 # v3: 'GET' doesn't need payload in the signature. inside url is enough
                 # https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication
                 # v2: 'GET' require payload in the signature
                 # https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication
                 isCloudAPiKey = (self.apiKey.find('organizations/') >= 0) or (self.secret.startswith('-----BEGIN'))
-                # using the size might be fragile, so we add an option to force v2 cloud api key if needed
-                isV2CloudAPiKey = len(self.secret) == 88 or self.safe_bool(self.options, 'v2CloudAPiKey', False) or self.secret.endswith('=')
+                isV2CloudAPiKey = self.is_eddsa_api_key()
                 if isCloudAPiKey or isV2CloudAPiKey:
                     if isCloudAPiKey and self.apiKey.startswith('-----BEGIN'):
                         raise ArgumentsRequired(self.id + ' apiKey should contain the name (eg: organizations/3b910e93....) and not the public key')
@@ -5095,11 +5285,11 @@ class coinbase(Exchange, ImplicitAPI):
                     #     'uri': uri,
                     #     'iat': seconds,
                     # };
-                    token = self.create_auth_token(seconds, method, url, isV2CloudAPiKey)
+                    token = self.create_auth_token(seconds, url, method, isV2CloudAPiKey)
                     # const token = jwt (request, this.encode (this.secret), sha256, false, { 'kid': this.apiKey, 'nonce': nonce, 'alg': 'ES256' });
                     authorizationString = 'Bearer ' + token
                 else:
-                    nonce = self.nonce()
+                    nonce = self.parse_to_int(self.nonce())
                     timestamp = self.parse_to_int(nonce / 1000)
                     timestampString = str(timestamp)
                     auth = timestampString + method + savedPath + payload
@@ -5116,13 +5306,18 @@ class coinbase(Exchange, ImplicitAPI):
                     'Content-Type': 'application/json',
                 }
                 if method != 'GET':
-                    if len(query) > 0:
+                    if queryLength > 0:
                         requestBody = self.json(query)
         bodyResolved = requestBody
         headersResolved = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         feedback = self.id + ' ' + body
@@ -5171,29 +5366,32 @@ class coinbase(Exchange, ImplicitAPI):
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorMessageInner, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], errorMessageInner, feedback)
             raise ExchangeError(feedback)
-        errors = self.safe_list(response, 'errors')
+        errors = self.safe_list(response, 'errors', [])
         if errors is not None:
-            if isinstance(errors, list):
-                numErrors = len(errors)
-                if numErrors > 0:
-                    errorCode = self.safe_string(errors[0], 'id')
-                    errorMessage = self.safe_string(errors[0], 'message')
-                    if errorCode is not None:
-                        self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
-                        self.throw_broadly_matched_exception(self.exceptions['broad'], errorMessage, feedback)
-                        raise ExchangeError(feedback)
-        advancedTrade = self.safe_bool(self.options, 'advanced')
-        if not ('data' in response) and (advancedTrade is not True):
-            raise ExchangeError(self.id + ' failed due to a malformed response ' + self.json(response))
+            numErrors = len(errors)
+            if numErrors > 0:
+                errorCode = self.safe_string(errors[0], 'id')
+                errorMessage = self.safe_string(errors[0], 'message')
+                if errorCode is not None:
+                    self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
+                    self.throw_broadly_matched_exception(self.exceptions['broad'], errorMessage, feedback)
+                    raise ExchangeError(feedback)
+        advancedTrade = self.safe_bool(self.options, 'advanced', False)
+        if not advancedTrade:
+            if (response is None) or isinstance(response, list) or not self.is_dictionary(response):
+                raise ExchangeError(self.id + ' failed due to a malformed response ' + self.json(response))
+            envelope = response
+            if not ('data' in envelope):
+                raise ExchangeError(self.id + ' failed due to a malformed response ' + self.json(response))
         return None
 
     async def fetch_deposit_addresses(self, codes: Strings = None, params: dict = {}) -> list[DepositAddress]:
         """
-        fetch deposit addresses for multiple currencies(when available)
+        fetch deposit addresses for multiple currencies (when available)
 
         https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/onchain-addresses
 
-        :param str[] [codes]: list of unified currency codes, default is None(all currencies)
+        :param str[] [codes]: list of unified currency codes, default is None (all currencies)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountId]: account ID to fetch deposit addresses for
         :returns dict: a dictionary of `address structures <https://docs.ccxt.com/?id=address-structure>` indexed by currency code

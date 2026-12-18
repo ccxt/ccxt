@@ -10,9 +10,9 @@ export type IndexType = number | string;
 export type NullableIndexType = IndexType | undefined;
 export type OrderSide = 'buy' | 'sell' | string;
 export type OrderType = 'limit' | 'market' | string;
-export type MarketType = 'spot' | 'margin' | 'swap' | 'future' | 'option' | 'delivery' | 'index' | 'prediction';
+export type MarketType = 'spot' | 'margin' | 'swap' | 'cfd' | 'future' | 'option' | 'delivery' | 'index' | 'prediction';
 export type SubType = 'linear' | 'inverse' | undefined;
-export type DefaultType = 'spot' | 'margin' | 'option' | 'swap' | 'future';
+export type DefaultType = 'spot' | 'margin' | 'option' | 'swap' | 'cfd' | 'future';
 export type DefaultSubType = 'linear' | 'inverse';
 export interface ExchangeOptions extends Dictionary<any> {
     defaultType?: DefaultType;
@@ -82,15 +82,17 @@ export interface MarketInterface {
     active: Bool;
     type: MarketType;
     subType?: SubType;
-    spot: Bool;
+    spot: boolean;
     margin: Bool;
-    swap: Bool;
-    future: Bool;
-    option: Bool;
+    swap: boolean;
+    future: boolean;
+    option: boolean;
     index?: Bool;
+    cfd?: Bool;
+    tokenized?: Bool;
     stock?: Bool;
     prediction?: Bool;
-    contract: Bool;
+    contract: boolean;
     settle: Str;
     settleId: Str;
     contractSize: Num;
@@ -118,6 +120,7 @@ export interface MarketInterface {
     created: Int;
     baseName?: Str;
     id2?: Str;
+    product?: Str;
     instIdCode?: Int;
     tiers?: Dict;
     info: any;
@@ -128,6 +131,7 @@ export interface MarketInterface {
     resolved?: Bool;
     resolvedOutcome?: Str;
     outcomes?: PredictionOutcome[];
+    marketId?: Str;
 }
 export interface PredictionFees {
     trading?: Num;
@@ -239,7 +243,11 @@ export interface PredictionOutcome {
     id?: Str;
     negRisk?: Bool;
 }
-export interface PredictionOutcomeMarket extends MarketInterface {
+export interface PredictionOutcomeHandle extends MarketInterface {
+    outcome?: Str;
+    outcomeId?: Str;
+}
+export interface PredictionOutcomeMarket extends PredictionOutcomeHandle {
     outcome: string;
     outcomeId: string;
     label?: Str;
@@ -689,11 +697,15 @@ export interface DepositWithdrawFeeNetwork {
     fee?: number;
     percentage?: boolean;
 }
+export interface DepositWithdrawFeeNetworkEntry {
+    deposit?: DepositWithdrawFeeNetwork;
+    withdraw?: DepositWithdrawFeeNetwork;
+}
 export interface DepositWithdrawFee {
     info: any;
     withdraw?: DepositWithdrawFeeNetwork;
     deposit?: DepositWithdrawFeeNetwork;
-    networks?: Dictionary<DepositWithdrawFeeNetwork>;
+    networks?: Dictionary<DepositWithdrawFeeNetworkEntry>;
 }
 export interface DepositWithdrawFees extends Dictionary<DepositWithdrawFee> {
 }

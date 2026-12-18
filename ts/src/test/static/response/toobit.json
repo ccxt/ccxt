@@ -1482,6 +1482,7 @@
             },
             {
                 "disabledPHP": true,
+                "disabledGO": true,
                 "description": "createOrder spot buy market",
                 "method": "createOrder",
                 "input": [

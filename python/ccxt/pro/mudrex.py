@@ -7,14 +7,14 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCacheByTimestamp
 from ccxt.base.types import Int, Strings, Ticker, Tickers
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
 
 
 class mudrex(ccxt.async_support.mudrex):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(mudrex, self).describe(), {
             'has': {
                 'ws': True,
@@ -36,20 +36,20 @@ class mudrex(ccxt.async_support.mudrex):
             },
         })
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> dict:
         return {
             'id': self.request_id(),
             'method': 'PING',
         }
 
-    def request_id(self) -> float:
-        reqid = self.sum(self.safe_integer(self.options, 'correlationId', 0), 1)
+    def request_id(self) -> int:
+        reqid = (self.safe_integer(self.options, 'correlationId', 0) + 1)
         self.options['correlationId'] = reqid
         return reqid
 
     def set_broker_headers(self):
         """
- @ignore
+        @ignore
         injects the broker Partner-Id into the websocket connection headers
         """
         brokerId = self.safe_string(self.options, 'broker')
@@ -71,9 +71,10 @@ class mudrex(ccxt.async_support.mudrex):
         messageHash = 'ticker:' + symbolValue
         url = self.urls['api']['ws']
         self.set_broker_headers()
-        baseIdString = market['baseId'] if (market['baseId'] is not None) else ''
-        quoteIdString = market['quoteId'] if (market['quoteId'] is not None) else ''
-        assetId = baseIdString.lower() + quoteIdString.lower()
+        baseIdString = self.safe_string(market, 'baseId', '')
+        quoteIdString = self.safe_string(market, 'quoteId', '')
+        assetId = baseIdString.lower()
+        assetId = assetId + quoteIdString.lower()
         subscribe = {
             'id': self.request_id(),
             'method': 'SUBSCRIBE',
@@ -93,9 +94,11 @@ class mudrex(ccxt.async_support.mudrex):
             for i in range(0, len(symbolsNormalized)):
                 market = self.market(symbolsNormalized[i])
                 messageHashes.append('ticker:' + market['symbol'])
-                baseIdString = market['baseId'] if (market['baseId'] is not None) else ''
-                quoteIdString = market['quoteId'] if (market['quoteId'] is not None) else ''
-                assets.append(baseIdString.lower() + quoteIdString.lower())
+                baseIdString = self.safe_string(market, 'baseId', '')
+                quoteIdString = self.safe_string(market, 'quoteId', '')
+                assetId = baseIdString.lower()
+                assetId = assetId + quoteIdString.lower()
+                assets.append(assetId)
         url = self.urls['api']['ws']
         self.set_broker_headers()
         subscribe = {
@@ -127,8 +130,8 @@ class mudrex(ccxt.async_support.mudrex):
         prefix = 'kline'
         if priceType == 'mark':
             prefix = 'markKline'
-        streamBaseId = market['baseId'] if (market['baseId'] is not None) else ''
-        streamQuoteId = market['quoteId'] if (market['quoteId'] is not None) else ''
+        streamBaseId = self.safe_string(market, 'baseId', '')
+        streamQuoteId = self.safe_string(market, 'quoteId', '')
         stream = prefix + '@' + interval + '@' + streamBaseId.lower() + streamQuoteId.lower()
         messageHash = stream
         url = self.urls['api']['ws']
@@ -145,7 +148,7 @@ class mudrex(ccxt.async_support.mudrex):
             limitResolved = ohlcv.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    def handle_message(self, client: Client, message: object):
+    def handle_message(self, client: Client, message: dict):
         if self.safe_string(message, 'method') == 'PONG':
             return
         error = self.safe_dict(message, 'error')
@@ -162,7 +165,7 @@ class mudrex(ccxt.async_support.mudrex):
     def handle_error_message(self, client: Client, message: dict):
         error = self.safe_dict(message, 'error', {})
         code = self.safe_string(error, 'code')
-        msg = self.safe_string(error, 'msg')
+        msg = self.safe_string(error, 'msg', '')
         feedback = self.id + ' ' + msg
         if code == '429':
             raise RateLimitExceeded(feedback)
@@ -177,7 +180,7 @@ class mudrex(ccxt.async_support.mudrex):
         tf = self.find_timeframe(interval)
         data = self.safe_dict(message, 'data', {})
         s = self.safe_string(data, 's')
-        if s is None:
+        if (s is None) or (tf is None):
             return
         market = self.safe_market(s.upper())
         symbol = market['symbol']
@@ -189,13 +192,12 @@ class mudrex(ccxt.async_support.mudrex):
             self.safe_number(data, 'c'),
             self.safe_number(data, 'v'),
         ]
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), tf)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (tf in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            if symbol is not None and tf is not None:
-                self.ohlcvs[symbol][tf] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][tf] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][tf]
         stored.append(parsed)
         messageHash = stream
         client.resolve(stored, messageHash)

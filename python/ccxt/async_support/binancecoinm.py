@@ -10,7 +10,7 @@ from ccxt.base.types import TransferEntry
 
 class binancecoinm(binance, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(binancecoinm, self).describe(), {
             'id': 'binancecoinm',
             'name': 'Binance COIN-M',
@@ -33,9 +33,7 @@ class binancecoinm(binance, ImplicitAPI):
             },
             'options': {
                 'fetchMarkets': {
-                    'types': [
-                        'inverse',
-                    ],
+                    'types': ['inverse'],
                 },
                 'defaultSubType': 'inverse',
                 'leverageBrackets': None,
@@ -44,8 +42,8 @@ class binancecoinm(binance, ImplicitAPI):
 
     async def transfer_in(self, code: str, amount: float, params: dict = {}) -> TransferEntry:
         # transfer from spot wallet to coinm futures wallet
-        return await self.futuresTransfer(code, amount, 3, params)
+        return await self.futures_transfer(code, amount, 3, params)
 
     async def transfer_out(self, code: str, amount: float, params: dict = {}) -> TransferEntry:
         # transfer from coinm futures wallet to spot wallet
-        return await self.futuresTransfer(code, amount, 4, params)
+        return await self.futures_transfer(code, amount, 4, params)

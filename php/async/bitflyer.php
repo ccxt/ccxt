@@ -7,9 +7,9 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\bitflyer as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
 use ccxt\OrderNotFound;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -17,25 +17,25 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class bitflyer extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitflyer',
             'name' => 'bitFlyer',
-            'countries' => array( 'JP' ),
+            'countries' => array('JP'),
             'version' => 'v1',
-            'rateLimit' => 1000, // their nonce-timestamp is in seconds...
-            'hostname' => 'bitflyer.com', // or bitflyer.com
+            'rateLimit' => 1000,
+            'hostname' => 'bitflyer.com',
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
                 'margin' => false,
-                'swap' => null, // has but not fully implemented
-                'future' => null, // has but not fully implemented
+                'swap' => null,
+                'future' => null,
                 'option' => false,
                 'borrowCrossMargin' => false,
                 'borrowIsolatedMargin' => false,
                 'borrowMargin' => false,
-                'cancelAllOrders' => null,  // https://lightning.bitflyer.com/docs?lang=en#cancel-all-orders
+                'cancelAllOrders' => null,
                 'cancelOrder' => true,
                 'createOrder' => true,
                 'fetchAllGreeks' => false,
@@ -92,48 +92,120 @@ class bitflyer extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'getmarkets/usa' => array( 'cost' => 1 ),
-                        'getmarkets/eu' => array( 'cost' => 1 ),
-                        'getmarkets' => array( 'cost' => 1 ),
-                        'getboard' => array( 'cost' => 1 ),
-                        'getticker' => array( 'cost' => 1 ),
-                        'getexecutions' => array( 'cost' => 1 ),
-                        'gethealth' => array( 'cost' => 1 ),
-                        'getboardstate' => array( 'cost' => 1 ),
-                        'getchats' => array( 'cost' => 1 ),
-                        'getfundingrate' => array( 'cost' => 1 ),
-                        'getfundingratehistory' => array( 'cost' => 1 ),
+                        'getmarkets/usa' => array(
+                            'cost' => 1,
+                        ),
+                        'getmarkets/eu' => array(
+                            'cost' => 1,
+                        ),
+                        'getmarkets' => array(
+                            'cost' => 1,
+                        ),
+                        'getboard' => array(
+                            'cost' => 1,
+                        ),
+                        'getticker' => array(
+                            'cost' => 1,
+                        ),
+                        'getexecutions' => array(
+                            'cost' => 1,
+                        ),
+                        'gethealth' => array(
+                            'cost' => 1,
+                        ),
+                        'getboardstate' => array(
+                            'cost' => 1,
+                        ),
+                        'getchats' => array(
+                            'cost' => 1,
+                        ),
+                        'getfundingrate' => array(
+                            'cost' => 1,
+                        ),
+                        'getfundingratehistory' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'getpermissions' => array( 'cost' => 1 ),
-                        'getbalance' => array( 'cost' => 1 ),
-                        'getbalancehistory' => array( 'cost' => 1 ),
-                        'getcollateral' => array( 'cost' => 1 ),
-                        'getcollateralhistory' => array( 'cost' => 1 ),
-                        'getcollateralaccounts' => array( 'cost' => 1 ),
-                        'getaddresses' => array( 'cost' => 1 ),
-                        'getcoinins' => array( 'cost' => 1 ),
-                        'getcoinouts' => array( 'cost' => 1 ),
-                        'getbankaccounts' => array( 'cost' => 1 ),
-                        'getdeposits' => array( 'cost' => 1 ),
-                        'getwithdrawals' => array( 'cost' => 1 ),
-                        'getchildorders' => array( 'cost' => 1 ),
-                        'getparentorders' => array( 'cost' => 1 ),
-                        'getparentorder' => array( 'cost' => 1 ),
-                        'getexecutions' => array( 'cost' => 1 ),
-                        'getpositions' => array( 'cost' => 1 ),
-                        'gettradingcommission' => array( 'cost' => 1 ),
+                        'getpermissions' => array(
+                            'cost' => 1,
+                        ),
+                        'getbalance' => array(
+                            'cost' => 1,
+                        ),
+                        'getbalancehistory' => array(
+                            'cost' => 1,
+                        ),
+                        'getcollateral' => array(
+                            'cost' => 1,
+                        ),
+                        'getcollateralhistory' => array(
+                            'cost' => 1,
+                        ),
+                        'getcollateralaccounts' => array(
+                            'cost' => 1,
+                        ),
+                        'getaddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'getcoinins' => array(
+                            'cost' => 1,
+                        ),
+                        'getcoinouts' => array(
+                            'cost' => 1,
+                        ),
+                        'getbankaccounts' => array(
+                            'cost' => 1,
+                        ),
+                        'getdeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'getwithdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'getchildorders' => array(
+                            'cost' => 1,
+                        ),
+                        'getparentorders' => array(
+                            'cost' => 1,
+                        ),
+                        'getparentorder' => array(
+                            'cost' => 1,
+                        ),
+                        'getexecutions' => array(
+                            'cost' => 1,
+                        ),
+                        'getpositions' => array(
+                            'cost' => 1,
+                        ),
+                        'gettradingcommission' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'sendcoin' => array( 'cost' => 1 ),
-                        'withdraw' => array( 'cost' => 1 ),
-                        'sendchildorder' => array( 'cost' => 1 ),
-                        'cancelchildorder' => array( 'cost' => 1 ),
-                        'sendparentorder' => array( 'cost' => 1 ),
-                        'cancelparentorder' => array( 'cost' => 1 ),
-                        'cancelallchildorders' => array( 'cost' => 1 ),
+                        'sendcoin' => array(
+                            'cost' => 1,
+                        ),
+                        'withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'sendchildorder' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelchildorder' => array(
+                            'cost' => 1,
+                        ),
+                        'sendparentorder' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelparentorder' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelallchildorders' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -159,10 +231,10 @@ class bitflyer extends Exchange {
                             'IOC' => true,
                             'FOK' => true,
                             'PO' => true,
-                            'GTD' => true, // todo implement
+                            'GTD' => true,
                         ),
                         'hedged' => false,
-                        'trailing' => false, // todo recheck
+                        'trailing' => false,
                         'leverage' => false,
                         'marketBuyRequiresPrice' => false,
                         'marketBuyByCost' => false,
@@ -222,16 +294,16 @@ class bitflyer extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '-2' => '\\ccxt\\OnMaintenance', // {"status":-2,"error_message":"Under maintenance","data":null}
+                    '-2' => '\\ccxt\\OnMaintenance',
                 ),
             ),
         ));
     }
 
     public function parse_expiry_date(string $expiry): ?int {
-        $day = mb_substr($expiry, 0, 2 - 0);
+        $day = mb_substr($expiry, 0, 2);
         $monthName = mb_substr($expiry, 2, 5 - 2);
-        $year = mb_substr($expiry, 5, 9 - 5);
+        $expiryYear = mb_substr($expiry, 5, 9 - 5);
         $months = array(
             'JAN' => '01',
             'FEB' => '02',
@@ -250,7 +322,7 @@ class bitflyer extends Exchange {
         if ($month === null) {
             return null;
         }
-        return $this->parse8601($year . '-' . $month . '-' . $day . 'T00:00:00Z');
+        return $this->parse8601($expiryYear . '-' . $month . '-' . $day . 'T00:00:00Z');
     }
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
@@ -266,12 +338,12 @@ class bitflyer extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for bitflyer
+         * retrieves data on all markets for bitflyer
          *
-         * @see https://lightning.bitflyer.com/docs?lang=en#$market-list
+         * @see https://lightning.bitflyer.com/docs?lang=en#market-list
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $jp_markets = Async\await($this->publicGetGetmarkets($params));
         //
@@ -304,13 +376,13 @@ class bitflyer extends Exchange {
         //         { "product_code": "BTC_JPY", "market_type": "Spot" },
         //     ];
         //
-        $markets = $this->array_concat($this->to_array($jp_markets), $this->to_array($us_markets));
-        $markets = $this->array_concat($markets, $this->to_array($eu_markets));
+        $markets = array_merge($this->to_array($jp_markets), $this->to_array($us_markets));
+        $markets = array_merge($markets, $this->to_array($eu_markets));
         $result = array();
         for ($i = 0; $i < count($markets); $i++) {
             $market = $markets[$i];
             $id = $this->safe_string($market, 'product_code');
-            $currencies = explode('_', $id);
+            $currencies = explode('_', ($id));
             $marketType = $this->safe_string($market, 'market_type');
             $swap = ($marketType === 'FX');
             $future = ($marketType === 'Futures');
@@ -333,17 +405,17 @@ class bitflyer extends Exchange {
                     // no alias:
                     // { product_code: 'BTCJPY11MAR2022', market_type: 'Futures' }
                     // TODO this will break if there are products with 4 chars
-                    $baseId = mb_substr($id, 0, 3 - 0);
-                    $quoteId = mb_substr($id, 3, 6 - 3);
+                    $baseId = mb_substr(($id), 0, 3);
+                    $quoteId = mb_substr(($id), 3, 6 - 3);
                     // last 9 chars are expiry date
-                    $expiryDate = mb_substr($id, -9);
+                    $expiryDate = mb_substr(($id), -9);
                     $expiry = $this->parse_expiry_date($expiryDate);
                 } else {
                     $splitAlias = explode('_', $alias);
                     $currencyIds = $this->safe_string($splitAlias, 0);
-                    $baseId = mb_substr($currencyIds, 0, -3 - 0);
-                    $quoteId = mb_substr($currencyIds, -3);
-                    $splitId = explode($currencyIds, $id);
+                    $baseId = mb_substr(($currencyIds), 0, -3);
+                    $quoteId = mb_substr(($currencyIds), -3);
+                    $splitId = explode($currencyIds, ($id));
                     $expiryDate = $this->safe_string($splitId, 1);
                     if ($expiryDate === null) {
                         continue;
@@ -365,14 +437,16 @@ class bitflyer extends Exchange {
             $maker = $this->fees['trading']['maker'];
             $contract = $swap || $future;
             if ($contract) {
-                $maker = 0.0;
-                $taker = 0.0;
+                $maker = 0;
+                $taker = 0;
                 $settle = 'JPY';
                 $symbol = $symbol . ':' . $settle;
                 if ($future) {
                     $symbol = $symbol . '-' . $this->yymmdd($expiry);
                 }
             }
+            $linear = $spot ? null : true;
+            $inverse = $spot ? null : false;
             $result[] = array(
                 'id' => $id,
                 'symbol' => $symbol,
@@ -390,8 +464,8 @@ class bitflyer extends Exchange {
                 'option' => false,
                 'active' => true,
                 'contract' => $contract,
-                'linear' => $spot ? null : true,
-                'inverse' => $spot ? null : false,
+                'linear' => $linear,
+                'inverse' => $inverse,
                 'taker' => $taker,
                 'maker' => $maker,
                 'contractSize' => null,
@@ -428,8 +502,10 @@ class bitflyer extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
-        $result = array( 'info' => $response );
+    public function parse_balance_list(array $response): array {
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($response); $i++) {
             $balance = $this->safe_dict($response, $i);
             $currencyId = $this->safe_string($balance, 'currency_code');
@@ -455,7 +531,7 @@ class bitflyer extends Exchange {
          * @see https://lightning.bitflyer.com/docs?lang=en#get-account-asset-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -480,7 +556,7 @@ class bitflyer extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -493,10 +569,10 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -543,13 +619,13 @@ class bitflyer extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -597,10 +673,7 @@ class bitflyer extends Exchange {
         }
         $order = null;
         if ($side !== null) {
-            $idInner = $side . '_child_order_acceptance_id';
-            if (is_array($trade) && array_key_exists($idInner ?? '', $trade)) {
-                $order = $this->safe_string($trade, $idInner);
-            }
+            $order = $this->safe_string($trade, $side . '_child_order_acceptance_id');
         }
         if ($order === null) {
             $order = $this->safe_string($trade, 'child_order_acceptance_id');
@@ -633,15 +706,15 @@ class bitflyer extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#list-executions
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -676,13 +749,13 @@ class bitflyer extends Exchange {
 
     private function do_fetch_trading_fee(string $symbol, $params = array()) {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#get-trading-commission
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$fee-structure $fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -718,13 +791,13 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#send-a-new-order
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -732,7 +805,7 @@ class bitflyer extends Exchange {
         $request = array(
             'product_code' => $this->market_id($symbol),
             'child_order_type' => strtoupper($type),
-            'side' => strtoupper($side),
+            'side' => strtoupper(($side)),
             'price' => $price,
             'size' => $amount,
         );
@@ -755,10 +828,10 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -779,7 +852,7 @@ class bitflyer extends Exchange {
         ));
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'ACTIVE' => 'open',
             'COMPLETED' => 'closed',
@@ -842,15 +915,15 @@ class bitflyer extends Exchange {
 
     private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = 100, $params = array()) {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
-         * @see https://lightning.bitflyer.com/docs?lang=en#list-$orders
+         * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -864,11 +937,8 @@ class bitflyer extends Exchange {
             'count' => $limit,
         );
         $response = Async\await($this->privateGetGetchildorders($this->extend($request, $params)));
-        $orders = $this->parse_orders($response, $market, $since, $limit);
-        if ($symbol !== null) {
-            $orders = $this->filter_by($orders, 'symbol', $symbol);
-        }
-        return $orders;
+        $marketSymbol = $market['symbol'];
+        return $this->filter_by($this->parse_orders($response, $market, $since, $limit), 'symbol', $marketSymbol);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = 100, $params = array()): PromiseInterface {
@@ -881,11 +951,11 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'child_order_state' => 'ACTIVE',
@@ -903,11 +973,11 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'child_order_state' => 'COMPLETED',
@@ -923,20 +993,20 @@ class bitflyer extends Exchange {
         /**
          * fetches information on an order made by the user
          *
-         * @see https://lightning.bitflyer.com/docs?lang=en#list-$orders
+         * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
         }
         $orders = Async\await($this->fetch_orders($symbol));
         $ordersById = $this->index_by($orders, 'id');
-        if (is_array($ordersById) && array_key_exists($id ?? '', $ordersById)) {
-            $found = $this->safe_dict($ordersById, $id);
+        $found = $this->safe_dict($ordersById, $id);
+        if ($found !== null) {
             return $found;
         }
         throw new OrderNotFound($this->id . ' No order found with id ' . $id);
@@ -952,11 +1022,11 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#list-executions
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -999,9 +1069,9 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#get-open-interest-summary
          *
-         * @param {string[]} $symbols list of unified market $symbols
+         * @param {string[]} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchPositions() requires a `symbols` argument, exactly one symbol in an array');
@@ -1044,12 +1114,12 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#withdrawing-funds
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $this->check_address($address);
         if ($this->markets === null) {
@@ -1062,7 +1132,6 @@ class bitflyer extends Exchange {
         $request = array(
             'currency_code' => $currency['id'],
             'amount' => $amount,
-            // 'bank_account_id': 1234,
         );
         $response = Async\await($this->privatePostWithdraw($this->extend($request, $params)));
         //
@@ -1083,11 +1152,11 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#get-crypto-assets-deposit-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1128,11 +1197,11 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs?lang=en#get-crypto-assets-transaction-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1228,12 +1297,15 @@ class bitflyer extends Exchange {
         $type = null;
         $status = null;
         $fee = null;
-        if (is_array($transaction) && array_key_exists('fee' ?? '', $transaction)) {
+        $feeCost = $this->safe_string($transaction, 'fee');
+        if ($feeCost !== null) {
             $type = 'withdrawal';
             $status = $this->parse_withdrawal_status($rawStatus);
-            $feeCost = $this->safe_string($transaction, 'fee');
             $additionalFee = $this->safe_string($transaction, 'additional_fee');
-            $fee = array( 'currency' => $code, 'cost' => $this->parse_number(Precise::string_add($feeCost, $additionalFee)) );
+            $fee = array(
+                'currency' => $code,
+                'cost' => $this->parse_number(Precise::string_add($feeCost, $additionalFee)),
+            );
         } else {
             $type = 'deposit';
             $status = $this->parse_deposit_status($rawStatus);
@@ -1272,9 +1344,9 @@ class bitflyer extends Exchange {
          *
          * @see https://lightning.bitflyer.com/docs#funding-rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1293,7 +1365,7 @@ class bitflyer extends Exchange {
         return $this->parse_funding_rate($response, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //    {
         //        "current_funding_rate": -0.003750000000
@@ -1324,7 +1396,7 @@ class bitflyer extends Exchange {
         );
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $bodySigned = null;
         $headersSigned = null;
@@ -1334,25 +1406,25 @@ class bitflyer extends Exchange {
         }
         $request .= $path;
         if ($method === 'GET') {
-            if (count($params) > 0) {
-                $request .= '?' . $this->urlencode($params);
+            $query = $this->urlencode($params);
+            if ($query !== '') {
+                $request .= '?' . $query;
             }
         }
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $baseUrl = $this->implode_hostname($apiUrl);
-        $url = $baseUrl . $request;
+        $url = $this->implode_hostname($apiUrl) . $request;
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
-            $content = array( $nonce, $method, $request );
-            $auth = implode('', $content);
+            $nonce = ((string) $this->nonce());
+            $auth = $nonce . $method . $request;
             if (count($params) > 0) {
                 if ($method !== 'GET') {
-                    $bodySigned = $this->json($params);
-                    $auth .= $bodySigned;
+                    $body = $this->json($params);
+                    $bodySigned = $body;
+                    $auth .= $body;
                 }
             }
             $headersSigned = array(
@@ -1364,17 +1436,22 @@ class bitflyer extends Exchange {
         }
         $headersResolved = $headersSigned;
         $bodyResolved = $bodySigned;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to the default error handler
         }
         $feedback = $this->id . ' ' . $body;
         // i.e. {"status":-2,"error_message":"Under maintenance","data":null}
         $errorMessage = $this->safe_string($response, 'error_message');
-        $statusCode = $this->safe_integer($response, 'status');
+        $statusCode = $this->safe_string($response, 'status');
         if ($errorMessage !== null) {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $statusCode, $feedback);
             throw new ExchangeError($feedback);

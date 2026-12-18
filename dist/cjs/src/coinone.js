@@ -414,7 +414,7 @@ class coinone extends coinone$1["default"] {
         const tickers = this.safeList(response, 'tickers', []);
         const result = [];
         for (let i = 0; i < tickers.length; i++) {
-            const entry = this.safeDict(tickers, i);
+            const entry = this.safeDict(tickers, i, {});
             const id = this.safeString(entry, 'id');
             const baseId = this.safeStringUpper(entry, 'target_currency');
             const quoteId = this.safeStringUpper(entry, 'quote_currency');
@@ -580,17 +580,14 @@ class coinone extends coinone$1["default"] {
             'quote_currency': 'KRW',
         };
         let market = undefined;
-        let response = undefined;
         if (symbolsNormalized !== undefined) {
             const first = this.safeString(symbolsNormalized, 0);
             market = this.market(first);
             request['quote_currency'] = market['quote'];
             request['target_currency'] = market['base'];
-            response = await this.v2PublicGetTickerNewQuoteCurrencyTargetCurrency(this.extend(request, params));
         }
-        else {
-            response = await this.v2PublicGetTickerNewQuoteCurrency(this.extend(request, params));
-        }
+        const requestParams = this.extend(request, params);
+        const response = (symbolsNormalized !== undefined) ? await this.v2PublicGetTickerNewQuoteCurrencyTargetCurrency(requestParams) : await this.v2PublicGetTickerNewQuoteCurrency(requestParams);
         //
         //     {
         //         "result": "success",
@@ -1008,14 +1005,8 @@ class coinone extends coinone$1["default"] {
         const id = this.safeString2(order, 'orderId', 'order_id');
         const baseId = this.safeString2(order, 'baseCurrency', 'target_currency');
         const quoteId = this.safeString2(order, 'targetCurrency', 'quote_currency');
-        let base = undefined;
-        let quote = undefined;
-        if (baseId !== undefined) {
-            base = this.safeCurrencyCode(baseId);
-        }
-        if (quoteId !== undefined) {
-            quote = this.safeCurrencyCode(quoteId);
-        }
+        const base = this.safeCurrencyCode(baseId);
+        const quote = this.safeCurrencyCode(quoteId);
         let symbol = undefined;
         if ((base !== undefined) && (quote !== undefined)) {
             symbol = base + '/' + quote;
@@ -1253,20 +1244,15 @@ class coinone extends coinone$1["default"] {
             const currencyId = this.safeString(parts, 0);
             const secondPart = this.safeString(parts, 1);
             const code = this.safeCurrencyCode(currencyId);
-            let depositAddress = this.safeDict(result, code);
-            if (depositAddress === undefined) {
-                depositAddress = {
-                    'info': value,
-                    'currency': code,
-                    'network': undefined,
-                    'address': undefined,
-                    'tag': undefined,
-                };
-            }
-            const address = this.safeString(depositAddress, 'address', value);
+            const address = this.safeString(this.safeDict(result, code), 'address', value);
             this.checkAddress(address);
-            depositAddress['address'] = address;
-            depositAddress['info'] = address;
+            const depositAddress = {
+                'info': address,
+                'currency': code,
+                'network': undefined,
+                'address': address,
+                'tag': this.safeString(this.safeDict(result, code), 'tag'),
+            };
             if ((secondPart === 'tag' || secondPart === 'memo')) {
                 depositAddress['tag'] = value;
                 depositAddress['info'] = [address, value];
@@ -1275,34 +1261,39 @@ class coinone extends coinone$1["default"] {
                 result[code] = depositAddress;
             }
         }
-        return result;
+        const addresses = [];
+        const currencyCodes = Object.keys(result);
+        for (let i = 0; i < currencyCodes.length; i++) {
+            addresses.push(this.safeDict(result, currencyCodes[i], {}));
+        }
+        return addresses;
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
         const request = this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
         let url = apiUrl + '/';
         const isPublic = (apiName === 'public') || (apiName === 'v2Public');
         if (apiName === 'v2Public') {
-            const apiUrl2 = this.safeString(this.urls['api'], 'v2Public');
+            const apiUrl2 = this.urls['api']['v2Public'];
             if (apiUrl2 === undefined) {
                 throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
             }
             url = apiUrl2 + '/';
         }
         else if (apiName === 'v2Private') {
-            const apiUrl3 = this.safeString(this.urls['api'], 'v2Private');
+            const apiUrl3 = this.urls['api']['v2Private'];
             if (apiUrl3 === undefined) {
                 throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
             }
             url = apiUrl3 + '/';
         }
         else if (apiName === 'v2_1Private') {
-            const apiUrl4 = this.safeString(this.urls['api'], 'v2_1Private');
+            const apiUrl4 = this.urls['api']['v2_1Private'];
             if (apiUrl4 === undefined) {
                 throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
             }
@@ -1325,7 +1316,7 @@ class coinone extends coinone$1["default"] {
                 nonce = this.uuid();
             }
             else {
-                nonce = this.nonce().toString();
+                nonce = this.numberToString(this.nonce());
             }
             const json = this.json(this.extend({
                 'access_token': this.apiKey,
@@ -1333,8 +1324,7 @@ class coinone extends coinone$1["default"] {
             }, params));
             const payload = this.stringToBase64(json);
             requestBody = payload;
-            const secret = this.secret.toUpperCase();
-            const signature = this.hmac(this.encode(payload), this.encode(secret), sha2_js.sha512);
+            const signature = this.hmac(this.encode(payload), this.encode(this.secret.toUpperCase()), sha2_js.sha512);
             requestHeaders = {
                 'Content-Type': 'application/json',
                 'X-COINONE-PAYLOAD': payload,

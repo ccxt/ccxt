@@ -4,30 +4,47 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade
+from ccxt.base.types import Balances, FundingRate, FundingRates, Int, Liquidation, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.precise import Precise
 
 
 class paradex(ccxt.async_support.paradex):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(paradex, self).describe(), {
             'has': {
                 'ws': True,
+                'watchBidsAsks': True,
                 'watchFundingRate': True,
                 'watchFundingRates': True,
+                'watchLiquidations': True,
+                'watchMarkPrice': True,
+                'watchMarkPrices': True,
                 'watchTicker': True,
                 'watchTickers': True,
                 'watchOrderBook': True,
+                'watchOrderBookForSymbols': True,
                 'watchOrders': True,
                 'watchMyTrades': True,
                 'watchPositions': True,
                 'watchTrades': True,
-                'watchTradesForSymbols': False,
+                'watchTradesForSymbols': True,
                 'watchBalance': True,
                 'watchOHLCV': False,
+                'unWatchBidsAsks': True,
+                'unWatchFundingRate': True,
+                'unWatchOrderBook': True,
+                'unWatchOrderBookForSymbols': True,
+                'unWatchTicker': True,
+                'unWatchTickers': True,
+                'unWatchTrades': True,
+                'unWatchTradesForSymbols': True,
             },
             'urls': {
                 'logo': 'https://x.com/tradeparadex/photo',
@@ -52,6 +69,18 @@ class paradex(ccxt.async_support.paradex):
                 'sbeSchemaVersion': '3',
                 # SBE frames must reach handleMessage as raw bytes, the JSON feed only sends text frames
                 'decompressBinary': False,
+                'watchOrderBook': {
+                    # true subscribes to the full-depth deltas feed, a limit above 15 does too, otherwise
+                    # the book is the 15-level snapshot sent every 100ms
+                    'deltas': False,
+                },
+                # ms a watch waits for the acknowledgement of an unsubscribe of its channel
+                'unsubscribeTimeout': 10000,
+                'ws': {
+                    # paces the requests sent on a connection: a subscribe per market adds up when
+                    # many symbols are watched at once
+                    'cost': 2,
+                },
             },
             'streaming': {},
         })
@@ -60,34 +89,291 @@ class paradex(ccxt.async_support.paradex):
         url = self.urls['api']['ws']
         if not self.safe_bool(self.options, 'sbe', True):
             return url
-        schemaVersion = self.safe_string(self.options, 'sbeSchemaVersion', '3')
-        return url + '?sbeSchemaId=1&sbeSchemaVersion=' + schemaVersion
+        else:
+            schemaVersion = self.safe_string(self.options, 'sbeSchemaVersion', '3')
+            return url + '?sbeSchemaId=1&sbeSchemaVersion=' + schemaVersion
 
-    def get_order_book_channel(self, marketId: Str) -> str:
+    def get_order_book_channel(self, marketId: str, deltas: bool = False) -> str:
+        if deltas:
+            # the docs list the channel as order_book.{market_symbol}.{feed_type}@15@{refresh_rate}, but the deltas feed
+            # takes none of those parameters: it sends one full-depth snapshot on subscribe, then incremental updates
+            # see the order book channel description in https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+            # do not add @15@{refresh_rate} here, that is the 15-level snapshot form
+            return 'order_book.' + marketId + '.deltas'
         return 'order_book.' + marketId + '.snapshot@15@100ms'
 
-    def request_id(self) -> float:
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+    def request_id(self) -> int:
+        requestId = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = requestId
         return requestId
 
-    async def authenticate(self, params: dict = {}):
+    def subscribe_request(self, channel: str) -> dict:
+        """
+        @ignore
+        builds a json-rpc subscribe request, its id is kept in the subscription passed to watch, so an error reply reaches only the watchers of that request
+        :param str channel: the channel to subscribe to
+        :returns dict: the subscribe request
+        """
+        return {
+            'jsonrpc': '2.0',
+            'id': self.request_id(),
+            'method': 'subscribe',
+            'params': {
+                'channel': channel,
+            },
+        }
+
+    def unsubscribe_request(self, channel: str) -> dict:
+        """
+        @ignore
+        builds a json-rpc unsubscribe request
+        :param str channel: the channel to unsubscribe from
+        :returns dict: the unsubscribe request
+        """
+        return {
+            'jsonrpc': '2.0',
+            'id': self.request_id(),
+            'method': 'unsubscribe',
+            'params': {
+                'channel': channel,
+            },
+        }
+
+    async def send_request(self, url: str, request: dict, subscribeHash: Str = None) -> dict:
+        """
+        @ignore
+        sends a json-rpc request and waits for its reply, the reply or an error with its id settles it
+        :param str url: the websocket url
+        :param dict request: the json-rpc request
+        :param str [subscribeHash]: the subscription the request opens, the request id when None
+        :returns dict: the reply
+        """
+        requestHash = 'request:' + self.safe_string(request, 'id', '')
+        subscription = {
+            'id': request['id'],
+            'messageHashes': [requestHash],
+        }
+        hash = requestHash if (subscribeHash is None) else subscribeHash
+        return await self.watch(url, requestHash, request, hash, subscription)
+
+    async def subscribe_channels(self, url: str, messageHashes: list[str], channels: list[str], params: dict = {}) -> object:
+        """
+        @ignore
+        subscribes to the channels not subscribed yet on the connection, one request per channel as the server takes one channel per request, and waits for an update on any of the message hashes
+        :param str url: the websocket url
+        :param str[] messageHashes: the message hashes to wait on
+        :param str[] channels: the channels to subscribe to
+        :param dict [params]: extra parameters merged into each subscribe request
+        :returns dict: the first update
+        """
+        # messageHashes[i] is the hash the updates of channels[i] resolve. The channels still to subscribe are
+        # looked up again after each await: another watch may have subscribed one meanwhile, and a reconnect
+        # starts a client without any. Each but the last is sent once the previous one is acknowledged
+        await self.wait_for_pending_unsubscribe(url, channels)
+        channelsLength = len(channels)
+        for attempt in range(0, channelsLength):
+            pending = self.unsubscribed_channels(url, channels)
+            pendingLength = len(pending)
+            if pendingLength < 2:
+                break
+            channel = self.first_unsubscribed_channel(url, channels)
+            pendingRequest = self.subscribe_request(channel)
+            await self.send_request(url, self.deep_extend(pendingRequest, params), channel)
+        # the last one goes with the watch, so that an update sent right after it is not missed
+        missing = self.unsubscribed_channels(url, channels)
+        missingLength = len(missing)
+        if missingLength == 0:
+            return await self.watch_multiple(url, messageHashes, None, channels)
+        index = missing[0]
+        lastChannel = self.safe_string(channels, index, '')
+        request = self.subscribe_request(lastChannel)
+        # a failed subscribe rejects the watchers of its own channel only
+        subscription = {
+            'id': request['id'],
+            'messageHashes': [self.safe_string(messageHashes, index, '')],
+        }
+        return await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), [lastChannel], subscription)
+
+    def first_unsubscribed_channel(self, url: str, channels: list[str]) -> str:
+        """
+        @ignore
+        the first of the channels the client is not subscribed to
+        :param str url: the websocket url
+        :param str[] channels: the channels to look up
+        :returns str: the channel, an empty string when the client is subscribed to all of them
+        """
+        client = self.client(url)
+        for i in range(0, len(channels)):
+            if not (channels[i] in client.subscriptions):
+                return channels[i]
+        return ''
+
+    def unsubscribed_channels(self, url: str, channels: list[str]) -> list[float]:
+        client = self.client(url)
+        result = []
+        for i in range(0, len(channels)):
+            if not (channels[i] in client.subscriptions):
+                result.append(i)
+        return result
+
+    async def send_unsubscribe(self, url: str, unsubHash: str, request: dict, subscription: dict, params: dict = {}) -> bool:
+        """
+        @ignore
+        sends an unsubscribe or modify request and waits for its reply, which forgets the subscriptions it ends and rejects their watchers
+        :param str url: the websocket url
+        :param str unsubHash: the message hash the reply resolves
+        :param dict request: the json-rpc request
+        :param dict subscription: what the reply cleans up: subscribeHashes, subMessageHashes, prefix, topic and symbols
+        :param dict [params]: extra parameters merged into the request
+        :returns boolean: True once the reply is in
+        """
+        # an error reply rejects the unwatch only, the watchers keep their subscription
+        unsubscription = self.extend(subscription, {
+            'id': request['id'],
+            'messageHashes': [unsubHash],
+        })
+        # a lost acknowledgement is timed out, so that neither the unwatch nor a watch waiting on it can hang
+        client = self.client(url)
+        timeout = self.safe_integer(self.options, 'unsubscribeTimeout', 10000)
+        self.delay(timeout, self.expire_pending_unsubscribe, client, unsubHash, self.safe_string(unsubscription, 'id'))
+        return await self.watch(url, unsubHash, self.deep_extend(request, params), unsubHash, unsubscription)
+
+    async def unsubscribe_channels(self, url: str, topic: str, channels: list[str], subMessageHashes: list[str], symbols: list[str], params: dict = {}) -> bool:
+        """
+        @ignore
+        unsubscribes from a list of channels, one request per channel as the server takes one channel per request, each sent once the previous one is acknowledged, a refused channel does not stop the others
+        :param str url: the websocket url
+        :param str topic: the cache the replies clear, see cleanCache
+        :param str[] channels: the channels to unsubscribe from
+        :param str[] subMessageHashes: the message hash the watchers of each channel wait on
+        :param str[] symbols: the unified symbol of each channel, empty for an all-markets channel
+        :param dict [params]: extra parameters merged into each unsubscribe request
+        :returns boolean: True once every channel is unsubscribed
+        """
+        for i in range(0, len(channels)):
+            channel = channels[i]
+            try:
+                await self.unsubscribe_channel_at(url, topic, channel, subMessageHashes, symbols, i, params)
+            except Exception as e:
+                # a channel the server refuses (not subscribed) does not stop the others, its error is thrown once they are sent
+                await self.unsubscribe_channels_from(url, topic, channels, subMessageHashes, symbols, i + 1, params)
+                raise e
+        return True
+
+    async def unsubscribe_channels_from(self, url: str, topic: str, channels: list[str], subMessageHashes: list[str], symbols: list[str], start: int, params: dict = {}) -> int:
+        """
+        @ignore
+        unsubscribes from the channels from an index on, after one was refused, their errors are dropped as the first one is thrown
+        :param str url: the websocket url
+        :param str topic: the cache the replies clear, see cleanCache
+        :param str[] channels: the channels to unsubscribe from
+        :param str[] subMessageHashes: the message hash the watchers of each channel wait on
+        :param str[] symbols: the unified symbol of each channel, empty for an all-markets channel
+        :param int start: the index of the first channel to unsubscribe from
+        :param dict [params]: extra parameters merged into each unsubscribe request
+        :returns int: the number of channels refused
+        """
+        refused = 0
+        for i in range(0, len(channels)):
+            if i >= start:
+                channel = channels[i]
+                try:
+                    await self.unsubscribe_channel_at(url, topic, channel, subMessageHashes, symbols, i, params)
+                except Exception as e:
+                    refused = refused + 1
+        return refused
+
+    async def unsubscribe_channel_at(self, url: str, topic: str, channel: str, subMessageHashes: list[str], symbols: list[str], index: int, params: dict = {}) -> bool:
+        """
+        @ignore
+        unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
+        :param str url: the websocket url
+        :param str topic: the cache the reply clears, see cleanCache
+        :param str channel: the channel to unsubscribe from
+        :param str[] subMessageHashes: the message hash the watchers of each channel wait on
+        :param str[] symbols: the unified symbol of each channel, empty for an all-markets channel
+        :param int index: the index of the channel to unsubscribe from
+        :param dict [params]: extra parameters merged into the unsubscribe request
+        :returns boolean: True once unsubscribed
+        """
+        symbol = self.safe_string(symbols, index)
+        hashes = [self.safe_string(subMessageHashes, index, '')]
+        channelSymbols = []
+        if symbol is not None:
+            channelSymbols.append(symbol)
+            if topic == 'trades':
+                # the liquidations of a market come from its trades channel
+                hashes.append('liquidations:' + symbol)
+        subscription = {
+            'topic': topic,
+            'subscribeHashes': [channel],
+            'subMessageHashes': hashes,
+            'symbols': channelSymbols,
+        }
+        request = self.unsubscribe_request(channel)
+        return await self.send_unsubscribe(url, 'unsubscribe:' + channel, request, subscription, params)
+
+    async def wait_for_pending_unsubscribe(self, url: str, subscribeHashes: list[str]):
+        """
+        @ignore
+        waits for the unsubscribes in flight of any of these subscriptions, a watch made meanwhile would find the subscription still there, send nothing, and be rejected by the reply
+        :param str url: the websocket url
+        :param str[] subscribeHashes: the subscriptions the watch relies on
+        :returns None:
+        """
+        if not (url in self.clients):
+            return None
+        client = self.client(url)
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
+        for i in range(0, len(keys)):
+            unsubHash = keys[i]
+            if unsubHash.find('unsubscribe:') != 0:
+                continue
+            unsubscription = self.safe_dict(client.subscriptions, unsubHash)
+            pendingHashes = self.safe_list(unsubscription, 'subscribeHashes', [])
+            pending = False
+            for j in range(0, len(pendingHashes)):
+                if (pendingHashes[j] in subscribeHashes):
+                    pending = True
+            if pending:
+                try:
+                    await client.future(unsubHash)
+                except Exception as e:
+                    # the error of the unsubscribe belongs to the unwatch, the watch goes on with the subscriptions as the reply left them
+                    pending = False
+        return None
+
+    async def expire_pending_unsubscribe(self, client: Client, unsubHash: str, requestId: Str):
+        unsubscription = self.safe_dict(client.subscriptions, unsubHash, {})
+        pendingId = self.safe_string(unsubscription, 'id')
+        if requestId == pendingId:
+            error = RequestTimeout(self.id + ' ' + unsubHash + ' was not acknowledged')
+            client.reject(error, unsubHash)
+            # the subscriptions are forgotten, so that the next watch subscribes them again
+            self.clean_unsubscribed(client, unsubHash, unsubscription)
+
+    async def authenticate(self, params: dict = {}) -> bool:
         url = self.get_ws_url()
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture('authenticated')
-        authenticated = self.safe_value(client.subscriptions, messageHash)
+        authenticated = self.safe_dict(client.subscriptions, messageHash)
         if authenticated is None:
-            token = await self.authenticateRest()
+            token = await self.authenticate_rest()
+            requestId = self.request_id()
             request = {
                 'jsonrpc': '2.0',
-                'id': self.request_id(),
+                'id': requestId,
                 'method': 'auth',
                 'params': {
                     'bearer': token,
                 },
             }
-            self.watch(url, messageHash, self.deep_extend(request, params), messageHash)
+            subscription = {
+                'id': requestId,
+            }
+            self.watch(url, messageHash, self.deep_extend(request, params), messageHash, subscription)
         return await future
 
     def handle_authentication_message(self, client: Client, message: dict):
@@ -98,12 +384,87 @@ class paradex(ccxt.async_support.paradex):
         #         "result": { "node_id": "73cf456f7cb78d59" }
         #     }
         #
+        # the future stays resolved, so later private watches on this connection skip the auth request
+        if 'authenticated' in client.futures:
+            future = client.futures['authenticated']
+            future.resolve(True)
+
+    def handle_request_reply(self, client: Client, message: dict):
+        #
+        # auth
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "id": 1,
+        #         "result": { "node_id": "73cf456f7cb78d59" }
+        #     }
+        #
+        # subscribe
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "id": 2,
+        #         "result": { "channel": "orders.ALL" }
+        #     }
+        #
+        # only the reply to the auth request resolves the auth, a subscribe ack carries a channel instead of a node id
+        requestId = self.safe_string(message, 'id')
+        authSubscription = self.safe_dict(client.subscriptions, 'authenticated')
+        authRequestId = self.safe_string(authSubscription, 'id')
         result = self.safe_dict(message, 'result')
-        if result is not None:
-            # client.resolve (true, messageHash);
-            future = self.safe_value(client.futures, 'authenticated')
-            if future is not None:
-                future.resolve(True)
+        isAuth = ((requestId is not None) and (requestId == authRequestId)) or (self.safe_string(result, 'node_id') is not None)
+        if isAuth:
+            self.handle_authentication_message(client, message)
+        if requestId is not None:
+            self.handle_unsubscribe_reply(client, requestId)
+            # sendRequest waits on the request id, a request without a subscription of its own is kept under it
+            requestHash = 'request:' + requestId
+            if requestHash in client.subscriptions:
+                del client.subscriptions[requestHash]
+            client.resolve(message, requestHash)
+
+    def handle_unsubscribe_reply(self, client: Client, requestId: str):
+        #
+        # the reply to an unsubscribe, a modify_subscription with remove is acknowledged the same way
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "id": 2,
+        #         "result": { "channel": "trades.BTC-USD-PERP" }
+        #     }
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "id": 4,
+        #         "result": { "channel": "markets_summary", "remove": [ "ETH-USD-PERP" ] }
+        #     }
+        #
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
+        for i in range(0, len(keys)):
+            unsubHash = keys[i]
+            if unsubHash.find('unsubscribe:') != 0:
+                continue
+            subscription = self.safe_dict(client.subscriptions, unsubHash, {})
+            if self.safe_string(subscription, 'id') == requestId:
+                self.clean_unsubscribed(client, unsubHash, subscription)
+
+    def clean_unsubscribed(self, client: Client, unsubHash: str, subscription: dict):
+        subscribeHashes = self.safe_list(subscription, 'subscribeHashes', [])
+        for j in range(0, len(subscribeHashes)):
+            subscribeHash = self.safe_string(subscribeHashes, j, '')
+            if subscribeHash in client.subscriptions:
+                del client.subscriptions[subscribeHash]
+            # a market moved to the deltas feed goes back to the snapshots on its next watch
+            requestedHash = subscribeHash + ':requested'
+            if requestedHash in client.subscriptions:
+                del client.subscriptions[requestedHash]
+        prefix = self.safe_bool(subscription, 'prefix', False)
+        subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
+        for j in range(0, len(subMessageHashes)):
+            self.clean_unsubscription(client, self.safe_string(subMessageHashes, j), unsubHash, prefix)
+        self.clean_cache(subscription)
+        client.resolve(True, unsubHash)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -119,25 +480,156 @@ class paradex(ccxt.async_support.paradex):
         """
         if self.markets is None:
             await self.load_markets()
-        messageHash = 'trades.'
+        messageHash = 'trades.ALL'
         if symbol is not None:
             market = self.market(symbol)
-            messageHash += market['id']
-        else:
-            messageHash += 'ALL'
+            marketId = self.safe_string(market, 'id', '')
+            messageHash = 'trades.' + marketId
         url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': messageHash,
-            },
+        await self.wait_for_pending_unsubscribe(url, [messageHash])
+        request = self.subscribe_request(messageHash)
+        subscription = {
+            'id': request['id'],
+            'messageHashes': [messageHash],
         }
-        trades = await self.watch(url, messageHash, self.deep_extend(request, params), messageHash)
+        trades = await self.watch(url, messageHash, self.deep_extend(request, params), messageHash, subscription)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbol, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+        """
+        get the list of most recent trades for a list of symbols
+
+        https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+
+        :param str[] symbols: unified symbols of the markets to fetch trades for
+        :param int [since]: timestamp in ms of the earliest trade to fetch
+        :param int [limit]: the maximum amount of trades to fetch
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        symbolsLength = len(symbolsNormalized)
+        if symbolsLength == 0:
+            raise ArgumentsRequired(self.id + ' watchTradesForSymbols() requires a non-empty array of symbols')
+        channels = []
+        messageHashes = []
+        for i in range(0, symbolsLength):
+            market = self.market(symbolsNormalized[i])
+            marketId = self.safe_string(market, 'id', '')
+            channels.append('trades.' + marketId)
+            messageHashes.append('trades.' + marketId)
+        url = self.get_ws_url()
+        # handleTrade resolves the channel of each market
+        trades = await self.subscribe_channels(url, messageHashes, channels, params)
+        first = self.safe_dict(trades, 0)
+        tradeSymbol = self.safe_string(first, 'symbol')
+        limitResolved = limit
+        if self.newUpdates:
+            limitResolved = trades.getLimit(tradeSymbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the trades channel of a market
+
+        https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+
+        :param str symbol: unified symbol of the market, the all-markets channel when None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True once unsubscribed
+        """
+        if symbol is not None:
+            return await self.un_watch_trades_for_symbols([symbol], params)
+        channel = 'trades.ALL'
+        return await self.unsubscribe_channels(self.get_ws_url(), 'trades', [channel], [channel], [], params)
+
+    async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> bool:
+        """
+        unsubscribes from the trades channels of a list of markets, the liquidations of those markets end with them
+
+        https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+
+        :param str[] symbols: unified symbols of the markets
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True once unsubscribed
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channels = []
+        subMessageHashes = []
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
+            marketId = self.safe_string(market, 'id', '')
+            channels.append('trades.' + marketId)
+            subMessageHashes.append('trades.' + marketId)
+        # the watchers of a market wait on its channel
+        return await self.unsubscribe_channels(self.get_ws_url(), 'trades', channels, subMessageHashes, symbolsNormalized, params)
+
+    async def watch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
+        """
+        watch the public liquidations of a trading pair, from the liquidation trades of the trades channel
+
+        https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+
+        :param str symbol: unified CCXT market symbol
+        :param int [since]: the earliest time in ms to fetch liquidations for
+        :param int [limit]: the maximum number of liquidation structures to retrieve
+        :param dict [params]: exchange specific parameters
+        :returns dict[]: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        marketId = self.safe_string(market, 'id', '')
+        channel = 'trades.' + marketId
+        messageHash = 'liquidations:' + market['symbol']
+        url = self.get_ws_url()
+        cache = await self.subscribe_channels(url, [messageHash], [channel], params)
+        limitResolved = limit
+        if self.newUpdates:
+            limitResolved = cache.getLimit(market['symbol'], limit)
+        filtered = self.filter_by_since_limit(cache, since, limitResolved, 'timestamp', True)
+        result = []
+        for i in range(0, len(filtered)):
+            result.append(self.safe_dict(filtered, i, {}))
+        return result
+
+    def parse_ws_liquidation(self, liquidation: dict, market: Market = None) -> Liquidation:
+        #
+        #     {
+        #         "id": "1718179273230201709233240002",
+        #         "market": "XRP-USD-PERP",
+        #         "side": "SELL",
+        #         "size": "120",
+        #         "price": "1.2854",
+        #         "created_at": 1718179273230,
+        #         "trade_type": "LIQUIDATION"
+        #     }
+        #
+        marketId = self.safe_string(liquidation, 'market')
+        marketResolved = self.safe_market(marketId, market)
+        timestamp = self.safe_integer(liquidation, 'created_at')
+        contracts = self.safe_string(liquidation, 'size')
+        price = self.safe_string(liquidation, 'price')
+        return self.safe_liquidation({
+            'info': liquidation,
+            'symbol': marketResolved['symbol'],
+            'contracts': self.parse_number(contracts),
+            'contractSize': None,
+            'price': self.parse_number(price),
+            # the side of the taker, the liquidated order
+            'side': self.safe_string_lower(liquidation, 'side'),
+            'baseValue': self.parse_number(contracts),
+            'quoteValue': self.parse_number(Precise.string_mul(contracts, price)),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+        }, marketResolved)
 
     def handle_trade(self, client: Client, message: dict) -> dict:
         #
@@ -161,14 +653,25 @@ class paradex(ccxt.async_support.paradex):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         parsedTrade = self.parse_trade(data)
-        symbol = parsedTrade['symbol']
+        symbol = self.safe_string(parsedTrade, 'symbol', '')
         messageHash = self.safe_string(params, 'channel')
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
-            stored = ArrayCache(self.safe_integer(self.options, 'tradesLimit', 1000))
-            self.trades[symbol] = stored
+        if not (symbol in self.trades):
+            self.trades[symbol] = ArrayCache(self.safe_integer(self.options, 'tradesLimit', 1000))
+        stored = self.trades[symbol]
         stored.append(parsedTrade)
         client.resolve(stored, messageHash)
+        if self.safe_string(data, 'trade_type') == 'LIQUIDATION':
+            # one cache per market, kept in the options next to the request id counter: this.liquidations
+            # is typed as a single cache in some languages and initialized as a map in others
+            liquidation = self.parse_ws_liquidation(data)
+            caches = self.safe_dict(self.options, 'liquidationsBySymbol', {})
+            if not (symbol in caches):
+                caches[symbol] = ArrayCache(self.safe_integer(self.options, 'liquidationsLimit', 1000))
+                self.options['liquidationsBySymbol'] = caches
+            liquidations = caches[symbol]
+            liquidations.append(liquidation)
+            if symbol is not None:
+                client.resolve(liquidations, 'liquidations:' + symbol)
         # an SBE frame names its market but not the subscription it was sent for,
         # so the trades.ALL subscription is resolved from the per-market channel too
         isSbe = self.safe_bool(message, 'sbe', False)
@@ -178,31 +681,125 @@ class paradex(ccxt.async_support.paradex):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return
+        :param int [limit]: above 15 the full-depth deltas feed is used and the whole book is returned, otherwise the 15-level snapshots
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.deltas]: True for the full-depth deltas feed, default False (the 15-level snapshots)
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
+        """
+        return await self.watch_order_book_for_symbols([symbol], limit, params)
+
+    async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
+        """
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+
+        https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+
+        :param str[] symbols: unified array of symbols
+        :param int [limit]: above 15 the full-depth deltas feed is used and the whole book is returned, otherwise the 15-level snapshots
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.deltas]: True for the full-depth deltas feed, default False (the 15-level snapshots)
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        market = self.market(symbol)
-        messageHash = self.get_order_book_channel(market['id'])
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        symbolsLength = len(symbolsNormalized)
+        if symbolsLength == 0:
+            raise ArgumentsRequired(self.id + ' watchOrderBookForSymbols() requires a non-empty array of symbols')
+        deltasOption, paramsDeltas = self.handle_option_bool_and_params(params, 'watchOrderBook', 'deltas', False)
+        deltas = (deltasOption is True) or ((limit is not None) and (limit > 15))
         url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': messageHash,
-            },
-        }
-        orderbook = await self.watch(url, messageHash, self.deep_extend(request, params), messageHash)
+        # an unwatch in flight decides which feed each market is on once acknowledged
+        feeds = []
+        for i in range(0, symbolsLength):
+            feedMarket = self.market(symbolsNormalized[i])
+            feeds.append(self.get_order_book_channel(self.safe_string(feedMarket, 'id', ''), True))
+            feeds.append(self.get_order_book_channel(self.safe_string(feedMarket, 'id', ''), False))
+        await self.wait_for_pending_unsubscribe(url, feeds)
+        client = self.client(url)
+        channels = []
+        messageHashes = []
+        for i in range(0, symbolsLength):
+            market = self.market(symbolsNormalized[i])
+            deltasChannel = self.get_order_book_channel(self.safe_string(market, 'id', ''), True)
+            snapshotChannel = self.get_order_book_channel(self.safe_string(market, 'id', ''), False)
+            # one feed per market on a connection: both send BookEvent frames, which do not name their channel,
+            # and the 15-level snapshots would cut a full-depth book down. The deltas feed is a superset, it stays
+            # the market stays on the deltas feed from the first call that asks for it, a call made while the
+            # snapshot feed is being unsubscribed included
+            deltasHash = deltasChannel + ':requested'
+            isDeltas = deltas or (deltasHash in client.subscriptions)
+            if isDeltas:
+                client.subscriptions[deltasHash] = True
+            if isDeltas and (snapshotChannel in client.subscriptions):
+                # the snapshot feed is unsubscribed before the deltas one is subscribed, no snapshot of it
+                # arrives once the reply is in
+                unsubscribe = self.unsubscribe_request(snapshotChannel)
+                del client.subscriptions[snapshotChannel]
+                await self.send_request(url, unsubscribe)
+            channel = deltasChannel if (isDeltas) else snapshotChannel
+            channels.append(channel)
+            messageHashes.append('orderbook:' + market['symbol'])
+        orderbook = await self.subscribe_channels(url, messageHashes, channels, paramsDeltas)
         return orderbook.limit()
 
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the order book feed of a market
+
+        https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+
+        :param str symbol: unified symbol of the market
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.deltas]: the feed to unsubscribe from when the market is not watched on this connection, True for the full-depth deltas, default False
+        :returns boolean: True once unsubscribed
+        """
+        return await self.un_watch_order_book_for_symbols([symbol], params)
+
+    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> bool:
+        """
+        unsubscribes from the order book feeds of a list of markets
+
+        https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+
+        :param str[] symbols: unified symbols of the markets
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.deltas]: the feed to unsubscribe from when a market is not watched on this connection, True for the full-depth deltas, default False
+        :returns boolean: True once unsubscribed
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        deltasOption, paramsDeltas = self.handle_option_bool_and_params(params, 'watchOrderBook', 'deltas', False)
+        url = self.get_ws_url()
+        client = self.client(url)
+        channels = []
+        subMessageHashes = []
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
+            # the feed the market is on, a market is on one of them at a time
+            deltasChannel = self.get_order_book_channel(self.safe_string(market, 'id', ''), True)
+            snapshotChannel = self.get_order_book_channel(self.safe_string(market, 'id', ''), False)
+            channel = deltasChannel if (deltasOption is True) else snapshotChannel
+            # a market switching to the deltas feed is on neither feed until its snapshot unsubscribe is acknowledged
+            requestedHash = deltasChannel + ':requested'
+            if (deltasChannel in client.subscriptions) or (requestedHash in client.subscriptions):
+                channel = deltasChannel
+            elif snapshotChannel in client.subscriptions:
+                channel = snapshotChannel
+            channels.append(channel)
+            subMessageHashes.append('orderbook:' + market['symbol'])
+        return await self.unsubscribe_channels(url, 'orderbook', channels, subMessageHashes, symbolsNormalized, paramsDeltas)
+
     def handle_order_book(self, client: Client, message: dict):
+        #
+        # a snapshot, the 15-level feed sends one every 100ms, the deltas feed sends a full-depth one on
+        # subscribe and on a resync
         #
         #     {
         #         "jsonrpc": "2.0",
@@ -232,37 +829,118 @@ class paradex(ccxt.async_support.paradex):
         #         }
         #     }
         #
+        # a delta, the levels added or changed, and the levels removed
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "method": "subscription",
+        #         "params": {
+        #             "channel": "order_book.XRP-USD-PERP.deltas",
+        #             "data": {
+        #                 "seq_no": 1669897428,
+        #                 "market": "XRP-USD-PERP",
+        #                 "last_updated_at": 1792183966700,
+        #                 "update_type": "d",
+        #                 "inserts": [],
+        #                 "updates": [ { "side": "SELL", "price": "1.3908", "size": "6600" } ],
+        #                 "deletes": [ { "side": "SELL", "price": "1.4737", "size": "0" } ]
+        #             }
+        #         }
+        #     }
+        #
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         marketId = self.safe_string(data, 'market')
         market = self.safe_market(marketId)
+        symbol = self.safe_string(market, 'symbol', '')
         timestamp = self.safe_integer(data, 'last_updated_at')
-        symbol = market['symbol']
-        if not (symbol in self.orderbooks):
-            self.orderbooks[symbol] = self.order_book()
+        nonce = self.safe_integer(data, 'seq_no')
+        messageHash = 'orderbook:' + symbol
         # levels go into local arrays first: pushing into orderbookData['bids'] appends to a copy in go
         bids = []
         asks = []
-        inserts = self.safe_list(data, 'inserts')
-        for i in range(0, len((inserts))):
-            insert = self.safe_dict(inserts, i)
-            side = self.safe_string(insert, 'side')
-            price = self.safe_string(insert, 'price')
-            size = self.safe_string(insert, 'size')
-            if side == 'BUY':
-                bids.append([price, size])
-            else:
-                asks.append([price, size])
+        # a level of the deletes is removed whatever size it carries, an SBE delta removes one by a size of 0
+        levelKeys = ['inserts', 'updates', 'deletes']
+        for k in range(0, len(levelKeys)):
+            isDelete = (levelKeys[k] == 'deletes')
+            levels = self.safe_list(data, levelKeys[k], [])
+            for i in range(0, len(levels)):
+                level = self.safe_dict(levels, i)
+                price = self.safe_string(level, 'price')
+                size = '0' if (isDelete) else self.safe_string(level, 'size')
+                if self.safe_string(level, 'side') == 'BUY':
+                    bids.append([price, size])
+                else:
+                    asks.append([price, size])
+        if self.safe_string(data, 'update_type') == 'd':
+            deltasChannel = self.get_order_book_channel(self.safe_string(data, 'market', ''), True)
+            # a delta applies only to the book of the deltas feed
+            if not (symbol in self.orderbooks) or not (deltasChannel in client.subscriptions):
+                return
+            stored = self.orderbooks[symbol]
+            storedNonce = self.safe_integer(stored, 'nonce')
+            # no book to apply it to: before the first snapshot, and between a resync and its snapshot
+            if (storedNonce is None) or (nonce is None) or (nonce <= storedNonce):
+                return
+            if nonce != storedNonce + 1:
+                # a skipped delta leaves the book wrong, the feed is subscribed again for a fresh snapshot
+                stored['nonce'] = None
+                self.spawn(self.resubscribe_order_book, client, deltasChannel, messageHash)
+                return
+            storedBids = stored['bids']
+            storedAsks = stored['asks']
+            self.handle_book_side_deltas(storedBids, bids)
+            self.handle_book_side_deltas(storedAsks, asks)
+            stored['nonce'] = nonce
+            stored['timestamp'] = timestamp
+            stored['datetime'] = self.iso8601(timestamp)
+            client.resolve(stored, messageHash)
+            return
+        if not (symbol in self.orderbooks):
+            self.orderbooks[symbol] = self.order_book()
         orderbookData = {
             'bids': bids,
             'asks': asks,
         }
         orderbook = self.orderbooks[symbol]
         snapshot = self.parse_order_book(orderbookData, symbol, timestamp, 'bids', 'asks')
-        snapshot['nonce'] = self.safe_integer(data, 'seq_no')
+        snapshot['nonce'] = nonce
         orderbook.reset(snapshot)
-        messageHash = self.safe_string(params, 'channel')
+        # a channel override in params still resolves, frames are routed by market and package type
         client.resolve(orderbook, messageHash)
+
+    def handle_book_side_deltas(self, bookside: object, deltas: list[list]):
+        # a size of 0 removes the price level
+        for i in range(0, len(deltas)):
+            bidAsk = self.parse_order_book_bid_ask(deltas[i], 0, 1)
+            bookside.storeArray(bidAsk)
+
+    async def resubscribe_order_book(self, client: Client, channel: str, messageHash: str) -> bool:
+        """
+        @ignore
+        subscribes to an order book deltas feed again, the server sends a fresh full-depth snapshot on subscribe
+        :param dict client: the websocket client
+        :param str channel: the deltas channel
+        :param str messageHash: the message hash the book watchers wait on
+        :returns boolean: True once both requests are sent
+        """
+        # a subscribe alone is acknowledged without a snapshot, the feed is unsubscribed first. Both requests
+        # keep their ids in the subscriptions, so that an error reply reaches neither an unrelated watcher nor
+        # the whole connection
+        unsubscribe = self.unsubscribe_request(channel)
+        subscribe = self.subscribe_request(channel)
+        unsubscribeHash = 'request:' + self.safe_string(unsubscribe, 'id', '')
+        client.subscriptions[unsubscribeHash] = {
+            'id': unsubscribe['id'],
+            'messageHashes': [],
+        }
+        client.subscriptions[channel] = {
+            'id': subscribe['id'],
+            'messageHashes': [messageHash],
+        }
+        await client.send(unsubscribe)
+        await client.send(subscribe)
+        return True
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -277,19 +955,8 @@ class paradex(ccxt.async_support.paradex):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        # the per-market channel: the all-markets one carries a summary for every listed
-        # option too, thousands of messages a second, all decoded only to be filtered out
-        channel = 'markets_summary.' + market['id']
-        url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': channel,
-            },
-        }
         messageHash = 'markets_summary.' + market['symbol']
-        return await self.watch(url, messageHash, self.deep_extend(request, params), channel)
+        return await self.subscribe_markets_summary([market['symbol']], [messageHash], params)
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -297,30 +964,45 @@ class paradex(ccxt.async_support.paradex):
 
         https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
 
-        :param str[] symbols: unified symbol of the market to fetch the ticker for
+        :param str[] [symbols]: unified symbols of the markets to fetch the tickers for, all markets when None, which is thousands of updates a second
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
+        tickerSymbols = [] if (symbolsNormalized is None) else symbolsNormalized
+        symbolsLength = len(tickerSymbols)
         channel = 'markets_summary'
-        url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': channel,
-            },
-        }
         messageHashes = []
-        if symbolsNormalized is not None and isinstance(symbolsNormalized, list):
-            for i in range(0, len(symbolsNormalized)):
-                messageHash = channel + '.' + symbolsNormalized[i]
-                messageHashes.append(messageHash)
+        if symbolsLength > 0:
+            for i in range(0, symbolsLength):
+                messageHashes.append(channel + '.' + tickerSymbols[i])
+            return self.get_watched_tickers(await self.subscribe_markets_summary(tickerSymbols, messageHashes, params), symbolsNormalized)
         else:
-            messageHashes.append(channel)
-        newTicker = await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), messageHashes)
+            # every listed market, options included
+            url = self.get_ws_url()
+            scopedHash = channel + ':scoped'
+            await self.wait_for_pending_unsubscribe(url, [channel, scopedHash])
+            client = self.client(url)
+            if scopedHash in client.subscriptions:
+                # a scoped subscription keeps its filter through a plain subscribe, it is unsubscribed first
+                subscriptionsByHash = client.subscriptions
+                subscribeHashes = list(subscriptionsByHash.keys())
+                for i in range(0, len(subscribeHashes)):
+                    subscribeHash = self.safe_string(subscribeHashes, i, '')
+                    if (subscribeHash == scopedHash) or (subscribeHash.find(channel + '.') == 0):
+                        del client.subscriptions[subscribeHash]
+                unsubscribe = self.unsubscribe_request(channel)
+                await self.send_request(url, unsubscribe)
+            request = self.subscribe_request(channel)
+            subscription = {
+                'id': request['id'],
+                'messageHashes': [channel],
+            }
+            return self.get_watched_tickers(await self.watch(url, channel, self.deep_extend(request, params), channel, subscription), symbolsNormalized)
+
+    def get_watched_tickers(self, newTicker: dict, symbolsNormalized: Strings) -> Tickers:
         if self.newUpdates:
             result = {}
             newTickerSymbol = self.safe_string(newTicker, 'symbol')
@@ -328,6 +1010,302 @@ class paradex(ccxt.async_support.paradex):
                 result[newTickerSymbol] = newTicker
             return result
         return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
+
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> bool:
+        """
+        stops watching the market summary of a market
+
+        https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+
+        :param str symbol: unified symbol of the market
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True once unsubscribed
+        """
+        return await self.un_watch_tickers([symbol], params)
+
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> bool:
+        """
+        stops watching the market summaries of a list of markets, they are removed from the scoped subscription in place, the last ones unsubscribe it
+
+        https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+
+        :param str[] [symbols]: unified symbols of the markets, the whole channel when None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True once unsubscribed
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        tickerSymbols = [] if (symbolsNormalized is None) else symbolsNormalized
+        symbolsLength = len(tickerSymbols)
+        channel = 'markets_summary'
+        scopedHash = channel + ':scoped'
+        url = self.get_ws_url()
+        client = self.client(url)
+        marketIds = []
+        removedIds = []
+        subscribeHashes = []
+        subMessageHashes = []
+        for i in range(0, symbolsLength):
+            symbol = tickerSymbols[i]
+            market = self.market(symbol)
+            marketId = self.safe_string(market, 'id', '')
+            marketIds.append(marketId)
+            removedIds.append(marketId)
+            subscribeHashes.append(channel + '.' + marketId)
+            subMessageHashes.append(channel + '.' + symbol)
+        if (symbolsLength > 0) and (channel in client.subscriptions):
+            # the all-markets subscription has no market filter to remove these from, their watchers are ended here
+            for i in range(0, len(subMessageHashes)):
+                subHash = self.safe_string(subMessageHashes, i, '')
+                unsubscribeHash = 'unsubscribe:' + subHash
+                self.clean_unsubscription(client, subHash, unsubscribeHash)
+            self.clean_cache({
+                'topic': 'ticker',
+                'symbols': tickerSymbols,
+            })
+            return True
+        # the markets left in the scoped subscription once these are removed
+        othersRemain = False
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
+        for i in range(0, len(keys)):
+            key = self.safe_string(keys, i, '')
+            if (key.find(channel + '.') == 0) and (key not in subscribeHashes):
+                othersRemain = True
+        if (symbolsLength == 0) or ((scopedHash in client.subscriptions) and not othersRemain):
+            # a scoped subscription without markets stays open with an empty filter, it is unsubscribed instead
+            channelSubscription = {
+                'topic': 'ticker',
+                'subscribeHashes': [channel, scopedHash],
+                'subMessageHashes': [channel],
+                'prefix': True,
+                'symbols': tickerSymbols,
+            }
+            unsubscribe = self.unsubscribe_request(channel)
+            return await self.send_unsubscribe(url, 'unsubscribe:' + channel, unsubscribe, channelSubscription, params)
+        request = {
+            'jsonrpc': '2.0',
+            'id': self.request_id(),
+            'method': 'modify_subscription',
+            'params': {
+                'channel': channel,
+                'remove': removedIds,
+            },
+        }
+        subscription = {
+            'topic': 'ticker',
+            'subscribeHashes': subscribeHashes,
+            'subMessageHashes': subMessageHashes,
+            'symbols': tickerSymbols,
+        }
+        unsubHash = 'unsubscribe:' + channel + ':' + ','.join(marketIds)
+        return await self.send_unsubscribe(url, unsubHash, request, subscription, params)
+
+    async def subscribe_markets_summary(self, symbols: list[str], messageHashes: list[str], params: dict = {}) -> Ticker:
+        """
+        @ignore
+        watches the market summaries of a list of markets over one scoped subscription, the markets not in it yet are added in place
+
+        https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+
+        :param str[] symbols: unified symbols of the markets
+        :param str[] messageHashes: the message hashes to wait on
+        :param dict [params]: extra parameters merged into the request
+        :returns dict: the first `ticker structure <https://docs.ccxt.com/?id=ticker-structure>` updated
+        """
+        url = self.get_ws_url()
+        channel = 'markets_summary'
+        pendingHashes = [channel, channel + ':scoped']
+        for i in range(0, len(symbols)):
+            market = self.market(symbols[i])
+            pendingId = self.safe_string(market, 'id', '')
+            pendingHashes.append(channel + '.' + pendingId)
+        await self.wait_for_pending_unsubscribe(url, pendingHashes)
+        client = self.client(url)
+        if channel in client.subscriptions:
+            # the all-markets subscription carries these markets already
+            return await self.watch_multiple(url, messageHashes, None, [channel])
+        # one subscription with a market filter: a subscription per market is a request per market, and
+        # the all-markets one is thousands of frames a second, mostly options, decoded to be dropped
+        scopedHash = channel + ':scoped'
+        subscribeHashes = []
+        missing = []
+        missingHashes = []
+        # messageHashes[i] is the hash the summaries of symbols[i] resolve
+        for i in range(0, len(symbols)):
+            market = self.market(symbols[i])
+            marketId = self.safe_string(market, 'id', '')
+            subscribeHash = channel + '.' + marketId
+            subscribeHashes.append(subscribeHash)
+            if not (subscribeHash in client.subscriptions):
+                missing.append(marketId)
+                missingHashes.append(self.safe_string(messageHashes, i, ''))
+        missingLength = len(missing)
+        if missingLength == 0:
+            return await self.watch_multiple(url, messageHashes, None, subscribeHashes)
+        request = None
+        if scopedHash in client.subscriptions:
+            request = {
+                'jsonrpc': '2.0',
+                'id': self.request_id(),
+                'method': 'modify_subscription',
+                'params': {
+                    'channel': channel,
+                    'add': missing,
+                },
+            }
+        else:
+            subscribeParams = {
+                'channel': channel,
+                'markets': missing,
+            }
+            request = self.extend(self.subscribe_request(channel), {
+                'params': subscribeParams,
+            })
+            subscribeHashes.append(scopedHash)
+        # a failed request is forgotten with every market it carried, the next watch sends them again, and
+        # it rejects the watchers of those markets only
+        subscription = {
+            'id': self.safe_integer(request, 'id'),
+            'messageHashes': missingHashes,
+        }
+        return await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), subscribeHashes, subscription)
+
+    async def watch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
+        """
+        watches a mark price for a specific market
+
+        https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+
+        :param str symbol: unified symbol of the market to fetch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        return await self.watch_ticker(symbol, params)
+
+    async def watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
+        """
+        watches the mark prices for all markets of a list
+
+        https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+
+        :param str[] [symbols]: unified symbols of the markets to fetch the tickers for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        return await self.watch_tickers(symbols, params)
+
+    async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
+        """
+        watches best bid & ask for symbols
+
+        https://docs.paradex.trade/ws/web-socket-channels/bbo-market-symbol/bbo-market-symbol
+
+        :param str[] [symbols]: unified symbols of the markets to fetch the best bid and ask for, all markets when None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        symbolsLength = 0
+        if symbolsNormalized is not None:
+            symbolsLength = len(symbolsNormalized)
+        url = self.get_ws_url()
+        channels = []
+        messageHashes = []
+        if (symbolsNormalized is not None) and (symbolsLength > 0):
+            for i in range(0, len(symbolsNormalized)):
+                market = self.market(symbolsNormalized[i])
+                marketId = self.safe_string(market, 'id', '')
+                channels.append('bbo.' + marketId)
+                messageHashes.append('bidask:' + market['symbol'])
+        else:
+            channels.append('bbo.ALL')
+            messageHashes.append('bidask')
+        newBidAsk = await self.subscribe_channels(url, messageHashes, channels, params)
+        if self.newUpdates:
+            result = {}
+            bidAskSymbol = self.safe_string(newBidAsk, 'symbol', '')
+            result[bidAskSymbol] = newBidAsk
+            return result
+        return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized)
+
+    async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> bool:
+        """
+        unsubscribes from the best bid & ask channels of a list of markets
+
+        https://docs.paradex.trade/ws/web-socket-channels/bbo-market-symbol/bbo-market-symbol
+
+        :param str[] [symbols]: unified symbols of the markets, the all-markets channel when None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True once unsubscribed
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        symbolsLength = 0
+        if symbolsNormalized is not None:
+            symbolsLength = len(symbolsNormalized)
+        channels = []
+        subMessageHashes = []
+        bidAskSymbols = []
+        if (symbolsNormalized is not None) and (symbolsLength > 0):
+            for i in range(0, len(symbolsNormalized)):
+                market = self.market(symbolsNormalized[i])
+                marketId = self.safe_string(market, 'id', '')
+                channels.append('bbo.' + marketId)
+                subMessageHashes.append('bidask:' + market['symbol'])
+                bidAskSymbols.append(market['symbol'])
+        else:
+            channels.append('bbo.ALL')
+            subMessageHashes.append('bidask')
+        return await self.unsubscribe_channels(self.get_ws_url(), 'bidsasks', channels, subMessageHashes, bidAskSymbols, params)
+
+    def handle_bid_ask(self, client: Client, message: dict):
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "method": "subscription",
+        #         "params": {
+        #             "channel": "bbo.XRP-USD-PERP",
+        #             "data": {
+        #                 "market": "XRP-USD-PERP",
+        #                 "seq_no": 1669897465,
+        #                 "bid": "1.2782",
+        #                 "bid_size": "267.7",
+        #                 "ask": "1.318",
+        #                 "ask_size": "259.6",
+        #                 "last_updated_at": 1792183969812
+        #             }
+        #         }
+        #     }
+        #
+        params = self.safe_dict(message, 'params', {})
+        data = self.safe_dict(params, 'data', {})
+        bidAsk = self.parse_ws_bid_ask(data)
+        symbol = bidAsk['symbol']
+        self.bidsasks[(symbol)] = bidAsk
+        if symbol is not None:
+            client.resolve(bidAsk, 'bidask:' + symbol)
+        # an SBE frame does not tell bbo.ALL from the per-market channel
+        client.resolve(bidAsk, 'bidask')
+
+    def parse_ws_bid_ask(self, data: dict, market: Market = None) -> Ticker:
+        marketId = self.safe_string(data, 'market')
+        marketResolved = self.safe_market(marketId, market)
+        timestamp = self.safe_integer(data, 'last_updated_at')
+        return self.safe_ticker({
+            'symbol': marketResolved['symbol'],
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'ask': self.safe_string(data, 'ask'),
+            'askVolume': self.safe_string(data, 'ask_size'),
+            'bid': self.safe_string(data, 'bid'),
+            'bidVolume': self.safe_string(data, 'bid_size'),
+            'info': data,
+        }, marketResolved)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -345,23 +1323,20 @@ class paradex(ccxt.async_support.paradex):
             await self.load_markets()
         await self.authenticate()
         messageHash = 'orders'
-        channel = 'orders.'
+        channel = 'orders.ALL'
         symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
-        if symbol is not None:
+        if symbolResolved is not None:
             market = self.market(symbol)
-            channel += market['id']
-            messageHash += ':' + symbolResolved
-        else:
-            channel += 'ALL'
+            marketId = self.safe_string(market, 'id', '')
+            channel = 'orders.' + marketId
+            messageHash = 'orders:' + symbolResolved
         url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': channel,
-            },
+        request = self.subscribe_request(channel)
+        subscription = {
+            'id': request['id'],
+            'messageHashes': [messageHash],
         }
-        orders = await self.watch(url, messageHash, self.deep_extend(request, params), channel)
+        orders = await self.watch(url, messageHash, self.deep_extend(request, params), channel, subscription)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = orders.getLimit(symbolResolved, limit)
@@ -398,7 +1373,7 @@ class paradex(ccxt.async_support.paradex):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         parsed = self.parse_order(data)
-        symbol = self.safe_string(parsed, 'symbol')
+        symbol = parsed['symbol']
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheBySymbolById(limit)
@@ -425,23 +1400,20 @@ class paradex(ccxt.async_support.paradex):
             await self.load_markets()
         await self.authenticate()
         messageHash = 'myTrades'
-        channel = 'fills.'
+        channel = 'fills.ALL'
         symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
-        if symbol is not None:
+        if symbolResolved is not None:
             market = self.market(symbol)
-            channel += market['id']
-            messageHash += ':' + symbolResolved
-        else:
-            channel += 'ALL'
+            marketId = self.safe_string(market, 'id', '')
+            channel = 'fills.' + marketId
+            messageHash = 'myTrades:' + symbolResolved
         url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': channel,
-            },
+        request = self.subscribe_request(channel)
+        subscription = {
+            'id': request['id'],
+            'messageHashes': [messageHash],
         }
-        trades = await self.watch(url, messageHash, self.deep_extend(request, params), channel)
+        trades = await self.watch(url, messageHash, self.deep_extend(request, params), channel, subscription)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolResolved, limit)
@@ -475,7 +1447,7 @@ class paradex(ccxt.async_support.paradex):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         trade = self.parse_trade(data)
-        symbol = self.safe_string(trade, 'symbol')
+        symbol = trade['symbol']
         if self.myTrades is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.myTrades = ArrayCacheBySymbolById(limit)
@@ -505,23 +1477,21 @@ class paradex(ccxt.async_support.paradex):
         # one channel carries every market
         channel = 'positions'
         url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': channel,
-            },
-        }
         messageHashes = []
         symbolsLength = 0
         if symbolsNormalized is not None:
             symbolsLength = len(symbolsNormalized)
         if symbolsLength == 0:
             messageHashes.append(channel)
-        else:
-            for i in range(0, symbolsLength):
-                messageHashes.append(channel + ':' + (symbolsNormalized)[i])
-        newPositions = await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), [channel])
+        elif symbolsNormalized is not None:
+            for i in range(0, len(symbolsNormalized)):
+                messageHashes.append(channel + ':' + symbolsNormalized[i])
+        request = self.subscribe_request(channel)
+        subscription = {
+            'id': request['id'],
+            'messageHashes': messageHashes,
+        }
+        newPositions = await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), [channel], subscription)
         if self.newUpdates:
             return newPositions
         return self.filter_by_symbols_since_limit(self.positions, symbolsNormalized, since, limit, True)
@@ -556,7 +1526,7 @@ class paradex(ccxt.async_support.paradex):
             self.positions = ArrayCacheBySymbolBySide()
         cache = self.positions
         position = self.parse_position(data)
-        symbol = position['symbol']
+        symbol = self.safe_string(position, 'symbol')
         newPositions = []
         # one position per market, so a fill through zero flips its side: the cache keys by
         # symbol and side, and the opposite side it still holds is flattened here
@@ -577,12 +1547,13 @@ class paradex(ccxt.async_support.paradex):
         cache.append(position)
         newPositions.append(position)
         client.resolve(newPositions, 'positions')
-        client.resolve(newPositions, 'positions:' + symbol)
+        if symbol is not None:
+            client.resolve(newPositions, 'positions:' + symbol)
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
         watch the margin balance of the account in its settlement asset: total is the account
- value, free the free collateral and used the initial margin requirement
+        value, free the free collateral and used the initial margin requirement
 
         https://docs.paradex.trade/ws/web-socket-channels/account/account
 
@@ -594,14 +1565,13 @@ class paradex(ccxt.async_support.paradex):
         await self.authenticate()
         channel = 'account'
         url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': channel,
-            },
+        messageHash = 'balance'
+        request = self.subscribe_request(channel)
+        subscription = {
+            'id': request['id'],
+            'messageHashes': [messageHash],
         }
-        return await self.watch(url, 'balance', self.deep_extend(request, params), channel)
+        return await self.watch(url, messageHash, self.deep_extend(request, params), channel, subscription)
 
     def handle_balance(self, client: Client, message: dict):
         #
@@ -628,7 +1598,25 @@ class paradex(ccxt.async_support.paradex):
         #
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
-        self.balance = self.parse_ws_balance(data)
+        # merge the parsed update into the existing balance object instead of
+        # replacing it: a consumer awakened by an earlier message holds a
+        # reference to this.balance, and Client.resolve is a no-op while
+        # nobody is awaiting, so a replaced object would make updates landing
+        # in that window invisible to the consumer forever (same class as
+        # issue #26773); the free/used/total aggregates are rebuilt from the
+        # merged currencies by safeBalance
+        balance = self.parse_ws_balance(data)
+        if self.balance is None:
+            self.balance = {}
+        reserved = ['free', 'used', 'total']
+        balanceCopy = self.extend({}, balance)
+        keys = list(balanceCopy.keys())
+        for i in range(0, len(keys)):
+            key = keys[i]
+            if (key in reserved):
+                continue
+            self.balance[key] = balance[key]
+        self.balance = self.safe_balance(self.balance)
         client.resolve(self.balance, 'balance')
 
     def parse_ws_balance(self, data: dict) -> Balances:
@@ -679,7 +1667,7 @@ class paradex(ccxt.async_support.paradex):
         data = self.safe_dict(params, 'data', {})
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         channel = self.safe_string(params, 'channel')
         ticker = self.parse_ticker(data, market)
         self.tickers[symbol] = ticker
@@ -701,18 +1689,32 @@ class paradex(ccxt.async_support.paradex):
         """
         if self.markets is None:
             await self.load_markets()
-        symbolValue = self.symbol(symbol)
-        channel = 'funding_data'
+        market = self.market(symbol)
+        # the per-market channel, the all-markets one sends every perpetual's funding
+        marketId = self.safe_string(market, 'id', '')
+        channel = 'funding_data.' + marketId
         url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': channel,
-            },
-        }
-        messageHash = channel + '.' + symbolValue
-        return await self.watch(url, messageHash, self.deep_extend(request, params), messageHash)
+        # its own hash: funding_data.<symbol> is the hash of watchFundingRates on the all-markets channel
+        messageHash = 'fundingRate:' + market['symbol']
+        return await self.subscribe_channels(url, [messageHash], [channel], params)
+
+    async def un_watch_funding_rate(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the funding data channel of a market
+
+        https://docs.paradex.trade/ws/web-socket-channels/funding-data-market-symbol/funding-data-market-symbol
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True once unsubscribed
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        marketId = self.safe_string(market, 'id', '')
+        channel = 'funding_data.' + marketId
+        messageHash = 'fundingRate:' + market['symbol']
+        return await self.unsubscribe_channels(self.get_ws_url(), 'fundingRate', [channel], [messageHash], [market['symbol']], params)
 
     async def watch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -729,13 +1731,6 @@ class paradex(ccxt.async_support.paradex):
         symbolsNormalized = self.market_symbols(symbols)
         channel = 'funding_data'
         url = self.get_ws_url()
-        request = {
-            'jsonrpc': '2.0',
-            'method': 'subscribe',
-            'params': {
-                'channel': channel,
-            },
-        }
         messageHashes = []
         if symbolsNormalized is not None:
             symbolsLength = len(symbolsNormalized)
@@ -747,7 +1742,11 @@ class paradex(ccxt.async_support.paradex):
                 messageHashes.append(channel)  # if an empty array is passed, subscribe to all funding rates
         else:
             messageHashes.append(channel)
-        newFundingRates = await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), messageHashes)
+        request = self.subscribe_request(channel)
+        subscription = {
+            'id': request['id'],
+        }
+        newFundingRates = await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), messageHashes, subscription)
         if self.newUpdates:
             result = {}
             newFundingRatesSymbol = self.safe_string(newFundingRates, 'symbol')
@@ -778,14 +1777,15 @@ class paradex(ccxt.async_support.paradex):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         fundingRate = self.parse_funding_rate_ws(data)
-        symbol = fundingRate['symbol']
-        self.fundingRates[symbol] = fundingRate
-        channel = self.safe_string(params, 'channel')
-        # watchFundingRates without symbols waits on the bare channel
-        client.resolve(fundingRate, channel)
-        if channel is not None:
-            messageHash = channel + '.' + symbol
-            client.resolve(fundingRate, messageHash)
+        symbol = self.safe_string(fundingRate, 'symbol')
+        if symbol is not None:
+            self.fundingRates[(symbol)] = fundingRate
+        # watchFundingRates waits on the bare channel without symbols and on funding_data.<symbol> with them,
+        # watchFundingRate on fundingRate:<symbol>, the per-market and all-markets channels carry the same frame
+        client.resolve(fundingRate, 'funding_data')
+        if symbol is not None:
+            client.resolve(fundingRate, 'funding_data.' + symbol)
+            client.resolve(fundingRate, 'fundingRate:' + symbol)
 
     def parse_funding_rate_ws(self, contract: dict, market: Market = None) -> FundingRate:
         #
@@ -827,7 +1827,7 @@ class paradex(ccxt.async_support.paradex):
             'interval': interval,
         }
 
-    def parse_sbe_message(self, message: object) -> object:
+    def parse_sbe_message(self, client: Client, message: object) -> dict:
         #
         # Paradex SBE schema 1:3 (https://docs.paradex.trade), little-endian. Every frame is an 8-byte
         # header (blockLength, templateId, schemaId, version as uint16) followed by a fixed block of
@@ -835,30 +1835,36 @@ class paradex(ccxt.async_support.paradex):
         # the shape of the matching JSON subscription message, so the JSON handlers parse both.
         # Requests, subscribe acks and errors stay JSON text frames.
         #
-        # Returns undefined for frames that carry nothing to route: heartbeats, binary acks, template
-        # ids this decoder does not know (the schema says to skip them), and malformed frames.
+        # Returns an empty map (no params) for frames that carry nothing to route: heartbeats, binary acks,
+        # template ids this decoder does not know (the schema says to skip them), and malformed frames.
         #
-        frameHex = self.binary_to_base16(message)
+        frameHex = str(self.binary_to_base16(message))
         frameLength = self.parse_to_int(len(frameHex) / 2)
         if frameLength < 8:
-            return None
-        blockLength = self.sbe_read_uint(frameHex, 0, 2)
-        templateId = self.sbe_read_uint(frameHex, 2, 2)
-        schemaId = self.sbe_read_uint(frameHex, 4, 2)
-        if (schemaId != 1) or (frameLength < self.sum(blockLength, 8)):
-            return None
+            return {}
+        blockLength = self.parse_to_int(self.sbe_read_uint(frameHex, 0, 2))
+        templateId = self.parse_to_int(self.sbe_read_uint(frameHex, 2, 2))
+        schemaId = self.parse_to_int(self.sbe_read_uint(frameHex, 4, 2))
+        minimumFrameLength = blockLength + 8
+        if (schemaId != 1) or (frameLength < minimumFrameLength):
+            return {}
         channel = None
         data = None
         if templateId == 1:
             data = self.parse_sbe_trade(frameHex, blockLength, frameLength)
             if data is not None:
-                channel = 'trades.' + data['market']
+                channel = 'trades.' + self.safe_string(data, 'market', '')
+        elif templateId == 2:
+            data = self.parse_sbe_bbo(frameHex, blockLength, frameLength)
+            if data is not None:
+                channel = 'bbo.' + self.safe_string(data, 'market', '')
         elif templateId == 3:
+            # the snapshot and deltas feeds send the same frame, handleOrderBook tells them apart by package type
             data = self.parse_sbe_order_book(frameHex, blockLength, frameLength)
             if data is not None:
-                channel = self.get_order_book_channel(data['market'])
+                channel = 'order_book.' + self.safe_string(data, 'market', '')
         elif templateId == 4:
-            data = self.parse_sbe_market_summary(frameHex, blockLength, frameLength)
+            data = self.parse_sbe_market_summary(client, frameHex, blockLength, frameLength)
             channel = 'markets_summary'
         elif templateId == 5:
             data = self.parse_sbe_funding_data(frameHex, blockLength, frameLength)
@@ -866,11 +1872,11 @@ class paradex(ccxt.async_support.paradex):
         elif templateId == 20:
             data = self.parse_sbe_order(frameHex, blockLength, frameLength)
             if data is not None:
-                channel = 'orders.' + data['market']
+                channel = 'orders.' + self.safe_string(data, 'market', '')
         elif templateId == 21:
             data = self.parse_sbe_fill(frameHex, blockLength, frameLength)
             if data is not None:
-                channel = 'fills.' + data['market']
+                channel = 'fills.' + self.safe_string(data, 'market', '')
         elif templateId == 22:
             data = self.parse_sbe_position(frameHex, blockLength, frameLength)
             channel = 'positions'
@@ -878,7 +1884,7 @@ class paradex(ccxt.async_support.paradex):
             data = self.parse_sbe_account(frameHex, blockLength, frameLength)
             channel = 'account'
         if data is None:
-            return None
+            return {}
         return {
             'sbe': True,
             'params': {
@@ -887,27 +1893,30 @@ class paradex(ccxt.async_support.paradex):
             },
         }
 
-    def sbe_read_uint(self, frameHex: str, offset: float, length: float) -> object:
+    def sbe_read_uint(self, frameHex: str, offset: float, length: float) -> int:
         # a little-endian unsigned integer of at most 4 bytes, so that it stays exact in every language
         digits = '0123456789abcdef'
         result = 0
         factor = 1
-        position = offset * 2
-        for i in range(0, length):
+        count = self.parse_to_int(length)
+        start = self.parse_to_int(offset)
+        position = start * 2
+        for i in range(0, count):
             # plain variables as slice bounds, php gets end - start unparenthesized
             middle = position + 1
             next = position + 2
             high = digits.find(frameHex[position:middle])
             low = digits.find(frameHex[middle:next])
-            result = self.sum(result, high * 16 * factor, low * factor)
-            factor = factor * 256
-            position = next
-        return result
+            result = self.parse_to_int((result + (high * factor * 16) + (low * factor)))
+            factor = self.parse_to_int(factor * 256)
+            position = self.parse_to_int(next)
+        # an exact integer below 2^32, parseToInt keeps it and types the return as an integer
+        return self.parse_to_int(result)
 
     def sbe_read_int64(self, frameHex: str, offset: float) -> Str:
         # a signed int64 as a decimal string, undefined for INT64_MIN which the schema uses as null
-        low = self.sbe_read_uint(frameHex, offset, 4)
-        high = self.sbe_read_uint(frameHex, offset + 4, 4)
+        low = self.parse_to_int(self.sbe_read_uint(frameHex, offset, 4))
+        high = self.parse_to_int(self.sbe_read_uint(frameHex, (offset + 4), 4))
         if (high == 2147483648) and (low == 0):
             return None
         if high == 0:
@@ -933,61 +1942,80 @@ class paradex(ccxt.async_support.paradex):
         return self.parse_to_int(Precise.string_div(microseconds, '1000', 0))
 
     def sbe_read_enum(self, frameHex: str, offset: float, values: dict) -> Str:
-        value = self.sbe_read_uint(frameHex, offset, 1)
+        value = self.parse_to_int(self.sbe_read_uint(frameHex, offset, 1))
         return self.safe_string(values, self.number_to_string(value))
 
     def sbe_read_string(self, frameHex: str, offset: float, length: float) -> str:
-        start = offset * 2
-        end = self.sum(start, length * 2)
+        first = self.parse_to_int(offset)
+        size = self.parse_to_int(length)
+        start = first * 2
+        end = (start + (size * 2))
         return self.binary_to_string(self.base16_to_binary(frameHex[start:end]))
 
     def sbe_read_address(self, frameHex: str, offset: float) -> str:
         # a 32-byte big-endian account address, printed without leading zeros like the JSON feed
-        rawStart = offset * 2
+        first = self.parse_to_int(offset)
+        rawStart = first * 2
         rawEnd = rawStart + 64
         raw = frameHex[rawStart:rawEnd]
-        start = 0
-        next = 1
-        while((start < 63) and (raw[start:next] == '0')):
-            start = next
-            next = start + 1
+        start = 63
+        for i in range(0, 63):
+            next = i + 1
+            if raw[i:next] != '0':
+                start = i
+                break
         return '0x' + raw[start:64]
 
-    def sbe_read_var_strings(self, frameHex: str, offset: float, count: float, frameLength: float) -> object:
-        # the var-data section: count strings, each prefixed with a uint8 length. Returns undefined
+    def sbe_read_var_strings(self, frameHex: str, offset: float, count: float, frameLength: float) -> list[str]:
+        # the var-data section: count strings, each prefixed with a uint8 length. Returns an empty list
         # when the frame ends before all of them, and only the strings present when a trailing one is
-        # absent, which is how a field appended to var-data reads on a frame from before it
+        # absent, which is how a field appended to var-data reads on a frame from before it.
+        # Every caller guards on the count it needs, so an empty list and a short one read alike
         result = []
-        position = offset
-        for i in range(0, count):
-            if position >= frameLength:
+        end = self.parse_to_int(frameLength)
+        total = self.parse_to_int(count)
+        position = self.parse_to_int(offset)
+        for i in range(0, total):
+            if position >= end:
                 return result
-            length = self.sbe_read_uint(frameHex, position, 1)
-            if self.sum(position, 1, length) > frameLength:
-                return None
+            length = self.parse_to_int(self.sbe_read_uint(frameHex, position, 1))
+            next = self.parse_to_int((position + 1 + length))
+            if next > end:
+                return []
             result.append(self.sbe_read_string(frameHex, position + 1, length))
-            position = self.sum(position, 1, length)
+            position = next
         return result
 
-    def parse_sbe_trade(self, frameHex: str, blockLength: float, frameLength: float) -> object:
+    def parse_sbe_trade(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
         #
         # TradeEvent (templateId 1), 50-byte block
         #
         #     ts int64, seq int64, tradeId int64 (deprecated, truncated), side uint8, price int64,
         #     size int64, createdAt int64, tradeType uint8, then market and tradeIdStr strings
         #
-        if blockLength < 50:
+        if blockSize < 50:
             return None
-        strings = self.sbe_read_var_strings(frameHex, self.sum(blockLength, 8), 2, frameLength)
-        stringsLength = 0 if (strings is None) else len(strings)
+        strings = self.sbe_read_var_strings(frameHex, (blockLength + 8), 2, frameLength)
+        stringsLength = len(strings)
         if stringsLength < 1:
             return None
-        sides = {'1': 'BUY', '2': 'SELL'}
-        tradeTypes = {'1': 'FILL', '2': 'LIQUIDATION', '3': 'UNWIND_TRANSFER', '4': 'SETTLE_MARKET', '5': 'RPI', '6': 'BLOCK_TRADE'}
+        sides = {
+            '1': 'BUY',
+            '2': 'SELL',
+        }
+        tradeTypes = {
+            '1': 'FILL',
+            '2': 'LIQUIDATION',
+            '3': 'UNWIND_TRANSFER',
+            '4': 'SETTLE_MARKET',
+            '5': 'RPI',
+            '6': 'BLOCK_TRADE',
+        }
         return {
             # the full trade id, absent only on frames that predate it, the int64 tradeId cannot hold it
             'id': self.safe_string(strings, 1),
-            'market': strings[0],
+            'market': self.safe_string(strings, 0),
             'side': self.sbe_read_enum(frameHex, 32, sides),
             'size': self.sbe_read_decimal(frameHex, 41),
             'price': self.sbe_read_decimal(frameHex, 33),
@@ -995,52 +2023,88 @@ class paradex(ccxt.async_support.paradex):
             'trade_type': self.sbe_read_enum(frameHex, 57, tradeTypes),
         }
 
-    def parse_sbe_order_book(self, frameHex: str, blockLength: float, frameLength: float) -> object:
+    def parse_sbe_bbo(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
+        #
+        # BboEvent (templateId 2), 48-byte block
+        #
+        #     ts int64, seq int64, bidPrice int64, bidSize int64, askPrice int64, askSize int64 (each price
+        #     and size null on an empty side), then the market string
+        #
+        if blockSize < 48:
+            return None
+        strings = self.sbe_read_var_strings(frameHex, (blockLength + 8), 1, frameLength)
+        stringsLength = len(strings)
+        if stringsLength < 1:
+            return None
+        return {
+            'market': self.safe_string(strings, 0),
+            'seq_no': self.sbe_read_int64(frameHex, 16),
+            'bid': self.sbe_read_decimal(frameHex, 24),
+            'bid_size': self.sbe_read_decimal(frameHex, 32),
+            'ask': self.sbe_read_decimal(frameHex, 40),
+            'ask_size': self.sbe_read_decimal(frameHex, 48),
+            'last_updated_at': self.sbe_read_timestamp(frameHex, 8),
+        }
+
+    def parse_sbe_order_book(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
         #
         # BookEvent (templateId 3), 89-byte block
         #
-        #     ts int64, seq int64, pkgType uint8, nine best bid/ask int64 fields, then the bids and asks
-        #     groups of (price int64, size int64) entries and the market string
+        #     ts int64, seq int64, pkgType uint8 (0 snapshot, 1 delta), nine best bid/ask int64 fields, then
+        #     the bids and asks groups of (price int64, size int64) entries and the market string. A delta
+        #     carries the changed levels, a size of 0 removes the level
         #
-        if blockLength < 17:
+        if blockSize < 17:
             return None
-        # watchOrderBook subscribes to the snapshot channel, a delta would need a book to apply it to
-        pkgType = self.sbe_read_uint(frameHex, 24, 1)
-        if pkgType != 0:
+        pkgType = self.parse_to_int(self.sbe_read_uint(frameHex, 24, 1))
+        if (pkgType != 0) and (pkgType != 1):
             return None
-        inserts = []
+        levels = []
         sides = ['BUY', 'SELL']
-        position = self.sum(blockLength, 8)
+        frameEnd = self.parse_to_int(frameLength)
+        position = self.parse_to_int((blockLength + 8))
         for i in range(0, len(sides)):
-            if position + 4 > frameLength:
+            if position + 4 > frameEnd:
                 return None
-            entryLength = self.sbe_read_uint(frameHex, position, 2)
-            numInGroup = self.sbe_read_uint(frameHex, position + 2, 2)
+            entryLength = self.parse_to_int(self.sbe_read_uint(frameHex, position, 2))
+            numInGroup = self.parse_to_int(self.sbe_read_uint(frameHex, position + 2, 2))
             position = position + 4
-            if (entryLength < 16) or (self.sum(position, numInGroup * entryLength) > frameLength):
+            groupEnd = self.parse_to_int((position + (numInGroup * entryLength)))
+            if (entryLength < 16) or (groupEnd > frameEnd):
                 return None
             for j in range(0, numInGroup):
-                inserts.append({
+                levels.append({
                     'side': sides[i],
                     'price': self.sbe_read_decimal(frameHex, position),
                     'size': self.sbe_read_decimal(frameHex, position + 8),
                 })
-                position = self.sum(position, entryLength)
+                position = self.parse_to_int((position + entryLength))
         strings = self.sbe_read_var_strings(frameHex, position, 1, frameLength)
-        stringsLength = 0 if (strings is None) else len(strings)
+        stringsLength = len(strings)
         if stringsLength < 1:
             return None
-        return {
+        isSnapshot = (pkgType == 0)
+        updateType = 's' if (isSnapshot) else 'd'
+        result = {
             'seq_no': self.sbe_read_int64(frameHex, 16),
-            'market': strings[0],
+            'market': self.safe_string(strings, 0),
             'last_updated_at': self.sbe_read_timestamp(frameHex, 8),
-            'update_type': 's',
-            'inserts': inserts,
+            'update_type': updateType,
+            'inserts': [],
+            # a delta does not tell an insert from an update, a removal is a size of 0 among them
             'updates': [],
             'deletes': [],
         }
+        if isSnapshot:
+            result['inserts'] = levels
+        else:
+            result['updates'] = levels
+        return result
 
-    def parse_sbe_market_summary(self, frameHex: str, blockLength: float, frameLength: float) -> object:
+    def parse_sbe_market_summary(self, client: Client, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
         #
         # MarketSummaryEvent (templateId 4), 248-byte block (240 before 1:3), of which the first
         # 12 int64 fields and settlementTwapEstimate are read
@@ -1049,18 +2113,24 @@ class paradex(ccxt.async_support.paradex):
         #     ask, totalVolume, priceChangeRate24h, ..., settlementTwapEstimate (1:3, at 240), then the
         #     market string
         #
-        if blockLength < 96:
+        if blockSize < 96:
             return None
-        strings = self.sbe_read_var_strings(frameHex, self.sum(blockLength, 8), 1, frameLength)
-        stringsLength = 0 if (strings is None) else len(strings)
+        strings = self.sbe_read_var_strings(frameHex, (blockLength + 8), 1, frameLength)
+        stringsLength = len(strings)
         if stringsLength < 1:
+            return None
+        # the market is read first, so that a frame for a market nobody subscribed to is dropped before its
+        # decimals are decoded, like one still in flight after its market left the scoped filter
+        marketId = self.safe_string(strings, 0, '')
+        subscribeHash = 'markets_summary.' + marketId
+        if not ('markets_summary' in client.subscriptions) and not (subscribeHash in client.subscriptions):
             return None
         # appended in 1:3: null outside the pre-expiry settlement window and for undated markets
         settlementTwapEstimate = None
-        if blockLength >= 248:
+        if blockSize >= 248:
             settlementTwapEstimate = self.sbe_read_decimal(frameHex, 248)
         return {
-            'symbol': strings[0],
+            'symbol': marketId,
             'mark_price': self.sbe_read_decimal(frameHex, 24),
             'last_traded_price': self.sbe_read_decimal(frameHex, 40),
             'bid': self.sbe_read_decimal(frameHex, 72),
@@ -1075,21 +2145,22 @@ class paradex(ccxt.async_support.paradex):
             'settlement_twap_estimate': settlementTwapEstimate,
         }
 
-    def parse_sbe_funding_data(self, frameHex: str, blockLength: float, frameLength: float) -> object:
+    def parse_sbe_funding_data(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
         #
         # FundingDataEvent (templateId 5), 66-byte block
         #
         #     ts int64, seq int64, fundingRate int64, fundingIndex int64, createdAt int64,
         #     fundingPremium int64, fundingRate8h int64, fundingPeriodHours int16, ... then the market
         #
-        if blockLength < 58:
+        if blockSize < 58:
             return None
-        strings = self.sbe_read_var_strings(frameHex, self.sum(blockLength, 8), 1, frameLength)
-        stringsLength = 0 if (strings is None) else len(strings)
+        strings = self.sbe_read_var_strings(frameHex, (blockLength + 8), 1, frameLength)
+        stringsLength = len(strings)
         if stringsLength < 1:
             return None
         return {
-            'market': strings[0],
+            'market': self.safe_string(strings, 0),
             'funding_index': self.sbe_read_decimal(frameHex, 32),
             'funding_premium': self.sbe_read_decimal(frameHex, 48),
             'funding_rate': self.sbe_read_decimal(frameHex, 24),
@@ -1098,7 +2169,8 @@ class paradex(ccxt.async_support.paradex):
             'created_at': self.sbe_read_timestamp(frameHex, 40),
         }
 
-    def parse_sbe_order(self, frameHex: str, blockLength: float, frameLength: float) -> object:
+    def parse_sbe_order(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
         #
         # OrderEvent (templateId 20), 128-byte block (126 before the 1:2 request fields)
         #
@@ -1107,28 +2179,62 @@ class paradex(ccxt.async_support.paradex):
         #     createdAt int64, updatedAt int64, account [32]byte, receivedAt int64, publishedAt int64,
         #     stp uint8, flags uint8, ... then the orderId, clientOrderId, market and cancelReason strings
         #
-        if blockLength < 126:
+        if blockSize < 126:
             return None
-        strings = self.sbe_read_var_strings(frameHex, self.sum(blockLength, 8), 4, frameLength)
-        stringsLength = 0 if (strings is None) else len(strings)
+        strings = self.sbe_read_var_strings(frameHex, (blockLength + 8), 4, frameLength)
+        stringsLength = len(strings)
         if stringsLength < 4:
             return None
-        statuses = {'1': 'NEW', '2': 'UNTRIGGERED', '3': 'OPEN', '4': 'CLOSED'}
-        sides = {'1': 'BUY', '2': 'SELL'}
-        orderTypes = {'1': 'LIMIT', '2': 'MARKET', '3': 'STOP_LIMIT', '4': 'STOP_MARKET', '5': 'TAKE_PROFIT_LIMIT', '6': 'TAKE_PROFIT_MARKET', '7': 'STOP_LOSS_LIMIT', '8': 'STOP_LOSS_MARKET'}
-        timeInForces = {'1': 'GTC', '2': 'IOC', '3': 'POST_ONLY', '4': 'RPI'}
-        stpModes = {'0': 'NONE', '1': 'EXPIRE_MAKER', '2': 'EXPIRE_TAKER', '3': 'EXPIRE_BOTH'}
-        flags = self.sbe_read_flags(frameHex, 133, ['REDUCE_ONLY', 'STOP_CONDITION_BELOW_TRIGGER', 'STOP_CONDITION_ABOVE_TRIGGER', 'INTERACTIVE', 'TARGET_STRATEGY_VWAP', 'MMP'])
+        statuses = {
+            '1': 'NEW',
+            '2': 'UNTRIGGERED',
+            '3': 'OPEN',
+            '4': 'CLOSED',
+        }
+        sides = {
+            '1': 'BUY',
+            '2': 'SELL',
+        }
+        orderTypes = {
+            '1': 'LIMIT',
+            '2': 'MARKET',
+            '3': 'STOP_LIMIT',
+            '4': 'STOP_MARKET',
+            '5': 'TAKE_PROFIT_LIMIT',
+            '6': 'TAKE_PROFIT_MARKET',
+            '7': 'STOP_LOSS_LIMIT',
+            '8': 'STOP_LOSS_MARKET',
+        }
+        timeInForces = {
+            '1': 'GTC',
+            '2': 'IOC',
+            '3': 'POST_ONLY',
+            '4': 'RPI',
+        }
+        stpModes = {
+            '0': 'NONE',
+            '1': 'EXPIRE_MAKER',
+            '2': 'EXPIRE_TAKER',
+            '3': 'EXPIRE_BOTH',
+        }
+        flags = self.sbe_read_flags(frameHex, 133, [
+            'REDUCE_ONLY',
+            'STOP_CONDITION_BELOW_TRIGGER',
+            'STOP_CONDITION_ABOVE_TRIGGER',
+            'INTERACTIVE',
+            'TARGET_STRATEGY_VWAP',
+            'MMP',
+        ])
         order = {
             'account': self.sbe_read_address(frameHex, 84),
             'avg_fill_price': self.sbe_read_decimal(frameHex, 60),
-            'client_id': strings[1],
+            'client_id': self.safe_string(strings, 1),
             'created_at': self.sbe_read_timestamp(frameHex, 68),
             'flags': flags,
-            'id': strings[0],
+            'id': self.safe_string(strings, 0),
             'instruction': self.sbe_read_enum(frameHex, 27, timeInForces),
             'last_updated_at': self.sbe_read_timestamp(frameHex, 76),
-            'market': strings[2],
+            'market': self.safe_string(strings, 2),
             'price': self.sbe_read_decimal(frameHex, 28),
             'published_at': self.sbe_read_timestamp(frameHex, 124),
             'received_at': self.sbe_read_timestamp(frameHex, 116),
@@ -1143,22 +2249,25 @@ class paradex(ccxt.async_support.paradex):
             'type': self.sbe_read_enum(frameHex, 26, orderTypes),
         }
         # an empty cancel reason is sent for every live order, parseOrder reads any reason as canceled
-        if strings[3] != '':
-            order['cancel_reason'] = strings[3]
+        cancelReason = self.safe_string(strings, 3, '')
+        if cancelReason != '':
+            order['cancel_reason'] = cancelReason
         return order
 
     def sbe_read_flags(self, frameHex: str, offset: float, names: list[str]) -> list[str]:
         # a uint8 bitset, names[bit] for each set bit, an empty name for a bit the schema leaves unused
         flags = []
-        bits = self.sbe_read_uint(frameHex, offset, 1)
+        bits = self.parse_to_int(self.sbe_read_uint(frameHex, offset, 1))
         for i in range(0, len(names)):
             bit = self.parse_to_int(bits % 2)
-            if (bit == 1) and (names[i] != ''):
-                flags.append(names[i])
-            bits = self.parse_to_int((bits - bit) / 2)
+            name = self.safe_string(names, i, '')
+            if (bit == 1) and (name != ''):
+                flags.append(name)
+            bits = self.parse_to_int(bits / 2)
         return flags
 
-    def parse_sbe_fill(self, frameHex: str, blockLength: float, frameLength: float) -> object:
+    def parse_sbe_fill(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
         #
         # FillEvent (templateId 21), 116-byte block (107 before the 1:2 flags and orderbookSeqNo)
         #
@@ -1167,26 +2276,39 @@ class paradex(ccxt.async_support.paradex):
         #     underlyingPrice int64, realizedFunding int64, flags uint8, orderbookSeqNo uint64, then the
         #     fillId, orderId, clientOrderId, tradeId, market and feeCurrency (1:2) strings
         #
-        if blockLength < 107:
+        if blockSize < 107:
             return None
-        strings = self.sbe_read_var_strings(frameHex, self.sum(blockLength, 8), 6, frameLength)
-        stringsLength = 0 if (strings is None) else len(strings)
+        strings = self.sbe_read_var_strings(frameHex, (blockLength + 8), 6, frameLength)
+        stringsLength = len(strings)
         if stringsLength < 5:
             return None
-        fillTypes = {'1': 'FILL', '2': 'LIQUIDATION', '3': 'UNWIND_TRANSFER', '4': 'SETTLE_MARKET', '5': 'RPI', '6': 'BLOCK_TRADE'}
-        sides = {'1': 'BUY', '2': 'SELL'}
-        liquidities = {'1': 'MAKER', '2': 'TAKER'}
+        fillTypes = {
+            '1': 'FILL',
+            '2': 'LIQUIDATION',
+            '3': 'UNWIND_TRANSFER',
+            '4': 'SETTLE_MARKET',
+            '5': 'RPI',
+            '6': 'BLOCK_TRADE',
+        }
+        sides = {
+            '1': 'BUY',
+            '2': 'SELL',
+        }
+        liquidities = {
+            '1': 'MAKER',
+            '2': 'TAKER',
+        }
         fill = {
             'account': self.sbe_read_address(frameHex, 67),
-            'client_id': strings[2],
+            'client_id': self.safe_string(strings, 2),
             'created_at': self.sbe_read_timestamp(frameHex, 59),
             'fee': self.sbe_read_decimal(frameHex, 43),
             'fee_currency': self.safe_string(strings, 5),
             'fill_type': self.sbe_read_enum(frameHex, 24, fillTypes),
-            'id': strings[0],
+            'id': self.safe_string(strings, 0),
             'liquidity': self.sbe_read_enum(frameHex, 26, liquidities),
-            'market': strings[4],
-            'order_id': strings[1],
+            'market': self.safe_string(strings, 4),
+            'order_id': self.safe_string(strings, 1),
             'price': self.sbe_read_decimal(frameHex, 27),
             'realized_funding': self.sbe_read_decimal(frameHex, 107),
             'realized_pnl': self.sbe_read_decimal(frameHex, 51),
@@ -1194,13 +2316,23 @@ class paradex(ccxt.async_support.paradex):
             'size': self.sbe_read_decimal(frameHex, 35),
             'underlying_price': self.sbe_read_decimal(frameHex, 99),
         }
-        if blockLength >= 116:
+        if blockSize >= 116:
             # lowercase, as the JSON feed spells fill flags
-            fill['flags'] = self.sbe_read_flags(frameHex, 115, ['interactive', 'rpi', 'fastfill', '', '', '', '', 'unknown'])
+            fill['flags'] = self.sbe_read_flags(frameHex, 115, [
+                'interactive',
+                'rpi',
+                'fastfill',
+                '',
+                '',
+                '',
+                '',
+                'unknown',
+            ])
             fill['orderbook_seq_no'] = self.sbe_read_int64(frameHex, 116)
         return fill
 
-    def parse_sbe_position(self, frameHex: str, blockLength: float, frameLength: float) -> object:
+    def parse_sbe_position(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
         #
         # PositionEvent (templateId 22), 154-byte block
         #
@@ -1210,14 +2342,20 @@ class paradex(ccxt.async_support.paradex):
         #     int64, cost int64, costUsd int64, cachedFundingIndex int64, unrealizedFundingPnl int64,
         #     status uint8, then the market and lastFillId strings
         #
-        if blockLength < 154:
+        if blockSize < 154:
             return None
-        strings = self.sbe_read_var_strings(frameHex, self.sum(blockLength, 8), 2, frameLength)
-        stringsLength = 0 if (strings is None) else len(strings)
+        strings = self.sbe_read_var_strings(frameHex, (blockLength + 8), 2, frameLength)
+        stringsLength = len(strings)
         if stringsLength < 1:
             return None
-        sides = {'1': 'LONG', '2': 'SHORT'}
-        statuses = {'1': 'OPEN', '2': 'CLOSED'}
+        sides = {
+            '1': 'LONG',
+            '2': 'SHORT',
+        }
+        statuses = {
+            '1': 'OPEN',
+            '2': 'CLOSED',
+        }
         side = self.sbe_read_enum(frameHex, 24, sides)
         account = self.sbe_read_address(frameHex, 89)
         # the frame carries the size unsigned, the JSON channel signs it negative for a short
@@ -1232,12 +2370,12 @@ class paradex(ccxt.async_support.paradex):
             'cost': self.sbe_read_decimal(frameHex, 129),
             'cost_usd': self.sbe_read_decimal(frameHex, 137),
             # the JSON channel's id, one position per account and market
-            'id': account + '-' + strings[0],
+            'id': account + '-' + self.safe_string(strings, 0, ''),
             'last_fill_id': self.safe_string(strings, 1),
             'last_updated_at': self.sbe_read_timestamp(frameHex, 81),
             'leverage': self.sbe_read_decimal(frameHex, 73),
             'liquidation_price': self.sbe_read_decimal(frameHex, 65),
-            'market': strings[0],
+            'market': self.safe_string(strings, 0),
             'realized_positional_pnl': self.sbe_read_decimal(frameHex, 49),
             'seq_no': self.sbe_read_int64(frameHex, 16),
             'side': side,
@@ -1247,7 +2385,8 @@ class paradex(ccxt.async_support.paradex):
             'unrealized_pnl': self.sbe_read_decimal(frameHex, 41),
         }
 
-    def parse_sbe_account(self, frameHex: str, blockLength: float, frameLength: float) -> object:
+    def parse_sbe_account(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
+        blockSize = self.parse_to_int(blockLength)
         #
         # AccountEvent (templateId 23), 121-byte block (113 before the 1:2 lastSeenNotification)
         #
@@ -1256,13 +2395,16 @@ class paradex(ccxt.async_support.paradex):
         #     int64, account [32]byte, marginCushion int64, status uint8, lastSeenNotification int64,
         #     then the settlementAsset string
         #
-        if blockLength < 113:
+        if blockSize < 113:
             return None
-        strings = self.sbe_read_var_strings(frameHex, self.sum(blockLength, 8), 1, frameLength)
-        stringsLength = 0 if (strings is None) else len(strings)
+        strings = self.sbe_read_var_strings(frameHex, (blockLength + 8), 1, frameLength)
+        stringsLength = len(strings)
         if stringsLength < 1:
             return None
-        statuses = {'1': 'ACTIVE', '2': 'LIQUIDATION'}
+        statuses = {
+            '1': 'ACTIVE',
+            '2': 'LIQUIDATION',
+        }
         account = {
             'account': self.sbe_read_address(frameHex, 80),
             'account_value': self.sbe_read_decimal(frameHex, 56),
@@ -1271,16 +2413,16 @@ class paradex(ccxt.async_support.paradex):
             'maintenance_margin_requirement': self.sbe_read_decimal(frameHex, 48),
             'margin_cushion': self.sbe_read_decimal(frameHex, 112),
             'seq_no': self.sbe_read_int64(frameHex, 16),
-            'settlement_asset': strings[0],
+            'settlement_asset': self.safe_string(strings, 0),
             'status': self.sbe_read_enum(frameHex, 120, statuses),
             'total_collateral': self.sbe_read_decimal(frameHex, 24),
             'updated_at': self.sbe_read_timestamp(frameHex, 72),
         }
-        if blockLength >= 121:
+        if blockSize >= 121:
             account['last_seen_notification'] = self.sbe_read_timestamp(frameHex, 121)
         return account
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "jsonrpc": "2.0",
@@ -1298,24 +2440,53 @@ class paradex(ccxt.async_support.paradex):
         error = self.safe_dict(message, 'error')
         if error is None:
             return True
-        else:
+        try:
+            feedback = self.id + ' ' + self.json(error)
             errorCode = self.safe_string(error, 'code')
             if errorCode is not None:
-                feedback = self.id + ' ' + self.json(error)
-                self.throw_exactly_matched_exception(self.exceptions['exact'], '-32600', feedback)
-                messageString = self.safe_string(error, 'message')
-                if messageString is not None:
-                    self.throw_broadly_matched_exception(self.exceptions['broad'], messageString, feedback)
-            return False
+                self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
+            messageString = self.safe_string(error, 'message')
+            if messageString is not None:
+                self.throw_broadly_matched_exception(self.exceptions['broad'], messageString, feedback)
+            raise ExchangeError(feedback)
+        except Exception as e:
+            # the subscription of every request sent keeps its id, so the request this error answers is found
+            # by it. A failed subscribe or auth is forgotten, so that the next watch sends it again
+            requestId = self.safe_string(message, 'id')
+            handled = False
+            if requestId is not None:
+                subscriptionsByHash = client.subscriptions
+                subscribeHashes = list(subscriptionsByHash.keys())
+                for i in range(0, len(subscribeHashes)):
+                    subscribeHash = subscribeHashes[i]
+                    subscription = self.safe_dict(client.subscriptions, subscribeHash)
+                    if self.safe_string(subscription, 'id') == requestId:
+                        handled = True
+                        del client.subscriptions[subscribeHash]
+                        # watchMultiple subscribes per message hash, so the subscribe hash is what its watcher waits on
+                        messageHashes = self.safe_list(subscription, 'messageHashes', [subscribeHash])
+                        for j in range(0, len(messageHashes)):
+                            client.reject(e, messageHashes[j])
+            if not handled:
+                # not a reply to a known request, every watcher on the connection gets the error,
+                # and the next private watch authenticates again instead of waiting on a rejected future
+                if 'authenticated' in client.subscriptions:
+                    del client.subscriptions['authenticated']
+                client.reject(e)
+        return False
 
-    def handle_message(self, client: Client, message: object):
-        parsedMessage = message
-        if self.is_binary_message(message):
-            parsedMessage = self.parse_sbe_message(message)
-            if parsedMessage is None:
-                return
-        if self.handle_error_message(client, parsedMessage) is not True:
+    def handle_binary_message(self, client: Client, message: object):
+        parsedMessage = self.parse_sbe_message(client, message)
+        if 'params' in parsedMessage:
+            self.handle_stream_message(client, parsedMessage)
+
+    def handle_message(self, client: Client, message: dict):
+        # error replies are JSON text frames only, the binary frames never carry one
+        if self.handle_error_message(client, message) is not True:
             return
+        self.handle_stream_message(client, message)
+
+    def handle_stream_message(self, client: Client, message: dict):
         #
         # auth response
         #
@@ -1344,18 +2515,19 @@ class paradex(ccxt.async_support.paradex):
         #         }
         #     }
         #
-        result = self.safe_dict(parsedMessage, 'result')
+        result = self.safe_dict(message, 'result')
         if result is not None:
-            self.handle_authentication_message(client, parsedMessage)
+            self.handle_request_reply(client, message)
             return
-        data = self.safe_dict(parsedMessage, 'params')
+        data = self.safe_dict(message, 'params')
         if data is not None:
             channel = self.safe_string(data, 'channel')
-            parts = channel.split('.')
+            parts = (channel).split('.')
             name = self.safe_string(parts, 0)
             methods = {
                 'trades': self.handle_trade,
                 'order_book': self.handle_order_book,
+                'bbo': self.handle_bid_ask,
                 'markets_summary': self.handle_ticker,
                 'orders': self.handle_order,
                 'funding_data': self.handle_funding_rate,
@@ -1363,6 +2535,6 @@ class paradex(ccxt.async_support.paradex):
                 'positions': self.handle_positions,
                 'account': self.handle_balance,
             }
-            method = self.safe_value(methods, name)
-            if method is not None:
-                method(client, parsedMessage)
+            if (name is not None) and (name in methods):
+                method = methods[name]
+                method(client, message)

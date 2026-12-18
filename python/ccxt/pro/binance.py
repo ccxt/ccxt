@@ -4,26 +4,26 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 import hashlib
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Liquidation, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import ChecksumError
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NetworkError
 from ccxt.base.precise import Precise
 
 
 class binance(ccxt.async_support.binance):
 
-    def describe(self) -> object:
-        superDescribe = super(binance, self).describe()
-        return self.deep_extend(superDescribe, self.describe_data())
+    def describe(self) -> dict:
+        return self.deep_extend(super(binance, self).describe(), self.describe_data())
 
-    def describe_data(self):
+    def describe_data(self) -> dict:
         return {
             'has': {
                 'ws': True,
@@ -136,13 +136,13 @@ class binance(ccxt.async_support.binance):
             'options': {
                 'returnRateLimits': False,
                 'streamLimits': {
-                    'spot': 50,  # max 1024
-                    'margin': 50,  # max 1024
-                    'linear': 50,  # max 200
-                    'inverse': 50,  # max 200
+                    'spot': 50,
+                    'margin': 50,
+                    'linear': 50,
+                    'inverse': 50,
                     'stock': 50,
-                    'option': 50,  # max 200
-                    'optionMarket': 50,  # max 200
+                    'option': 50,
+                    'optionMarket': 50,
                 },
                 'subscriptionLimitByStream': {
                     'spot': 200,
@@ -164,18 +164,18 @@ class binance(ccxt.async_support.binance):
                 'ordersLimit': 1000,
                 'OHLCVLimit': 1000,
                 'requestId': self.create_safe_dictionary(),
-                'watchOrderBookLimit': 1000,  # default limit
+                'watchOrderBookLimit': 1000,
                 'watchTrades': {
-                    'name': 'trade',  # 'trade' or 'aggTrade'
+                    'name': 'trade',
                 },
                 'watchTicker': {
-                    'name': 'ticker',  # ticker or miniTicker or ticker_<window_size>
+                    'name': 'ticker',
                 },
                 'watchTickers': {
-                    'name': 'miniTicker',  # miniTicker or ticker_<window_size>
+                    'name': 'miniTicker',
                 },
                 'watchOHLCV': {
-                    'name': 'kline',  # or indexPriceKline or markPriceKline (coin-m futures)
+                    'name': 'kline',
                 },
                 'watchOrderBook': {
                     'maxRetries': 3,
@@ -186,19 +186,19 @@ class binance(ccxt.async_support.binance):
                     'lastAuthenticatedTime': 0,
                 },
                 'watchBalance': {
-                    'fetchBalanceSnapshot': False,  # or true
-                    'awaitBalanceSnapshot': True,  # whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot': False,
+                    'awaitBalanceSnapshot': True,
                 },
                 'watchLiquidationsForSymbols': {
                     'defaultType': 'swap',
                 },
                 'watchPositions': {
-                    'fetchPositionsSnapshot': True,  # or false
-                    'awaitPositionsSnapshot': True,  # whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot': True,
+                    'awaitPositionsSnapshot': True,
                 },
-                'wallet': 'wb',  # wb = wallet balance, cw = cross balance
-                'listenKeyRefreshRate': 1200000,  # 20 mins
-                'stockListenKeyRefreshRate': 1200000,  # 20 mins
+                'wallet': 'wb',
+                'listenKeyRefreshRate': 1200000,
+                'stockListenKeyRefreshRate': 1200000,
                 'ws': {
                     'cost': 5,
                 },
@@ -208,7 +208,7 @@ class binance(ccxt.async_support.binance):
                     '24hrTicker': 'ticker',
                     '24hrMiniTicker': 'miniTicker',
                     'markPriceUpdate': 'markPrice',
-                    'markPrice': 'markPrice',  # eOptions mark price event type
+                    'markPrice': 'markPrice',
                     # rolling window tickers
                     '1hTicker': 'ticker_1h',
                     '4hTicker': 'ticker_4h',
@@ -218,46 +218,70 @@ class binance(ccxt.async_support.binance):
             },
         }
 
-    def request_id(self, url: str) -> float:
-        options = self.safe_dict(self.options, 'requestId', self.create_safe_dictionary())
-        previousValue = self.safe_integer(options, url, 0)
-        newValue = self.sum(previousValue, 1)
-        self.options['requestId'][url] = newValue
+    def request_id(self, url: str) -> int:
+        # called concurrently in the threaded languages: reading the counter and storing its
+        # successor is one step, and the stored dictionary is replaced, never written in place
+        self.lock_id()
+        previousIds = self.safe_dict(self.options, 'requestId', {})
+        previousValue = self.safe_integer(previousIds, url, 0)
+        newValue = (previousValue + 1)
+        options = self.extend(previousIds, {})
+        options[url] = newValue
+        self.options['requestId'] = options
+        self.unlock_id()
         return newValue
 
     def is_spot_url(self, client: Client) -> bool:
-        return(client.url.find('/stream') > -1) or (client.url.find('demo-stream') > -1)
+        return (client.url.find('/stream') > -1) or (client.url.find('demo-stream') > -1)
 
-    def stream(self, type: Str, subscriptionHash: Str, numSubscriptions: Int = 1) -> Str:
-        streamBySubscriptionsHash = self.safe_dict(self.options, 'streamBySubscriptionsHash', self.create_safe_dictionary())
-        stream = self.safe_string(streamBySubscriptionsHash, subscriptionHash)
+    def stream(self, type: Str, subscriptionHash: Str, numSubscriptions: Int = 1) -> str:
+        # called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        # unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        assignedStreams = self.safe_dict(self.options, 'streamBySubscriptionsHash', {})
+        stream = self.safe_string(assignedStreams, subscriptionHash)
         if stream is None:
-            streamIndex = self.safe_integer(self.options, 'streamIndex', -1)
-            streamLimits = self.safe_dict(self.options, 'streamLimits')
-            streamLimit = self.safe_integer(streamLimits, type)
-            streamIndex = streamIndex + 1
-            normalizedIndex = streamIndex % streamLimit
-            self.options['streamIndex'] = streamIndex
+            limitReached = False
+            self.lock_id()
+            # read again: another thread may have assigned it while this one waited for the lock
+            previousStreams = self.safe_dict(self.options, 'streamBySubscriptionsHash', {})
+            existingIndex = self.safe_integer(previousStreams, subscriptionHash, -1)
+            previousStreamIndex = self.safe_integer(self.options, 'streamIndex', -1)
+            streamLimits = self.options['streamLimits']
+            streamLimit = self.safe_integer(streamLimits, type, 50)
+            streamIndex = previousStreamIndex + 1
+            newIndex = streamIndex % streamLimit
+            # the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            reusedIndex = existingIndex % streamLimit
+            normalizedIndex = newIndex if (existingIndex < 0) else reusedIndex
+            if existingIndex < 0:
+                self.options['streamIndex'] = streamIndex
+                newStream = self.number_to_string(normalizedIndex)
+                if subscriptionHash is not None:
+                    streamBySubscriptionsHash = self.extend(previousStreams, {})
+                    streamBySubscriptionsHash[subscriptionHash] = newStream
+                    self.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash
+                previousSubscriptions = self.safe_dict(self.options, 'numSubscriptionsByStream', {})
+                subscriptionsByStream = self.safe_integer(previousSubscriptions, newStream, 0)
+                newNumSubscriptions = subscriptionsByStream + numSubscriptions
+                subscriptionLimitByStream = self.safe_integer(self.options['subscriptionLimitByStream'], type, 200)
+                if newNumSubscriptions > subscriptionLimitByStream:
+                    limitReached = True
+                else:
+                    numSubscriptionsByStream = self.extend(previousSubscriptions, {})
+                    numSubscriptionsByStream[newStream] = newNumSubscriptions
+                    self.options['numSubscriptionsByStream'] = numSubscriptionsByStream
             stream = self.number_to_string(normalizedIndex)
-            if subscriptionHash is not None:
-                self.options['streamBySubscriptionsHash'][subscriptionHash] = stream
-            subscriptionsByStreams = self.safe_dict(self.options, 'numSubscriptionsByStream')
-            if subscriptionsByStreams is None:
-                self.options['numSubscriptionsByStream'] = self.create_safe_dictionary()
-            subscriptionsByStream = self.safe_integer(self.options['numSubscriptionsByStream'], stream, 0)
-            newNumSubscriptions = subscriptionsByStream + numSubscriptions
-            subscriptionLimitByStream = self.safe_integer(self.options['subscriptionLimitByStream'], type, 200)
-            if newNumSubscriptions > subscriptionLimitByStream:
+            self.unlock_id()
+            if limitReached:
                 raise BadRequest(self.id + ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.')
-            self.options['numSubscriptionsByStream'][stream] = subscriptionsByStream + numSubscriptions
         return stream
 
-    def get_ws_url(self, type: object, category: str) -> str:
+    def get_ws_url(self, type: str, category: str) -> str:
         if (type == 'option') or (type == 'optionMarket') or (type == 'optionPrivate'):
             # eOptions urls are stored as full public/market/private paths, no category rewrite needed,
             # see https://github.com/ccxt/ccxt/pull/27982 and https://github.com/ccxt/ccxt/issues/26333
-            return self.urls['api']['ws'][type]
-        baseUrl = self.urls['api']['ws'][type]
+            return self.safe_string(self.urls['api']['ws'], type, '')
+        baseUrl = self.safe_string(self.urls['api']['ws'], type, '')
         if type == 'linear':
             # skip URL manipulation for proxied/bridge URLs (contain an embedded protocol)
             # const firstProtocol = baseUrl.indexOf ('://');
@@ -276,7 +300,7 @@ class binance(ccxt.async_support.binance):
             return baseUrl
         return baseUrl
 
-    def get_future_ws_category(self, channel: Str):
+    def get_future_ws_category(self, channel: Str) -> str:
         if channel == 'depth' or channel == 'rpiDepth' or channel == 'bookTicker' or channel == 'trade':
             return 'public'
         return 'market'
@@ -285,37 +309,34 @@ class binance(ccxt.async_support.binance):
         if listenKey is None:
             raise AuthenticationError(self.id + ' getPrivateWsUrl() requires a listenKey from authenticate()')
         if type == 'linear':
-            return self.get_ws_url(type, 'private') + '?listenKey=' + listenKey
+            return self.get_ws_url('linear', 'private') + '?listenKey=' + listenKey
         wsUrl = self.safe_string(self.urls['api']['ws'], type)
         if wsUrl is None:
-            raise ExchangeError(self.id + ' getPrivateWsUrl() has no websocket url for self market type')
+            raise ExchangeError(self.id + ' getPrivateWsUrl() has no websocket url for this market type')
         return wsUrl + '/' + listenKey
 
-    def get_stock_ws_url(self, streamType: Str = 'market'):
-        baseUrl = self.urls['api']['ws']['stock']
+    def get_stock_ws_url(self, streamType: Str = 'market') -> str:
+        baseUrl = self.safe_string(self.urls['api']['ws'], 'stock', '')
         if streamType == 'combined':
             return baseUrl.replace('/ws', '/stream')
         return baseUrl
 
-    def get_stock_ticker_from_symbol(self, symbol: Str) -> Str:
+    def get_stock_ticker_from_symbol(self, symbol: Str) -> str:
         market = self.market(symbol)
-        base = self.safe_string_2(market, 'base', 'id')
-        return None if (base is None) else base.lower()
+        base = self.safe_string_2(market, 'base', 'id', '')
+        return base.lower()
 
-    def get_stock_unified_symbol(self, stockSymbol: Str, quote: Str = None) -> Str:
+    def get_stock_unified_symbol(self, stockSymbol: Str, quote: str = 'USDC') -> Str:
         if stockSymbol is None:
             return None
-        safeQuote = quote
-        if quote is None:
-            safeQuote = 'USDC'
         parsed = self.safe_symbol(stockSymbol, None, '/', 'spot')
         if (parsed is not None) and (parsed.find('/') >= 0):
             return parsed
-        return stockSymbol + '/' + safeQuote
+        return stockSymbol + '/' + quote
 
-    async def watch_stock_market_stream(self, streams: list[str], messageHashes: list[str], params: dict = {}):
+    async def watch_stock_market_stream(self, streams: list[str], messageHashes: list[str], params: dict = {}) -> dict | list:
         """
- @ignore
+        @ignore
         subscribe to the tokenized stock market data stream
         :param str[] streams: stream names to subscribe to
         :param str[] messageHashes: message hashes to listen to
@@ -324,7 +345,15 @@ class binance(ccxt.async_support.binance):
         """
         url = self.get_stock_ws_url('market')
         requestId = self.request_id(url)
-        query = self.omit(params, ['stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe'])
+        query = self.omit(params, [
+            'stock',
+            'name',
+            'callerMethodName',
+            'type',
+            'subType',
+            'symbol',
+            'timeframe',
+        ])
         request = {
             'method': 'SUBSCRIBE',
             'params': streams,
@@ -335,13 +364,13 @@ class binance(ccxt.async_support.binance):
         }
         return await self.watch_multiple(url, messageHashes, self.extend(request, query), messageHashes, subscribe)
 
-    def watch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
+    async def watch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         watch the public liquidations of a trading pair
 
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Liquidation-Order-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Liquidation-Order-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#liquidation-order-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Liquidation-Order-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Liquidation-Order-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#market-liquidation-order-streams
 
         :param str symbol: unified CCXT market symbol
@@ -350,7 +379,7 @@ class binance(ccxt.async_support.binance):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an array of `liquidation structures <https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure>`
         """
-        return self.watch_liquidations_for_symbols([symbol], since, limit, params)
+        return await self.watch_liquidations_for_symbols([symbol], since, limit, params)
 
     async def watch_liquidations_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
@@ -377,7 +406,7 @@ class binance(ccxt.async_support.binance):
         else:
             for i in range(0, len(symbolsNormalized)):
                 market = self.market(symbolsNormalized[i])
-                subscriptionHashes.append(market['lowercaseId'] + '@forceOrder')
+                subscriptionHashes.append(self.safe_string(market, 'lowercaseId', '') + '@forceOrder')
                 messageHashes.append('liquidations::' + symbolsNormalized[i])
             streamHash += '::' + ','.join(symbolsNormalized)
         firstMarket = None
@@ -453,7 +482,7 @@ class binance(ccxt.async_support.binance):
         rawLiquidation = self.safe_dict(message, 'o', {})
         marketId = self.safe_string(rawLiquidation, 's')
         market = self.safe_market(marketId, None, '', 'contract')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol')
         liquidation = self.parse_ws_liquidation(rawLiquidation, market)
         if self.liquidations is None:
             limit = self.safe_integer(self.options, 'liquidationsLimit', 1000)
@@ -461,9 +490,10 @@ class binance(ccxt.async_support.binance):
         cache = self.liquidations
         cache.append(liquidation)
         client.resolve([liquidation], 'liquidations')
-        client.resolve([liquidation], 'liquidations::' + symbol)
+        if symbol is not None:
+            client.resolve([liquidation], 'liquidations::' + symbol)
 
-    def parse_ws_liquidation(self, liquidation: dict, market: Market = None):
+    def parse_ws_liquidation(self, liquidation: dict, market: Market = None) -> Liquidation:
         #
         # future
         #    {
@@ -554,13 +584,13 @@ class binance(ccxt.async_support.binance):
             'datetime': self.iso8601(timestamp),
         })
 
-    def watch_my_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
+    async def watch_my_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         watch the private liquidations of a trading pair
 
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Order-Update  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Order-Update // deprecated
         https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-order-update
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/user-data-streams/Event-Order-Update  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/user-data-streams/Event-Order-Update // deprecated
         https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-order-update
 
         :param str symbol: unified CCXT market symbol
@@ -569,15 +599,15 @@ class binance(ccxt.async_support.binance):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an array of `liquidation structures <https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure>`
         """
-        return self.watch_my_liquidations_for_symbols([symbol], since, limit, params)
+        return await self.watch_my_liquidations_for_symbols([symbol], since, limit, params)
 
     async def watch_my_liquidations_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         watch the private liquidations of a trading pair
 
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Order-Update  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Order-Update // deprecated
         https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-order-update
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/user-data-streams/Event-Order-Update  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/user-data-streams/Event-Order-Update // deprecated
         https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-order-update
 
         :param str[] symbols: list of unified market symbols
@@ -600,11 +630,14 @@ class binance(ccxt.async_support.binance):
         # subType from params, so a bare authenticate would re-derive from
         # options.defaultType and seed a different bucket than the listenKey
         # read below indexes - the derive-first shape watchBalance uses
-        await self.authenticate(self.extend({'type': type, 'subType': subType}, paramsValue))
-        listenKey = self.options[type]['listenKey']
+        await self.authenticate(self.extend({
+            'type': type,
+            'subType': subType,
+        }, paramsValue))
+        optionsType = self.safe_dict(self.options, type, {})
+        listenKey = self.safe_string(optionsType, 'listenKey')
         url = self.get_private_ws_url(type, listenKey)
-        message = None
-        newLiquidations = await self.watch_multiple(url, messageHashes, message, [type])
+        newLiquidations = await self.watch_multiple(url, messageHashes, None, [type])
         if self.newUpdates:
             return newLiquidations
         return self.filter_by_symbols_since_limit(self.liquidations, symbolsNormalized, since, limit)
@@ -661,35 +694,35 @@ class binance(ccxt.async_support.binance):
         market = self.safe_market(marketId, None, None, 'swap')
         symbol = self.safe_symbol(marketId, market)
         liquidation = self.parse_ws_liquidation(message, market)
-        cache = self.myLiquidations
-        if cache is None:
+        if self.myLiquidations is None:
             limit = self.safe_integer(self.options, 'myLiquidationsLimit', 1000)
-            cache = ArrayCache(limit)
+            self.myLiquidations = ArrayCache(limit)
+        cache = self.myLiquidations
         cache.append(liquidation)
-        self.myLiquidations = cache
         client.resolve([liquidation], 'myLiquidations')
         client.resolve([liquidation], 'myLiquidations::' + symbol)
 
-    def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#partial-book-depth-streams
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#diff-book-depth-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams-RPI  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams-RPI // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#rpi-diff-book-depth-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#partial-book-depth-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
 
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.watchOrderBookRate]: the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         #
@@ -697,29 +730,30 @@ class binance(ccxt.async_support.binance):
         # https://github.com/binance-exchange/binance-official-api-docs/blob/master/web-socket-streams.md#partial-book-depth-streams
         # sync recipe differs between spot and futures (stream/snapshot urls, delta caching/merging, U/u/pu continuity check):
         # https://binance-docs.github.io/apidocs/spot/en/#how-to-manage-a-local-order-book-correctly and https://binance-docs.github.io/apidocs/futures/en/#how-to-manage-a-local-order-book-correctly
-        return self.watch_order_book_for_symbols([symbol], limit, params)
+        return await self.watch_order_book_for_symbols([symbol], limit, params)
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#partial-book-depth-streams
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#diff-book-depth-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams-RPI  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams-RPI // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#rpi-diff-book-depth-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#partial-book-depth-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
 
         :param str[] symbols: unified array of symbols
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.rpi]: *future only* set to True to use the RPI endpoint
+        :param str [params.watchOrderBookRate]: the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -727,10 +761,10 @@ class binance(ccxt.async_support.binance):
         symbolsNormalized = self.market_symbols(symbols, None, False, True, True)
         firstMarket = self.market(symbolsNormalized[0])
         type = firstMarket['type']
-        if firstMarket['option'] is True:
+        if firstMarket['option']:
             type = 'option'
-        elif firstMarket['contract'] is True:
-            type = 'linear' if (firstMarket['linear'] is True) else 'inverse'
+        elif firstMarket['contract']:
+            type = 'linear' if (firstMarket['linear']) else 'inverse'
         name = 'depth'
         streamHash = 'multipleOrderbook'
         if symbolsNormalized is not None:
@@ -738,22 +772,22 @@ class binance(ccxt.async_support.binance):
             if symbolsLength > 200:
                 raise BadRequest(self.id + ' watchOrderBookForSymbols() accepts 200 symbols at most. To watch more symbols call watchOrderBookForSymbols() multiple times')
             streamHash += '::' + ','.join(symbolsNormalized)
-        watchOrderBookRateOption, paramsRate = self.handle_option_string_and_params(params, 'watchOrderBookForSymbols', 'watchOrderBookRate', '100')
-        watchOrderBookRate = watchOrderBookRateOption
+        rateSuffix = self.get_order_book_rate_suffix(params, type)
+        paramsRate = self.omit(params, 'watchOrderBookRate')
         rpi, paramsRpi = self.handle_option_bool_and_params(paramsRate, 'watchOrderBookForSymbols', 'rpi', False)
         if rpi and type == 'linear':
             name = 'rpiDepth'
-            watchOrderBookRate = '500'
+            rateSuffix = '@500ms'
         subParams = []
         messageHashes = []
+        subscribeHashes = []
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
             messageHashes.append('orderbook::' + symbol)
-            subscriptionHash = market['lowercaseId'] + '@' + name
-            if watchOrderBookRate is None:
-                raise ArgumentsRequired(self.id + ' watchOrderBookForSymbols() watchOrderBookRate is required')
-            symbolHash = subscriptionHash + '@' + str(watchOrderBookRate) + 'ms'
+            subscribeHashes.append('orderbook::' + symbol)
+            subscriptionHash = self.safe_string(market, 'lowercaseId', '') + '@' + name
+            symbolHash = subscriptionHash + rateSuffix
             subParams.append(symbolHash)
         messageHashesLength = len(messageHashes)
         url = self.get_ws_url(type, self.get_future_ws_category(name)) + '/' + self.stream(type, streamHash, messageHashesLength)
@@ -772,26 +806,43 @@ class binance(ccxt.async_support.binance):
             'type': type,
             'params': paramsRpi,
         }
-        orderbook = await self.watch_multiple(url, messageHashes, self.extend(request, paramsRpi), messageHashes, subscription)
+        orderbook = await self.watch_multiple(url, messageHashes, self.extend(request, paramsRpi), subscribeHashes, subscription)
         return orderbook.limit()
+
+    def get_order_book_rate_suffix(self, params: dict, marketType: str) -> str:
+        """
+        @ignore
+        builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+        :param dict params: extra parameters specific to the exchange API endpoint
+        :param str marketType: spot, linear, inverse or option
+        :returns str: an empty string or a speed like 100ms prefixed with the at sign
+        """
+        rate = self.safe_string(self.options, 'watchOrderBookRate')
+        if 'watchOrderBookRate' in params:
+            rate = self.safe_string(params, 'watchOrderBookRate')
+        isFutures = (marketType == 'linear') or (marketType == 'inverse')
+        if (rate is None) or (isFutures and (rate == '250')):
+            return ''
+        return '@' + rate + 'ms'
 
     async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#partial-book-depth-streams
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#diff-book-depth-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#partial-book-depth-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
 
         :param str[] symbols: unified array of symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.watchOrderBookRate]: the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -799,15 +850,16 @@ class binance(ccxt.async_support.binance):
         symbolsNormalized = self.market_symbols(symbols, None, False, True, True)
         firstMarket = self.market(symbolsNormalized[0])
         type = firstMarket['type']
-        if firstMarket['option'] is True:
+        if firstMarket['option']:
             type = 'option'
-        elif firstMarket['contract'] is True:
-            type = 'linear' if (firstMarket['linear'] is True) else 'inverse'
+        elif firstMarket['contract']:
+            type = 'linear' if (firstMarket['linear']) else 'inverse'
         name = 'depth'
         streamHash = 'multipleOrderbook'
         if symbolsNormalized is not None:
             streamHash += '::' + ','.join(symbolsNormalized)
-        watchOrderBookRate = self.safe_string(self.options, 'watchOrderBookRate', '100')
+        rateSuffix = self.get_order_book_rate_suffix(params, type)
+        paramsRate = self.omit(params, 'watchOrderBookRate')
         subParams = []
         subMessageHashes = []
         messageHashes = []
@@ -816,9 +868,8 @@ class binance(ccxt.async_support.binance):
             market = self.market(symbol)
             subMessageHashes.append('orderbook::' + symbol)
             messageHashes.append('unsubscribe:orderbook:' + symbol)
-            streamId = market['lowercaseId']
-            subscriptionHash = streamId + '@' + name
-            symbolHash = subscriptionHash + '@' + watchOrderBookRate + 'ms'
+            subscriptionHash = self.safe_string(market, 'lowercaseId', '') + '@' + name
+            symbolHash = subscriptionHash + rateSuffix
             subParams.append(symbolHash)
         messageHashesLength = len(subMessageHashes)
         url = self.get_ws_url(type, self.get_future_ws_category('depth')) + '/' + self.stream(type, streamHash, messageHashesLength)
@@ -836,32 +887,33 @@ class binance(ccxt.async_support.binance):
             'messageHashes': messageHashes,
             'topic': 'orderbook',
         }
-        return await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes, subscription)
+        return await self.watch_multiple(url, messageHashes, self.extend(request, paramsRate), messageHashes, subscription)
 
-    def un_watch_order_book(self, symbol: str, params={}) -> object:
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#partial-book-depth-streams
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#diff-book-depth-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#partial-book-depth-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
 
         :param str symbol: unified array of symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.watchOrderBookRate]: the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        return self.un_watch_order_book_for_symbols([symbol], params)
+        return await self.un_watch_order_book_for_symbols([symbol], params)
 
     async def fetch_order_book_ws(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#order-book
         https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/websocket-api/Order-Book
@@ -884,7 +936,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchOrderBookWs only supports swap markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], marketType)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchOrderBookWs', 'returnRateLimits', False)
@@ -898,8 +950,11 @@ class binance(ccxt.async_support.binance):
         subscription = {
             'method': self.handle_fetch_order_book,
         }
-        orderbook = await self.watch(url, messageHash, message, messageHash, subscription)
-        orderbook['symbol'] = market['symbol']
+        snapshot = await self.watch(url, messageHash, message, messageHash, subscription)
+        symbolEntry = {
+            'symbol': market['symbol'],
+        }
+        orderbook = self.order_book(self.extend(snapshot, symbolEntry))
         return orderbook
 
     def handle_fetch_order_book(self, client: Client, message: dict):
@@ -933,8 +988,8 @@ class binance(ccxt.async_support.binance):
         orderbook['nonce'] = self.safe_integer_2(result, 'lastUpdateId', 'u')
         client.resolve(orderbook, messageHash)
 
-    async def fetch_order_book_snapshot(self, client: Client, message: object, subscription: object):
-        symbol = self.safe_string(subscription, 'symbol')
+    async def fetch_order_book_snapshot(self, client: Client, message: dict, subscription: dict):
+        symbol = self.safe_string(subscription, 'symbol', '')
         messageHash = 'orderbook::' + symbol
         try:
             defaultLimit = self.safe_integer(self.options, 'watchOrderBookLimit', 1000)
@@ -945,34 +1000,40 @@ class binance(ccxt.async_support.binance):
             # todo: this is a synch blocking call - make it async
             # default 100, max 1000, valid limits 5, 10, 20, 50, 100, 500, 1000
             snapshot = await self.fetch_rest_order_book_safe(symbol, limit, params)
-            if self.safe_value(self.orderbooks, symbol) is None:
+            if not (symbol in self.orderbooks):
                 # if the orderbook is dropped before the snapshot is received
                 return
-            orderbook = self.safe_value(self.orderbooks, symbol)
+            orderbook = self.orderbooks[symbol]
             orderbook.reset(snapshot)
             # unroll the accumulated deltas
             messages = orderbook.cache
             orderbook.cache = []
             for i in range(0, len(messages)):
-                messageItem = messages[i]
+                messageItem = self.safe_dict(messages, i, {})
                 U = self.safe_integer(messageItem, 'U')
                 u = self.safe_integer(messageItem, 'u')
                 if (U is None) or (u is None):
                     continue
                 pu = self.safe_integer(messageItem, 'pu')
+                snapshotNonce = self.safe_integer(orderbook, 'nonce')
+                if snapshotNonce is None:
+                    # every comparison against an undefined nonce is false, only pu === undefined matches
+                    if (type == 'linear') and (pu is None):
+                        self.handle_order_book_message(client, messageItem, orderbook)
+                    continue
                 if type == 'linear':
                     # 4. Drop any event where u is < lastUpdateId in the snapshot
-                    if u < orderbook['nonce']:
+                    if u < snapshotNonce:
                         continue
                     # 5. The first processed event should have U <= lastUpdateId AND u >= lastUpdateId
-                    if (U <= orderbook['nonce']) and (u >= orderbook['nonce']) or (pu == orderbook['nonce']):
+                    if (U <= snapshotNonce) and (u >= snapshotNonce) or (pu == snapshotNonce):
                         self.handle_order_book_message(client, messageItem, orderbook)
                 else:
                     # 4. Drop any event where u is <= lastUpdateId in the snapshot
-                    if u <= orderbook['nonce']:
+                    if u <= snapshotNonce:
                         continue
                     # 5. The first processed event should have U <= lastUpdateId+1 AND u >= lastUpdateId+1
-                    if ((U - 1) <= orderbook['nonce']) and ((u - 1) >= orderbook['nonce']):
+                    if ((U - 1) <= snapshotNonce) and ((u - 1) >= snapshotNonce):
                         self.handle_order_book_message(client, messageItem, orderbook)
             if symbol is not None:
                 self.orderbooks[symbol] = orderbook
@@ -981,16 +1042,16 @@ class binance(ccxt.async_support.binance):
             del client.subscriptions[messageHash]
             client.reject(e, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         price = self.safe_float(delta, 0)
         amount = self.safe_float(delta, 1)
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: object):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
-            self.handle_delta(bookside, deltas[i])
+            self.handle_delta(bookside, self.safe_list(deltas, i))
 
-    def handle_order_book_message(self, client: Client, message: dict, orderbook: object):
+    def handle_order_book_message(self, client: Client, message: dict, orderbook: object) -> object:
         u = self.safe_integer(message, 'u')
         self.handle_deltas(orderbook['asks'], self.safe_list(message, 'a', []))
         self.handle_deltas(orderbook['bids'], self.safe_list(message, 'b', []))
@@ -1000,7 +1061,7 @@ class binance(ccxt.async_support.binance):
         orderbook['datetime'] = self.iso8601(timestamp)
         return orderbook
 
-    def handle_order_book(self, client: Client, message: object):
+    def handle_order_book(self, client: Client, message: dict):
         #
         # initial snapshot is fetched with ccxt's fetchOrderBook
         # the feed does not include a snapshot, just the deltas
@@ -1070,7 +1131,8 @@ class binance(ccxt.async_support.binance):
                             conditional = ((U - 1) == nonce)
                         if conditional:
                             self.handle_order_book_message(client, message, orderbook)
-                            if nonce < self.safe_integer(orderbook, 'nonce', 0):
+                            newNonce = self.safe_integer(orderbook, 'nonce', 0)
+                            if nonce < newNonce:
                                 client.resolve(orderbook, messageHash)
                         else:
                             checksum = self.handle_option('watchOrderBook', 'checksum', True)
@@ -1085,7 +1147,8 @@ class binance(ccxt.async_support.binance):
                         # 6. While listening to the stream, each new event's pu should be equal to the previous event's u, otherwise initialize the process from step 3
                         if (U <= nonce) or (pu == nonce):
                             self.handle_order_book_message(client, message, orderbook)
-                            if nonce <= self.safe_integer(orderbook, 'nonce', 0):
+                            newNonce = self.safe_integer(orderbook, 'nonce', 0)
+                            if nonce <= newNonce:
                                 client.resolve(orderbook, messageHash)
                         else:
                             checksum = self.handle_option('watchOrderBook', 'checksum', True)
@@ -1099,7 +1162,7 @@ class binance(ccxt.async_support.binance):
                     del client.subscriptions[messageHash]
                 client.reject(e, messageHash)
 
-    def handle_order_book_subscription(self, client: Client, message: object, subscription: object):
+    def handle_order_book_subscription(self, client: Client, message: dict, subscription: dict):
         defaultLimit = self.safe_integer(self.options, 'watchOrderBookLimit', 1000)
         # const messageHash = this.safeString (subscription, 'messageHash');
         symbolOfSubscription = self.safe_string(subscription, 'symbol')  # watchOrderBook
@@ -1113,7 +1176,9 @@ class binance(ccxt.async_support.binance):
             orderbook = self.orderbooks[symbol]
             orderbook['nonce'] = None
             orderbook.cache = []
-            symbolSubscription = self.extend(subscription, {'symbol': symbol})
+            symbolSubscription = self.extend(subscription, {
+                'symbol': symbol,
+            })
             # fetch the snapshot in a separate async call
             self.spawn(self.fetch_order_book_snapshot, client, message, symbolSubscription)
 
@@ -1127,21 +1192,22 @@ class binance(ccxt.async_support.binance):
         id = self.safe_string(message, 'id')
         subscriptionsById = self.index_by(client.subscriptions, 'id')
         subscription = self.safe_dict(subscriptionsById, id, {})
-        method = self.safe_value(subscription, 'method')
-        if method is not None:
+        if 'method' in subscription:
+            method = (subscription['method'])
             method(client, message, subscription)
         isUnSubMessage = self.safe_bool(subscription, 'unsubscribe', False)
-        if isUnSubMessage is True:
+        if isUnSubMessage:
             self.handle_un_subscription(client, subscription)
         return message
 
     def handle_un_subscription(self, client: Client, subscription: dict):
-        messageHashes = self.safe_list(subscription, 'messageHashes', [])
+        messageHashes = self.safe_string_list(subscription, ['messageHashes'])
         subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
-        for j in range(0, len(messageHashes)):
-            unsubHash = messageHashes[j]
-            subHash = subMessageHashes[j]
-            self.clean_unsubscription(client, subHash, unsubHash)
+        if messageHashes is not None:
+            for j in range(0, len(messageHashes)):
+                unsubHash = messageHashes[j]
+                subHash = self.safe_string(subMessageHashes, j, '')
+                self.clean_unsubscription(client, subHash, unsubHash)
         self.clean_cache(subscription)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1150,9 +1216,9 @@ class binance(ccxt.async_support.binance):
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#aggregate-trades
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-trades
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#aggregate-trade-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#aggregate-trade-streams
 
         :param str[] symbols: unified symbol of the market to fetch trades for
@@ -1178,9 +1244,10 @@ class binance(ccxt.async_support.binance):
         isOption = firstMarket['option']
         if isOption is True:
             type = 'option'
-        elif firstMarket['contract'] is True:
-            type = 'linear' if (firstMarket['linear'] is True) else 'inverse'
+        elif firstMarket['contract']:
+            type = 'linear' if (firstMarket['linear']) else 'inverse'
         messageHashes = []
+        subscribeHashes = []
         subParams = []
         if isOption is True:
             # eOptions: always subscribe per-underlying (<underlying>@optionTrade)
@@ -1190,6 +1257,7 @@ class binance(ccxt.async_support.binance):
                 symbol = symbolsNormalized[i]
                 market = self.market(symbol)
                 messageHashes.append('trade::' + symbol)
+                subscribeHashes.append('trade::' + symbol)
                 baseIdLower = self.safe_string_lower(market, 'baseId', '')
                 quoteIdLower = self.safe_string_lower(market, 'quoteId', '')
                 underlying = baseIdLower + '' + quoteIdLower
@@ -1201,7 +1269,8 @@ class binance(ccxt.async_support.binance):
                 symbol = symbolsNormalized[i]
                 market = self.market(symbol)
                 messageHashes.append('trade::' + symbol)
-                rawHash = market['lowercaseId'] + '@' + name
+                subscribeHashes.append('trade::' + symbol)
+                rawHash = self.safe_string(market, 'lowercaseId', '') + '@' + name
                 subParams.append(rawHash)
         query = self.omit(paramsOmitted, 'type')
         subParamsLength = len(subParams)
@@ -1215,7 +1284,7 @@ class binance(ccxt.async_support.binance):
         subscribe = {
             'id': requestId,
         }
-        trades = await self.watch_multiple(url, messageHashes, self.extend(request, query), messageHashes, subscribe)
+        trades = await self.watch_multiple(url, messageHashes, self.extend(request, query), subscribeHashes, subscribe)
         first = self.safe_dict(trades, 0)
         tradeSymbol = self.safe_string(first, 'symbol')
         limitResolved = limit
@@ -1229,9 +1298,9 @@ class binance(ccxt.async_support.binance):
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#aggregate-trades
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-trades
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#aggregate-trade-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#aggregate-trade-streams
 
         :param str[] symbols: unified symbol of the market to fetch trades for
@@ -1255,8 +1324,8 @@ class binance(ccxt.async_support.binance):
         isOption = firstMarket['option']
         if isOption is True:
             type = 'option'
-        elif firstMarket['contract'] is True:
-            type = 'linear' if (firstMarket['linear'] is True) else 'inverse'
+        elif firstMarket['contract']:
+            type = 'linear' if (firstMarket['linear']) else 'inverse'
         subMessageHashes = []
         subParams = []
         messageHashes = []
@@ -1281,7 +1350,7 @@ class binance(ccxt.async_support.binance):
                 market = self.market(symbol)
                 subMessageHashes.append('trade::' + symbol)
                 messageHashes.append('unsubscribe:trade:' + symbol)
-                rawHash = market['lowercaseId'] + '@' + name
+                rawHash = self.safe_string(market, 'lowercaseId', '') + '@' + name
                 subParams.append(rawHash)
         query = self.omit(paramsOmitted, 'type')
         subParamsLength = len(subParams)
@@ -1302,15 +1371,15 @@ class binance(ccxt.async_support.binance):
         }
         return await self.watch_multiple(url, messageHashes, self.extend(request, query), messageHashes, subscription)
 
-    def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unsubscribes from the trades channel
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#aggregate-trades
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-trades
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#aggregate-trade-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#aggregate-trade-streams
 
         :param str symbol: unified symbol of the market to fetch trades for
@@ -1318,7 +1387,7 @@ class binance(ccxt.async_support.binance):
         :param str [params.name]: the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.un_watch_trades_for_symbols([symbol], params)
+        return await self.un_watch_trades_for_symbols([symbol], params)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1326,9 +1395,9 @@ class binance(ccxt.async_support.binance):
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#aggregate-trades
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-trades
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#aggregate-trade-streams
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#aggregate-trade-streams
 
         :param str symbol: unified symbol of the market to fetch trades for
@@ -1449,7 +1518,7 @@ class binance(ccxt.async_support.binance):
         executionType = self.safe_string(trade, 'x')
         isTradeExecution = (executionType == 'TRADE')
         if not isTradeExecution:
-            return self.parse_trade(trade, market)
+            return self.parse_trade(self.extend({}, trade), market)
         id = self.safe_string_2(trade, 't', 'a')
         timestamp = self.safe_integer(trade, 'T')
         price = self.safe_string_2(trade, 'L', 'p')
@@ -1462,7 +1531,7 @@ class binance(ccxt.async_support.binance):
                 cost = Precise.string_mul(price, amount)
         marketId = self.safe_string(trade, 's')
         fallbackType = 'spot'
-        if 'ps' in trade:
+        if self.safe_string(trade, 'ps') is not None:
             fallbackType = 'contract'
         marketType = fallbackType
         if market is not None:
@@ -1471,10 +1540,11 @@ class binance(ccxt.async_support.binance):
         side = self.safe_string_lower(trade, 'S')
         takerOrMaker = None
         orderId = self.safe_string(trade, 'i')
-        if 'm' in trade:
+        isMaker = self.safe_bool(trade, 'm')
+        if isMaker is not None:
             if side is None:
-                side = 'sell' if (self.safe_bool(trade, 'm', False)) else 'buy'  # this is reversed intentionally
-            takerOrMaker = 'maker' if (self.safe_bool(trade, 'm', False)) else 'taker'
+                side = 'sell' if isMaker else 'buy'  # this is reversed intentionally
+            takerOrMaker = 'maker' if isMaker else 'taker'
         fee = None
         feeCost = self.safe_string(trade, 'n')
         if feeCost is not None:
@@ -1512,15 +1582,14 @@ class binance(ccxt.async_support.binance):
         if isSpot:
             marketType = 'spot'
         market = self.safe_market(marketId, None, None, marketType)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'trade::' + symbol
         trade = self.parse_ws_trade(message, market)
-        tradesArray = self.safe_value(self.trades, symbol)
-        if tradesArray is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            tradesArray = ArrayCache(limit)
+            self.trades[symbol] = ArrayCache(limit)
+        tradesArray = self.trades[symbol]
         tradesArray.append(trade)
-        self.trades[symbol] = tradesArray
         client.resolve(tradesArray, messageHash)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -1528,9 +1597,9 @@ class binance(ccxt.async_support.binance):
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#kline-candlestick-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams
         https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#kline-stream
 
@@ -1547,23 +1616,26 @@ class binance(ccxt.async_support.binance):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        stock, paramsStock = self.handle_option_and_params(params, 'watchOHLCV', 'stock')
+        stock, paramsStock = self.handle_option_bool_and_params(params, 'watchOHLCV', 'stock', False)
         if stock is True:
             if (timeframe != '5m') and (timeframe != '1h') and (timeframe != '1d') and (timeframe != '1w') and (timeframe != '1M'):
                 raise BadRequest(self.id + ' watchOHLCV only supports 5m, 1h, 1d, 1w, and 1M timeframes')
             paramsStock['stock'] = True
         paramsStock['callerMethodName'] = 'watchOHLCV'
-        result = await self.watch_ohlcv_for_symbols([[symbolValue, timeframe]], since, limit, paramsStock)
-        return result[symbolValue][timeframe]
+        result = await self.watch_ohlcv_for_symbols([
+            [symbolValue, timeframe],
+        ], since, limit, paramsStock)
+        bySymbol = result[symbolValue]
+        return bySymbol[timeframe]
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#kline-candlestick-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams
         https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#kline-stream
 
@@ -1583,11 +1655,11 @@ class binance(ccxt.async_support.binance):
             stockMessageHashes = []
             for i in range(0, len(symbolsAndTimeframes)):
                 stockSymAndTf = symbolsAndTimeframes[i]
-                stockSymbolString = self.symbol(stockSymAndTf[0])
+                stockSymbolString = self.symbol(self.safe_string(stockSymAndTf, 0, ''))
                 stockMarket = self.market(stockSymbolString)
                 stockTicker = self.safe_string_2(stockMarket, 'base', 'id')
                 stockTickerString = '' if (stockTicker is None) else stockTicker.lower()
-                stockTimeframeString = stockSymAndTf[1]
+                stockTimeframeString = self.safe_string(stockSymAndTf, 1, '')
                 stockInterval = self.safe_string(self.timeframes, stockTimeframeString, stockTimeframeString)
                 if (stockInterval != '5m') and (stockInterval != '1h') and (stockInterval != '1d') and (stockInterval != '1w') and (stockInterval != '1M'):
                     raise BadRequest(self.id + ' watchOHLCVForSymbols only supports 5m, 1h, 1d, 1w, and 1M timeframes')
@@ -1601,29 +1673,30 @@ class binance(ccxt.async_support.binance):
             stockFiltered = self.filter_by_since_limit(stockCandles, since, stockLimit, 0, True)
             return self.create_ohlcv_object(stockSymbol, stockTimeframe, stockFiltered)
         klineType, paramsChannel = self.handle_param_string_2(paramsStock, 'channel', 'name', 'kline')
-        symbols = self.get_list_from_object_values(symbolsAndTimeframes, 0)
+        symbols = self.get_list_from_array_index(symbolsAndTimeframes, 0)
         marketSymbols = self.market_symbols(symbols, None, False, False, True)
         firstMarket = self.market(marketSymbols[0])
         type = firstMarket['type']
         wsUrlType = type
-        if firstMarket['option'] is True:
+        if firstMarket['option']:
             type = 'option'
             wsUrlType = 'optionMarket'  # eOptions klines are served from /market/ws
-        elif firstMarket['contract'] is True:
-            type = 'linear' if (firstMarket['linear'] is True) else 'inverse'
+        elif firstMarket['contract']:
+            type = 'linear' if (firstMarket['linear']) else 'inverse'
             wsUrlType = type
         isSpot = (type == 'spot')
         timezone, paramsTimezone = self.handle_param_string(paramsChannel, 'timezone')
         isUtc8 = (timezone is not None) and ((timezone == '+08:00') or Precise.string_eq(timezone, '8'))
         rawHashes = []
         messageHashes = []
+        subscribeHashes = []
         for i in range(0, len(symbolsAndTimeframes)):
             symAndTf = symbolsAndTimeframes[i]
-            symbolString = symAndTf[0]
-            timeframeString = symAndTf[1]
+            symbolString = self.safe_string(symAndTf, 0, '')
+            timeframeString = self.safe_string(symAndTf, 1, '')
             interval = self.safe_string(self.timeframes, timeframeString, timeframeString)
             market = self.market(symbolString)
-            marketId = market['lowercaseId']
+            marketId = self.safe_string(market, 'lowercaseId')
             if marketId is None:
                 raise ArgumentsRequired(self.id + ' watchOHLCVForSymbols() marketId is required')
             if klineType == 'indexPriceKline':
@@ -1636,6 +1709,7 @@ class binance(ccxt.async_support.binance):
                 utcSuffix = suffix
             rawHashes.append(marketId + '@' + klineType + '_' + interval + utcSuffix)
             messageHashes.append('ohlcv::' + market['symbol'] + '::' + timeframeString)
+            subscribeHashes.append('ohlcv::' + market['symbol'] + '::' + timeframeString)
         url = self.get_ws_url(wsUrlType, self.get_future_ws_category(klineType)) + '/' + self.stream(wsUrlType, 'multipleOHLCV')
         requestId = self.request_id(url)
         request = {
@@ -1647,7 +1721,7 @@ class binance(ccxt.async_support.binance):
             'id': requestId,
         }
         paramsOmitted = self.omit(paramsTimezone, 'callerMethodName')
-        res = await self.watch_multiple(url, messageHashes, self.extend(request, paramsOmitted), messageHashes, subscribe)
+        res = await self.watch_multiple(url, messageHashes, self.extend(request, paramsOmitted), subscribeHashes, subscribe)
         symbol, timeframe, candles = res
         limitResolved = limit
         if self.newUpdates:
@@ -1660,9 +1734,9 @@ class binance(ccxt.async_support.binance):
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#kline-candlestick-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams
 
         :param str[][] symbolsAndTimeframes: array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
@@ -1673,16 +1747,16 @@ class binance(ccxt.async_support.binance):
         if self.markets is None:
             await self.load_markets()
         klineType, paramsChannel = self.handle_param_string_2(params, 'channel', 'name', 'kline')
-        symbols = self.get_list_from_object_values(symbolsAndTimeframes, 0)
+        symbols = self.get_list_from_array_index(symbolsAndTimeframes, 0)
         marketSymbols = self.market_symbols(symbols, None, False, False, True)
         firstMarket = self.market(marketSymbols[0])
         type = firstMarket['type']
         wsUrlType = type
-        if firstMarket['option'] is True:
+        if firstMarket['option']:
             type = 'option'
             wsUrlType = 'optionMarket'  # eOptions klines are served from /market/ws
-        elif firstMarket['contract'] is True:
-            type = 'linear' if (firstMarket['linear'] is True) else 'inverse'
+        elif firstMarket['contract']:
+            type = 'linear' if (firstMarket['linear']) else 'inverse'
             wsUrlType = type
         isSpot = (type == 'spot')
         timezone, paramsTimezone = self.handle_param_string(paramsChannel, 'timezone')
@@ -1692,11 +1766,11 @@ class binance(ccxt.async_support.binance):
         messageHashes = []
         for i in range(0, len(symbolsAndTimeframes)):
             symAndTf = symbolsAndTimeframes[i]
-            symbolString = symAndTf[0]
-            timeframeString = symAndTf[1]
+            symbolString = self.safe_string(symAndTf, 0, '')
+            timeframeString = self.safe_string(symAndTf, 1, '')
             interval = self.safe_string(self.timeframes, timeframeString, timeframeString)
             market = self.market(symbolString)
-            marketId = market['lowercaseId']
+            marketId = self.safe_string(market, 'lowercaseId')
             if marketId is None:
                 raise ArgumentsRequired(self.id + ' unWatchOHLCVForSymbols() marketId is required')
             if klineType == 'indexPriceKline':
@@ -1734,9 +1808,9 @@ class binance(ccxt.async_support.binance):
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
         https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#kline-candlestick-streams
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
@@ -1750,7 +1824,9 @@ class binance(ccxt.async_support.binance):
         market = self.market(symbol)
         symbolValue = market['symbol']
         params['callerMethodName'] = 'watchOHLCV'
-        return await self.un_watch_ohlcv_for_symbols([[symbolValue, timeframe]], params)
+        return await self.un_watch_ohlcv_for_symbols([
+            [symbolValue, timeframe],
+        ], params)
 
     def handle_ohlcv(self, client: Client, message: dict):
         #
@@ -1793,32 +1869,36 @@ class binance(ccxt.async_support.binance):
         interval = self.safe_string(kline, 'i')
         # use a reverse lookup in a static map instead
         unifiedTimeframe = self.find_timeframe(interval)
-        parsed = [
-            self.safe_integer(kline, 't'),
-            self.safe_float(kline, 'o'),
-            self.safe_float(kline, 'h'),
-            self.safe_float(kline, 'l'),
-            self.safe_float(kline, 'c'),
-            self.safe_float(kline, 'v'),
-        ]
         # resolve the market from the transport url — an ambiguous id like
         # BTCUSDT maps to both the spot and the linear swap market
         isSpot = self.is_spot_url(client)
         marketType = 'contract'
         if isSpot:
             marketType = 'spot'
-        symbol = self.safe_symbol(marketId, None, None, marketType)
-        messageHash = 'ohlcv::' + symbol + '::' + unifiedTimeframe
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), unifiedTimeframe)
-        if stored is None:
-            limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            if symbol is not None and unifiedTimeframe is not None:
-                self.ohlcvs[symbol][unifiedTimeframe] = stored
-        stored.append(parsed)
-        resolveData = [symbol, unifiedTimeframe, stored]
-        client.resolve(resolveData, messageHash)
+        market = self.safe_market(marketId, None, None, marketType)
+        symbol = self.safe_string(market, 'symbol', '')
+        # coin-margined contracts count "v" in contracts, "q" is the base asset volume that fetchOHLCV returns
+        inverse = market['inverse']
+        volumeKey = 'q' if (inverse is True) else 'v'
+        parsed = [
+            self.safe_integer(kline, 't'),
+            self.safe_float(kline, 'o'),
+            self.safe_float(kline, 'h'),
+            self.safe_float(kline, 'l'),
+            self.safe_float(kline, 'c'),
+            self.safe_float(kline, volumeKey),
+        ]
+        if unifiedTimeframe is not None:
+            symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+            if not (unifiedTimeframe in symbolOhlcvs):
+                limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
+                self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+                self.ohlcvs[symbol][unifiedTimeframe] = ArrayCacheByTimestamp(limit)
+            stored = self.ohlcvs[symbol][unifiedTimeframe]
+            stored.append(parsed)
+            messageHash = 'ohlcv::' + symbol + '::' + unifiedTimeframe
+            resolveData = [symbol, unifiedTimeframe, stored]
+            client.resolve(resolveData, messageHash)
 
     async def fetch_ticker_ws(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -1840,7 +1920,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchTickerWs only supports swap markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         subscription = {
@@ -1871,8 +1951,8 @@ class binance(ccxt.async_support.binance):
         :param dict params: extra parameters specific to the exchange API endpoint
         :param int params['until']: timestamp in ms of the earliest candle to fetch
 
- EXCHANGE SPECIFIC PARAMETERS
-        :param str params['timeZone']: default=0(UTC)
+        EXCHANGE SPECIFIC PARAMETERS
+        :param str params['timeZone']: default=0 (UTC)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1883,7 +1963,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchOHLCVWs only supports spot or swap markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], marketType)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchOHLCVWs', 'returnRateLimits', False)
@@ -1954,11 +2034,11 @@ class binance(ccxt.async_support.binance):
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-symbol-mini-ticker-stream
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#all-market-mini-tickers-stream
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#individual-symbol-ticker-streams
         https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
         https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#individual-symbol-ticker-streams
         https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#price-stream
 
@@ -1971,14 +2051,17 @@ class binance(ccxt.async_support.binance):
         if self.markets is None:
             await self.load_markets()
         symbolValue = self.symbol(symbol)
-        tickers = await self.watch_tickers([symbolValue], self.extend(params, {'callerMethodName': 'watchTicker'}))
-        return tickers[symbolValue]
+        tickers = await self.watch_tickers([symbolValue], self.extend(params, {
+            'callerMethodName': 'watchTicker',
+        }))
+        ticker = self.safe_dict(tickers, symbolValue)
+        return ticker
 
     async def watch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
         """
         watches a mark price for a specific market
 
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream
 
         :param str symbol: unified symbol of the market to fetch the ticker for
@@ -1989,14 +2072,17 @@ class binance(ccxt.async_support.binance):
         if self.markets is None:
             await self.load_markets()
         symbolValue = self.symbol(symbol)
-        tickers = await self.watch_mark_prices([symbolValue], self.extend(params, {'callerMethodName': 'watchMarkPrice'}))
-        return tickers[symbolValue]
+        tickers = await self.watch_mark_prices([symbolValue], self.extend(params, {
+            'callerMethodName': 'watchMarkPrice',
+        }))
+        ticker = self.safe_dict(tickers, symbolValue)
+        return ticker
 
     async def watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         watches the mark price for all markets
 
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream-for-All-market  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream-for-All-market // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream-for-all-market
 
         :param str[] symbols: unified symbol of the market to fetch the ticker for
@@ -2019,11 +2105,11 @@ class binance(ccxt.async_support.binance):
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-symbol-mini-ticker-stream
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#all-market-mini-tickers-stream
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#individual-symbol-ticker-streams
         https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
         https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#individual-symbol-ticker-streams
         https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#price-stream
 
@@ -2032,23 +2118,25 @@ class binance(ccxt.async_support.binance):
         :param boolean [params.stock]: set to True to use the stocks price stream
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        stock, paramsStock = self.handle_option_bool_and_params(params, 'watchTickers', 'stock', False)
-        symbolsNormalized = symbols
+        # a routed call (watchTicker > watchTickers) reads its options under the caller's name, the first
+        # option lookup would consume callerMethodName, so it is resolved once for both lookups below
+        methodName, paramsMethodName = self.handle_param_string(params, 'callerMethodName', 'watchTickers')
+        stock, paramsStock = self.handle_option_bool_and_params(paramsMethodName, methodName, 'stock', False)
         if stock:
             if symbols is None:
                 raise ArgumentsRequired(self.id + ' watchTickers() with stock stream requires symbols')
-            symbolsNormalized = self.market_symbols(symbols, None, False, False, True)
+            stockSymbols = self.market_symbols(symbols, None, False, False, True)
             stockResult = await self.watch_stock_market_stream(['price'], ['stock:price'], paramsStock)
             if self.newUpdates:
                 return stockResult
-            return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
-        channelName, paramsName = self.handle_option_string_and_params(paramsStock, 'watchTickers', 'name', 'miniTicker')
+            return self.filter_by_array(self.tickers, 'symbol', stockSymbols)
+        channelName, paramsName = self.handle_option_string_and_params(paramsStock, methodName, 'name', 'miniTicker')
         if channelName == 'bookTicker':
             raise BadRequest(self.id + ' deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead')
-        newTickers = await self.watch_multi_ticker_helper('watchTickers', channelName, symbolsNormalized, paramsName)
+        newTickers = await self.watch_multi_ticker_helper('watchTickers', channelName, symbols, paramsName)
         if self.newUpdates:
             return newTickers
-        return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
+        return self.filter_by_array(self.tickers, 'symbol', symbols)
 
     async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
         """
@@ -2056,18 +2144,19 @@ class binance(ccxt.async_support.binance):
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-symbol-mini-ticker-stream
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#all-market-mini-tickers-stream
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#individual-symbol-ticker-streams
         https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
         https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#individual-symbol-ticker-streams
 
         :param str[] symbols: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        channelName, paramsName = self.handle_option_string_and_params(params, 'watchTickers', 'name', 'ticker')
+        # same channel lookup as watchTickers, so that the stream that was subscribed is the one that is unsubscribed
+        channelName, paramsName = self.handle_option_string_and_params(params, 'watchTickers', 'name', 'miniTicker')
         if channelName == 'bookTicker':
             raise BadRequest(self.id + ' deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead')
         return await self.watch_multi_ticker_helper('unWatchTickers', channelName, symbols, paramsName, True)
@@ -2076,7 +2165,7 @@ class binance(ccxt.async_support.binance):
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
 
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream
 
         :param str[] symbols: unified symbol of the market to fetch the ticker for
@@ -2088,25 +2177,25 @@ class binance(ccxt.async_support.binance):
             await self.load_markets()
         return await self.watch_multi_ticker_helper('unWatchMarkPrices', channelName, symbols, paramsName, True)
 
-    def un_watch_mark_price(self, symbol: str, params={}) -> object:
+    async def un_watch_mark_price(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
 
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.un_watch_mark_prices([symbol], params)
+        return await self.un_watch_mark_prices([symbol], params)
 
     async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
         """
         unWatches best bid & ask for symbols
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-book-ticker-streams
-        https://developers.binance.com/docs/derivatives/options-trading/websocket-market-streams/Bookticker  # deprecated
+        https://developers.binance.com/docs/derivatives/options-trading/websocket-market-streams/Bookticker // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams/public#individual-symbol-book-ticker-streams
 
         :param str[] [symbols]: unified symbols
@@ -2115,24 +2204,27 @@ class binance(ccxt.async_support.binance):
         """
         return await self.watch_multi_ticker_helper('unWatchBidsAsks', 'bookTicker', symbols, params, True)
 
-    def un_watch_ticker(self, symbol: str, params={}) -> object:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
 
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-symbol-mini-ticker-stream
         https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#all-market-mini-tickers-stream
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#individual-symbol-ticker-streams
         https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
         https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
-        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams  # deprecated
+        https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
         https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#individual-symbol-ticker-streams
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.un_watch_tickers([symbol], params)
+        # read the channel under watchTicker's options, the stream watchTicker subscribed
+        return await self.un_watch_tickers([symbol], self.extend(params, {
+            'callerMethodName': 'watchTicker',
+        }))
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -2171,17 +2263,21 @@ class binance(ccxt.async_support.binance):
             return result
         return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized)
 
-    async def watch_multi_ticker_helper(self, methodName: str, channelName: Str, symbols: Strings = None, params: dict = {}, isUnsubscribe: bool = False):
+    async def watch_multi_ticker_helper(self, methodName: str, channelName: str, symbols: Strings = None, params: dict = {}, isUnsubscribe: bool = False) -> Tickers | bool:
+        channel = self.safe_string({
+            'name': channelName,
+        }, 'name', '')
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, True, False, True)
-        isBidAsk = (channelName == 'bookTicker')
-        isMarkPrice = (channelName == 'markPrice')
-        use1sFreq = self.safe_bool(params, 'use1sFreq', True)
+        isBidAsk = (channel == 'bookTicker')
+        isMarkPrice = (channel == 'markPrice')
         firstMarket = None
         symbolsDefined = (symbolsNormalized is not None)
         if symbolsNormalized is not None:
-            firstMarket = self.market(symbolsNormalized[0])
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                firstMarket = self.market(symbolsNormalized[0])
         userDefaultType = self.safe_string(self.options, 'defaultType')
         defaultMarket = None
         if isMarkPrice and userDefaultType != 'option':
@@ -2190,45 +2286,43 @@ class binance(ccxt.async_support.binance):
         subType, paramsSubType = self.handle_sub_type_and_params(methodName, firstMarket, paramsMarketType)
         # use marketType (not firstMarket) so the no-symbols case with defaultType='option' is also detected
         isOptionMarkPrice = (isMarkPrice and marketType == 'option')
-        rawMarketType = None
+        rawMarketType = 'spot'
         if marketType == 'option':
             # check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
             # eOptions: mark price and klines stream from /market/stream; tickers/bids-asks/depth/trades from /public/stream
             rawMarketType = 'optionMarket' if (isOptionMarkPrice) else 'option'
-        elif self.isLinear(marketType, subType):
+        elif self.is_linear(marketType, subType):
             rawMarketType = 'linear'
-        elif self.isInverse(marketType, subType):
+        elif self.is_inverse(marketType, subType):
             rawMarketType = 'inverse'
         elif marketType == 'spot':
-            rawMarketType = marketType
+            rawMarketType = 'spot'
         else:
             raise NotSupported(self.id + ' ' + methodName + '() does not support options markets')
         # eOptions tickers have a different stream name (@optionTicker) but the same event type (24hrTicker)
-        # so only the subscription arg changes — channelName stays as-is to keep messageHashes aligned
+        # so only the subscription arg changes — channel stays as-is to keep messageHashes aligned
         isOptionTicker = (marketType == 'option' and not isMarkPrice and not isBidAsk)
-        if isMarkPrice and not self.in_array(marketType, ['swap', 'future', 'option']):
+        if isMarkPrice and (marketType != 'swap') and (marketType != 'future') and (marketType != 'option'):
             raise NotSupported(self.id + ' ' + methodName + '() does not support ' + marketType + ' markets yet')
         subscriptionArgs = []
         messageHashes = []
         unsubscribeMessageHashes = []
         suffix = ''
         if isMarkPrice and not isOptionMarkPrice:
-            suffix = '@1s' if (use1sFreq is True) else ''
-        unifiedPrefix = None
+            suffix = '@1s' if (self.safe_bool(params, 'use1sFreq', True)) else ''
+        unifiedPrefix = 'ticker'
         if isBidAsk:
             unifiedPrefix = 'bidask'
         elif isMarkPrice:
             unifiedPrefix = 'markPrice'
-        else:
-            unifiedPrefix = 'ticker'
         if symbolsNormalized is not None:
             seenUnderlyings = {}
             for i in range(0, len(symbolsNormalized)):
                 symbol = symbolsNormalized[i]
                 market = self.market(symbol)
-                messageHashes.append(unifiedPrefix + ':' + channelName + '@' + symbol)
+                messageHashes.append(unifiedPrefix + ':' + channel + '@' + symbol)
                 if isUnsubscribe:
-                    unsubscribeMessageHashes.append('unsubscribe::' + unifiedPrefix + ':' + channelName + '@' + symbol)
+                    unsubscribeMessageHashes.append('unsubscribe::' + unifiedPrefix + ':' + channel + '@' + symbol)
                 if isOptionMarkPrice:
                     # subscribe per underlying, not per contract
                     baseIdLower = self.safe_string_lower(market, 'baseId', '')
@@ -2242,7 +2336,7 @@ class binance(ccxt.async_support.binance):
                     # market id format: BTC-240328-70000-C → expiry part is parts[1] = '240328'
                     marketId = self.safe_string(market, 'id', '')
                     parts = marketId.split('-')
-                    expiryDate = self.safe_string(parts, 1)
+                    expiryDate = self.safe_string(parts, 1, '')
                     baseIdLower = self.safe_string_lower(market, 'baseId', '')
                     quoteIdLower = self.safe_string_lower(market, 'quoteId', '')
                     underlying = baseIdLower + '' + quoteIdLower
@@ -2251,48 +2345,52 @@ class binance(ccxt.async_support.binance):
                         seenUnderlyings[subscriptionArg] = True
                         subscriptionArgs.append(subscriptionArg)
                 else:
-                    streamId = market['lowercaseId']
-                    subscriptionArgs.append(streamId + '@' + channelName + suffix)
-        else:
-            if marketType == 'option':
-                underlying = self.safe_string_lower(paramsSubType, 'underlying')
-                if underlying is None:
-                    raise ArgumentsRequired(self.id + ' ' + methodName + '() requires either symbols or params["underlying"] for eOptions')
-                if isOptionTicker:
-                    # eOptions tickers are per underlying+expiry: <underlying>@optionTicker@<YYMMDD>
-                    expirationDate = self.safe_string(paramsSubType, 'expirationDate')
-                    if expirationDate is None:
-                        raise ArgumentsRequired(self.id + ' ' + methodName + '() requires params["expirationDate"] (e.g. "260227") for eOptions tickers when no symbols are provided')
-                    subscriptionArgs.append(underlying + '@optionTicker@' + expirationDate)
-                else:
-                    # isOptionMarkPrice: one stream covers all contracts for the underlying
-                    subscriptionArgs.append(underlying + '@optionMarkPrice')
-                messageHashes.append(unifiedPrefix + 's:' + channelName)
-                unsubscribeMessageHashes.append('unsubscribe::' + channelName)
-            elif isBidAsk:
-                if marketType == 'spot':
-                    raise ArgumentsRequired(self.id + ' ' + methodName + '() requires symbols for self channel for spot markets')
-                subscriptionArgs.append('!' + channelName)
-                messageHashes.append(unifiedPrefix + 's:' + channelName)
-                unsubscribeMessageHashes.append('unsubscribe::' + channelName)
-            elif isMarkPrice:
-                subscriptionArgs.append('!' + channelName + '@arr' + suffix)
-                messageHashes.append(unifiedPrefix + 's:' + channelName)
-                unsubscribeMessageHashes.append('unsubscribe::' + channelName)
+                    subscriptionArgs.append(self.safe_string(market, 'lowercaseId', '') + '@' + channel + suffix)
+        elif marketType == 'option':
+            underlying = self.safe_string_lower(paramsSubType, 'underlying')
+            if underlying is None:
+                raise ArgumentsRequired(self.id + ' ' + methodName + '() requires either symbols or params["underlying"] for eOptions')
+            if isOptionTicker:
+                # eOptions tickers are per underlying+expiry: <underlying>@optionTicker@<YYMMDD>
+                expirationDate = self.safe_string(paramsSubType, 'expirationDate')
+                if expirationDate is None:
+                    raise ArgumentsRequired(self.id + ' ' + methodName + '() requires params["expirationDate"] (e.g. "260227") for eOptions tickers when no symbols are provided')
+                subscriptionArgs.append(underlying + '@optionTicker@' + expirationDate)
             else:
-                subscriptionArgs.append('!' + channelName + '@arr')
-                messageHashes.append(unifiedPrefix + 's:' + channelName)
-                unsubscribeMessageHashes.append('unsubscribe::' + channelName)
+                # isOptionMarkPrice: one stream covers all contracts for the underlying
+                subscriptionArgs.append(underlying + '@optionMarkPrice')
+            messageHashes.append(unifiedPrefix + 's:' + channel)
+            unsubscribeMessageHashes.append('unsubscribe::' + channel)
+        elif isBidAsk:
+            if marketType == 'spot':
+                raise ArgumentsRequired(self.id + ' ' + methodName + '() requires symbols for this channel for spot markets')
+            subscriptionArgs.append('!' + channel)
+            messageHashes.append(unifiedPrefix + 's:' + channel)
+            unsubscribeMessageHashes.append('unsubscribe::' + channel)
+        elif isMarkPrice:
+            subscriptionArgs.append('!' + channel + '@arr' + suffix)
+            messageHashes.append(unifiedPrefix + 's:' + channel)
+            unsubscribeMessageHashes.append('unsubscribe::' + channel)
+        else:
+            subscriptionArgs.append('!' + channel + '@arr')
+            messageHashes.append(unifiedPrefix + 's:' + channel)
+            unsubscribeMessageHashes.append('unsubscribe::' + channel)
         streamHash = channelName
         if symbolsNormalized is not None:
-            streamHash = channelName + '::' + ','.join(symbolsNormalized)
-        url = self.get_ws_url(rawMarketType, self.get_future_ws_category(channelName)) + '/' + self.stream(rawMarketType, streamHash)
+            streamHash = channel + '::' + ','.join(symbolsNormalized)
+        url = self.get_ws_url(rawMarketType, self.get_future_ws_category(channel)) + '/' + self.stream(rawMarketType, streamHash)
         requestId = self.request_id(url)
         request = {
-            'method': 'UNSUBSCRIBE' if isUnsubscribe else 'SUBSCRIBE',
+            'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
             'id': requestId,
         }
+        if isUnsubscribe:
+            request = {
+                'method': 'UNSUBSCRIBE',
+                'params': subscriptionArgs,
+                'id': requestId,
+            }
         hashes = messageHashes
         subscription = {
             'id': requestId,
@@ -2311,7 +2409,7 @@ class binance(ccxt.async_support.binance):
         # wait on the batch hash so the resolved value is the full dict of new tickers
         waitHashes = hashes
         if isOptionMarkPrice and not isUnsubscribe:
-            waitHashes = [unifiedPrefix + 's:' + channelName]
+            waitHashes = [unifiedPrefix + 's:' + channel]
         result = await self.watch_multiple(url, waitHashes, self.deep_extend(request, paramsSubType), hashes, subscription)
         if isUnsubscribe:
             return result
@@ -2327,7 +2425,7 @@ class binance(ccxt.async_support.binance):
                 newDict[resultSymbol] = result
             return newDict
 
-    def parse_ws_ticker(self, message: object, marketType: object) -> Ticker:
+    def parse_ws_ticker(self, message: dict, marketType: Str) -> Ticker:
         # markPrice
         #   {
         #       "e": "markPriceUpdate",   // Event type
@@ -2427,7 +2525,7 @@ class binance(ccxt.async_support.binance):
         # carries `w`, so a miniTicker uses the contract size.
         baseVolume = self.safe_string(message, 'v')
         quoteVolume = self.safe_string(message, 'q')
-        if market['inverse'] is True:
+        if market['inverse']:
             contracts = baseVolume
             baseVolume = quoteVolume
             weightedAverage = self.safe_string(message, 'w')
@@ -2449,7 +2547,7 @@ class binance(ccxt.async_support.binance):
             'open': self.safe_string(message, 'o'),
             'close': last,
             'last': last,
-            'previousClose': self.safe_string(message, 'x'),  # previous day close
+            'previousClose': self.safe_string(message, 'x'),
             'change': self.safe_string(message, 'p'),
             'percentage': self.safe_string(message, 'P'),
             'average': None,
@@ -2490,7 +2588,7 @@ class binance(ccxt.async_support.binance):
         ticker = self.parse_ws_ticker(result, 'contract')
         client.resolve(ticker, messageHash)
 
-    def handle_bids_asks(self, client: Client, message: object):
+    def handle_bids_asks(self, client: Client, message: dict | list):
         #
         # arrives one symbol dict or array of symbol dicts
         #
@@ -2505,7 +2603,7 @@ class binance(ccxt.async_support.binance):
         #
         self.handle_tickers_and_bids_asks(client, message, 'bidasks')
 
-    def handle_tickers(self, client: Client, message: object):
+    def handle_tickers(self, client: Client, message: dict | list):
         #
         # arrives one symbol dict or array of symbol dicts
         #
@@ -2537,10 +2635,10 @@ class binance(ccxt.async_support.binance):
         #
         self.handle_tickers_and_bids_asks(client, message, 'tickers')
 
-    def handle_mark_prices(self, client: Client, message: object):
+    def handle_mark_prices(self, client: Client, message: dict | list):
         self.handle_tickers_and_bids_asks(client, message, 'markPrices')
 
-    def handle_tickers_and_bids_asks(self, client: Client, message: object, methodType: str):
+    def handle_tickers_and_bids_asks(self, client: Client, message: dict | list, methodType: str):
         isBidAsk = (methodType == 'bidasks')
         isMarkPrice = (methodType == 'markPrices')
         unifiedPrefix = None
@@ -2551,13 +2649,11 @@ class binance(ccxt.async_support.binance):
         else:
             unifiedPrefix = 'ticker'
         channelName = None
+        batchMessageHash = ''
         resolvedMessageHashes = []
-        rawTickers = []
+        frames = [message]
+        rawTickers = self.safe_list(frames, 0, frames)
         newTickers = {}
-        if isinstance(message, list):
-            rawTickers = message
-        else:
-            rawTickers.append(message)
         for i in range(0, len(rawTickers)):
             ticker = self.safe_dict(rawTickers, i)
             event = self.safe_string(ticker, 'e')
@@ -2577,7 +2673,9 @@ class binance(ccxt.async_support.binance):
             tickerFallbackType = 'contract'
             if isSpot:
                 tickerFallbackType = 'spot'
-            tickerMarketType = tickerMarketById['type'] if (tickerMarketById is not None) else tickerFallbackType
+            tickerMarketType = tickerFallbackType
+            if tickerMarketById is not None:
+                tickerMarketType = self.safe_string(tickerMarketById, 'type')
             parsedTicker = self.parse_ws_ticker(ticker, tickerMarketType)
             symbol = parsedTicker['symbol']
             if symbol is not None:
@@ -2585,19 +2683,19 @@ class binance(ccxt.async_support.binance):
             if isBidAsk:
                 if symbol is not None:
                     self.bidsasks[symbol] = parsedTicker
-            else:
-                if symbol is not None:
-                    self.tickers[symbol] = parsedTicker
-            messageHash = unifiedPrefix + ':' + channelName + '@' + symbol
-            resolvedMessageHashes.append(messageHash)
-            client.resolve(parsedTicker, messageHash)
+            elif symbol is not None:
+                self.tickers[symbol] = parsedTicker
+            batchMessageHash = unifiedPrefix + 's:' + channelName
+            if symbol is not None:
+                messageHash = unifiedPrefix + ':' + channelName + '@' + symbol
+                resolvedMessageHashes.append(messageHash)
+                client.resolve(parsedTicker, messageHash)
         # resolve batch endpoint
         length = len(resolvedMessageHashes)
         if length > 0:
-            batchMessageHash = unifiedPrefix + 's:' + channelName
             client.resolve(newTickers, batchMessageHash)
 
-    def sign_params(self, params: dict = {}):
+    def sign_params(self, params: dict = {}) -> dict:
         self.check_required_credentials()
         defaultRecvWindow = self.safe_integer(self.options, 'recvWindow')
         if defaultRecvWindow is not None:
@@ -2613,10 +2711,11 @@ class binance(ccxt.async_support.binance):
         query = self.rawencode(extendedParams)
         signature = None
         if self.secret.find('PRIVATE KEY') > -1:
-            if len(self.secret) > 120:
-                signature = self.rsa(query, self.secret, 'sha256')
+            privateKey = self.secret
+            if len(privateKey) > 120:
+                signature = self.rsa(query, privateKey, 'sha256')
             else:
-                signature = self.eddsa(self.encode(query), self.secret, 'ed25519')
+                signature = self.eddsa(self.encode(query), privateKey, 'ed25519')
         else:
             signature = self.hmac(self.encode(query), self.encode(self.secret), hashlib.sha256)
         extendedParams['signature'] = signature
@@ -2629,15 +2728,13 @@ class binance(ccxt.async_support.binance):
 
         {@link https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/user-data-stream-requests#subscribe-to-user-data-stream-through-signature-subscription-user_data Binance User Data Stream Documentation}
 
-        :returns: Promise<number> The subscription ID for the user data stream
+        :returns: Promise<void>
         """
         url = self.safe_string(self.urls['api']['ws']['ws-api'], marketType)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         client = self.client(url)
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         if accountType == marketType:
             return
         # the subscriptions flag is raised before the subscribe request is confirmed,
@@ -2682,9 +2779,7 @@ class binance(ccxt.async_support.binance):
         #   }
         #
         messageHash = self.safe_string(message, 'id')
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         result = self.safe_dict(message, 'result', {})
         subscriptionId = self.safe_integer(result, 'subscriptionId')
         if subscriptionId is None:
@@ -2695,23 +2790,23 @@ class binance(ccxt.async_support.binance):
             return
         client.resolve(message, messageHash)
 
-    async def ensure_user_data_stream_ws_subscribe_listen_token(self, marketType: str = 'margin', params: dict = {}):
+    async def ensure_user_data_stream_ws_subscribe_listen_token(self, marketType: str, params: dict = {}):
         """
-        subscribes to user data stream using listenToken(for margin)
-        :param str marketType: - the market type(e.g., 'margin')
+        subscribes to user data stream using listenToken (for margin)
+        :param str marketType: - the market type (e.g., 'margin')
         :param dict params: - extra parameters specific to the request
         :param str [params.symbol]: - required for isolated margin
         :param boolean [params.isIsolated]: - whether it is isolated margin
         :param number [params.validity]: - validity in milliseconds, default 24 hours, max 24 hours
 
-        {@link https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-api/user-data-stream Binance User Data Stream Documentation}  # deprecated
+        {@link https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-api/user-data-stream Binance User Data Stream Documentation} // deprecated
         {@link https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/user-data-streams Binance User Data Stream Documentation}
 
         :returns: Promise<void>
         """
-        url = self.safe_string(self.urls['api']['ws']['ws-api'], 'spot')
+        url = self.urls['api']['ws']['ws-api']['spot']
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         options = self.safe_dict(self.options, marketType, {})
         lastAuthenticatedTime = self.safe_integer(options, 'lastAuthenticatedTime', 0)
         listenTokenRefreshRate = self.safe_integer(self.options, 'listenTokenRefreshRate', 82800000)  # 23 hours default
@@ -2734,7 +2829,7 @@ class binance(ccxt.async_support.binance):
                 isIsolated = self.safe_bool(params, 'isIsolated', False)
                 validity = self.safe_integer(params, 'validity')
                 request = {}
-                if isIsolated is True:
+                if isIsolated:
                     if symbol is None:
                         raise ArgumentsRequired(self.id + ' ensureUserDataStreamWsSubscribeListenToken() requires a symbol argument for isolated margin mode')
                     marketId = self.market_id(symbol)
@@ -2775,7 +2870,9 @@ class binance(ccxt.async_support.binance):
                 if expirationTime is not None:
                     renewalTime = expirationTime - time - 60000  # Renew 1 minute before expiration
                     if renewalTime > 0:
-                        extendedParams = self.extend(params, {'type': marketType})
+                        extendedParams = self.extend(params, {
+                            'type': marketType,
+                        })
                         self.delay(renewalTime, self.renew_listen_token, extendedParams)
                 client.resolve(listenToken, messageHash)
             except Exception as e:
@@ -2794,11 +2891,38 @@ class binance(ccxt.async_support.binance):
         renewParams = {}
         if symbol is not None:
             renewParams['symbol'] = symbol
-        if isIsolated is True:
+        if isIsolated:
             renewParams['isIsolated'] = isIsolated
         if validity is not None:
             renewParams['validity'] = validity
         await self.ensure_user_data_stream_ws_subscribe_listen_token(type, renewParams)
+
+    async def request_listen_key(self, type: str, isPortfolioMargin: bool, params: dict) -> dict:
+        if type == 'stock':
+            stockResponse = await self.sapiPostEquityListenKey(self.omit(params, [
+                'stock',
+                'name',
+                'callerMethodName',
+                'type',
+                'subType',
+                'symbol',
+                'timeframe',
+            ]))
+            return stockResponse
+        if isPortfolioMargin is True:
+            portfolioResponse = await self.papiPostListenKey(params)
+            return portfolioResponse
+        if type == 'linear':
+            linearResponse = await self.fapiPrivatePostListenKey(params)
+            return linearResponse
+        if type == 'inverse':
+            inverseResponse = await self.dapiPrivatePostListenKey(params)
+            return inverseResponse
+        if type == 'option':
+            optionResponse = await self.eapiPrivatePostListenKey(params)
+            return optionResponse
+        streamResponse = await self.publicPostUserDataStream(params)
+        return streamResponse
 
     async def authenticate(self, params: dict = {}):
         time = self.milliseconds()
@@ -2851,21 +2975,7 @@ class binance(ccxt.async_support.binance):
             # that the trailing suspension point below would panic on
             future = client.reusableFuture(messageHash)
             try:
-                response = None
-                if isStock:
-                    requestParams = self.omit(paramsOmitted, ['stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe'])
-                    response = await self.sapiPostEquityListenKey(requestParams)
-                elif isPortfolioMargin:
-                    response = await self.papiPostListenKey(paramsOmitted)
-                elif type == 'linear':
-                    response = await self.fapiPrivatePostListenKey(paramsOmitted)
-                elif type == 'inverse':
-                    response = await self.dapiPrivatePostListenKey(paramsOmitted)
-                elif type == 'option':
-                    response = await self.eapiPrivatePostListenKey(paramsOmitted)
-                else:
-                    response = await self.publicPostUserDataStream(paramsOmitted)
-                listenKey = self.safe_string(response, 'listenKey')
+                listenKey = self.safe_string(await self.request_listen_key(type, isPortfolioMargin, paramsOmitted), 'listenKey')
                 if listenKey is None:
                     # reject the flight BEFORE any cache write: a hollow 200
                     # otherwise caches an empty credential AND stamps
@@ -2882,9 +2992,14 @@ class binance(ccxt.async_support.binance):
                 # dict literal nested inside a delay argument
                 delayParams = paramsOmitted
                 if isStock:
-                    delayParams = self.extend(paramsOmitted, {'type': 'stock', 'defaultType': 'stock'})
+                    delayParams = self.extend(paramsOmitted, {
+                        'type': 'stock',
+                        'defaultType': 'stock',
+                    })
                 elif isPortfolioMargin:
-                    delayParams = self.extend(paramsOmitted, {'portfolioMargin': True})
+                    delayParams = self.extend(paramsOmitted, {
+                        'portfolioMargin': True,
+                    })
                 self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, delayParams)
                 # settle the flight: client.resolve () removes the future from
                 # client.futures and wakes every waiter
@@ -2910,9 +3025,9 @@ class binance(ccxt.async_support.binance):
             # subType alone and would flip 'stock' to 'linear' - the stock branch
             # below would never run, and the bucket lookup would renew the
             # FUTURES listen key while the stock key silently expires
-            if self.isLinear(type, subType):
+            if self.is_linear(type, subType):
                 type = 'linear'
-            elif self.isInverse(type, subType):
+            elif self.is_inverse(type, subType):
                 type = 'inverse'
         # For margin, token renewal is handled by renewListenToken method
         if type == 'margin':
@@ -2958,10 +3073,11 @@ class binance(ccxt.async_support.binance):
                     urlType = 'papi'
                 if type == 'option':
                     urlType = 'optionPrivate'
-                cachedListenKey = self.options[type]['listenKey']
+                optionsType = self.safe_dict(self.options, type, {})
+                cachedListenKey = self.safe_string(optionsType, 'listenKey')
                 url = self.get_private_ws_url(urlType, cachedListenKey)
             client = self.client(url)
-            messageHashes = list(client.futures.keys())
+            messageHashes = self.find_message_hashes(client, '')
             for i in range(0, len(messageHashes)):
                 messageHash = messageHashes[i]
                 client.reject(error, messageHash)
@@ -2975,6 +3091,8 @@ class binance(ccxt.async_support.binance):
             'lastAuthenticatedTime': time,
         })
         # whether or not to schedule another listenKey keepAlive request
+        if self.clients is None:
+            return
         clients = list(self.clients.values())
         refreshRateKey = 'listenKeyRefreshRate'
         if isStock:
@@ -2983,12 +3101,16 @@ class binance(ccxt.async_support.binance):
         delayParams = paramsOmitted
         if isStock:
             # params had type omitted above - restore it so the next cycle routes back here
-            delayParams = self.extend(paramsOmitted, {'type': 'stock'})
+            delayParams = self.extend(paramsOmitted, {
+                'type': 'stock',
+            })
         elif isPortfolioMargin:
-            delayParams = self.extend(paramsOmitted, {'portfolioMargin': True})
+            delayParams = self.extend(paramsOmitted, {
+                'portfolioMargin': True,
+            })
         for i in range(0, len(clients)):
-            client = self.safe_dict(clients, i)
-            clientSubscriptions = self.safe_dict(client, 'subscriptions', {})
+            clientEntry = self.safe_dict(clients, i)
+            clientSubscriptions = self.safe_dict(clientEntry, 'subscriptions', {})
             subscriptionKeys = list(clientSubscriptions.keys())
             for j in range(0, len(subscriptionKeys)):
                 subscribeType = subscriptionKeys[j]
@@ -2999,9 +3121,9 @@ class binance(ccxt.async_support.binance):
     def set_balance_cache(self, client: Client, type: str, isPortfolioMargin: bool = False):
         if (type in client.subscriptions) and (type in self.balance):
             return
-        options = self.safe_dict(self.options, 'watchBalance')
+        options = self.options['watchBalance']
         fetchBalanceSnapshot = self.safe_bool(options, 'fetchBalanceSnapshot', False)
-        if fetchBalanceSnapshot is True:
+        if fetchBalanceSnapshot:
             messageHash = type + ':fetchBalanceSnapshot'
             if not (messageHash in client.futures):
                 client.future(messageHash)
@@ -3013,7 +3135,7 @@ class binance(ccxt.async_support.binance):
         params = {
             'type': type,
         }
-        if isPortfolioMargin is True:
+        if isPortfolioMargin:
             params['portfolioMargin'] = True
         response = await self.fetch_balance(params)
         self.balance[type] = self.extend(response, self.safe_dict(self.balance, type, {}))
@@ -3021,7 +3143,7 @@ class binance(ccxt.async_support.binance):
         if messageHash in client.futures:
             future = client.futures[messageHash]
             future.resolve()
-            client.resolve(self.balance[type], type + ':balance')
+            client.resolve(self.safe_dict(self.balance, type), type + ':balance')
 
     async def fetch_balance_ws(self, params: dict = {}) -> Balances:
         """
@@ -3033,7 +3155,7 @@ class binance(ccxt.async_support.binance):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str|None [params.type]: 'spot', 'margin', 'swap', 'future', 'savings' or 'funding', use params.subType 'inverse' for COIN-M
-        :param str|None [params.marginMode]: 'cross' or 'isolated', for margin trading, uses self.options.defaultMarginMode if not passed, defaults to None/None/None
+        :param str|None [params.marginMode]: 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to None
         :param str[]|None [params.symbols]: unified market symbols, only used in isolated margin mode
         :param str|None [params.method]: method to use. Can be account.balance, account.status, v2/account.balance or v2/account.status
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
@@ -3045,7 +3167,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchBalanceWs only supports spot or swap markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchBalanceWs', 'returnRateLimits', False)
@@ -3059,24 +3181,25 @@ class binance(ccxt.async_support.binance):
             'params': self.sign_params(self.extend(payload, paramsMethod)),
         }
         subscription = {
-            'method': self.handle_account_status_ws if (method == 'account.status') else self.handle_balance_ws,
+            'method': self.handle_balance_ws,
         }
+        if method == 'account.status':
+            subscription['method'] = self.handle_account_status_ws
         return await self.watch(url, messageHash, message, messageHash, subscription)
 
     def handle_balance_ws(self, client: Client, message: dict):
         #
         #
         messageHash = self.safe_string(message, 'id')
-        rawBalance = None
-        if isinstance(message['result'], list):
+        result = self.safe_dict(message, 'result')
+        if result is None:
             # account.balance
             rawBalance = self.safe_list(message, 'result', [])
-        else:
-            # account.status
-            result = self.safe_dict(message, 'result', {})
-            rawBalance = self.safe_list(result, 'assets', [])
-        parsedBalances = self.parseBalanceCustom(rawBalance)
-        client.resolve(parsedBalances, messageHash)
+            client.resolve(self.parse_balance_list(rawBalance), messageHash)
+            return
+        # account.status
+        assets = self.safe_list(result, 'assets', [])
+        client.resolve(self.parse_balance_list(assets), messageHash)
 
     def handle_account_status_ws(self, client: Client, message: dict):
         #
@@ -3127,10 +3250,10 @@ class binance(ccxt.async_support.binance):
         #
         messageHash = self.safe_string(message, 'id')
         result = self.safe_dict(message, 'result', {})
-        parsedBalances = self.parseBalanceCustom(result)
+        parsedBalances = self.parse_balance_custom(result)
         client.resolve(parsedBalances, messageHash)
 
-    def fetch_position_ws(self, symbol: str, params: dict = {}) -> list[Position]:
+    async def fetch_position_ws(self, symbol: str, params: dict = {}) -> list[Position]:
         """
         fetch data on an open position
 
@@ -3140,7 +3263,7 @@ class binance(ccxt.async_support.binance):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
-        return self.fetch_positions_ws([symbol], params)
+        return await self.fetch_positions_ws([symbol], params)
 
     async def fetch_positions_ws(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
@@ -3174,7 +3297,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchPositionsWs only supports swap markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchPositionsWs', 'returnRateLimits', False)
@@ -3246,7 +3369,10 @@ class binance(ccxt.async_support.binance):
         # options.watchBalance.type seeds one bucket while the read below
         # indexes another - the same derive-first shape watchOrders uses
         type, subType, paramsValue = self.resolve_auth_type('watchBalance', None, params)
-        await self.authenticate(self.extend({'type': type, 'subType': subType}, paramsValue))
+        await self.authenticate(self.extend({
+            'type': type,
+            'subType': subType,
+        }, paramsValue))
         isPortfolioMargin = self.handle_option_bool_and_params_2(paramsValue, 'watchBalance', 'papi', 'portfolioMargin', False)[0]
         url = ''
         urlType = type
@@ -3258,23 +3384,23 @@ class binance(ccxt.async_support.binance):
                 urlType = 'papi'
             elif type == 'option':
                 demoMode = self.safe_bool(self.options, 'enableDemoTrading', False)
-                if (demoMode is True) or self.isSandboxModeEnabled:
+                if (demoMode) or self.isSandboxModeEnabled:
                     raise NotSupported(self.id + ' watchBalance() does not support option markets in demo/testnet mode')
                 urlType = 'optionPrivate'
-            url = self.get_private_ws_url(urlType, self.options[type]['listenKey'])
+            optionsType = self.safe_dict(self.options, type, {})
+            url = self.get_private_ws_url(urlType, self.safe_string(optionsType, 'listenKey'))
         client = self.client(url)
         self.set_balance_cache(client, type, isPortfolioMargin)
         self.set_positions_cache(client, type, None, isPortfolioMargin)
-        options = self.safe_dict(self.options, 'watchBalance')
+        options = self.options['watchBalance']
         fetchBalanceSnapshot = self.safe_bool(options, 'fetchBalanceSnapshot', False)
         awaitBalanceSnapshot = self.safe_bool(options, 'awaitBalanceSnapshot', True)
-        if (fetchBalanceSnapshot is True) and (awaitBalanceSnapshot is True):
+        if (fetchBalanceSnapshot) and (awaitBalanceSnapshot):
             await client.future(type + ':fetchBalanceSnapshot')
         messageHash = type + ':balance'
-        message = None
-        return await self.watch(url, messageHash, message, type)
+        return await self.watch(url, messageHash, None, type)
 
-    def handle_balance(self, client: Client, message: object):
+    def handle_balance(self, client: Client, message: dict):
         #
         # sent upon a balance update not related to orders
         #
@@ -3342,13 +3468,13 @@ class binance(ccxt.async_support.binance):
         #
         wallet = self.safe_string(self.options, 'wallet', 'wb')  # cw for cross wallet
         # each account is connected to a different endpoint
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         messageHash = accountType + ':balance'
-        if self.balance[accountType] is None:
+        accountBalance = self.safe_dict(self.balance, accountType)
+        if accountBalance is None:
             self.balance[accountType] = {}
-        self.balance[accountType]['info'] = message
+        balance = self.safe_dict(self.balance, accountType, {})
+        balance['info'] = message
         event = self.safe_string(message, 'e')
         # balanceUpdate carries the asset code (a string) under 'a', so it reads as the message itself
         balanceMessage = self.safe_dict(message, 'a', message)
@@ -3357,15 +3483,13 @@ class binance(ccxt.async_support.binance):
             code = self.safe_currency_code(currencyId)
             account = self.account()
             delta = self.safe_string(message, 'd')
-            if (accountType is not None) and (code is not None) and (code in self.balance[accountType]):
-                previousValue = self.balance[accountType][code]['free']
-                if not isinstance(previousValue, str):
-                    previousValue = self.number_to_string(previousValue)
+            if (code is not None) and (code in balance):
+                previousValue = self.safe_string(balance[code], 'free')
                 account['free'] = Precise.string_add(previousValue, delta)
             else:
                 account['free'] = delta
-            if (accountType is not None) and (code is not None):
-                self.balance[accountType][code] = account
+            if code is not None:
+                balance[code] = account
         else:
             B = self.safe_list(balanceMessage, 'B')
             if B is None:
@@ -3378,13 +3502,24 @@ class binance(ccxt.async_support.binance):
                 account['free'] = self.safe_string(entry, 'f')
                 account['used'] = self.safe_string(entry, 'l')
                 account['total'] = self.safe_string(entry, wallet)
-                if (accountType is not None) and (code is not None):
-                    self.balance[accountType][code] = account
+                if code is not None:
+                    balance[code] = account
         timestamp = self.safe_integer(balanceMessage, 'E')
-        self.balance[accountType]['timestamp'] = timestamp
-        self.balance[accountType]['datetime'] = self.iso8601(timestamp)
-        self.balance[accountType] = self.safe_balance(self.balance[accountType])
-        client.resolve(self.balance[accountType], messageHash)
+        balance['timestamp'] = timestamp
+        balance['datetime'] = self.iso8601(timestamp)
+        self.balance[accountType] = self.safe_balance(balance)
+        client.resolve(self.safe_dict(self.balance, accountType), messageHash)
+
+    def get_account_type_from_client(self, client: Client) -> str:
+        """
+        @ignore
+        each user data stream client holds exactly one account type among its subscriptions, this returns it
+        :param Client client: the websocket client of the user data stream
+        :returns str: the account type (spot, margin, linear, inverse or option) or an empty string
+        """
+        subscriptions = client.subscriptions
+        subscriptionsKeys = list(subscriptions.keys())
+        return self.get_account_type_from_subscriptions(subscriptionsKeys)
 
     def get_account_type_from_subscriptions(self, subscriptions: list[str]) -> str:
         accountType = ''
@@ -3405,24 +3540,26 @@ class binance(ccxt.async_support.binance):
         # stock keepalive fixes
         marketType, paramsMarketType = self.handle_market_type_and_params(methodName, market, params)
         subType, paramsSubType = self.handle_sub_type_and_params(methodName, market, paramsMarketType)
-        type = marketType
+        linear = self.is_linear(marketType, subType)
+        inverse = self.is_inverse(marketType, subType)
+        type = marketType if (marketType is not None) else 'spot'
         if type != 'option' and type != 'stock':
-            if self.isLinear(type, subType):
+            if linear:
                 type = 'linear'
-            elif self.isInverse(type, subType):
+            elif inverse:
                 type = 'inverse'
         # sites consuming every element unpack this; the two that skip subType
         # index it positionally instead, so no receiver is declared-but-unread
         return [type, subType, paramsSubType]
 
-    def get_market_type(self, method: object, market: object, params: dict = {}) -> str:
+    def get_market_type(self, method: str, market: Market, params: dict = {}) -> str:
         type = None
         paramsMarketType = {}
         type, paramsMarketType = self.handle_market_type_and_params(method, market, params)
         subType = self.handle_sub_type_and_params(method, market, paramsMarketType)[0]
-        if self.isLinear(type, subType):
+        if self.is_linear(type, subType):
             type = 'linear'
-        elif self.isInverse(type, subType):
+        elif self.is_inverse(type, subType):
             type = 'inverse'
         return type
 
@@ -3453,16 +3590,18 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' createOrderWs only supports spot or swap markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], marketType)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         sor = self.safe_bool_2(params, 'sor', 'SOR', False)
         paramsOmitted = self.omit(params, 'sor', 'SOR')
-        isConditional = self.isConditionalOrder(paramsOmitted)
-        if (market['inverse'] is True) and isConditional:
+        isConditional = self.is_conditional_order(paramsOmitted)
+        if (market['inverse']) and isConditional:
             raise NotSupported(self.id + ' createOrderWs() does not support conditional orders for inverse markets, the exchange only accepts them through the REST API, use createOrder() instead')
         isAlgoOrder = (market['linear'] is True) and ((market['swap'] is True) or (market['future'] is True)) and isConditional
-        payload = self.create_order_request(symbol, type, side, amount, price, self.extend(paramsOmitted, {'isAlgoOrder': isAlgoOrder}))
+        payload = self.create_order_request(symbol, type, side, amount, price, self.extend(paramsOmitted, {
+            'isAlgoOrder': isAlgoOrder,
+        }))
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(paramsOmitted, 'createOrderWs', 'returnRateLimits', False)
         payload['returnRateLimits'] = returnRateLimits
         test = self.safe_bool(paramsReturnRateLimits, 'test', False)
@@ -3474,8 +3613,8 @@ class binance(ccxt.async_support.binance):
             'method': 'order.place',
             'params': self.sign_params(self.extend(payload, paramsOmitted2)),
         }
-        if test is True:
-            if sor is True:
+        if test:
+            if sor:
                 message['method'] = 'sor.order.test'
             else:
                 message['method'] = 'order.test'
@@ -3607,22 +3746,31 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' editOrderWs only supports spot or swap markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], marketType)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         isSwap = (marketType == 'linear' or marketType == 'inverse')
         payload = {}
         if marketType == 'spot':
-            payload = self.editSpotOrderRequest(id, symbol, type, side, amount, price, params)
+            payload = self.edit_spot_order_request(id, symbol, type, side, amount, price, params)
         else:
-            payload = self.editContractOrderRequest(id, symbol, type, side, amount, price, params)
+            payload = self.edit_contract_order_request(id, symbol, type, side, amount, price, params)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'editOrderWs', 'returnRateLimits', False)
-        payload['returnRateLimits'] = returnRateLimits
+        payloadWithLimits = self.extend(payload, {
+            'returnRateLimits': returnRateLimits,
+        })
+        signedParams = self.sign_params(self.extend(payloadWithLimits, paramsReturnRateLimits))
         message = {
             'id': messageHash,
-            'method': 'order.modify' if (isSwap) else 'order.cancelReplace',
-            'params': self.sign_params(self.extend(payload, paramsReturnRateLimits)),
+            'method': 'order.cancelReplace',
+            'params': signedParams,
         }
+        if isSwap:
+            message = {
+                'id': messageHash,
+                'method': 'order.modify',
+                'params': signedParams,
+            }
         subscription = {
             'method': self.handle_edit_order_ws,
         }
@@ -3730,9 +3878,9 @@ class binance(ccxt.async_support.binance):
         messageHash = self.safe_string(message, 'id')
         result = self.safe_dict(message, 'result', {})
         newSpotOrder = self.safe_dict(result, 'newOrderResponse')
-        order: Order
+        order = None
         if newSpotOrder is not None:
-            order = self.parse_order(newSpotOrder)
+            order = self.parse_order(self.extend({}, newSpotOrder))
         else:
             order = self.parse_order(result)
         client.resolve(order, messageHash)
@@ -3761,7 +3909,7 @@ class binance(ccxt.async_support.binance):
         type = self.get_market_type('cancelOrderWs', market, params)
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'cancelOrderWs', 'returnRateLimits', False)
@@ -3773,22 +3921,21 @@ class binance(ccxt.async_support.binance):
         clientOrderId = self.safe_string_n(paramsReturnRateLimits, ['clientAlgoId', 'origClientOrderId', 'clientOrderId'])
         shouldUseAlgoOrder = (market['linear'] is True) and ((market['swap'] is True) or (market['future'] is True)) and (isConditional is True)
         if clientOrderId is not None:
-            if shouldUseAlgoOrder is True:
+            if shouldUseAlgoOrder:
                 payload['clientAlgoId'] = clientOrderId
             else:
                 payload['origClientOrderId'] = clientOrderId
+        elif shouldUseAlgoOrder:
+            payload['algoId'] = self.number_to_string(id)
         else:
-            if shouldUseAlgoOrder is True:
-                payload['algoId'] = self.number_to_string(id)
-            else:
-                payload['orderId'] = self.number_to_string(id)
+            payload['orderId'] = self.number_to_string(id)
         paramsOmitted = self.omit(paramsReturnRateLimits, ['origClientOrderId', 'clientOrderId', 'stop', 'trigger', 'conditional'])
         message = {
             'id': messageHash,
             'method': 'order.cancel',
             'params': self.sign_params(self.extend(payload, paramsOmitted)),
         }
-        if shouldUseAlgoOrder is True:
+        if shouldUseAlgoOrder:
             message['method'] = 'algoOrder.cancel'
         subscription = {
             'method': self.handle_order_ws,
@@ -3815,7 +3962,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' cancelAllOrdersWs only supports spot markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'cancelAllOrdersWs', 'returnRateLimits', False)
@@ -3856,7 +4003,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchOrderWs only supports spot or swap markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchOrderWs', 'returnRateLimits', False)
@@ -3905,7 +4052,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchOrdersWs only supports spot markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchOrdersWs', 'returnRateLimits', False)
@@ -3940,7 +4087,7 @@ class binance(ccxt.async_support.binance):
         closedOrders = []
         for i in range(0, len(orders)):
             order = orders[i]
-            if order['status'] == 'closed':
+            if self.safe_string(order, 'status') == 'closed':
                 closedOrders.append(order)
         return closedOrders
 
@@ -3964,7 +4111,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchOpenOrdersWs only supports spot markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchOpenOrdersWs', 'returnRateLimits', False)
@@ -3990,9 +4137,9 @@ class binance(ccxt.async_support.binance):
 
         https://developers.binance.com/docs/binance-spot-api-docs/user-data-stream#order-update
         https://developers.binance.com/docs/margin_trading/trade-data-stream/Event-Order-Update
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Order-Update  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Order-Update // deprecated
         https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-order-update
-        https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Algo-Order-Update  # deprecated
+        https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Algo-Order-Update // deprecated
         https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-algo-order-update
         https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream
 
@@ -4011,7 +4158,9 @@ class binance(ccxt.async_support.binance):
         if stock:
             # literal on top: a stray type in the caller params must not override
             # the forced stock, the removed authenticateStock ignored it entirely
-            await self.authenticate(self.extend(paramsStock, {'type': 'stock'}))
+            await self.authenticate(self.extend(paramsStock, {
+                'type': 'stock',
+            }))
             stockOptions = self.safe_dict(self.options, 'stock', {})
             stockListenKey = self.safe_string(stockOptions, 'listenKey')
             if stockListenKey is None:
@@ -4027,7 +4176,15 @@ class binance(ccxt.async_support.binance):
                 'params': [stockStreamName],
                 'id': stockRequestId,
             }
-            stockQuery = self.omit(paramsStock, ['stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe'])
+            stockQuery = self.omit(paramsStock, [
+                'stock',
+                'name',
+                'callerMethodName',
+                'type',
+                'subType',
+                'symbol',
+                'timeframe',
+            ])
             stockSubscribe = {
                 'id': stockRequestId,
             }
@@ -4041,9 +4198,13 @@ class binance(ccxt.async_support.binance):
         symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
         if symbol is not None:
             market = self.market(symbol)
-            messageHash += ':' + symbolResolved
+            messageHash = 'orders:' + self.symbol(symbol)
         type, subType, paramsValue = self.resolve_auth_type('watchOrders', market, paramsStock)
-        paramsExtended = self.extend(paramsValue, {'type': type, 'symbol': symbolResolved, 'subType': subType})  # needed inside authenticate for isolated margin
+        paramsExtended = self.extend(paramsValue, {
+            'type': type,
+            'symbol': symbolResolved,
+            'subType': subType,
+        })  # needed inside authenticate for isolated margin
         await self.authenticate(paramsExtended)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('watchOrders', paramsExtended)
         urlType = type
@@ -4059,15 +4220,15 @@ class binance(ccxt.async_support.binance):
                 urlType = 'papi'
             elif type == 'option':
                 demoMode = self.safe_bool(self.options, 'enableDemoTrading', False)
-                if (demoMode is True) or self.isSandboxModeEnabled:
+                if (demoMode) or self.isSandboxModeEnabled:
                     raise NotSupported(self.id + ' watchOrders() does not support option markets in demo/testnet mode')
                 urlType = 'optionPrivate'
-            url = self.get_private_ws_url(urlType, self.options[type]['listenKey'])
+            optionsType = self.safe_dict(self.options, type, {})
+            url = self.get_private_ws_url(urlType, self.safe_string(optionsType, 'listenKey'))
         client = self.client(url)
         self.set_balance_cache(client, type, isPortfolioMargin)
         self.set_positions_cache(client, type, None, isPortfolioMargin)
-        message = None
-        orders = await self.watch(url, messageHash, message, type)
+        orders = await self.watch(url, messageHash, None, type)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = orders.getLimit(symbolResolved, limit)
@@ -4209,7 +4370,7 @@ class binance(ccxt.async_support.binance):
         if event == 'orderReport':
             baseAssetCode = self.safe_string(order, 'b')
             stockBaseSymbol = baseAssetCode
-            if (stockBaseSymbol is not None) and (stockBaseSymbol.find('EQ_') == 0):
+            if (stockBaseSymbol is not None) and (stockBaseSymbol.startswith('EQ_')):
                 stockBaseSymbol = stockBaseSymbol[3:]
             if stockBaseSymbol is None:
                 stockBaseSymbol = self.safe_string(order, 'symbol')
@@ -4240,7 +4401,7 @@ class binance(ccxt.async_support.binance):
                 'timestamp': stockTimestamp,
                 'datetime': self.iso8601(stockTimestamp),
                 'lastUpdateTimestamp': stockLastUpdateTimestamp,
-                'type': self.parseOrderTypeByMarket(self.safe_string_lower(order, 'o'), 'spot'),
+                'type': self.parse_order_type_by_market(self.safe_string_lower(order, 'o'), 'spot'),
                 'timeInForce': None,
                 'postOnly': None,
                 'reduceOnly': None,
@@ -4261,7 +4422,7 @@ class binance(ccxt.async_support.binance):
         marketId = self.safe_string(order, 's')
         # futures user-data events carry the position side field, spot ones do not
         marketType = 'spot'
-        if 'ps' in order:
+        if self.safe_string(order, 'ps') is not None:
             marketType = 'contract'
         symbol = self.safe_symbol(marketId, None, None, marketType)
         timestamp = self.safe_integer(order, 'O')
@@ -4272,7 +4433,7 @@ class binance(ccxt.async_support.binance):
                 timestamp = T
         elif executionType == 'TRADE':
             lastTradeTimestamp = T
-        isAlgoOrder = ('aid' in order)  # the ALGO_UPDATE payload carries the algo id, but no execution type (x) and no order time (O)
+        isAlgoOrder = (self.safe_string(order, 'aid') is not None)  # the ALGO_UPDATE payload carries the algo id, but no execution type (x) and no order time (O)
         if isAlgoOrder and (timestamp is None):
             algoStatus = self.safe_string(order, 'X')
             if (algoStatus == 'NEW') or (algoStatus == 'CANCELED'):
@@ -4295,7 +4456,7 @@ class binance(ccxt.async_support.binance):
         stopPrice = self.omit_zero(self.safe_string_n(order, ['P', 'sp', 'tp']))
         orderType = self.safe_string_lower(order, 'o')
         # stop types are also sent for plain trigger orders, only the take profit types identify the price unambiguously
-        isTakeProfitType = self.in_array(orderType, ['take_profit', 'take_profit_market', 'take_profit_limit'])
+        isTakeProfitType = (orderType in ['take_profit', 'take_profit_market', 'take_profit_limit'])
         takeProfitPrice = stopPrice if isTakeProfitType else None
         timeInForce = self.safe_string(order, 'f')
         if timeInForce == 'GTX':
@@ -4311,7 +4472,7 @@ class binance(ccxt.async_support.binance):
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
-            'type': self.parseOrderTypeByMarket(orderType, marketType),
+            'type': self.parse_order_type_by_market(orderType, marketType),
             'timeInForce': timeInForce,
             'postOnly': postOnly,
             'reduceOnly': self.safe_bool(order, 'R'),
@@ -4323,14 +4484,14 @@ class binance(ccxt.async_support.binance):
             'amount': self.safe_string(order, 'q'),
             'cost': self.safe_string(order, 'Z'),
             'average': self.safe_string(order, 'ap'),
-            'filled': self.safe_string(order, 'z'),
+            'filled': self.safe_string_2(order, 'z', 'aq'),
             'remaining': None,
             'status': status,
             'fee': fee,
             'trades': None,
         })
 
-    def handle_order_update(self, client: Client, message: object):
+    def handle_order_update(self, client: Client, message: dict):
         #
         # spot
         #
@@ -4451,20 +4612,31 @@ class binance(ccxt.async_support.binance):
         if e == 'orderReport':
             self.handle_order(client, message)
             return
-        messageValue = message
-        if (e == 'ORDER_TRADE_UPDATE') or (e == 'ALGO_UPDATE'):
-            messageValue = self.safe_dict(message, 'o', message)
-            if (e == 'ALGO_UPDATE') and not ('T' in messageValue):
-                messageValue['T'] = self.safe_integer(message, 'T')  # keep the outer event time, the algo payload carries no timestamps
-        if (e == 'ORDER_TRADE_UPDATE') or (e == 'ALGO_UPDATE'):
-            oField = self.safe_value(message, 'o')
-            if isinstance(oField, list):
+        isOrderEvent = (e == 'ORDER_TRADE_UPDATE') or (e == 'ALGO_UPDATE')
+        if isOrderEvent:
+            oField = self.safe_list(message, 'o')
+            if oField is not None:
                 # eOptions format: o is an array of orders with nested fi fills
                 self.handle_options_order_update(client, message)
                 return
-        self.handle_my_trade(client, messageValue)
-        self.handle_order(client, messageValue)
-        self.handle_my_liquidation(client, messageValue)
+        if not isOrderEvent:
+            self.handle_my_trade(client, message)
+            self.handle_order(client, message)
+            self.handle_my_liquidation(client, message)
+            return
+        orderValue = self.safe_dict(message, 'o', message)
+        if (e == 'ALGO_UPDATE') and (self.safe_integer(orderValue, 'T') is None):
+            # keep the outer event time, the algo payload carries no timestamps
+            algoOrder = self.extend(orderValue, {
+                'T': self.safe_integer(message, 'T'),
+            })
+            self.handle_my_trade(client, algoOrder)
+            self.handle_order(client, algoOrder)
+            self.handle_my_liquidation(client, algoOrder)
+            return
+        self.handle_my_trade(client, orderValue)
+        self.handle_order(client, orderValue)
+        self.handle_my_liquidation(client, orderValue)
 
     def handle_stock_price(self, client: Client, message: dict):
         #
@@ -4501,8 +4673,9 @@ class binance(ccxt.async_support.binance):
                 'info': rate,
             })
             self.tickers[symbol] = parsed
-            tickers[symbol] = parsed
-            client.resolve(parsed, 'stock:price:' + symbol)
+            priceSymbol = self.safe_string(parsed, 'symbol', '')
+            client.resolve(parsed, 'stock:price:' + priceSymbol)
+            tickers[priceSymbol] = parsed
         client.resolve(tickers, 'stock:price')
 
     def handle_stock_quote(self, client: Client, message: dict):
@@ -4522,7 +4695,8 @@ class binance(ccxt.async_support.binance):
             'info': message,
         })
         self.bidsasks[symbol] = parsed
-        client.resolve(parsed, 'stock:quote:' + symbol)
+        quoteSymbol = self.safe_string(parsed, 'symbol', '')
+        client.resolve(parsed, 'stock:quote:' + quoteSymbol)
 
     def handle_options_order_update(self, client: Client, message: dict):
         #
@@ -4570,7 +4744,8 @@ class binance(ccxt.async_support.binance):
                 side = 'SELL'
             absQty = Precise.string_abs(rawQty)
             executionType = 'NEW'
-            if len(fills) > 0:
+            fillsLength = len(fills)
+            if fillsLength > 0:
                 executionType = 'TRADE'
             # normalize eOptions fields to the flat format parseWsOrder/handleOrder expect
             normalizedOrder = {
@@ -4655,16 +4830,17 @@ class binance(ccxt.async_support.binance):
             urlType = 'papi'
         elif type == 'option':
             demoMode = self.safe_bool(self.options, 'enableDemoTrading', False)
-            if (demoMode is True) or self.isSandboxModeEnabled:
+            if (demoMode) or self.isSandboxModeEnabled:
                 raise NotSupported(self.id + ' watchPositions() does not support option markets in demo/testnet mode')
             urlType = 'optionPrivate'
-        url = self.get_private_ws_url(urlType, self.options[type]['listenKey'])
+        optionsType = self.safe_dict(self.options, type, {})
+        url = self.get_private_ws_url(urlType, self.safe_string(optionsType, 'listenKey'))
         client = self.client(url)
         self.set_balance_cache(client, type, isPortfolioMargin)
         self.set_positions_cache(client, type, symbolsNormalized, isPortfolioMargin)
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
         awaitPositionsSnapshot = self.handle_option('watchPositions', 'awaitPositionsSnapshot', True)
-        cache = self.safe_value(self.positions, type)
+        cache = self.positionsByType[type] if (type in self.positionsByType) else None
         if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and (cache is None):
             snapshot = await client.future(type + ':fetchPositionsSnapshot')
             return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
@@ -4676,28 +4852,42 @@ class binance(ccxt.async_support.binance):
     def set_positions_cache(self, client: Client, type: str, symbols: Strings = None, isPortfolioMargin: bool = False):
         if type == 'spot':
             return
-        if self.positions is None:
-            self.positions = {}
-        if type in self.positions:
-            return
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', False)
+        if type in self.positionsByType:
+            # a fresh client has no snapshot future yet, which means the
+            # connection was re-established after a disconnect: positions
+            # closed while disconnected never arrive as stream deltas, so
+            # the cached positions are stale and must be reloaded
+            messageHash = type + ':fetchPositionsSnapshot'
+            if (fetchPositionsSnapshot is True) and (not (messageHash in client.futures)):
+                del self.positionsByType[type]
+            else:
+                return
         if fetchPositionsSnapshot is True:
             messageHash = type + ':fetchPositionsSnapshot'
             if not (messageHash in client.futures):
                 client.future(messageHash)
                 self.spawn(self.load_positions_snapshot, client, messageHash, type, isPortfolioMargin)
         else:
-            self.positions[type] = ArrayCacheBySymbolBySide()
+            self.positionsByType[type] = ArrayCacheBySymbolBySide()
 
     async def load_positions_snapshot(self, client: Client, messageHash: str, type: str, isPortfolioMargin: bool):
         params = {
             'type': type,
         }
-        if isPortfolioMargin is True:
+        if isPortfolioMargin:
             params['portfolioMargin'] = True
         positions = await self.fetch_positions(None, params)
-        self.positions[type] = ArrayCacheBySymbolBySide()
-        cache = self.positions[type]
+        # the client may have been replaced by a reconnect while the
+        # snapshot was in flight: a stale snapshot must not overwrite
+        # the fresh one loaded for the new client
+        if not (client.url in self.clients):
+            return
+        currentClient = self.clients[client.url]
+        if currentClient != client:
+            return
+        cache = ArrayCacheBySymbolBySide()
+        self.positionsByType[type] = cache
         for i in range(0, len(positions)):
             position = positions[i]
             contracts = self.safe_number(position, 'contracts', 0)
@@ -4739,14 +4929,10 @@ class binance(ccxt.async_support.binance):
         #
         # each account is connected to a different endpoint
         # and has exactly one subscriptionhash which is the account type
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
-        if self.positions is None:
-            self.positions = {}
-        if not (accountType in self.positions):
-            self.positions[accountType] = ArrayCacheBySymbolBySide()
-        cache = self.positions[accountType]
+        accountType = self.get_account_type_from_client(client)
+        if not (accountType in self.positionsByType):
+            self.positionsByType[accountType] = ArrayCacheBySymbolBySide()
+        cache = self.positionsByType[accountType]
         data = self.safe_dict(message, 'a', {})
         rawPositions = self.safe_list(data, 'P', [])
         newPositions = []
@@ -4769,7 +4955,7 @@ class binance(ccxt.async_support.binance):
                 client.resolve(positions, messageHash)
         client.resolve(newPositions, accountType + ':positions')
 
-    def parse_ws_position(self, position: dict, market: Market = None):
+    def parse_ws_position(self, position: dict, market: Market = None) -> Position:
         #
         #     {
         #         "s": "BTCUSDT", // Symbol
@@ -4820,7 +5006,7 @@ class binance(ccxt.async_support.binance):
             'marginRatio': None,
         })
 
-    def parse_ws_options_position(self, position: object, market: object = None):
+    def parse_ws_options_position(self, position: dict, market: Market = None) -> Position:
         #
         #  from BALANCE_POSITION_UPDATE event P[] array:
         #  {
@@ -4889,7 +5075,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchMyTradesWs does not support ' + type + ' markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchMyTradesWs', 'returnRateLimits', False)
@@ -4926,7 +5112,7 @@ class binance(ccxt.async_support.binance):
         :param int [limit]: the maximum number of trades structures to retrieve, default=500, max=1000
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param int [params.fromId]: trade ID to begin at
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
@@ -4938,7 +5124,7 @@ class binance(ccxt.async_support.binance):
             raise BadRequest(self.id + ' fetchTradesWs does not support ' + type + ' markets')
         url = self.safe_string(self.urls['api']['ws']['ws-api'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         requestId = self.request_id(url)
         messageHash = str(requestId)
         returnRateLimits, paramsReturnRateLimits = self.handle_option_bool_and_params(params, 'fetchTradesWs', 'returnRateLimits', False)
@@ -5023,17 +5209,25 @@ class binance(ccxt.async_support.binance):
         if self.markets is None:
             await self.load_markets()
         market = None
+        symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-        symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
+            symbolResolved = self.symbol(symbol)
         type, subType, paramsAuth = self.resolve_auth_type('watchMyTrades', market, params)
         messageHash = 'myTrades'
         symbolParams = {}
         if (symbolResolved is not None) and (market is not None):
-            messageHash += ':' + symbolResolved
-            symbolParams = {'type': market['type'], 'symbol': symbolResolved}
+            symbolString = self.symbol(symbol)
+            messageHash = messageHash + ':' + symbolString
+            symbolParams = {
+                'type': market['type'],
+                'symbol': symbolResolved,
+            }
         paramsSymbol = self.extend(paramsAuth, symbolParams)
-        await self.authenticate(self.extend({'type': type, 'subType': subType}, paramsSymbol))
+        await self.authenticate(self.extend({
+            'type': type,
+            'subType': subType,
+        }, paramsSymbol))
         urlType = type  # we don't change type because the listening key is different
         if type == 'margin':
             urlType = 'spot'  # spot-margin shares the same stream as regular spot
@@ -5047,15 +5241,15 @@ class binance(ccxt.async_support.binance):
                 urlType = 'papi'
             elif type == 'option':
                 demoMode = self.safe_bool(self.options, 'enableDemoTrading', False)
-                if (demoMode is True) or self.isSandboxModeEnabled:
+                if (demoMode) or self.isSandboxModeEnabled:
                     raise NotSupported(self.id + ' watchMyTrades() does not support option markets in demo/testnet mode')
                 urlType = 'optionPrivate'
-            url = self.get_private_ws_url(urlType, self.options[type]['listenKey'])
+            optionsType = self.safe_dict(self.options, type, {})
+            url = self.get_private_ws_url(urlType, self.safe_string(optionsType, 'listenKey'))
         client = self.client(url)
         self.set_balance_cache(client, type, isPortfolioMargin)
         self.set_positions_cache(client, type, None, isPortfolioMargin)
-        message = None
-        trades = await self.watch(url, messageHash, message, type)
+        trades = await self.watch(url, messageHash, None, type)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolResolved, limit)
@@ -5067,9 +5261,8 @@ class binance(ccxt.async_support.binance):
         if executionType == 'TRADE':
             trade = self.parse_ws_trade(message)
             orderId = self.safe_string(trade, 'order')
-            tradeFee = self.safe_dict(trade, 'fee', {})
-            tradeFee = self.extend({}, tradeFee)
-            symbol = self.safe_string(trade, 'symbol')
+            tradeFee = self.extend({}, self.safe_dict(trade, 'fee', {}))
+            symbol = trade['symbol']
             if orderId is not None and tradeFee is not None and symbol is not None:
                 cachedOrders = self.orders
                 if cachedOrders is not None:
@@ -5077,30 +5270,34 @@ class binance(ccxt.async_support.binance):
                     order = self.safe_dict(orders, orderId)
                     if order is not None:
                         # accumulate order fees
-                        fees = self.safe_value(order, 'fees')
+                        fees = self.safe_list(order, 'fees')
                         fee = self.safe_dict(order, 'fee')
-                        if not self.is_empty(fees):
+                        if (fees is not None) and not self.is_empty(fees):
                             insertNewFeeCurrency = True
+                            newFees = []
                             for i in range(0, len(fees)):
-                                orderFee = fees[i]
-                                if self.safe_string(orderFee, 'currency') == self.safe_string(tradeFee, 'currency'):
-                                    feeCost = self.sum(tradeFee['cost'], orderFee['cost'])
-                                    feeCostString = self.currency_to_precision(tradeFee['currency'], feeCost)
+                                orderFee = self.extend({}, fees[i])
+                                if insertNewFeeCurrency and self.safe_string(orderFee, 'currency') == self.safe_string(tradeFee, 'currency'):
+                                    feeCost = ((tradeFee['cost'] if isinstance(tradeFee['cost'], (int, float)) else 0) + (orderFee['cost'] if isinstance(orderFee['cost'], (int, float)) else 0))
+                                    feeCostString = self.currency_to_precision(self.safe_string(tradeFee, 'currency'), feeCost)
                                     if feeCostString is None:
                                         feeCostString = '0'
-                                    order['fees'][i]['cost'] = float(feeCostString)
+                                    orderFee['cost'] = float(feeCostString)
                                     insertNewFeeCurrency = False
-                                    break
+                                newFees.append(orderFee)
                             if insertNewFeeCurrency:
-                                order['fees'].append(tradeFee)
+                                newFees.append(tradeFee)
+                            order['fees'] = newFees
                         elif fee is not None:
                             if self.safe_string(fee, 'currency') == self.safe_string(tradeFee, 'currency'):
-                                feeCost = self.sum(fee['cost'], tradeFee['cost'])
-                                feeCostString = self.currency_to_precision(tradeFee['currency'], feeCost)
+                                feeCost = ((fee['cost'] if isinstance(fee['cost'], (int, float)) else 0) + (tradeFee['cost'] if isinstance(tradeFee['cost'], (int, float)) else 0))
+                                feeCostString = self.currency_to_precision(self.safe_string(tradeFee, 'currency'), feeCost)
                                 if feeCostString is None:
                                     feeCostString = '0'
-                                order['fee']['cost'] = float(feeCostString)
-                            elif fee['currency'] is None:
+                                newFee = self.extend({}, fee)
+                                newFee['cost'] = float(feeCostString)
+                                order['fee'] = newFee
+                            elif self.safe_string(fee, 'currency') is None:
                                 order['fee'] = tradeFee
                             else:
                                 order['fees'] = [fee, tradeFee]
@@ -5118,16 +5315,14 @@ class binance(ccxt.async_support.binance):
                         # assignment reaches the cached row (and is a no-op
                         # in the reference-semantics runtimes)
                         orders[orderId] = order
-                        # don't append twice cause it breaks newUpdates mode
-                        # this order already exists in the cache
             if self.myTrades is None:
                 limit = self.safe_integer(self.options, 'tradesLimit', 1000)
                 self.myTrades = ArrayCacheBySymbolById(limit)
             myTrades = self.myTrades
             myTrades.append(trade)
             client.resolve(self.myTrades, messageHash)
-            messageHashSymbol = messageHash + ':' + symbol
-            client.resolve(self.myTrades, messageHashSymbol)
+            if symbol is not None:
+                client.resolve(self.myTrades, 'myTrades:' + symbol)
 
     def handle_order(self, client: Client, message: dict):
         parsed = self.parse_ws_order(message)
@@ -5141,13 +5336,13 @@ class binance(ccxt.async_support.binance):
             orders = self.safe_dict(cachedOrders.hashmap, symbol, {})
             order = self.safe_dict(orders, orderId)
             if order is not None:
-                fee = self.safe_value(order, 'fee')
+                fee = self.safe_dict(order, 'fee')
                 if fee is not None:
                     parsed['fee'] = fee
                 fees = self.safe_list(order, 'fees')
                 if fees is not None:
                     parsed['fees'] = fees
-                parsed['trades'] = self.safe_value(order, 'trades')
+                parsed['trades'] = self.safe_list(order, 'trades')
                 timestamp = self.safe_integer(parsed, 'timestamp')
                 if timestamp is None:
                     parsed['timestamp'] = self.safe_integer(order, 'timestamp')
@@ -5158,7 +5353,7 @@ class binance(ccxt.async_support.binance):
             client.resolve(cachedOrders, messageHash)
             client.resolve(cachedOrders, symbolSpecificMessageHash)
 
-    def handle_acount_update(self, client: Client, message: object):
+    def handle_acount_update(self, client: Client, message: dict):
         self.handle_balance(client, message)
         self.handle_positions(client, message)
 
@@ -5186,9 +5381,11 @@ class binance(ccxt.async_support.binance):
         #
         # --- balance ---
         accountType = 'option'
-        if self.balance[accountType] is None:
+        accountBalance = self.safe_dict(self.balance, accountType)
+        if accountBalance is None:
             self.balance[accountType] = {}
-        self.balance[accountType]['info'] = message
+        balance = self.safe_dict(self.balance, accountType, {})
+        balance['info'] = message
         B = self.safe_list(message, 'B', [])
         for i in range(0, len(B)):
             entry = self.safe_dict(B, i)
@@ -5197,18 +5394,16 @@ class binance(ccxt.async_support.binance):
             if code is not None:
                 account = self.account()
                 account['total'] = self.safe_string(entry, 'b')
-                self.balance[accountType][code] = account
+                balance[code] = account
         timestamp = self.safe_integer(message, 'E')
-        self.balance[accountType]['timestamp'] = timestamp
-        self.balance[accountType]['datetime'] = self.iso8601(timestamp)
-        self.balance[accountType] = self.safe_balance(self.balance[accountType])
+        balance['timestamp'] = timestamp
+        balance['datetime'] = self.iso8601(timestamp)
+        self.balance[accountType] = self.safe_balance(balance)
         client.resolve(self.balance[accountType], accountType + ':balance')
         # --- positions ---
-        if self.positions is None:
-            self.positions = {}
-        if not (accountType in self.positions):
-            self.positions[accountType] = ArrayCacheBySymbolBySide()
-        cache = self.positions[accountType]
+        if not (accountType in self.positionsByType):
+            self.positionsByType[accountType] = ArrayCacheBySymbolBySide()
+        cache = self.positionsByType[accountType]
         P = self.safe_list(message, 'P', [])
         newPositions = []
         for i in range(0, len(P)):
@@ -5246,17 +5441,18 @@ class binance(ccxt.async_support.binance):
         msg = self.safe_string(error, 'msg')
         codeValue = 0 if (code is None) else code
         try:
-            self.handle_errors(codeValue, msg, client.url, '', {}, self.json(error), error, {}, {})
+            self.handle_errors(codeValue, msg, client.url, '', {}, self.json(error), error, {}, None)
         except Exception as e:
             rejected = True
             # private endpoint uses id as messageHash
             client.reject(e, id)
             # public endpoint stores messageHash in subscriptions
-            subscriptionKeys = list(client.subscriptions.keys())
+            subscriptionsByHash = client.subscriptions
+            subscriptionKeys = list(subscriptionsByHash.keys())
             for i in range(0, len(subscriptionKeys)):
                 subscriptionHash = subscriptionKeys[i]
-                subscriptionId = self.safe_string(client.subscriptions[subscriptionHash], 'id')
-                subscription = self.safe_string(client.subscriptions[subscriptionHash], 'subscription')
+                subscriptionId = self.safe_string(subscriptionsByHash[subscriptionHash], 'id')
+                subscription = self.safe_string(subscriptionsByHash[subscriptionHash], 'subscription')
                 if id == subscriptionId:
                     client.reject(e, subscriptionHash)
                     if subscription is not None:
@@ -5266,7 +5462,7 @@ class binance(ccxt.async_support.binance):
             client.reject(feedback, id)
         # reset connection if 5xx error
         codeString = self.safe_string(error, 'code')
-        if (codeString is not None) and (codeString[0] == '5'):
+        if (codeString is not None) and codeString.startswith('5'):
             resetError = ExchangeError(self.id + ' ' + self.json(message))
             client.reset(resetError)
 
@@ -5278,15 +5474,44 @@ class binance(ccxt.async_support.binance):
         #    }
         #
         event = self.safe_string(message, 'e')
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         if event == 'eventStreamTerminated':
             del client.subscriptions[accountType]
             error = ExchangeError(self.id + ' user data event stream terminated ' + self.json(message))
             client.reject(error, accountType)
 
-    def handle_message(self, client: Client, message: object):
+    def handle_listen_key_expired(self, client: Client, message: dict):
+        #
+        #    {
+        #        "e": "listenKeyExpired",
+        #        "E": 1576653824250,
+        #        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        #    }
+        #
+        # drop the dead key so the next authenticate () fetches a fresh one
+        accountType = self.get_account_type_from_client(client)
+        if accountType != '':
+            del client.subscriptions[accountType]
+            options = self.safe_dict(self.options, accountType, {})
+            self.options[accountType] = self.extend(options, {
+                'listenKey': None,
+                'lastAuthenticatedTime': 0,
+            })
+        error = NetworkError(self.id + ' user data stream listenKey expired ' + self.json(message))
+        client.reset(error)
+
+    def handle_list_message(self, client: Client, message: list):
+        # all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        # so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        first = self.safe_dict(message, 0, {})
+        event = self.safe_string(first, 'e')
+        tickerEvents = ['1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker']
+        if (event == 'markPriceUpdate') or (event == 'markPrice'):
+            self.handle_mark_prices(client, message)
+        elif (event in tickerEvents):
+            self.handle_tickers(client, message)
+
+    def handle_message(self, client: Client, message: dict):
         # eOptions combined stream endpoints (/public/stream, /market/stream) wrap events as:
         #   { "stream": "<streamName>", "data": { "e": "...", ... } }
         streamWrapper = self.safe_string(message, 'stream')
@@ -5304,10 +5529,10 @@ class binance(ccxt.async_support.binance):
             return
         # user subscription wraps message in subscriptionId and event
         id = self.safe_string(messageValue, 'id')
-        subscriptions = self.safe_dict(client.subscriptions, id)
-        method = self.safe_value(subscriptions, 'method')
-        if method is not None:
-            method(client, messageValue)
+        subscriptions = self.safe_dict(client.subscriptions, id, {})
+        if 'method' in subscriptions:
+            subscriptionMethod = subscriptions['method']
+            subscriptionMethod(client, messageValue)
             return
         # handle other APIs
         methods = {
@@ -5334,7 +5559,7 @@ class binance(ccxt.async_support.binance):
             'markPriceUpdate': self.handle_mark_prices,
             'markPriceUpdate@arr': self.handle_mark_prices,
             'markPrice@arr': self.handle_mark_prices,
-            'bookTicker': self.handle_bids_asks,  # there is no "bookTicker@arr" endpoint
+            'bookTicker': self.handle_bids_asks,
             'outboundAccountPosition': self.handle_balance,
             'balanceUpdate': self.handle_balance,
             'ACCOUNT_UPDATE': self.handle_acount_update,
@@ -5345,16 +5570,16 @@ class binance(ccxt.async_support.binance):
             'ALGO_UPDATE': self.handle_order_update,
             'forceOrder': self.handle_liquidation,
             'eventStreamTerminated': self.handle_event_stream_terminated,
+            'listenKeyExpired': self.handle_listen_key_expired,
             'externalLockUpdate': self.handle_balance,
         }
         event = self.safe_string(messageValue, 'e')
         if isinstance(messageValue, list):
             arrayMessage = self.safe_dict(messageValue, 0)
-            event = self.safe_string(arrayMessage, 'e') + '@arr'
-        method = self.safe_value(methods, event)
-        if method is None:
-            requestId = self.safe_string(messageValue, 'id')
-            if requestId is not None:
+            arrayEvent = self.safe_string(arrayMessage, 'e', '')
+            event = arrayEvent + '@arr'
+        if (event is None) or not (event in methods):
+            if id is not None:
                 self.handle_subscription_status(client, messageValue)
                 return
             # special case for the real-time bookTicker, since it comes without an event identifier
@@ -5368,7 +5593,8 @@ class binance(ccxt.async_support.binance):
             #         "A": "2.52500800"
             #     }
             #
-            if event is None and ('a' in messageValue) and ('b' in messageValue):
+            if event is None and (self.safe_string(messageValue, 'a') is not None) and (self.safe_string(messageValue, 'b') is not None):
                 self.handle_bids_asks(client, messageValue)
         else:
+            method = methods[event]
             method(client, messageValue)

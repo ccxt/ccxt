@@ -7,13 +7,13 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\backpack as Exchange;
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
 use ccxt\BadSymbol;
 use ccxt\InvalidOrder;
-use ccxt\OrderNotFound;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
+use ccxt\OrderNotFound;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -21,12 +21,12 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class backpack extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'backpack',
             'name' => 'Backpack',
-            'countries' => array( 'JP' ), // Japan
-            'rateLimit' => 50, // 20 times per second
+            'countries' => array('JP'),
+            'rateLimit' => 50,
             'version' => 'v1',
             'certified' => false,
             'pro' => true,
@@ -163,90 +163,238 @@ class backpack extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'api/v1/assets' => array( 'cost' => 1 ), // done
-                        'api/v1/collateral' => array( 'cost' => 1 ), // not used
-                        'api/v1/borrowLend/markets' => array( 'cost' => 1 ),
-                        'api/v1/borrowLend/markets/history' => array( 'cost' => 1 ),
-                        'api/v1/borrowLend/apy' => array( 'cost' => 1 ),
-                        'api/v1/markets' => array( 'cost' => 1 ), // done
-                        'api/v1/market' => array( 'cost' => 1 ), // not used
-                        'api/v1/ticker' => array( 'cost' => 1 ), // done
-                        'api/v1/tickers' => array( 'cost' => 1 ), // done
-                        'api/v1/depth' => array( 'cost' => 1 ), // done
-                        'api/v1/prediction' => array( 'cost' => 1 ),
-                        'api/v1/prediction/tags' => array( 'cost' => 1 ),
-                        'api/v1/market-sessions' => array( 'cost' => 1 ),
-                        'api/v1/market-holidays' => array( 'cost' => 1 ),
-                        'api/v1/stockSessions' => array( 'cost' => 1 ),
-                        'api/v1/stockHolidays' => array( 'cost' => 1 ),
-                        'api/v1/stockIndicativeQuote' => array( 'cost' => 1 ),
-                        'api/v1/securities' => array( 'cost' => 1 ),
-                        'api/v1/klines' => array( 'cost' => 1 ), // done
-                        'api/v1/markPrices' => array( 'cost' => 1 ), // done
-                        'api/v1/openInterest' => array( 'cost' => 1 ), // done
-                        'api/v1/fundingRates' => array( 'cost' => 1 ), // done
-                        'api/v1/status' => array( 'cost' => 1 ), // done
-                        'api/v1/ping' => array( 'cost' => 1 ), // todo check if it is needed for ws
-                        'api/v1/time' => array( 'cost' => 1 ), // done
-                        'api/v1/wallets' => array( 'cost' => 1 ), // not used
-                        'api/v1/trades' => array( 'cost' => 1 ), // done
-                        'api/v1/trades/history' => array( 'cost' => 1 ), // done
+                        'api/v1/assets' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/collateral' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/borrowLend/markets' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/borrowLend/markets/history' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/borrowLend/apy' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/markets' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/market' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/prediction' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/prediction/tags' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/market-sessions' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/market-holidays' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/stockSessions' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/stockHolidays' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/stockIndicativeQuote' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/securities' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/markPrices' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/openInterest' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/fundingRates' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/status' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/time' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/wallets' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/trades/history' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'api/v1/account' => array( 'cost' => 1 ), // todo fetchTradingFee
-                        'api/v1/account/limits/borrow' => array( 'cost' => 1 ), // not used
-                        'api/v1/account/limits/order' => array( 'cost' => 1 ), // not used
-                        'api/v1/account/limits/withdrawal' => array( 'cost' => 1 ), // not used
-                        'api/v1/borrowLend/positions' => array( 'cost' => 1 ), // todo fetchBorrowInterest
-                        'api/v1/borrowLend/position/liquidationPrice' => array( 'cost' => 1 ),
-                        'api/v1/capital' => array( 'cost' => 1 ), // done
-                        'api/v1/capital/collateral' => array( 'cost' => 1 ), // not used
-                        'wapi/v1/capital/deposits' => array( 'cost' => 1 ), // done
-                        'wapi/v1/capital/deposit/address' => array( 'cost' => 1 ), // done
-                        'wapi/v1/capital/withdrawals' => array( 'cost' => 1 ), // todo complete after withdrawal
-                        'api/v1/position' => array( 'cost' => 1 ), // done but todo check if all is right
-                        'wapi/v1/history/borrowLend' => array( 'cost' => 1 ), // not used
-                        'wapi/v1/history/interest' => array( 'cost' => 1 ), // not used
-                        'wapi/v1/history/borrowLend/positions' => array( 'cost' => 1 ), // not used
-                        'wapi/v1/history/dust' => array( 'cost' => 1 ), // not used
-                        'wapi/v1/history/fills' => array( 'cost' => 1 ), // done
-                        'wapi/v1/history/funding' => array( 'cost' => 1 ), // done
-                        'wapi/v1/history/position' => array( 'cost' => 1 ),
-                        'wapi/v1/history/orders' => array( 'cost' => 1 ), // done
-                        'api/v1/rfqs' => array( 'cost' => 1 ),
-                        'wapi/v1/history/rfq' => array( 'cost' => 1 ),
-                        'wapi/v1/history/quote' => array( 'cost' => 1 ),
-                        'wapi/v1/history/rfq/fill' => array( 'cost' => 1 ),
-                        'wapi/v1/history/quote/fill' => array( 'cost' => 1 ),
-                        'wapi/v1/history/settlement' => array( 'cost' => 1 ),
-                        'wapi/v1/history/strategies' => array( 'cost' => 1 ),
-                        'api/v1/strategy' => array( 'cost' => 1 ),
-                        'api/v1/strategies' => array( 'cost' => 1 ),
-                        'api/v1/order' => array( 'cost' => 1 ), // done
-                        'api/v1/orders' => array( 'cost' => 1 ), // done
+                        'api/v1/account' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/limits/borrow' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/limits/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/limits/withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/borrowLend/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/borrowLend/position/liquidationPrice' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/capital' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/capital/collateral' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/capital/deposits' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/capital/deposit/address' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/capital/withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/position' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/borrowLend' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/interest' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/borrowLend/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/dust' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/fills' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/funding' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/position' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/rfqs' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/rfq' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/quote' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/rfq/fill' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/quote/fill' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/settlement' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/history/strategies' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/strategy' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/strategies' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/orders' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'api/v1/account/convertDust' => array( 'cost' => 1 ),
-                        'api/v1/borrowLend' => array( 'cost' => 1 ), // todo borrowCrossMargin
-                        'wapi/v1/capital/withdrawals' => array( 'cost' => 1 ), // todo complete after withdrawal
-                        'api/v1/order' => array( 'cost' => 1 ), // done
-                        'api/v1/orders' => array( 'cost' => 1 ), // done
-                        'api/v1/rfq' => array( 'cost' => 1 ),
-                        'api/v1/rfq/accept' => array( 'cost' => 1 ),
-                        'api/v1/rfq/cancel' => array( 'cost' => 1 ),
-                        'api/v1/rfq/quote' => array( 'cost' => 1 ),
-                        'api/v1/strategy' => array( 'cost' => 1 ),
+                        'api/v1/account/convertDust' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/borrowLend' => array(
+                            'cost' => 1,
+                        ),
+                        'wapi/v1/capital/withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/rfq' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/rfq/accept' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/rfq/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/rfq/quote' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/strategy' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'api/v1/order' => array( 'cost' => 1 ), // done
-                        'api/v1/orders' => array( 'cost' => 1 ), // done
-                        'api/v1/strategy' => array( 'cost' => 1 ),
-                        'api/v1/strategies' => array( 'cost' => 1 ),
+                        'api/v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/strategy' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/strategies' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'patch' => array(
-                        'api/v1/account' => array( 'cost' => 1 ),
+                        'api/v1/account' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -439,12 +587,12 @@ class backpack extends Exchange {
                         'POST' => 'withdraw',
                     ),
                 ),
-                'recvWindow' => 5000, // default is 5000, max is 60000
+                'recvWindow' => 5000,
                 'brokerId' => '',
                 'currencyIdsListForParseMarket' => null,
                 'broker' => '',
-                'timeDifference' => 0, // the difference between system clock and the exchange server clock in milliseconds
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
                 'networks' => array(
                     'APT' => 'Aptos',
                     'ARBITRUM' => 'Arbitrum',
@@ -510,7 +658,7 @@ class backpack extends Exchange {
                     'INSUFFICIENT_SUPPLY' => '\\ccxt\\InsufficientFunds',
                     'INVALID_ASSET' => '\\ccxt\\BadRequest',
                     'INVALID_MARKET' => '\\ccxt\\BadSymbol',
-                    'INVALID_PRICE' => '\\ccxt\\InvalidOrder', // {"code":"INVALID_PRICE","message":"Price is too far from the last active price"}
+                    'INVALID_PRICE' => '\\ccxt\\InvalidOrder',
                     'INVALID_POSITION_ID' => '\\ccxt\\BadRequest',
                     'INVALID_QUANTITY' => '\\ccxt\\BadRequest',
                     'INVALID_RANGE' => '\\ccxt\\BadRequest',
@@ -546,15 +694,15 @@ class backpack extends Exchange {
 
     private function do_fetch_currencies($params = array()) {
         /**
-         * fetches available crypto and tokenized $stock $currencies from the assets endpoint
+         * fetches available crypto and tokenized stock currencies from the assets endpoint
          *
          * @see https://docs.backpack.exchange/#tag/Assets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] return tokenized $stock assets only
-         * @return {array} an associative dictionary of $currencies
+         * @param {boolean} [$params.stock] return tokenized stock assets only
+         * @return {array} an associative dictionary of currencies
          */
-        list($stock, $query) = $this->handle_stock_params('fetchCurrencies', $params);
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'fetchCurrencies', 'stock', false);
         $response = Async\await($this->publicGetApiV1Assets($query));
         //
         //     [
@@ -581,9 +729,10 @@ class backpack extends Exchange {
         //
         $currencies = array();
         for ($i = 0; $i < count($response); $i++) {
-            $currency = $this->parse_currency($response[$i]);
-            if (($stock !== true) || ($currency['type'] === 'stock')) {
-                $currencies[$currency['code']] = $currency;
+            $currency = $this->parse_currency($this->safe_dict($response, $i, array()));
+            if (!$stock || ($this->safe_string($currency, 'type') === 'stock')) {
+                $currencyCode = $this->safe_string($currency, 'code', '');
+                $currencies[$currencyCode] = $currency;
             }
         }
         return $currencies;
@@ -627,16 +776,19 @@ class backpack extends Exchange {
         $active = null;
         $deposit = null;
         $withdraw = null;
-        if ($this->is_empty($parsedNetworks)) { // if networks are not provided
-            $active = ($stock) ? null : false;
+        if ($this->is_empty($parsedNetworks)) {
+            if (!$stock) {
+                $active = false;
+            }
             $deposit = false;
             $withdraw = false;
         }
+        $assetType = ($stock) ? 'stock' : 'crypto';
         return $this->safe_currency_structure(array(
             'id' => $currencyId,
             'code' => $code,
             'precision' => null,
-            'type' => ($stock) ? 'stock' : 'crypto',
+            'type' => $assetType,
             'name' => $this->safe_string($rawCurrency, 'displayName'),
             'active' => $active,
             'deposit' => $deposit,
@@ -663,65 +815,75 @@ class backpack extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves venue $markets and tokenized $stock RFQ $markets discovered from $securities
+         * retrieves venue markets and tokenized stock RFQ markets discovered from securities
          *
          * @see https://docs.backpack.exchange/#tag/Markets/operation/get_markets
          * @see https://docs.backpack.exchange/#tag/Stocks/operation/get_securities
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] return tokenized $stock $markets only
-         * @param {string|string[]} [$params->marketType] $market types to discover => spot, swap or $stock
-         * @return {array[]} an array of objects representing $market data
+         * @param {boolean} [$params.stock] return tokenized stock markets only
+         * @param {string|string[]} [$params.marketType] market types to discover: spot, swap or stock
+         * @return {array[]} an array of objects representing market data
          */
         if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             Async\await($this->load_time_difference());
         }
-        list($stock, $query) = $this->handle_stock_params('fetchMarkets', $params);
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'fetchMarkets', 'stock', false);
         $marketType = $this->safe_string($query, 'marketType');
-        $defaultTypes = ($marketType === null) ? array( 'SPOT', 'PERP', 'RFQ' ) : array( $marketType );
+        $defaultTypes = array();
+        if ($marketType !== null) {
+            $defaultTypes[] = $marketType;
+        } else {
+            $defaultTypes[] = 'SPOT';
+            $defaultTypes[] = 'PERP';
+            $defaultTypes[] = 'RFQ';
+        }
         $requestedTypes = $this->safe_list($query, 'marketType', $defaultTypes);
-        $aliases = array( 'spot' => 'SPOT', 'swap' => 'PERP', 'stock' => 'RFQ' );
-        $supportedTypes = array( 'SPOT', 'PERP', 'RFQ' );
+        $aliases = array(
+            'spot' => 'SPOT',
+            'swap' => 'PERP',
+            'stock' => 'RFQ',
+        );
+        $supportedTypes = array('SPOT', 'PERP', 'RFQ');
         $marketTypes = array();
         for ($i = 0; $i < count($requestedTypes); $i++) {
-            $requestedType = $requestedTypes[$i];
+            $requestedType = $this->safe_string($requestedTypes, $i, '');
             $normalizedType = $this->safe_string($aliases, $requestedType, $requestedType);
-            if (!$this->in_array($normalizedType, $supportedTypes)) {
+            if (!in_array($normalizedType, $supportedTypes, true)) {
                 throw new BadRequest($this->id . ' fetchMarkets() unsupported marketType ' . $requestedType);
             }
-            if (!$this->in_array($normalizedType, $marketTypes)) {
+            if (!in_array($normalizedType, $marketTypes, true)) {
                 $marketTypes[] = $normalizedType;
             }
         }
-        $includeRfq = $this->in_array('RFQ', $marketTypes);
+        $includeRfq = in_array('RFQ', $marketTypes, true);
         $marketQuery = $this->omit($query, 'marketType');
-        if (is_array($query) && array_key_exists('marketType' ?? '', $query)) {
+        if (is_array($query) && array_key_exists('marketType', $query)) {
             $marketQuery['marketType'] = $marketTypes;
         }
         $response = Async\await($this->publicGetApiV1Markets($marketQuery));
-        $securities = array();
-        if ($includeRfq) {
-            $securities = Async\await($this->fetch_securities());
-        }
+        $securities = $this->to_array(Async\await($this->request_market_securities($includeRfq)));
         $securityById = $this->index_by($securities, 'asset');
         $markets = array();
         $marketIds = array();
         for ($i = 0; $i < count($response); $i++) {
-            $rawMarket = $response[$i];
+            $rawMarket = $this->safe_dict($response, $i, array());
             $rawType = $this->safe_string($rawMarket, 'marketType', '');
-            if (!$this->in_array($rawType, $marketTypes)) {
+            if (!in_array($rawType, $marketTypes, true)) {
                 continue;
             }
-            $baseId = $this->safe_string($rawMarket, 'baseSymbol');
-            $security = $this->safe_dict($securityById, $baseId);
-            $market = $this->parse_market(($security === null) ? $rawMarket : $this->extend($rawMarket, array( 'security' => $security )));
+            $security = $this->safe_dict($securityById, $this->safe_string($rawMarket, 'baseSymbol'));
+            $marketData = ($security === null) ? $rawMarket : $this->extend($rawMarket, array(
+                'security' => $security,
+            ));
+            $market = $this->parse_market($marketData);
             if ($market !== null) {
                 $marketId = $this->safe_string($market, 'id');
                 if (($marketId === null) || (is_array($marketIds) && array_key_exists($marketId ?? '', $marketIds))) {
                     continue;
                 }
                 $marketIds[$marketId] = true;
-                if (($stock !== true) || ($market['stock'] === true)) {
+                if (!$stock || $this->safe_bool($market, 'stock', false)) {
                     $markets[] = $market;
                 }
             }
@@ -735,7 +897,14 @@ class backpack extends Exchange {
                 }
                 $marketId = $assetId . '_USDC_RFQ';
                 if (!(is_array($marketIds) && array_key_exists($marketId ?? '', $marketIds))) {
-                    $market = $this->parse_market(array( 'symbol' => $marketId, 'baseSymbol' => $assetId, 'quoteSymbol' => 'USDC', 'marketType' => 'RFQ', 'rwaMarketType' => 'STOCK', 'security' => $security ));
+                    $market = $this->parse_market(array(
+                        'symbol' => $marketId,
+                        'baseSymbol' => $assetId,
+                        'quoteSymbol' => 'USDC',
+                        'marketType' => 'RFQ',
+                        'rwaMarketType' => 'STOCK',
+                        'security' => $security,
+                    ));
                     if ($market !== null) {
                         $marketIds[$marketId] = true;
                         $markets[] = $market;
@@ -746,7 +915,7 @@ class backpack extends Exchange {
         return $markets;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     [
         //         {
@@ -926,7 +1095,11 @@ class backpack extends Exchange {
                 if ($sessionsLength > 0) {
                     $amountPrecision = $this->parse_number($stepSize);
                     $minQuantity = $this->parse_number($minimum);
-                    $maxQuantity = ($unbounded) ? null : $this->parse_number($maximum);
+                    if ($unbounded) {
+                        $maxQuantity = null;
+                    } else {
+                        $maxQuantity = $this->parse_number($maximum);
+                    }
                 }
             }
         } elseif ($typeOfMarket === 'swap') {
@@ -935,14 +1108,15 @@ class backpack extends Exchange {
             $inverse = false;
             $settleId = $this->safe_string($market, 'quoteSymbol');
             $settle = $this->safe_currency_code($settleId);
-            $symbol .= ':' . $settle;
-            $contractSize = 1;
+            $symbol = $base . '/' . $quote . ':' . $quote; // settle is the quote currency
+            $contractSize = $this->parse_number('1');
         } else {
             return null;
         }
         $orderBookState = $this->safe_string($market, 'orderBookState');
         // RFQ active means listed, not currently in session; an explicit order book state takes precedence.
         $active = ($rfq && ($orderBookState === null)) ? (($id !== null) || ($this->safe_string($security, 'asset') !== null)) : ($orderBookState === 'Open');
+        $executionModel = ($rfq) ? 'rfq' : null;
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -956,7 +1130,7 @@ class backpack extends Exchange {
             'spot' => $type === 'spot',
             'margin' => ($type === 'spot') && !$stock && !$rfq,
             'stock' => $stock,
-            'executionModel' => ($rfq) ? 'rfq' : null,
+            'executionModel' => $executionModel,
             'swap' => $type === 'swap',
             'future' => false,
             'option' => false,
@@ -964,8 +1138,8 @@ class backpack extends Exchange {
             'contract' => $type !== 'spot',
             'linear' => $linear,
             'inverse' => $inverse,
-            'taker' => null, // todo check commission
-            'maker' => null, // todo check commission
+            'taker' => null,
+            'maker' => null,
             'contractSize' => $contractSize,
             'expiry' => null,
             'expiryDatetime' => null,
@@ -1001,18 +1175,32 @@ class backpack extends Exchange {
     public function handle_stock_params(string $methodName, array $params, ?array $market = null): array {
         /**
          * @ignore
-         * resolves the $stock $market filter
+         * resolves the stock market filter
          * @param {string} $methodName calling method
          * @param {array} $params exchange-specific parameters
-         * @param {array} [$market] resolved $market
-         * @return {Array} $stock flag and remaining parameters
+         * @param {array} [$market] resolved market
+         * @return {Array} stock flag and remaining parameters
          */
         $defaultStock = $this->safe_bool($market, 'stock', false);
         list($stock, $query) = $this->handle_option_bool_and_params($params, $methodName, 'stock', $defaultStock);
         if (($market !== null) && $stock && !$this->safe_bool($market, 'stock', false)) {
             throw new BadSymbol($this->id . ' ' . $methodName . '() requires a stock market');
         }
-        return array( $stock, $query );
+        if ($stock === true) {
+            return array(true, $query);
+        }
+        return array(false, $query);
+    }
+
+    public function request_market_securities(bool $includeRfq): PromiseInterface {
+        return Async\async(self::do_request_market_securities(...))($includeRfq);
+    }
+
+    private function do_request_market_securities(bool $includeRfq) {
+        if ($includeRfq === true) {
+            return Async\await($this->fetch_securities());
+        }
+        return array();
     }
 
     public function fetch_securities($params = array()): PromiseInterface {
@@ -1034,61 +1222,68 @@ class backpack extends Exchange {
         return $response;
     }
 
-    public function fetch_stock_indicative_quote(string $symbol, string $side, float $amount, $params = array()): PromiseInterface {
+    public function fetch_stock_indicative_quote(?string $symbol, string $side, float $amount, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_stock_indicative_quote(...))($symbol, $side, $amount, $params);
     }
 
-    private function do_fetch_stock_indicative_quote(string $symbol, string $side, float $amount, $params = array()) {
+    private function do_fetch_stock_indicative_quote(?string $symbol, string $side, float $amount, $params = array()) {
         /**
          * @ignore
          * fetches a size-specific indicative stock quote without submitting or accepting an RFQ
          *
          * @see https://docs.backpack.exchange/#tag/Stocks/operation/get_stock_indicative_quote
          *
-         * @param {string} $symbol unified stock $market $symbol
+         * @param {string} $symbol unified stock market symbol
          * @param {string} $side buy or sell
          * @param {float} $amount number of base shares
          * @param {array} [$params] extra exchange-specific parameters
-         * @param {boolean} [$params->stock] selects tokenized stock data; inferred from $symbol when omitted
+         * @param {boolean} [$params.stock] selects tokenized stock data; inferred from symbol when omitted
          * @return {array} indicative quote with availability, session constraints and non-guaranteed prices
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchStockIndicativeQuote', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('fetchStockIndicativeQuote', $params, $market);
         if ($market['stock'] !== true) {
             throw new BadSymbol($this->id . ' fetchStockIndicativeQuote() requires a stock market');
         }
         if (($side !== 'buy') && ($side !== 'sell')) {
             throw new BadRequest($this->id . ' fetchStockIndicativeQuote() requires buy or sell');
         }
-        if (($amount === null) || !Precise::string_gt($this->number_to_string($amount), '0')) {
+        $amountString = $this->number_to_string($amount);
+        if (($amountString === null) || !Precise::string_gt($amountString, '0')) {
             throw new InvalidOrder($this->id . ' fetchStockIndicativeQuote() requires a positive base share quantity');
         }
-        $request = array( 'symbol' => $market['baseId'], 'side' => $this->encode_order_side($side), 'quantity' => $this->number_to_string($amount) );
-        $requestMethod = 'publicGetApiV1StockIndicativeQuote';
-        return Async\await($this->$requestMethod($this->extend($query, $request)));
+        $request = array(
+            'symbol' => $market['baseId'],
+            'side' => $this->encode_order_side($side),
+            'quantity' => $this->number_to_string($amount),
+        );
+        return Async\await($this->publicGetApiV1StockIndicativeQuote($this->extend($query, $request)));
     }
 
     public function rfq_conversion_market(string $fromCode, string $toCode): array {
         /**
          * @ignore
-         * resolves a stock RFQ $market for a currency conversion pair
+         * resolves a stock RFQ market for a currency conversion pair
          * @param {string} $fromCode source currency code
          * @param {string} $toCode destination currency code
-         * @return {array} resolved stock RFQ $market
+         * @return {array} resolved stock RFQ market
          */
         $fromIsStock = str_ends_with($fromCode, '.US') || str_ends_with($fromCode, '.HK');
         $toIsStock = str_ends_with($toCode, '.US') || str_ends_with($toCode, '.HK');
         if ($fromIsStock === $toIsStock) {
             throw new NotSupported($this->id . ' conversion requires exactly one stock currency');
         }
-        $stockCode = ($fromIsStock) ? $fromCode : $toCode;
-        $quoteCode = ($fromIsStock) ? $toCode : $fromCode;
+        $stockCode = $fromCode;
+        $quoteCode = $toCode;
+        if (!$fromIsStock) {
+            $stockCode = $toCode;
+            $quoteCode = $fromCode;
+        }
         $symbol = $stockCode . '.RFQ/' . $quoteCode;
         $market = $this->safe_dict($this->markets, $symbol);
-        if (($market === null) || ($market['executionModel'] !== 'rfq') || ($market['stock'] !== true)) {
-            throw new BadSymbol($this->id . ' conversion requires a listed stock RFQ market => ' . $symbol);
+        if (($market === null) || ($this->safe_string($market, 'executionModel') !== 'rfq') || !$this->safe_bool($market, 'stock', false)) {
+            throw new BadSymbol($this->id . ' conversion requires a listed stock RFQ market: ' . $symbol);
         }
         return $market;
     }
@@ -1096,8 +1291,8 @@ class backpack extends Exchange {
     public function parse_conversion(array $order, ?array $fromCurrency = null, ?array $toCurrency = null): array {
         /**
          * @ignore
-         * converts a submitted or accepted RFQ $order into a conversion structure
-         * @param {array} $order parsed RFQ $order
+         * converts a submitted or accepted RFQ order into a conversion structure
+         * @param {array} $order parsed RFQ order
          * @param {array} [$fromCurrency] source currency
          * @param {array} [$toCurrency] destination currency
          * @return {array} unified conversion structure
@@ -1108,20 +1303,22 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' parseConversion() requires source and destination currencies');
         }
         $market = $this->rfq_conversion_market($fromCode, $toCode);
-        $fromIsBase = $fromCode === $market['base'];
+        $fromIsBase = $fromCode === $this->safe_string($market, 'base');
         $filled = $this->safe_number($order, 'filled');
         $cost = $this->safe_number($order, 'cost');
         $fee = $this->safe_dict($order, 'fee');
         $timestamp = $this->safe_integer($order, 'timestamp');
+        $fromAmount = ($fromIsBase) ? $filled : $cost;
+        $toAmount = ($fromIsBase) ? $cost : $filled;
         return array(
-            'info' => $order['info'],
+            'info' => $this->safe_dict($order, 'info'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'id' => $this->safe_string($order, 'id'),
             'fromCurrency' => $this->safe_currency_code($fromCode),
-            'fromAmount' => ($fromIsBase) ? $filled : $cost,
+            'fromAmount' => $fromAmount,
             'toCurrency' => $this->safe_currency_code($toCode),
-            'toAmount' => ($fromIsBase) ? $cost : $filled,
+            'toAmount' => $toAmount,
             'price' => $this->safe_number_2($order, 'average', 'price'),
             'fee' => $this->safe_number($fee, 'cost'),
         );
@@ -1133,7 +1330,7 @@ class backpack extends Exchange {
 
     private function do_fetch_convert_quote(string $fromCode, string $toCode, ?float $amount = null, $params = array()) {
         /**
-         * fetches an indicative $quote for converting between a tokenized stock and its $quote currency
+         * fetches an indicative quote for converting between a tokenized stock and its quote currency
          *
          * @see https://docs.backpack.exchange/#tag/Stocks/operation/get_stock_indicative_quote
          *
@@ -1141,7 +1338,7 @@ class backpack extends Exchange {
          * @param {string} $toCode the currency to convert to
          * @param {float} $amount amount in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->price] optional limit price when converting $quote currency to stock
+         * @param {float} [$params.price] optional limit price when converting quote currency to stock
          * @return {array} indicative conversion estimate; the price is a bound and is not guaranteed
          */
         $amountString = $this->number_to_string($amount);
@@ -1150,13 +1347,16 @@ class backpack extends Exchange {
         }
         Async\await($this->load_markets());
         $market = $this->rfq_conversion_market($fromCode, $toCode);
-        $fromIsBase = $fromCode === $market['base'];
+        $marketSymbol = $this->safe_string($market, 'symbol');
+        $fromIsBase = $fromCode === $this->safe_string($market, 'base');
         $side = ($fromIsBase) ? 'sell' : 'buy';
         if (!$fromIsBase) {
-            $initialQuote = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, 1, array( 'stock' => true )));
+            $initialQuote = Async\await($this->fetch_stock_indicative_quote($marketSymbol, $side, 1, array(
+                'stock' => true,
+            )));
             $initialPrice = $this->safe_string($initialQuote, 'price');
             if (!$this->safe_bool($initialQuote, 'available', false) || ($initialPrice === null)) {
-                throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable => ' . $this->safe_string($initialQuote, 'reason', 'priceUnavailable'));
+                throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable: ' . $this->safe_string($initialQuote, 'reason', 'priceUnavailable'));
             }
             $priceParam = $this->safe_string($params, 'price');
             if ($priceParam === null) {
@@ -1166,7 +1366,7 @@ class backpack extends Exchange {
                 throw new InvalidOrder($this->id . ' fetchConvertQuote() price must be positive');
             }
             $rawQuantity = Precise::string_div($amountString, $priceParam, 18);
-            $preciseQuantity = $this->amount_to_precision($market['symbol'], $this->parse_number($rawQuantity));
+            $preciseQuantity = $this->amount_to_precision($marketSymbol, $this->parse_number($rawQuantity));
             if ($preciseQuantity === null) {
                 throw new InvalidOrder($this->id . ' fetchConvertQuote() could not determine a stock quantity');
             }
@@ -1175,9 +1375,11 @@ class backpack extends Exchange {
                 throw new InvalidOrder($this->id . ' fetchConvertQuote() amount is too small for one stock increment');
             }
         }
-        $quote = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, $this->parse_number($amountString), array( 'stock' => true )));
+        $quote = Async\await($this->fetch_stock_indicative_quote($marketSymbol, $side, $this->parse_number($amountString), array(
+            'stock' => true,
+        )));
         if (!$this->safe_bool($quote, 'available', false) || ($this->safe_string($quote, 'price') === null)) {
-            throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable => ' . $this->safe_string($quote, 'reason', 'priceUnavailable'));
+            throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable: ' . $this->safe_string($quote, 'reason', 'priceUnavailable'));
         }
         if (!$fromIsBase) {
             $quoteQuantity = $this->safe_string($quote, 'quoteQuantity');
@@ -1189,9 +1391,11 @@ class backpack extends Exchange {
                     throw new InvalidOrder($this->id . ' fetchConvertQuote() amount is too small for one stock increment');
                 }
                 $amountString = $reducedQuantity;
-                $quote = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, $this->parse_number($amountString), array( 'stock' => true )));
+                $quote = Async\await($this->fetch_stock_indicative_quote($marketSymbol, $side, $this->parse_number($amountString), array(
+                    'stock' => true,
+                )));
                 if (!$this->safe_bool($quote, 'available', false) || ($this->safe_string($quote, 'price') === null)) {
-                    throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable => ' . $this->safe_string($quote, 'reason', 'priceUnavailable'));
+                    throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable: ' . $this->safe_string($quote, 'reason', 'priceUnavailable'));
                 }
             }
             $finalQuoteQuantity = $this->safe_string($quote, 'quoteQuantity');
@@ -1203,15 +1407,17 @@ class backpack extends Exchange {
         $baseAmount = $this->parse_number($amountString);
         $fromCurrency = $this->safe_currency_code($fromCode);
         $toCurrency = $this->safe_currency_code($toCode);
+        $fromAmount = ($fromIsBase) ? $baseAmount : $quoteAmount;
+        $toAmount = ($fromIsBase) ? $quoteAmount : $baseAmount;
         return array(
             'info' => $quote,
             'timestamp' => $this->safe_integer($quote, 'publishedAt'),
             'datetime' => $this->iso8601($this->safe_integer($quote, 'publishedAt')),
             'id' => null,
             'fromCurrency' => $fromCurrency,
-            'fromAmount' => ($fromIsBase) ? $baseAmount : $quoteAmount,
+            'fromAmount' => $fromAmount,
             'toCurrency' => $toCurrency,
-            'toAmount' => ($fromIsBase) ? $quoteAmount : $baseAmount,
+            'toAmount' => $toAmount,
             'price' => $this->safe_number($quote, 'price'),
             'fee' => null,
         );
@@ -1231,28 +1437,28 @@ class backpack extends Exchange {
          * @param {string} $id RFQ identifier when accepting a quote, or a numeric client identifier for a new RFQ
          * @param {string} $fromCode the currency to convert from
          * @param {string} $toCode the currency to convert to
-         * @param {float} [$amount] $amount in units of the from currency
+         * @param {float} [$amount] amount in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->quoteId] accept this quote for RFQ $id supplied as $id
-         * @param {float} [$params->price] $price bound from fetchConvertQuote; required when buying stock
-         * @param {float} [$params->baseAmount] stock $quantity when converting quote currency to stock
-         * @param {int} [$params->clientOrderId] requester client identifier for a newly submitted RFQ
+         * @param {string} [$params.quoteId] accept this quote for RFQ id supplied as id
+         * @param {float} [$params.price] price bound from fetchConvertQuote; required when buying stock
+         * @param {float} [$params.baseAmount] stock quantity when converting quote currency to stock
+         * @param {int} [$params.clientOrderId] requester client identifier for a newly submitted RFQ
          * @return {array} conversion result; RFQ submission may remain open and is not necessarily a fill
          */
         Async\await($this->load_markets());
         $market = $this->rfq_conversion_market($fromCode, $toCode);
-        $selection = $this->handle_stock_params('createConvertTrade', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('createConvertTrade', $params, $market);
         $quoteId = $this->safe_string($query, 'quoteId');
         if ($quoteId !== null) {
-            $acceptParams = $this->omit($query, array( 'quoteId', 'price', 'baseAmount', 'clientOrderId' ));
-            $accepted = Async\await($this->accept_rfq_quote($id, $quoteId, $market['symbol'], $acceptParams));
+            $acceptParams = $this->omit($query, array('quoteId', 'price', 'baseAmount', 'clientOrderId'));
+            $accepted = Async\await($this->accept_rfq_quote($id, $quoteId, $this->safe_symbol(null, $market), $acceptParams));
             return $this->parse_conversion($accepted, $this->currency($fromCode), $this->currency($toCode));
         }
-        if (($amount === null) || !Precise::string_gt($this->number_to_string($amount), '0')) {
+        $amountString = $this->number_to_string($amount);
+        if (($amountString === null) || !Precise::string_gt($amountString, '0')) {
             throw new ArgumentsRequired($this->id . ' createConvertTrade() requires a positive amount');
         }
-        $fromIsBase = $fromCode === $market['base'];
+        $fromIsBase = $fromCode === $this->safe_string($market, 'base');
         $side = ($fromIsBase) ? 'sell' : 'buy';
         $quantity = $this->number_to_string($amount);
         $price = $this->safe_number($query, 'price');
@@ -1262,9 +1468,11 @@ class backpack extends Exchange {
                 $quantity = $this->number_to_string($baseAmount);
             } else {
                 if (($price === null) || !Precise::string_gt($this->number_to_string($price), '0')) {
-                    $indicative = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, 1, array( 'stock' => true )));
+                    $indicative = Async\await($this->fetch_stock_indicative_quote($this->safe_symbol(null, $market), $side, 1, array(
+                        'stock' => true,
+                    )));
                     if (!$this->safe_bool($indicative, 'available', false)) {
-                        throw new InvalidOrder($this->id . ' createConvertTrade() stock indicative quote unavailable => ' . $this->safe_string($indicative, 'reason', 'priceUnavailable'));
+                        throw new InvalidOrder($this->id . ' createConvertTrade() stock indicative quote unavailable: ' . $this->safe_string($indicative, 'reason', 'priceUnavailable'));
                     }
                     $price = $this->safe_number($indicative, 'price');
                 }
@@ -1272,16 +1480,18 @@ class backpack extends Exchange {
                     throw new InvalidOrder($this->id . ' createConvertTrade() buying stock requires a positive price bound');
                 }
                 $rawQuantity = Precise::string_div($this->number_to_string($amount), $this->number_to_string($price), 18);
-                $preciseQuantity = $this->amount_to_precision($market['symbol'], $this->parse_number($rawQuantity));
+                $preciseQuantity = $this->amount_to_precision($this->safe_symbol(null, $market), $this->parse_number($rawQuantity));
                 if ($preciseQuantity === null) {
                     throw new InvalidOrder($this->id . ' createConvertTrade() could not determine a stock quantity');
                 }
                 $quantity = $preciseQuantity;
             }
             if (($price === null) || !Precise::string_gt($this->number_to_string($price), '0')) {
-                $indicative = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, $this->parse_number($quantity), array( 'stock' => true )));
+                $indicative = Async\await($this->fetch_stock_indicative_quote($this->safe_symbol(null, $market), $side, $this->parse_number($quantity), array(
+                    'stock' => true,
+                )));
                 if (!$this->safe_bool($indicative, 'available', false)) {
-                    throw new InvalidOrder($this->id . ' createConvertTrade() stock indicative quote unavailable => ' . $this->safe_string($indicative, 'reason', 'priceUnavailable'));
+                    throw new InvalidOrder($this->id . ' createConvertTrade() stock indicative quote unavailable: ' . $this->safe_string($indicative, 'reason', 'priceUnavailable'));
                 }
                 $price = $this->safe_number($indicative, 'price');
             }
@@ -1308,31 +1518,35 @@ class backpack extends Exchange {
         }
         $clientOrderId = $this->safe_integer($query, 'clientOrderId');
         if ($clientOrderId === null) {
-            $clientOrderId = $this->safe_integer(array( 'id' => $id ), 'id');
+            $clientOrderId = $this->safe_integer(array(
+                'id' => $id,
+            ), 'id');
         }
-        $orderParams = $this->omit($query, array( 'price', 'baseAmount', 'quoteId', 'clientOrderId' ));
+        $orderParams = $this->omit($query, array('price', 'baseAmount', 'quoteId', 'clientOrderId'));
         if ($clientOrderId !== null) {
             $orderParams['clientOrderId'] = $clientOrderId;
         }
-        $order = Async\await($this->create_rfq_order($market['symbol'], 'market', $side, $this->parse_number($quantity), $price, $this->extend($orderParams, array( 'stock' => true ))));
+        $order = Async\await($this->create_rfq_order($this->safe_symbol(null, $market), 'market', $side, $this->parse_number($quantity), $price, $this->extend($orderParams, array(
+            'stock' => true,
+        ))));
         return $this->parse_conversion($order, $this->currency($fromCode), $this->currency($toCode));
     }
 
     public function stock_data_request(string $methodName, array $params, ?array $market = null): array {
         /**
          * @ignore
-         * resolves venue or external $stock statistics without treating RFQs as an order book
+         * resolves venue or external stock statistics without treating RFQs as an order book
          * @param {string} $methodName calling method
          * @param {array} $params exchange-specific parameters
-         * @param {array} [$market] resolved $market
-         * @return {array} $market data parameters
+         * @param {array} [$market] resolved market
+         * @return {array} market data parameters
          */
-        $selection = $this->handle_stock_params($methodName, $params, $market);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockValue, $query) = $this->handle_stock_params($methodName, $params, $market);
+        $stock = ($stockValue === true);
         $request = $this->extend(array(), $query);
         $source = $this->safe_string($query, 'source');
-        $isRfq = ($market !== null) && ($this->safe_string($market['info'], 'marketType') === 'RFQ');
+        $marketInfo = $this->safe_dict($market, 'info', array());
+        $isRfq = ($market !== null) && ($this->safe_string($marketInfo, 'marketType') === 'RFQ');
         if ($source === null) {
             $source = ($isRfq) ? 'External' : 'Venue';
         }
@@ -1343,7 +1557,7 @@ class backpack extends Exchange {
             if (!$stock) {
                 throw new BadRequest($this->id . ' ' . $methodName . '() External provider data requires a stock market symbol or params.stock=true when no symbol is provided');
             }
-            if (($market !== null) && ($market['stock'] !== true)) {
+            if (($market !== null) && !$this->safe_bool($market, 'stock', false)) {
                 throw new BadSymbol($this->id . ' ' . $methodName . '() External data requires a stock market');
             }
             $request['source'] = $source;
@@ -1363,11 +1577,11 @@ class backpack extends Exchange {
             }
         }
         if ($market !== null) {
-            $marketId = $market['id'];
-            if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
-                $marketId = $market['baseId'] . '_' . $market['quoteId'];
+            if ($isRfq) {
+                $request['symbol'] = $this->safe_string($market, 'baseId', '') . '_' . $this->safe_string($market, 'quoteId', '');
+            } else {
+                $request['symbol'] = $market['id'];
             }
-            $request['symbol'] = $marketId;
         }
         return $request;
     }
@@ -1381,11 +1595,10 @@ class backpack extends Exchange {
          */
         $result = array();
         for ($i = 0; $i < count($entries); $i++) {
-            $entry = $entries[$i];
-            $symbol = $this->safe_string($entry, 'symbol');
+            $symbol = $this->safe_string($entries[$i], 'symbol');
             $market = $this->safe_dict($this->markets, $symbol);
             if ($this->safe_bool($market, 'stock', false)) {
-                $result[] = $entry;
+                $result[] = $entries[$i];
             }
         }
         return $result;
@@ -1395,13 +1608,8 @@ class backpack extends Exchange {
         $types = array(
             'SPOT' => 'spot',
             'PERP' => 'swap',
-            // current types are described in the docs, but the exchange returns only 'SPOT' and 'PERP'
-            // 'IPERP': 'swap',
-            // 'DATED': 'swap',
-            // 'PREDICTION': 'swap',
-            // 'RFQ': 'swap',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -1414,31 +1622,34 @@ class backpack extends Exchange {
          *
          * @see https://docs.backpack.exchange/#tag/Markets/operation/get_tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] return tokenized stock $tickers only; inferred from requested $symbols when omitted
-         * @param {string} [$params->source] Venue or External; RFQ $symbols default to External, other $symbols default to Venue
-         * @param {string} [$params->interval] $ticker interval, External requires 1d
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @param {boolean} [$params.stock] return tokenized stock tickers only; inferred from requested symbols when omitted
+         * @param {string} [$params.source] Venue or External; RFQ symbols default to External, other symbols default to Venue
+         * @param {string} [$params.interval] ticker interval, External requires 1d
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $selection = $this->handle_stock_params('fetchTickers', $params);
-        $stockOnly = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockOnly, $query) = $this->handle_option_bool_and_params($params, 'fetchTickers', 'stock', false);
         $source = $this->safe_string($query, 'source', 'Venue');
         $symbolsLength = 0;
         if ($symbols !== null) {
             $symbolsLength = count($symbols);
         }
-        $symbolsNormalized = ($symbolsLength === 0) ? null : $this->market_symbols($symbols, null, false);
-        $symbolsResolved = ($symbolsNormalized === null) ? is_array($this->markets) ? array_keys($this->markets) : array() : $symbolsNormalized;
+        if ($this->markets === null) {
+            throw new ExchangeError($this->id . ' markets not loaded');
+        }
+        $symbolsResolved = (is_array($this->markets) ? array_keys($this->markets) : array());
+        if ($symbolsLength !== 0) {
+            $symbolsResolved = $this->market_symbols($symbols, null, false);
+        }
         $hasRfqSymbol = false;
         $hasStockSymbol = false;
         if ($symbols !== null) {
             for ($i = 0; $i < count($symbolsResolved); $i++) {
-                $market = $this->market($symbolsResolved[$i]);
+                $market = $this->market($this->safe_string($symbolsResolved, $i));
                 if ($market['stock'] === true) {
                     $hasStockSymbol = true;
                 }
@@ -1447,20 +1658,24 @@ class backpack extends Exchange {
                 }
             }
         }
-        $stockExplicitlyDisabled = $this->safe_value_2($params, 'stock', 'defaultStock') === false;
+        $stockExplicitlyDisabled = !$this->safe_bool_2($params, 'stock', 'defaultStock', true);
         $needsExternalRfqTickers = ($source === 'Venue') && ($this->safe_string($query, 'source') === null) && $hasRfqSymbol && !$stockExplicitlyDisabled;
         $requestParams = $query;
         if (($source === 'External') && ($stockOnly || $hasStockSymbol) && !$stockExplicitlyDisabled) {
-            $requestParams = $this->extend($query, array( 'stock' => true ));
+            $requestParams = $this->extend($query, array(
+                'stock' => true,
+            ));
         }
         $request = $this->stock_data_request('fetchTickers', $requestParams);
         $response = Async\await($this->publicGetApiV1Tickers($request));
         $tickers = $this->parse_tickers($response);
         $responseById = $this->index_by($response, 'symbol');
-        $externalResponse = array();
         $externalResponseById = array();
         if ($needsExternalRfqTickers || ($source === 'External')) {
-            $externalParams = $this->extend($query, array( 'stock' => true, 'source' => 'External' ));
+            $externalParams = $this->extend($query, array(
+                'stock' => true,
+                'source' => 'External',
+            ));
             $externalResponse = Async\await($this->publicGetApiV1Tickers($this->stock_data_request('fetchTickers', $externalParams)));
             $externalResponseById = $this->index_by($externalResponse, 'symbol');
         }
@@ -1476,7 +1691,7 @@ class backpack extends Exchange {
             if (($ticker !== null) && (($source !== 'External') || ($market['stock'] === true))) {
                 $result[$marketSymbol] = $ticker;
             } elseif ($marketIsRfq) {
-                $underlyingId = $market['baseId'] . '_' . $market['quoteId'];
+                $underlyingId = $this->safe_string($market, 'baseId', '') . '_' . $this->safe_string($market, 'quoteId', '');
                 $useExternal = ($source === 'External') || $needsExternalRfqTickers;
                 $tickerSource = ($useExternal) ? $externalResponseById : $responseById;
                 $underlyingTicker = $this->safe_dict($tickerSource, $underlyingId);
@@ -1498,12 +1713,12 @@ class backpack extends Exchange {
          *
          * @see https://docs.backpack.exchange/#tag/Markets/operation/get_ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock data; inferred from $symbol when omitted
-         * @param {string} [$params->source] Venue or External; RFQ symbols default to External
-         * @param {string} [$params->interval] ticker interval, External requires 1d
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] selects tokenized stock data; inferred from symbol when omitted
+         * @param {string} [$params.source] Venue or External; RFQ symbols default to External
+         * @param {string} [$params.interval] ticker interval, External requires 1d
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1533,7 +1748,6 @@ class backpack extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = ($market === null) ? $this->safe_market($marketId) : $market;
-        $symbol = $marketResolved['symbol'];
         $open = $this->safe_string($ticker, 'firstPrice');
         $last = $this->safe_string($ticker, 'lastPrice');
         $high = $this->safe_string($ticker, 'high');
@@ -1548,7 +1762,7 @@ class backpack extends Exchange {
         }
         $change = $this->safe_string($ticker, 'priceChange');
         $parsedTicker = $this->safe_ticker(array(
-            'symbol' => $symbol,
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
             'timestamp' => null,
             'datetime' => null,
             'high' => $high,
@@ -1584,19 +1798,18 @@ class backpack extends Exchange {
          *
          * @see https://docs.backpack.exchange/#tag/Markets/operation/get_depth
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return (default 100, max 500)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects a tokenized stock spot order book; inferred from $symbol when omitted
-         * @param {string} [$params->source] Venue, External provider depth is not supported
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {boolean} [$params.stock] selects a tokenized stock spot order book; inferred from symbol when omitted
+         * @param {string} [$params.source] Venue, External provider depth is not supported
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchOrderBook', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('fetchOrderBook', $params, $market);
         $source = $this->safe_string($query, 'source', 'Venue');
         if (($source !== 'Venue') || ($this->safe_string($market['info'], 'marketType') === 'RFQ')) {
             throw new NotSupported($this->id . ' fetchOrderBook() requires a venue order-book market; use fetchStockIndicativeQuote() for size-specific RFQ prices');
@@ -1606,11 +1819,12 @@ class backpack extends Exchange {
         );
         $requestLimit = null;
         if ($limit !== null) {
-            $supportedLimits = array( 5, 10, 20, 50, 100, 500 );
+            $supportedLimits = array(5, 10, 20, 50, 100, 500);
             $requestLimit = 500;
             for ($i = 0; $i < count($supportedLimits); $i++) {
-                if ($limit <= $supportedLimits[$i]) {
-                    $requestLimit = $supportedLimits[$i];
+                $supportedLimit = $this->safe_integer($supportedLimits, $i, 0);
+                if ($limit <= $supportedLimit) {
+                    $requestLimit = $supportedLimit;
                     break;
                 }
             }
@@ -1625,32 +1839,32 @@ class backpack extends Exchange {
         $orderbook = $this->parse_order_book($response, $symbol, $timestamp);
         $orderbook['nonce'] = $this->safe_integer($response, 'lastUpdateId');
         if ($limit !== null) {
-            $orderbook['bids'] = $this->array_slice($orderbook['bids'], 0, $limit);
-            $orderbook['asks'] = $this->array_slice($orderbook['asks'], 0, $limit);
+            $orderbook['bids'] = array_slice($orderbook['bids'], 0, $limit);
+            $orderbook['asks'] = array_slice($orderbook['asks'], 0, $limit);
         }
         return $orderbook;
     }
 
-    public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_ohlcv(...))($symbol, $timeframe, $since, $limit, $params);
     }
 
-    private function do_fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches venue or external stock candlestick data for the underlying $market
+         * fetches venue or external stock candlestick data for the underlying market
          *
          * @see https://docs.backpack.exchange/#tag/Markets/operation/get_klines
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in milliseconds of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch (default 100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock data; inferred from $symbol when omitted
-         * @param {string} [$params->source] Venue or External; RFQ symbols default to External
-         * @param {string} [$params->price] last, mark or index, External requires last
-         * @param {string} [$params->priceType] Last, Mark or Index, External requires Last
-         * @param {int} [$params->until] latest candle timestamp in milliseconds
+         * @param {boolean} [$params.stock] selects tokenized stock data; inferred from symbol when omitted
+         * @param {string} [$params.source] Venue or External; RFQ symbols default to External
+         * @param {string} [$params.price] last, mark or index, External requires last
+         * @param {string} [$params.priceType] Last, Mark or Index, External requires Last
+         * @param {int} [$params.until] latest candle timestamp in milliseconds
          * @return {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1658,33 +1872,37 @@ class backpack extends Exchange {
         }
         $market = $this->market($symbol);
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $duration = $this->parse_timeframe($timeframe);
+        $duration = $this->parse_timeframe($timeframe) * 1000;
         $dataRequest = $this->stock_data_request('fetchOHLCV', $params, $market);
-        $request = array( 'symbol' => $dataRequest['symbol'], 'interval' => $interval );
+        $request = array(
+            'symbol' => $this->safe_string($dataRequest, 'symbol'),
+            'interval' => $interval,
+        );
         list($until, $paramsUntil) = $this->handle_option_integer_and_params($this->omit($dataRequest, 'symbol'), 'fetchOHLCV', 'until');
-        if ($until !== null) {
-            $request['endTime'] = $this->parse_to_int($until / 1000); // convert milliseconds to seconds
+        $windowLimit = 100;
+        if ($limit !== null) {
+            $windowLimit = $this->parse_to_int(min($limit, 2000));
         }
-        $defaultLimit = 100;
-        $limitResolved = $limit;
-        if (($since === null) && ($limit === null)) {
-            $limitResolved = $defaultLimit;
+        $limitResolved = null;
+        if ($limit !== null) {
+            $limitResolved = $windowLimit;
         }
-        if ($since === null) {
-            $endTime = ($until !== null && $until !== null && $until !== 0) ? $this->parse_to_int($until / 1000) : $this->seconds();
-            $windowLimit = ($limit === null) ? $defaultLimit : $limit;
-            $startTime = $endTime - ($windowLimit * $duration);
-            $request['startTime'] = $startTime;
-        } else {
-            $request['startTime'] = $this->parse_to_int($since / 1000); // convert milliseconds to seconds
+        $now = $this->milliseconds();
+        $windowLength = $windowLimit * $duration;
+        $untilResolved = ($until !== null) ? $until : $now;
+        $defaultStart = $untilResolved - $windowLength;
+        $startSeconds = $this->parse_to_int($defaultStart / 1000); // convert milliseconds to seconds
+        if ($since !== null) {
+            $startSeconds = $this->parse_to_int($since / 1000);
         }
-        if ($until === null) {
-            $currentMs = $this->seconds(); // default to current time in seconds
-            $windowLimit = ($limit === null) ? $defaultLimit : $limit;
-            $windowEnd = $this->sum($request['startTime'], $windowLimit * $duration); // sum (): `+` on a dict value is string concatenation in php
-            $minTimestamp = min($currentMs, $windowEnd);
-            $request['endTime'] = $this->parse_to_int($minTimestamp); // default to current time in seconds if until is not specified
+        $endSeconds = $this->parse_to_int($untilResolved / 1000);
+        if (($since !== null) && ($until === null)) {
+            $windowEnd = $this->parse_to_int(($since + $windowLength));
+            $cappedEnd = ($windowEnd > $now) ? $now : $windowEnd;
+            $endSeconds = $this->parse_to_int($cappedEnd / 1000);
         }
+        $request['startTime'] = $startSeconds;
+        $request['endTime'] = $endSeconds;
         $price = $this->safe_string($paramsUntil, 'price');
         $paramsOmitted = ($price !== null) ? $this->omit($paramsUntil, 'price') : $paramsUntil;
         if ($price !== null) {
@@ -1732,15 +1950,15 @@ class backpack extends Exchange {
          *
          * @see https://docs.backpack.exchange/#tag/Markets/operation/get_mark_prices
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['spot'] === true) {
+        if ($market['spot']) {
             throw new BadRequest($this->id . ' fetchFundingRate() symbol does not support market ' . $symbol);
         }
         $request = array(
@@ -1751,7 +1969,7 @@ class backpack extends Exchange {
         return $this->parse_funding_rate($data, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "fundingRate": "0.0001",
@@ -1793,19 +2011,19 @@ class backpack extends Exchange {
 
     private function do_fetch_open_interest(string $symbol, $params = array()) {
         /**
-         * Retrieves the open $interest of a derivative trading pair
+         * Retrieves the open interest of a derivative trading pair
          *
          * @see https://docs.backpack.exchange/#tag/Markets/operation/get_open_interest
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open $interest structurearray(@link https://docs.ccxt.com/?id=$interest-history-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['spot'] === true) {
+        if ($market['spot']) {
             throw new BadRequest($this->id . ' fetchOpenInterest() symbol does not support market ' . $symbol);
         }
         $request = array(
@@ -1816,7 +2034,7 @@ class backpack extends Exchange {
         return $this->parse_open_interest($interest, $market);
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     [
         //         {
@@ -1830,8 +2048,8 @@ class backpack extends Exchange {
         $openInterest = $this->safe_number($interest, 'openInterest');
         return $this->safe_open_interest(array(
             'symbol' => $this->safe_string($market, 'symbol'),
-            'openInterestAmount' => null,
-            'openInterestValue' => $openInterest,
+            'openInterestAmount' => $openInterest,
+            'openInterestValue' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'info' => $interest,
@@ -1844,15 +2062,15 @@ class backpack extends Exchange {
 
     private function do_fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical funding $rate prices
+         * fetches historical funding rate prices
          *
          * @see https://docs.backpack.exchange/#tag/Markets/operation/get_funding_interval_rates
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding $rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding $rate to fetch
-         * @param {int} [$limit] the maximum amount of funding $rate structures
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of funding rate structures
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-$rate-history-structure funding $rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -1892,7 +2110,7 @@ class backpack extends Exchange {
             );
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($sorted, $market['symbol'], $since, $limit);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1906,20 +2124,19 @@ class backpack extends Exchange {
          * @see https://docs.backpack.exchange/#tag/Trades/operation/get_recent_trades
          * @see https://docs.backpack.exchange/#tag/Trades/operation/get_historical_trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->offset] the number of trades to skip, default is 0
-         * @param {boolean} [$params->stock] selects tokenized stock spot trades; inferred from $symbol when omitted
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {int} [$params.offset] the number of trades to skip, default is 0
+         * @param {boolean} [$params.stock] selects tokenized stock spot trades; inferred from symbol when omitted
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchTrades', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('fetchTrades', $params, $market);
         if (($this->safe_string($query, 'source', 'Venue') !== 'Venue') || ($this->safe_string($market['info'], 'marketType') === 'RFQ')) {
             throw new NotSupported($this->id . ' fetchTrades() only supports venue order-book trades; use fetchMyTrades() for RFQ fills');
         }
@@ -1929,15 +2146,13 @@ class backpack extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000); // api maximum 1000
         }
-        $response = null;
         $offset = $this->safe_integer($query, 'offset');
         if ($offset !== null) {
-            $response = Async\await($this->publicGetApiV1TradesHistory($this->extend($request, $query)));
-        } else {
-            $response = Async\await($this->publicGetApiV1Trades($this->extend($request, $query)));
+            $history = Async\await($this->publicGetApiV1TradesHistory($this->extend($request, $query)));
+            return $this->parse_trades($history, $market, $since, $limit);
         }
-        $responseList = $this->to_array($response);
-        return $this->parse_trades($responseList, $market, $since, $limit);
+        $trades = Async\await($this->publicGetApiV1Trades($this->extend($request, $query)));
+        return $this->parse_trades($trades, $market, $since, $limit);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1946,23 +2161,23 @@ class backpack extends Exchange {
 
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches venue fills or requester RFQ fills, combining $stock records when no $symbol is supplied
+         * fetches venue fills or requester RFQ fills, combining stock records when no symbol is supplied
          *
          * @see https://docs.backpack.exchange/#tag/History/operation/get_fills
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_rfq_fill_history
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch trades for, locally $filtered for RFQ history pages
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for, locally filtered for RFQ history pages
          * @param {int} [$limit] the maximum number of trades structures to retrieve (default 100, max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch trades for, locally $filtered for RFQ history pages
-         * @param {boolean} [$params->stock] selects tokenized $stock fills; inferred from $symbol when omitted
-         * @param {boolean} [$params->rfq] selects requester RFQ fills only, inferred from RFQ symbols
-         * @param {int} [$params->offset] exchange history pagination offset
-         * @param {string} [$params->sortDirection] Asc or Desc
-         * @param {boolean} [$params->deferredSettlement] selects deferred or immediate RFQ settlement records
-         * @param {string} [$params->fillType] User or CollateralConversion for RFQs, additional exchange-specific types for venue fills
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=$trade-structure $trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch trades for, locally filtered for RFQ history pages
+         * @param {boolean} [$params.stock] selects tokenized stock fills; inferred from symbol when omitted
+         * @param {boolean} [$params.rfq] selects requester RFQ fills only, inferred from RFQ symbols
+         * @param {int} [$params.offset] exchange history pagination offset
+         * @param {string} [$params.sortDirection] Asc or Desc
+         * @param {boolean} [$params.deferredSettlement] selects deferred or immediate RFQ settlement records
+         * @param {string} [$params.fillType] User or CollateralConversion for RFQs, additional exchange-specific types for venue fills
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1973,15 +2188,14 @@ class backpack extends Exchange {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
         }
-        $selection = $this->handle_stock_params('fetchMyTrades', $params, $market);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockValue, $query) = $this->handle_stock_params('fetchMyTrades', $params, $market);
+        $stock = ($stockValue === true);
         $rfq = $this->safe_bool($query, 'rfq', false) || ($this->safe_string($this->safe_dict($market, 'info'), 'marketType') === 'RFQ');
         $aggregate = $stock && ($market === null) && !$rfq;
         if ($rfq && ($market !== null) && ($this->safe_string($market['info'], 'marketType') !== 'RFQ')) {
             throw new BadSymbol($this->id . ' fetchMyTrades() rfq requires an RFQ market symbol');
         }
-        $accountParams = $this->omit($query, array( 'rfq', 'until' ));
+        $accountParams = $this->omit($query, array('rfq', 'until'));
         $until = $this->safe_integer($query, 'until');
         if ($rfq || $aggregate) {
             $rfqRequest = array();
@@ -1991,23 +2205,25 @@ class backpack extends Exchange {
             if ($limit !== null) {
                 $rfqRequest['limit'] = min($limit, 1000);
             }
-            $rfqParams = $this->omit($accountParams, array( 'assetClass', 'marketType', 'from', 'to' ));
+            $rfqParams = $this->omit($accountParams, array('assetClass', 'marketType', 'from', 'to'));
             $rfqResponse = Async\await($this->privateGetWapiV1HistoryRfqFill($this->extend($rfqRequest, $rfqParams)));
             $rfqTrades = $this->parse_trades($rfqResponse, $market, $since);
             if ($aggregate) {
-                $venueParams = $this->extend($this->omit($accountParams, array( 'rfqId', 'quoteId', 'deferredSettlement' )), array( 'assetClass' => 'STOCK', 'stock' => false ));
+                $venueParams = $this->extend($this->omit($accountParams, array('rfqId', 'quoteId', 'deferredSettlement')), array(
+                    'assetClass' => 'STOCK',
+                    'stock' => false,
+                ));
                 $venueTrades = Async\await($this->fetch_my_trades(null, $since, $limit, $venueParams));
-                $rfqTrades = $this->array_concat($rfqTrades, $venueTrades);
+                $rfqTrades = array_merge($rfqTrades, $venueTrades);
             }
             if ($stock) {
                 $rfqTrades = $this->filter_stock_structures($rfqTrades);
             }
             $filtered = array();
             for ($i = 0; $i < count($rfqTrades); $i++) {
-                $trade = $rfqTrades[$i];
-                $timestamp = $this->safe_integer($trade, 'timestamp');
+                $timestamp = $this->safe_integer($rfqTrades[$i], 'timestamp');
                 if (($until === null) || (($timestamp !== null) && ($timestamp <= $until))) {
-                    $filtered[] = $trade;
+                    $filtered[] = $rfqTrades[$i];
                 }
             }
             $sorted = $this->sort_by($filtered, 'timestamp');
@@ -2127,7 +2343,7 @@ class backpack extends Exchange {
          * @see https://docs.backpack.exchange/#tag/System/operation/get_status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->publicGetApiV1Status($params));
         //
@@ -2175,20 +2391,18 @@ class backpack extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * queries the capital account, optionally filtering tokenized $stock assets locally
+         * queries the capital account, optionally filtering tokenized stock assets locally
          *
          * @see https://docs.backpack.exchange/#tag/Capital/operation/get_balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] return tokenized $stock holdings only, without quote-currency cash
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {boolean} [$params.stock] return tokenized stock holdings only, without quote-currency cash
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $selection = $this->handle_stock_params('fetchBalance', $params);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'fetchBalance', 'stock', false);
         $response = Async\await($this->privateGetApiV1Capital($query));
         if ($stock) {
             $securities = $this->safe_list($this->options, 'securities');
@@ -2197,7 +2411,7 @@ class backpack extends Exchange {
             }
             $securityIds = $this->index_by($securities, 'asset');
             $balances = array();
-            $assetIds = is_array($response) ? array_keys($response) : array();
+            $assetIds = (is_array($response) ? array_keys($response) : array());
             for ($i = 0; $i < count($assetIds); $i++) {
                 $assetId = $assetIds[$i];
                 if (is_array($securityIds) && array_key_exists($assetId ?? '', $securityIds)) {
@@ -2209,7 +2423,7 @@ class backpack extends Exchange {
         return $this->parse_balance($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         //     {
         //         "USDC": {
@@ -2219,7 +2433,7 @@ class backpack extends Exchange {
         //         }
         //     }
         //
-        $balanceKeys = is_array($response) ? array_keys($response) : array();
+        $balanceKeys = (is_array($response) ? array_keys($response) : array());
         $result = array();
         for ($i = 0; $i < count($balanceKeys); $i++) {
             $id = $balanceKeys[$i];
@@ -2248,18 +2462,17 @@ class backpack extends Exchange {
          *
          * @see https://docs.backpack.exchange/#tag/Capital/operation/get_deposits
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2288,12 +2501,12 @@ class backpack extends Exchange {
          *
          * @see https://docs.backpack.exchange/#tag/Capital/operation/get_withdrawals
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for (default 24 hours ago)
          * @param {int} [$limit] the maximum number of transfer structures to retrieve (default 50, max 200)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch transfers for (default time now)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch transfers for (default time now)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2327,13 +2540,13 @@ class backpack extends Exchange {
          *
          * @see https://docs.backpack.exchange/#tag/Capital/operation/request_withdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination $tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} $params->network the network to withdraw on (mandatory)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} $params.network the network to withdraw on (mandatory)
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
@@ -2349,7 +2562,7 @@ class backpack extends Exchange {
             $request['clientId'] = $tag; // memo or tag
         }
         list($networkCode, $query) = $this->handle_network_code_and_params($paramsWithdrawTag);
-        $networkId = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
+        $networkId = $this->network_code_to_id($networkCode, $currency['code']);
         if ($networkId === null) {
             throw new BadRequest($this->id . ' withdraw() requires a network parameter');
         }
@@ -2476,7 +2689,7 @@ class backpack extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'cancelled' => 'cancelled',
             'confirmed' => 'ok',
@@ -2496,14 +2709,14 @@ class backpack extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://docs.backpack.exchange/#tag/Capital/operation/get_deposit_address
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->networkCode] the network to fetch the deposit address (mandatory)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.networkCode] the network to fetch the deposit address (mandatory)
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2514,7 +2727,7 @@ class backpack extends Exchange {
         }
         $currency = $this->currency($code);
         $request = array(
-            'blockchain' => $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code')),
+            'blockchain' => $this->network_code_to_id($networkCode, $currency['code']),
         );
         $response = Async\await($this->privateGetWapiV1CapitalDepositAddress($this->extend($request, $paramsNetworkCode)));
         return $this->parse_deposit_address($response, $currency);
@@ -2532,7 +2745,7 @@ class backpack extends Exchange {
         return array(
             'info' => $depositAddress,
             'currency' => $currencyResolved['code'],
-            'network' => null, // network is not returned by the API
+            'network' => null,
             'address' => $address,
             'tag' => null,
         );
@@ -2549,45 +2762,45 @@ class backpack extends Exchange {
          * @see https://docs.backpack.exchange/#tag/Order/operation/execute_order
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/submit_rfq
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount quantity in base currency, RFQs require base quantity
-         * @param {float} [$price] limit $price, ignored for venue $market orders but an optional execution bound for $market RFQs
+         * @param {float} [$price] limit price, ignored for venue market orders but an optional execution bound for market RFQs
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] venue $market orders only, quote-currency cost instead of $amount
-         * @param {boolean} [$params->stock] selects tokenized stock spot or RFQ execution; inferred from $symbol when omitted
-         * @param {string} [$params->executionMode] RFQ only, Immediate (default) or AwaitAccept for manually accepted limit RFQs
-         * @param {int} [$params->orderExpiryTime] RFQ only, resting Immediate RFQ expiry in milliseconds
-         * @param {int} [$params->clientOrderId] a unique id for the order
-         * @param {boolean} [$params->postOnly] venue orders only, true to place a post only order
-         * @param {string} [$params->timeInForce] venue orders only, GTC, IOC, FOK or PO
-         * @param {bool} [$params->reduceOnly] contracts only, reduces a position
-         * @param {string} [$params->selfTradePrevention] venue orders only, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH
-         * @param {bool} [$params->autoLend] lend if required
-         * @param {bool} [$params->autoLendRedeem] redeem a lend if required
-         * @param {bool} [$params->autoBorrow] borrow if required
-         * @param {bool} [$params->autoBorrowRepay] repay a borrow if required
-         * @param {float} [$params->triggerPrice] venue orders only, trigger $price
-         * @param {array} [$params->takeProfit] swap markets only, attached take profit order
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {float} [$params->takeProfit.price] take profit limit $price, omitted for a $market order
-         * @param {array} [$params->stopLoss] swap markets only, attached stop loss order
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {float} [$params->stopLoss.price] stop loss limit $price, omitted for a $market order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.cost] venue market orders only, quote-currency cost instead of amount
+         * @param {boolean} [$params.stock] selects tokenized stock spot or RFQ execution; inferred from symbol when omitted
+         * @param {string} [$params.executionMode] RFQ only, Immediate (default) or AwaitAccept for manually accepted limit RFQs
+         * @param {int} [$params.orderExpiryTime] RFQ only, resting Immediate RFQ expiry in milliseconds
+         * @param {int} [$params.clientOrderId] a unique id for the order
+         * @param {boolean} [$params.postOnly] venue orders only, true to place a post only order
+         * @param {string} [$params.timeInForce] venue orders only, GTC, IOC, FOK or PO
+         * @param {bool} [$params.reduceOnly] contracts only, reduces a position
+         * @param {string} [$params.selfTradePrevention] venue orders only, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH
+         * @param {bool} [$params.autoLend] lend if required
+         * @param {bool} [$params.autoLendRedeem] redeem a lend if required
+         * @param {bool} [$params.autoBorrow] borrow if required
+         * @param {bool} [$params.autoBorrowRepay] repay a borrow if required
+         * @param {float} [$params.triggerPrice] venue orders only, trigger price
+         * @param {array} [$params.takeProfit] swap markets only, attached take profit order
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {float} [$params.takeProfit.price] take profit limit price, omitted for a market order
+         * @param {array} [$params.stopLoss] swap markets only, attached stop loss order
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {float} [$params.stopLoss.price] stop loss limit price, omitted for a market order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('createOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
-        $orderParams = $this->extend($query, array( 'stock' => $this->safe_bool($selection, 0, false) ));
+        list($stock, $query) = $this->handle_stock_params('createOrder', $params, $market);
+        $orderParams = $this->extend($query, array(
+            'stock' => $stock,
+        ));
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             $rfqResponse = Async\await($this->create_rfq_order($symbol, $type, $side, $amount, $price, $orderParams));
-            $rfqOrder = $this->safe_dict(array( 'order' => $rfqResponse ), 'order');
-            return $rfqOrder;
+            return $rfqResponse;
         }
         $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $orderParams);
         $response = Async\await($this->privatePostApiV1Order($orderRequest));
@@ -2601,25 +2814,25 @@ class backpack extends Exchange {
     private function do_create_rfq_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
          * @ignore
-         * submits a base-$quantity RFQ, with explicit $market orders using an $indicative execution bound
+         * submits a base-quantity RFQ, with explicit market orders using an indicative execution bound
          *
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/submit_rfq
          *
-         * @param {string} $symbol unified RFQ $market $symbol
-         * @param {string} $type $market or limit
+         * @param {string} $symbol unified RFQ market symbol
+         * @param {string} $type market or limit
          * @param {string} $side buy or sell
-         * @param {float} $amount base $quantity
-         * @param {float} [$price] required limit $price, or optional $market execution bound
+         * @param {float} $amount base quantity
+         * @param {float} [$price] required limit price, or optional market execution bound
          * @param {array} [$params] extra exchange-specific parameters
-         * @param {string} [$params->executionMode] Immediate (default and required) to enforce the execution $price bound
-         * @param {int} [$params->orderExpiryTime] exchange-specific resting RFQ expiry in milliseconds
-         * @param {int} [$params->clientOrderId] requester client identifier
-         * @return {array} an [$order structure](https://docs.ccxt.com/#/?id=$order-structure)
+         * @param {string} [$params.executionMode] Immediate (default and required) to enforce the execution price bound
+         * @param {int} [$params.orderExpiryTime] exchange-specific resting RFQ expiry in milliseconds
+         * @param {int} [$params.clientOrderId] requester client identifier
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('createRfqOrder', $params, $market);
-        $paramsResolved = $this->safe_dict($selection, 1, array());
+        list(, $rfqParams) = $this->handle_stock_params('createRfqOrder', $params, $market);
+        $paramsResolved = $rfqParams;
         if ($this->safe_string($market['info'], 'marketType') !== 'RFQ') {
             throw new BadSymbol($this->id . ' createRfqOrder() requires an RFQ market');
         }
@@ -2629,10 +2842,23 @@ class backpack extends Exchange {
         if (($side !== 'buy') && ($side !== 'sell')) {
             throw new InvalidOrder($this->id . ' createOrder() requires buy or sell');
         }
-        if (($amount === null) || !Precise::string_gt($this->number_to_string($amount), '0')) {
+        $amountString = $this->number_to_string($amount);
+        if (($amountString === null) || !Precise::string_gt($amountString, '0')) {
             throw new InvalidOrder($this->id . ' createOrder() RFQs require a positive base quantity');
         }
-        $unsupported = array( 'cost', 'quoteQuantity', 'postOnly', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'reduceOnly', 'timeInForce', 'selfTradePrevention' );
+        $unsupported = array(
+            'cost',
+            'quoteQuantity',
+            'postOnly',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLoss',
+            'takeProfit',
+            'reduceOnly',
+            'timeInForce',
+            'selfTradePrevention',
+        );
         for ($i = 0; $i < count($unsupported); $i++) {
             $key = $unsupported[$i];
             if (is_array($paramsResolved) && array_key_exists($key ?? '', $paramsResolved)) {
@@ -2658,10 +2884,12 @@ class backpack extends Exchange {
             }
         }
         if ($market['stock'] === true) {
-            $indicative = Async\await($this->fetch_stock_indicative_quote($symbol, $side, $amount, array( 'stock' => false )));
+            $indicative = Async\await($this->fetch_stock_indicative_quote($symbol, $side, $amount, array(
+                'stock' => false,
+            )));
             $indicativePrice = $this->safe_string($indicative, 'price');
             if (!$this->safe_bool($indicative, 'available', false) || ($indicativePrice === null)) {
-                throw new InvalidOrder($this->id . ' createOrder() stock indicative quote unavailable => ' . $this->safe_string($indicative, 'reason', 'priceUnavailable'));
+                throw new InvalidOrder($this->id . ' createOrder() stock indicative quote unavailable: ' . $this->safe_string($indicative, 'reason', 'priceUnavailable'));
             }
             if (($type === 'market') && ($limitPrice === null)) {
                 $limitPrice = $indicativePrice;
@@ -2685,7 +2913,13 @@ class backpack extends Exchange {
         if (($this->safe_integer($params, 'orderExpiryTime') !== null) && ($executionMode !== 'Immediate')) {
             throw new InvalidOrder($this->id . ' createOrder() resting RFQs require Immediate execution');
         }
-        $request = array( 'symbol' => $market['id'], 'side' => $this->encode_order_side($side), 'quantity' => $quantity, 'price' => $limitPrice, 'executionMode' => $executionMode );
+        $request = array(
+            'symbol' => $market['id'],
+            'side' => $this->encode_order_side($side),
+            'quantity' => $quantity,
+            'price' => $limitPrice,
+            'executionMode' => $executionMode,
+        );
         $clientOrderId = $this->safe_integer($params, 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['clientId'] = $clientOrderId;
@@ -2710,18 +2944,20 @@ class backpack extends Exchange {
          *
          * @param {string} $id requester RFQ identifier
          * @param {string} $quoteId selected quote identifier
-         * @param {string} $symbol unified RFQ $market $symbol
+         * @param {string} $symbol unified RFQ market symbol
          * @param {array} [$params] extra exchange-specific parameters
-         * @return {array} an [order structure](https://docs.ccxt.com/#/?$id=order-structure)
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('acceptRfqQuote', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('acceptRfqQuote', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') !== 'RFQ') {
             throw new BadSymbol($this->id . ' acceptRfqQuote() requires an RFQ market');
         }
-        $request = array( 'rfqId' => $id, 'quoteId' => $quoteId );
+        $request = array(
+            'rfqId' => $id,
+            'quoteId' => $quoteId,
+        );
         $response = Async\await($this->privatePostApiV1RfqAccept($this->extend($query, $request)));
         return $this->parse_order($response, $market);
     }
@@ -2732,23 +2968,20 @@ class backpack extends Exchange {
 
     private function do_create_orders(array $orders, $params = array()) {
         /**
-         * creates venue order-book $orders, RFQ batches are not supported
+         * creates venue order-book orders, RFQ batches are not supported
          *
          * @see https://docs.backpack.exchange/#tag/Order/operation/execute_order_batch
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized $stock spot execution for all $orders, otherwise inferred per symbol
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.stock] selects tokenized stock spot execution for all orders, otherwise inferred per symbol
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        $selection = $this->handle_stock_params('createOrders', $params);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'createOrders', 'stock', false);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $ordersRequests = array();
-        $stockOption = $this->safe_value_2($params, 'stock', 'defaultStock');
-        $stock = $this->safe_bool($selection, 0, false);
         for ($i = 0; $i < count($orders); $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
@@ -2758,7 +2991,7 @@ class backpack extends Exchange {
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $baseParams = array();
-            if ($stock || ($stockOption === false)) {
+            if ($stock || !$this->safe_bool_2($params, 'stock', 'defaultStock', true)) {
                 $baseParams['stock'] = $stock;
             }
             $baseQuery = $this->extend($baseParams, $query);
@@ -2773,12 +3006,12 @@ class backpack extends Exchange {
     public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         /**
          * @ignore
-         * builds a venue order-book $request and rejects RFQ batch execution
-         * @param {string} $symbol unified $market $symbol
-         * @param {string} $type order $type
-         * @param {string} $side order $side
+         * builds a venue order-book request and rejects RFQ batch execution
+         * @param {string} $symbol unified market symbol
+         * @param {string} $type order type
+         * @param {string} $side order side
          * @param {float} $amount base quantity
-         * @param {float} [$price] limit $price
+         * @param {float} [$price] limit price
          * @param {array} [$params] exchange-specific order parameters
          * @return {array} venue order payload
          */
@@ -2789,8 +3022,7 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('createOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('createOrder', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             throw new NotSupported($this->id . ' createOrders() does not support RFQ batches; use createOrder()');
         }
@@ -2884,19 +3116,19 @@ class backpack extends Exchange {
 
     private function do_fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches open venue $orders or RFQs with their candidate quotes
+         * fetches open venue orders or RFQs with their candidate quotes
          *
          * @see https://docs.backpack.exchange/#tag/Order/operation/get_open_orders
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_open_rfqs
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized $stock $orders; inferred from $symbol when provided, otherwise selects both venue/RFQ records
-         * @param {boolean} [$params->rfq] selects requester RFQs only, inferred from RFQ symbols
-         * @param {boolean} [$params->deferredSettlement] selects deferred or immediate RFQ records
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.stock] selects tokenized stock orders; inferred from symbol when provided, otherwise selects both venue/RFQ records
+         * @param {boolean} [$params.rfq] selects requester RFQs only, inferred from RFQ symbols
+         * @param {boolean} [$params.deferredSettlement] selects deferred or immediate RFQ records
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2907,9 +3139,8 @@ class backpack extends Exchange {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
         }
-        $selection = $this->handle_stock_params('fetchOpenOrders', $params, $market);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockValue, $query) = $this->handle_stock_params('fetchOpenOrders', $params, $market);
+        $stock = ($stockValue === true);
         $rfq = $this->safe_bool($query, 'rfq', false) || ($this->safe_string($this->safe_dict($market, 'info'), 'marketType') === 'RFQ');
         if ($rfq && ($market !== null) && ($this->safe_string($market['info'], 'marketType') !== 'RFQ')) {
             throw new BadSymbol($this->id . ' fetchOpenOrders() rfq requires an RFQ market symbol');
@@ -2917,12 +3148,17 @@ class backpack extends Exchange {
         $accountParams = $this->omit($query, 'rfq');
         $response = array();
         if (!$rfq) {
-            $venueParams = $this->omit($accountParams, array( 'rfqId', 'deferredSettlement' ));
-            $response = Async\await($this->privateGetApiV1Orders($this->extend($request, $venueParams)));
+            $venueParams = $this->omit($accountParams, array('rfqId', 'deferredSettlement'));
+            $venueOrders = Async\await($this->privateGetApiV1Orders($this->extend($request, $venueParams)));
+            for ($i = 0; $i < count($venueOrders); $i++) {
+                $response[] = $venueOrders[$i];
+            }
         }
         if ($rfq || ($stock && ($market === null))) {
-            $rfqResponse = Async\await($this->privateGetApiV1Rfqs($this->extend($request, $this->omit($accountParams, 'marketType'))));
-            $response = $this->array_concat($response, $rfqResponse);
+            $rfqOrders = Async\await($this->privateGetApiV1Rfqs($this->extend($request, $this->omit($accountParams, 'marketType'))));
+            for ($j = 0; $j < count($rfqOrders); $j++) {
+                $response[] = $rfqOrders[$j];
+            }
         }
         $orders = $this->parse_orders($response, $market, $since);
         if ($stock) {
@@ -2937,16 +3173,16 @@ class backpack extends Exchange {
 
     private function do_fetch_open_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches an open venue $order or requester RFQ by identifier
+         * fetches an open venue order or requester RFQ by identifier
          *
          * @see https://docs.backpack.exchange/#tag/Order/operation/get_order
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_open_rfqs
          *
-         * @param {string} $id $order or requester RFQ identifier
-         * @param {string} $symbol unified $market $symbol, required
+         * @param {string} $id order or requester RFQ identifier
+         * @param {string} $symbol unified market symbol, required
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock orders; inferred from $symbol when omitted
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {boolean} [$params.stock] selects tokenized stock orders; inferred from symbol when omitted
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2955,12 +3191,14 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrder() requires a symbol argument');
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchOpenOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('fetchOpenOrder', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
-            $rfqResponse = Async\await($this->privateGetApiV1Rfqs($this->extend($query, array( 'symbol' => $market['id'], 'rfqId' => $id ))));
+            $rfqResponse = Async\await($this->privateGetApiV1Rfqs($this->extend($query, array(
+                'symbol' => $market['id'],
+                'rfqId' => $id,
+            ))));
             for ($i = 0; $i < count($rfqResponse); $i++) {
-                $order = $this->parse_order($rfqResponse[$i], $market);
+                $order = $this->parse_order($this->safe_dict($rfqResponse, $i, array()), $market);
                 if ($order['id'] === $id) {
                     return $order;
                 }
@@ -2981,46 +3219,57 @@ class backpack extends Exchange {
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches an $order from filtered history with an open-$order fallback
+         * fetches an order from filtered history with an open-order fallback
          *
          * @see https://docs.backpack.exchange/#tag/History
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_rfq_history
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_open_rfqs
          *
-         * @param {string} $id $order or requester RFQ identifier
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order or requester RFQ identifier
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra exchange-specific parameters
-         * @param {boolean} [$params->stock] selects tokenized stock orders; inferred from $symbol when omitted
-         * @return {array} an [$order structure](https://docs.ccxt.com/#/?$id=$order-structure)
+         * @param {boolean} [$params.stock] selects tokenized stock orders; inferred from symbol when omitted
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
         }
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockSelected, $query) = $this->handle_stock_params('fetchOrder', $params, $market);
         $rfq = $this->safe_string($market['info'], 'marketType') === 'RFQ';
-        $request = array( 'symbol' => $market['id'] );
+        $request = array(
+            'symbol' => $market['id'],
+        );
         if ($rfq) {
             $request['rfqId'] = $id;
         } else {
             $request['orderId'] = $id;
         }
-        $response = array();
-        if ($rfq) {
-            $response = Async\await($this->privateGetWapiV1HistoryRfq($this->extend($query, $request)));
-        } else {
-            $response = Async\await($this->privateGetWapiV1HistoryOrders($this->extend($query, $request)));
-        }
+        $response = Async\await($this->request_order_history($rfq, $this->extend($query, $request)));
         for ($i = 0; $i < count($response); $i++) {
-            $order = $this->parse_order($response[$i], $market);
+            $order = $this->parse_order($this->safe_dict($response, $i, array()), $market);
             if ($order['id'] === $id) {
                 return $order;
             }
         }
-        $openOrderParams = $this->extend($query, array( 'stock' => $this->safe_bool($selection, 0, false) ));
+        $openOrderParams = $this->extend($query, array(
+            'stock' => $stockSelected,
+        ));
         return Async\await($this->fetch_open_order($id, $symbol, $openOrderParams));
+    }
+
+    public function request_order_history(bool $rfq, array $request): PromiseInterface {
+        return Async\async(self::do_request_order_history(...))($rfq, $request);
+    }
+
+    private function do_request_order_history(bool $rfq, array $request) {
+        if ($rfq) {
+            $rfqOrders = Async\await($this->privateGetWapiV1HistoryRfq($request));
+            return $rfqOrders;
+        }
+        $venueOrders = Async\await($this->privateGetWapiV1HistoryOrders($request));
+        return $venueOrders;
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -3035,11 +3284,11 @@ class backpack extends Exchange {
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/cancel_rfq
          *
          * @param {string} $id order or requester RFQ identifier
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock orders; inferred from $symbol when omitted
-         * @param {int} [$params->clientOrderId] RFQ client identifier instead of $id
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.stock] selects tokenized stock orders; inferred from symbol when omitted
+         * @param {int} [$params.clientOrderId] RFQ client identifier instead of id
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3048,8 +3297,7 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('cancelOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('cancelOrder', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             $clientOrderId = $this->safe_integer($query, 'clientOrderId');
             $rfqRequest = array();
@@ -3080,10 +3328,10 @@ class backpack extends Exchange {
          * @see https://docs.backpack.exchange/#tag/Order/operation/cancel_open_orders
          * @see https://docs.backpack.exchange/#tag/RFQ
          *
-         * @param {string} $symbol unified $market $symbol, required
+         * @param {string} $symbol unified market symbol, required
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized stock orders; inferred from $symbol when omitted
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.stock] selects tokenized stock orders; inferred from symbol when omitted
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3092,8 +3340,7 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('cancelAllOrders', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('cancelAllOrders', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             throw new NotSupported($this->id . ' cancelAllOrders() does not support RFQs; cancel each RFQ explicitly with cancelOrder()');
         }
@@ -3115,15 +3362,15 @@ class backpack extends Exchange {
          * @see https://docs.backpack.exchange/#tag/History/operation/get_order_history
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_rfq_history
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for, locally filtered on retrieved pages
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for, locally filtered on retrieved pages
          * @param {int} [$limit] the maximum number of order structures to retrieve (default 100, max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] selects tokenized $stock $orders; inferred from $symbol when provided, otherwise selects both venue/RFQ records
-         * @param {boolean} [$params->rfq] selects requester RFQ history only, inferred from RFQ symbols
-         * @param {int} [$params->offset] exchange history pagination offset
-         * @param {string} [$params->sortDirection] Asc or Desc
-         * @param {boolean} [$params->deferredSettlement] selects deferred or immediate RFQ history
+         * @param {boolean} [$params.stock] selects tokenized stock orders; inferred from symbol when provided, otherwise selects both venue/RFQ records
+         * @param {boolean} [$params.rfq] selects requester RFQ history only, inferred from RFQ symbols
+         * @param {int} [$params.offset] exchange history pagination offset
+         * @param {string} [$params.sortDirection] Asc or Desc
+         * @param {boolean} [$params.deferredSettlement] selects deferred or immediate RFQ history
          * @return {Order[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structures}
          */
         if ($this->markets === null) {
@@ -3138,9 +3385,8 @@ class backpack extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $selection = $this->handle_stock_params('fetchOrders', $params, $market);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockValue, $query) = $this->handle_stock_params('fetchOrders', $params, $market);
+        $stock = ($stockValue === true);
         $rfq = $this->safe_bool($query, 'rfq', false) || ($this->safe_string($this->safe_dict($market, 'info'), 'marketType') === 'RFQ');
         if ($rfq && ($market !== null) && ($this->safe_string($market['info'], 'marketType') !== 'RFQ')) {
             throw new BadSymbol($this->id . ' fetchOrders() rfq requires an RFQ market symbol');
@@ -3148,12 +3394,17 @@ class backpack extends Exchange {
         $accountParams = $this->omit($query, 'rfq');
         $response = array();
         if (!$rfq) {
-            $venueParams = $this->omit($accountParams, array( 'rfqId', 'status', 'side', 'deferredSettlement' ));
-            $response = Async\await($this->privateGetWapiV1HistoryOrders($this->extend($request, $venueParams)));
+            $venueParams = $this->omit($accountParams, array('rfqId', 'status', 'side', 'deferredSettlement'));
+            $venueOrders = Async\await($this->privateGetWapiV1HistoryOrders($this->extend($request, $venueParams)));
+            for ($i = 0; $i < count($venueOrders); $i++) {
+                $response[] = $venueOrders[$i];
+            }
         }
         if ($rfq || ($stock && ($market === null))) {
-            $rfqResponse = Async\await($this->privateGetWapiV1HistoryRfq($this->extend($request, $this->omit($accountParams, 'marketType'))));
-            $response = $this->array_concat($response, $rfqResponse);
+            $rfqOrders = Async\await($this->privateGetWapiV1HistoryRfq($this->extend($request, $this->omit($accountParams, 'marketType'))));
+            for ($j = 0; $j < count($rfqOrders); $j++) {
+                $response[] = $rfqOrders[$j];
+            }
         }
         $orders = $this->parse_orders($response, $market, $since);
         if ($stock) {
@@ -3316,7 +3567,7 @@ class backpack extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'New' => 'open',
             'Filled' => 'closed',
@@ -3329,7 +3580,7 @@ class backpack extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_side(?string $side) {
+    public function parse_order_side(?string $side): ?string {
         $sides = array(
             'Bid' => 'buy',
             'Ask' => 'sell',
@@ -3343,24 +3594,23 @@ class backpack extends Exchange {
 
     private function do_fetch_positions(?array $symbols = null, $params = array()) {
         /**
-         * fetches derivative $positions
+         * fetches derivative positions
          *
          * @see https://docs.backpack.exchange/#tag/Futures/operation/get_positions
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $response = Async\await($this->privateGetApiV1Position($params));
-        $positions = $this->parse_positions($response);
         if ($this->is_empty($symbols)) {
-            return $positions;
+            return $this->parse_positions($response);
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        return $this->filter_by_array_positions($positions, 'symbol', $symbolsNormalized);
+        return $this->parse_positions($response, $symbolsNormalized);
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -3401,21 +3651,21 @@ class backpack extends Exchange {
         $marketId = $this->safe_string($position, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
         $symbol = $marketResolved['symbol'];
-        $entryPrice = $this->safe_string($position, 'entryPrice');
-        $markPrice = $this->safe_string($position, 'markPrice');
+        $entryPrice = $this->safe_number($position, 'entryPrice');
+        $markPrice = $this->safe_number($position, 'markPrice');
         $netCost = $this->safe_string($position, 'netCost');
-        $hedged = false;
-        $side = 'long';
-        if (Precise::string_lt($netCost, '0')) {
-            $side = 'short';
+        $hedged = null;
+        $side = null;
+        if ($netCost !== null) {
+            $hedged = false;
+            $side = 'long';
+            if (Precise::string_lt($netCost, '0')) {
+                $side = 'short';
+            }
         }
-        if ($netCost === null) {
-            $hedged = null;
-            $side = null;
-        }
-        $unrealizedPnl = $this->safe_string($position, 'pnlUnrealized');
-        $realizedPnl = $this->safe_string($position, 'pnlRealized');
-        $liquidationPrice = $this->safe_string($position, 'estLiquidationPrice');
+        $unrealizedPnl = $this->safe_number($position, 'pnlUnrealized');
+        $realizedPnl = $this->safe_number($position, 'pnlRealized');
+        $liquidationPrice = $this->safe_number($position, 'estLiquidationPrice');
         return $this->safe_position(array(
             'info' => $position,
             'id' => $id,
@@ -3425,18 +3675,18 @@ class backpack extends Exchange {
             'lastUpdateTimestamp' => null,
             'hedged' => $hedged,
             'side' => $side,
-            'contracts' => $this->safe_string($position, 'netExposureQuantity'),
+            'contracts' => $this->safe_number($position, 'netExposureQuantity'),
             'contractSize' => null,
             'entryPrice' => $entryPrice,
             'markPrice' => $markPrice,
             'lastPrice' => null,
-            'notional' => Precise::string_abs($netCost),
+            'notional' => $this->parse_number(Precise::string_abs($netCost)),
             'leverage' => null,
             'collateral' => null,
             'initialMargin' => null,
-            'initialMarginPercentage' => $this->safe_string($position, 'imf'),
+            'initialMarginPercentage' => $this->safe_number($position, 'imf'),
             'maintenanceMargin' => null,
-            'maintenanceMarginPercentage' => $this->safe_string($position, 'mmf'),
+            'maintenanceMarginPercentage' => $this->safe_number($position, 'mmf'),
             'realizedPnl' => $realizedPnl,
             'unrealizedPnl' => $unrealizedPnl,
             'liquidationPrice' => $liquidationPrice,
@@ -3458,12 +3708,12 @@ class backpack extends Exchange {
          *
          * @see https://docs.backpack.exchange/#tag/History/operation/get_funding_payments
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch (default 24 hours ago)
          * @param {int} [$limit] the maximum amount of trades to fetch (default 200, max 500)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade to fetch (default now)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch (default now)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3510,7 +3760,7 @@ class backpack extends Exchange {
         );
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         $timeDifference = $this->safe_integer($this->options, 'timeDifference');
         if ($timeDifference === null) {
             throw new ExchangeError($this->id . ' nonce() requires a numeric options["timeDifference"]');
@@ -3518,28 +3768,26 @@ class backpack extends Exchange {
         return $this->milliseconds() - $timeDifference;
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $endpoint = '/' . $path;
         $apiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $url = $apiUrl;
-        $requestParams = (gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params))) ? $params : $this->omit($params, array( 'stock', 'defaultStock', 'rfq', 'callerMethodName' ));
-        $sortedParams = (gettype($requestParams) === 'array' && array_keys($requestParams) === array_keys(array_keys($requestParams))) ? $requestParams : $this->keysort($requestParams);
-        $headersSigned = null;
+        $sortedParams = (gettype($params) === 'array' && array_is_list($params)) ? $params : $this->keysort($this->omit($params, array('stock', 'defaultStock', 'rfq', 'callerMethodName')));
+        $headersSigned = array();
         $bodySigned = null;
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $ts = (string) $this->nonce();
+            $ts = $this->number_to_string($this->nonce());
             $recvWindow = $this->safe_string_2($this->options, 'recvWindow', 'X-Window', '5000');
-            $optionInstructions = $this->safe_dict($this->options, 'instructions', array());
-            $optionPathInstructions = $this->safe_dict($optionInstructions, $path, array());
-            $instruction = $this->safe_string($optionPathInstructions, $method, '');
+            $optionInstructions = $this->options['instructions'];
+            $instruction = $this->safe_string($this->safe_dict($optionInstructions, $path, array()), $method, '');
             $payload = '';
-            if (($path === 'api/v1/orders') && ($method === 'POST')) { // for createOrders
-                $payload = $this->generate_batch_payload($sortedParams, $ts, $recvWindow, $instruction);
+            if (($path === 'api/v1/orders') && ($method === 'POST')) {
+                $batchParams = (gettype($sortedParams) === 'array' && array_is_list($sortedParams)) ? $sortedParams : array();
+                $payload = $this->generate_batch_payload($batchParams, $ts, $recvWindow, $instruction);
             } else {
                 $queryString = $this->urlencode($sortedParams);
                 if (strlen($queryString) > 0) {
@@ -3548,7 +3796,7 @@ class backpack extends Exchange {
                 $payload = 'instruction=' . $instruction . '&' . $queryString . 'timestamp=' . $ts . '&window=' . $recvWindow;
             }
             $secretBytes = base64_decode($this->secret);
-            $seed = $this->array_slice($secretBytes, 0, 32);
+            $seed = substr($secretBytes, 0, 32);
             $signature = $this->eddsa($this->encode($payload), $seed, 'ed25519');
             $headersSigned = array(
                 'X-Timestamp' => $ts,
@@ -3568,30 +3816,36 @@ class backpack extends Exchange {
                 $endpoint .= '?' . $query;
             }
         }
-        $url .= $endpoint;
+        $url = $apiUrl . $endpoint;
         $headersResolved = ($apiName === 'private') ? $headersSigned : null;
         $bodyResolved = null;
         if (($apiName === 'private') && ($method !== 'GET')) {
             $bodyResolved = $bodySigned;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
-    public function generate_batch_payload(mixed $params, string $ts, string $recvWindow, string $instruction): string {
+    public function generate_batch_payload(array $params, string $ts, string $recvWindow, string $instruction): string {
         $payload = '';
-        for ($i = 0; $i < count($params); $i++) {
+        $paramsLength = count($params);
+        for ($i = 0; $i < $paramsLength; $i++) {
             $order = $this->safe_dict($params, $i, array());
             $sortedOrder = $this->keysort($order);
             $orderQuery = $this->urlencode($sortedOrder);
             $payload .= 'instruction=' . $instruction . '&' . $orderQuery . '&';
-            if ($i === (strlen($params) - 1)) {
+            if ($i === ($paramsLength - 1)) {
                 $payload .= 'timestamp=' . $ts . '&window=' . $recvWindow;
             }
         }
         return $payload;
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

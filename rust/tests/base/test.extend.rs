@@ -2,203 +2,108 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testExtend() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("regirock".into()));
-        m
-    }));
-    let mut obj1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(1));
-        m.insert("test2".to_string(), Value::Int(1));
-    m
-})]));
-            m.insert("d".to_string(), Value::Null);
-            m.insert("e".to_string(), Value::Str("not_undefined".into()));
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(1));
-        m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
-        m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(1));
-        m.insert("test2".to_string(), Value::Int(2));
-    m
-})]));
-        m.insert("d".to_string(), Value::Null);
-        m.insert("e".to_string(), Value::Str("not_undefined".into()));
-        m.insert("other1".to_string(), Value::Str("x".into()));
-    m
-}));
-            m.insert("other1".to_string(), Value::Str("x".into()));
-        m
-    });
-    let mut obj2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(2));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-            m.insert("d".to_string(), Value::Str("not_undefined".into()));
-            m.insert("e".to_string(), Value::Null);
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(2));
-        m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-        m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-        m.insert("d".to_string(), Value::Str("not_undefined".into()));
-        m.insert("e".to_string(), Value::Null);
-        m.insert("other2".to_string(), Value::Str("y".into()));
-    m
-}));
-            m.insert("other2".to_string(), Value::Str("y".into()));
-        m
-    });
-    // snapshot originals for mutation checks
-    let mut obj1SnapshotA: Value = obj1.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null);
-    let mut obj1SnapshotB0: Value = obj1.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
-    let mut obj1SnapshotOther1: Value = obj1.as_map().and_then(|__m| __m.get("other1")).cloned().unwrap_or(Value::Null);
-    let mut obj2SnapshotA: Value = obj2.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null);
-    let mut obj2SnapshotB0: Value = obj2.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
-    let mut obj2SnapshotOther2: Value = obj2.as_map().and_then(|__m| __m.get("other2")).cloned().unwrap_or(Value::Null);
-    // --- test 1: basic extend ---
-    let mut extended: Value = exchange.extend(obj1.clone(), &[obj2.clone()]);
-    tbfeCheckExtended(extended.clone(), Value::Bool(true));
-    // --- mutation check: obj1 must NOT be mutated ---
-    assert!(ccxt::runtime::is_true(&((obj1.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == obj1SnapshotA.as_f64()))));
-    assert!(ccxt::runtime::is_true(&((obj1.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == obj1SnapshotB0.as_f64()))));
-    assert!(ccxt::runtime::is_true(&((obj1.as_map().and_then(|__m| __m.get("other1")).cloned().unwrap_or(Value::Null).as_str() == obj1SnapshotOther1.as_str()))));
-    // --- mutation check: obj2 must NOT be mutated ---
-    assert!(ccxt::runtime::is_true(&((obj2.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == obj2SnapshotA.as_f64()))));
-    assert!(ccxt::runtime::is_true(&((obj2.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == obj2SnapshotB0.as_f64()))));
-    assert!(ccxt::runtime::is_true(&((obj2.as_map().and_then(|__m| __m.get("other2")).cloned().unwrap_or(Value::Null).as_str() == obj2SnapshotOther2.as_str()))));
-    // --- test 2: multi-step extend – apply a third patch on top of the first result ---
-    let mut obj3: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(3));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(5), Value::Int(6)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(3));
-        m.insert("test4".to_string(), Value::Int(4));
-    m
-})]));
-            m.insert("d".to_string(), Value::Str("step3".into()));
-            m.insert("e".to_string(), Value::Str("back_to_string".into()));
-            m.insert("other3".to_string(), Value::Str("z".into()));
-        m
-    });
-    let mut extended2: Value = exchange.extend(extended.clone(), &[obj3.clone()]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&extended2, &Value::Str("a".into())), &Value::Int(3))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&extended2, &Value::Str("b".into())), &Value::Int(0)), &Value::Int(5))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&extended2, &Value::Str("b".into())), &Value::Int(1)), &Value::Int(6))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&get_value(&extended2, &Value::Str("c".into())), &Value::Int(0)), &Value::Str("test1".into())), &Value::Int(3))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(in_op(&get_value(&get_value(&extended2, &Value::Str("c".into())), &Value::Int(0)), &Value::Str("test2".into()))))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(in_op(&get_value(&get_value(&extended2, &Value::Str("c".into())), &Value::Int(0)), &Value::Str("test3".into()))))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&get_value(&extended2, &Value::Str("c".into())), &Value::Int(0)), &Value::Str("test4".into())), &Value::Int(4))))));
-    assert!(ccxt::runtime::is_true(&((get_value(&extended2, &Value::Str("d".into())).as_str() == Some("step3")))));
-    assert!(ccxt::runtime::is_true(&((get_value(&extended2, &Value::Str("e".into())).as_str() == Some("back_to_string")))));
-    assert!(ccxt::runtime::is_true(&((get_value(&extended2, &Value::Str("other1".into())).as_str() == Some("x")))));
-    assert!(ccxt::runtime::is_true(&((get_value(&extended2, &Value::Str("other2".into())).as_str() == Some("y")))));
-    assert!(ccxt::runtime::is_true(&((get_value(&extended2, &Value::Str("other3".into())).as_str() == Some("z")))));
-    // --- mutation check: first result must NOT be mutated by second extend ---
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&extended, &Value::Str("a".into())), &Value::Int(2))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&extended, &Value::Str("b".into())), &Value::Int(0)), &Value::Int(3))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(in_op(&extended, &Value::Str("other3".into()))))))));
-    // --- test 3: four-step chained extend on same base object ---
-    let mut base: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("x".to_string(), Value::Int(0));
-            m.insert("keep".to_string(), Value::Str("yes".into()));
-        m
-    });
-    let mut patch1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("x".to_string(), Value::Int(1));
-            m.insert("p1".to_string(), Value::Bool(true));
-        m
-    });
-    let mut patch2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("x".to_string(), Value::Int(2));
-            m.insert("p2".to_string(), Value::Bool(true));
-        m
-    });
-    let mut patch3: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("x".to_string(), Value::Int(3));
-            m.insert("p3".to_string(), Value::Bool(true));
-        m
-    });
-    let mut r1: Value = exchange.extend(base.clone(), &[patch1.clone()]);
-    let mut r2: Value = exchange.extend(r1.clone(), &[patch2.clone()]);
-    let mut r3: Value = exchange.extend(r2.clone(), &[patch3.clone()]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&r3, &Value::Str("x".into())), &Value::Int(3))))));
-    assert!(ccxt::runtime::is_true(&((get_value(&r3, &Value::Str("keep".into())).as_str() == Some("yes")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&r3, &Value::Str("p1".into())), &Value::Bool(true))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&r3, &Value::Str("p2".into())), &Value::Bool(true))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&r3, &Value::Str("p3".into())), &Value::Bool(true))))));
-    // --- mutation check: each intermediate must be unaffected ---
-    assert!(ccxt::runtime::is_true(&((base.as_map().and_then(|__m| __m.get("x")).cloned().unwrap_or(Value::Null).as_f64() == Some(0.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&r1, &Value::Str("x".into())), &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&r2, &Value::Str("x".into())), &Value::Int(2))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(in_op(&r1, &Value::Str("p3".into()))))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(matches!(&base, Value::Dict(__d) if __d.contains_key("p2"))))))));
-    // --- test 4: extend with undefined values does NOT overwrite existing keys ---
-    let mut withValues: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("keep1".to_string(), Value::Str("A".into()));
-            m.insert("keep2".to_string(), Value::Str("B".into()));
-        m
-    });
-    let mut withUndefs: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("keep1".to_string(), Value::Null);
-            m.insert("keep2".to_string(), Value::Null);
-            m.insert("newKey".to_string(), Value::Str("C".into()));
-        m
-    });
-    let mut extUndef: Value = exchange.extend(withValues.clone(), &[withUndefs.clone()]);
-    // extend() merges ALL keys (including undefined ones), so undefined wins over previous value
-    assert!(ccxt::runtime::is_true(&((get_value(&extUndef, &Value::Str("keep1".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((get_value(&extUndef, &Value::Str("keep2".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((get_value(&extUndef, &Value::Str("newKey".into())).as_str() == Some("C")))));
-    // original must not be touched
-    assert!(ccxt::runtime::is_true(&((withValues.as_map().and_then(|__m| __m.get("keep1")).cloned().unwrap_or(Value::Null).as_str() == Some("A")))));
-    assert!(ccxt::runtime::is_true(&((withValues.as_map().and_then(|__m| __m.get("keep2")).cloned().unwrap_or(Value::Null).as_str() == Some("B")))));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("regirock".into()))])));
+    let obj1 = Arc::new(IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(1i64)), ("test2".to_string(), Value::Int(1i64))]))])), ("d".to_string(), Value::Null), ("e".to_string(), Value::Str("not_undefined".into())), ("sub".to_string(), Value::Map(IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(1i64)), ("test2".to_string(), Value::Int(2i64))]))])), ("d".to_string(), Value::Null), ("e".to_string(), Value::Str("not_undefined".into())), ("other1".to_string(), Value::Str("x".into()))]))), ("other1".to_string(), Value::Str("x".into()))]));
+    let obj2 = Arc::new(IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("sub".to_string(), Value::Map(IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("other2".to_string(), Value::Str("y".into()))]))), ("other2".to_string(), Value::Str("y".into()))]));
+    let obj1SnapshotA = obj1.get("a").unwrap_or(&NULL);
+    let obj1BeforeB = if let Value::Arr(__a) = exchange.safe_list(&obj1, Value::Str("b".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    let obj1SnapshotB0 = obj1BeforeB.get(0i64 as usize).unwrap_or(&NULL);
+    let obj1SnapshotOther1 = obj1.get("other1").unwrap_or(&NULL);
+    let obj2SnapshotA = obj2.get("a").unwrap_or(&NULL);
+    let obj2BeforeB = if let Value::Arr(__a) = exchange.safe_list(&obj2, Value::Str("b".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    let obj2SnapshotB0 = obj2BeforeB.get(0i64 as usize).unwrap_or(&NULL);
+    let obj2SnapshotOther2 = obj2.get("other2").unwrap_or(&NULL);
+    let extended = exchange.extend(&obj1, &[&obj2]);
+    let extendedB = if let Value::Arr(__a) = exchange.safe_list(&extended, Value::Str("b".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    let extendedC = if let Value::Arr(__a) = exchange.safe_list(&extended, Value::Str("c".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    let extendedC0 = if let Value::Dict(__d) = exchange.safe_dict(&extendedC, 0i64, &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+    tbfeCheckExtended(&extended, true, &Value::Arr(extendedB), &Value::Dict(extendedC0));
+    assert!((obj1.get("a").unwrap_or(&NULL) == obj1SnapshotA));
+    let obj1AfterB = if let Value::Arr(__a) = exchange.safe_list(&obj1, Value::Str("b".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    assert!((obj1AfterB.get(0i64 as usize).unwrap_or(&NULL) == obj1SnapshotB0));
+    assert!((obj1.get("other1").unwrap_or(&NULL) == obj1SnapshotOther1));
+    assert!((obj2.get("a").unwrap_or(&NULL) == obj2SnapshotA));
+    let obj2AfterB = if let Value::Arr(__a) = exchange.safe_list(&obj2, Value::Str("b".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    assert!((obj2AfterB.get(0i64 as usize).unwrap_or(&NULL) == obj2SnapshotB0));
+    assert!((obj2.get("other2").unwrap_or(&NULL) == obj2SnapshotOther2));
+    let obj3 = Arc::new(IndexMap::from([("a".to_string(), Value::Int(3i64)), ("b".to_string(), Value::Array(vec![Value::Int(5i64), Value::Int(6i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(3i64)), ("test4".to_string(), Value::Int(4i64))]))])), ("d".to_string(), Value::Str("step3".into())), ("e".to_string(), Value::Str("back_to_string".into())), ("other3".to_string(), Value::Str("z".into()))]));
+    let extended2 = exchange.extend(&extended, &[Value::Dict(obj3)]);
+    assert!((extended2.key_read("a") == Value::Int(3i64)));
+    let extended2B = if let Value::Arr(__a) = exchange.safe_list(&extended2, Value::Str("b".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    assert!(((&extended2B).read(&Value::Int(0i64)) == Value::Int(5i64)));
+    assert!(((&extended2B).read(&Value::Int(1i64)) == Value::Int(6i64)));
+    let extended2C = if let Value::Arr(__a) = exchange.safe_list(&extended2, Value::Str("c".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    let extended2C0 = if let Value::Dict(__d) = exchange.safe_dict(&extended2C, 0i64, &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+    assert!(((&extended2C0).key_read("test1") == Value::Int(3i64)));
+    assert!(!(extended2C0.contains_key("test2")));
+    assert!(!(extended2C0.contains_key("test3")));
+    assert!(((&extended2C0).key_read("test4") == Value::Int(4i64)));
+    assert!((extended2.key_read("d") == Value::Str("step3".into())));
+    assert!((extended2.key_read("e") == Value::Str("back_to_string".into())));
+    assert!((extended2.key_read("other1") == Value::Str("x".into())));
+    assert!((extended2.key_read("other2") == Value::Str("y".into())));
+    assert!((extended2.key_read("other3") == Value::Str("z".into())));
+    assert!((extended.key_read("a") == Value::Int(2i64)));
+    let extendedAfterB = if let Value::Arr(__a) = exchange.safe_list(&extended, Value::Str("b".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    assert!(((&extendedAfterB).read(&Value::Int(0i64)) == Value::Int(3i64)));
+    assert!(!(extended.as_map().is_some_and(|d| d.contains_key("other3"))));
+    let base = Arc::new(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("keep".to_string(), Value::Str("yes".into()))]));
+    let patch1 = Arc::new(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("p1".to_string(), Value::Bool(true))]));
+    let patch2 = Arc::new(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("p2".to_string(), Value::Bool(true))]));
+    let patch3 = Arc::new(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("p3".to_string(), Value::Bool(true))]));
+    let r1 = exchange.extend(&base, &[Value::Dict(patch1)]);
+    let r2 = exchange.extend(&r1, &[Value::Dict(patch2)]);
+    let r3 = exchange.extend(&r2, &[Value::Dict(patch3)]);
+    assert!((r3.key_read("x") == Value::Int(3i64)));
+    assert!((r3.key_read("keep") == Value::Str("yes".into())));
+    assert!((r3.key_read("p1") == Value::Bool(true)));
+    assert!((r3.key_read("p2") == Value::Bool(true)));
+    assert!((r3.key_read("p3") == Value::Bool(true)));
+    assert!(((&base).key_read("x") == Value::Int(0i64)));
+    assert!((r1.key_read("x") == Value::Int(1i64)));
+    assert!((r2.key_read("x") == Value::Int(2i64)));
+    assert!(!(r1.as_map().is_some_and(|d| d.contains_key("p3"))));
+    assert!(!(base.contains_key("p2")));
+    let withValues = Arc::new(IndexMap::from([("keep1".to_string(), Value::Str("A".into())), ("keep2".to_string(), Value::Str("B".into()))]));
+    let withUndefs = Arc::new(IndexMap::from([("keep1".to_string(), Value::Null), ("keep2".to_string(), Value::Null), ("newKey".to_string(), Value::Str("C".into()))]));
+    let extUndef = exchange.extend(&withValues, &[Value::Dict(withUndefs)]);
+    assert!(matches!(&extUndef.key_read("keep1"), Value::Null));
+    assert!(matches!(&extUndef.key_read("keep2"), Value::Null));
+    assert!((extUndef.key_read("newKey") == Value::Str("C".into())));
+    assert!(((&withValues).key_read("keep1") == Value::Str("A".into())));
+    assert!(((&withValues).key_read("keep2") == Value::Str("B".into())));
 }
-fn tbfeCheckExtended(mut extended: Value, mut hasSub: Value) {
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&extended, &Value::Str("a".into())), &Value::Int(2))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&extended, &Value::Str("b".into())), &Value::Int(0)), &Value::Int(3))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&extended, &Value::Str("b".into())), &Value::Int(1)), &Value::Int(4))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&get_value(&extended, &Value::Str("c".into())), &Value::Int(0)), &Value::Str("test1".into())), &Value::Int(2))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(in_op(&get_value(&get_value(&extended, &Value::Str("c".into())), &Value::Int(0)), &Value::Str("test2".into()))))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&get_value(&extended, &Value::Str("c".into())), &Value::Int(0)), &Value::Str("test3".into())), &Value::Int(3))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&extended, &Value::Str("d".into())).as_str() == Some("not_undefined")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&extended, &Value::Str("e".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&extended, &Value::Str("other1".into())).as_str() == Some("x")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&extended, &Value::Str("other2".into())).as_str() == Some("y")))));
-    if is_true(&hasSub) {
-        assert!(ccxt::runtime::is_true(&(Value::Bool(in_op(&extended, &Value::Str("sub".into()))))));
+fn tbfeCheckExtended(extended: &Value, hasSub: bool, extendedB: &Value, extendedC0: &Value) {
+    assert!((extended.key_read("a") == Value::Int(2i64)));
+    assert!((extendedB.read(&Value::Int(0i64)) == Value::Int(3i64)));
+    assert!((extendedB.read(&Value::Int(1i64)) == Value::Int(4i64)));
+    assert!((extendedC0.key_read("test1") == Value::Int(2i64)));
+    assert!(!(extendedC0.as_map().is_some_and(|d| d.contains_key("test2"))));
+    assert!((extendedC0.key_read("test3") == Value::Int(3i64)));
+    assert!((extended.key_read("d") == Value::Str("not_undefined".into())));
+    assert!(matches!(&extended.key_read("e"), Value::Null));
+    assert!((extended.key_read("other1") == Value::Str("x".into())));
+    assert!((extended.key_read("other2") == Value::Str("y".into())));
+    if hasSub {
+        assert!(extended.as_map().is_some_and(|d| d.contains_key("sub")));
     }
 }

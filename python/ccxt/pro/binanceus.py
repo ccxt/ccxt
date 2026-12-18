@@ -10,7 +10,7 @@ import ccxt.async_support.binanceus as binanceusRest
 
 class binanceus(binance):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         # eslint-disable-next-line new-cap
         restInstance = binanceusRest()
         restDescribe = restInstance.describe()
@@ -19,7 +19,7 @@ class binanceus(binance):
         return self.deep_extend(extended, {
             'id': 'binanceus',
             'name': 'Binance US',
-            'countries': ['US'],  # US
+            'countries': ['US'],
             'certified': False,
             'urls': {
                 'logo': 'https://user-images.githubusercontent.com/1294454/65177307-217b7c80-da5f-11e9-876e-0b748ba0a358.jpg',

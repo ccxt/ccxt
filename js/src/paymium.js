@@ -166,12 +166,11 @@ export default class paymium extends Exchange {
             const code = currencies[i];
             const currency = this.currency(code);
             const currencyId = currency['id'];
-            const free = 'balance_' + currencyId;
-            if (free in response) {
+            const freeAmount = this.safeString(response, 'balance_' + currencyId);
+            if (freeAmount !== undefined) {
                 const account = this.account();
-                const used = 'locked_' + currencyId;
-                account['free'] = this.safeString(response, free);
-                account['used'] = this.safeString(response, used);
+                account['free'] = freeAmount;
+                account['used'] = this.safeString(response, 'locked_' + currencyId);
                 result[code] = account;
             }
         }
@@ -305,7 +304,8 @@ export default class paymium extends Exchange {
         const marketResolved = this.safeMarket(undefined, market);
         const side = this.safeString(trade, 'side');
         const price = this.safeString(trade, 'price');
-        const amountField = 'traded_' + marketResolved['base'].toLowerCase();
+        const baseId = this.safeString(marketResolved, 'base', '');
+        const amountField = 'traded_' + baseId.toLowerCase();
         const amount = this.safeString(trade, amountField);
         return this.safeTrade({
             'info': trade,
@@ -620,15 +620,16 @@ export default class paymium extends Exchange {
         return this.milliseconds();
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
-        const baseApiUrl = this.safeString(this.urls['api'], 'rest');
+        const baseApiUrl = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
         const baseUrl = baseApiUrl;
         let url = baseUrl + '/' + this.version + '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
+        const hasQuery = Object.keys(query).length > 0;
         if (api[0] === 'public') {
-            if (Object.keys(query).length > 0) {
+            if (hasQuery) {
                 url += '?' + this.urlencode(query);
             }
         }
@@ -641,8 +642,7 @@ export default class paymium extends Exchange {
                 'Api-Key': this.apiKey,
                 'Api-Nonce': nonce,
             };
-            const hasQuery = Object.keys(query).length > 0;
-            let signedBody = undefined;
+            let signedBody = '';
             if (method === 'POST' && hasQuery) {
                 signedBody = this.json(query);
             }
@@ -655,7 +655,7 @@ export default class paymium extends Exchange {
             else {
                 if (hasQuery) {
                     const queryString = this.urlencode(query);
-                    auth += queryString;
+                    auth = nonce + url + queryString;
                     url += '?' + queryString;
                 }
             }
@@ -664,12 +664,11 @@ export default class paymium extends Exchange {
         }
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined;
         }
-        const errors = this.safeValue(response, 'errors');
-        if (errors !== undefined) {
+        if ((this.safeList(response, 'errors') !== undefined) || (this.safeDict(response, 'errors') !== undefined) || (this.safeString(response, 'errors') !== undefined)) {
             throw new ExchangeError(this.id + ' ' + this.json(response));
         }
         return undefined;

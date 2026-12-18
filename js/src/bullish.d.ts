@@ -1,11 +1,11 @@
 import Exchange from './abstract/bullish.js';
-import { Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Int, int, FundingRateHistory, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry, OpenInterest } from './base/types.js';
+import { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Int, int, FundingRateHistory, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry, OpenInterest, NullableDict } from './base/types.js';
 /**
  * @class bullish
  * @augments Exchange
  */
 export default class bullish extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name bullish#fetchTime
@@ -104,7 +104,7 @@ export default class bullish extends Exchange {
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
     parseTicker(ticker: Dict, market?: Market): Ticker;
-    safeDeterministicCall(method: string, symbol?: Str, since?: Int, limit?: Int, timeframe?: Str, params?: Dict): Promise<FundingRateHistory[] | OHLCV[] | Trade[]>;
+    safeDeterministicCall(method: string, symbol?: Str, since?: Int, limit?: Int, timeframe?: Str, params?: Dict): Promise<List>;
     /**
      * @method
      * @name bullish#fetchOHLCV
@@ -120,7 +120,7 @@ export default class bullish extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name bullish#fetchFundingRateHistory
@@ -315,7 +315,7 @@ export default class bullish extends Exchange {
     parseTransaction(transaction: Dict, currency?: Currency): Transaction;
     parseTransactionType(type: Str): Str;
     parseTransactionStatus(status: Str): Str;
-    loadAccount(params?: Dict): Promise<string>;
+    loadAccount(params?: Dict): Promise<Str>;
     /**
      * @method
      * @name bullish#fetchAccounts
@@ -351,7 +351,7 @@ export default class bullish extends Exchange {
      */
     fetchBalance(params?: Dict): Promise<Balances>;
     parseBalanceForSingleCurrency(response: Dict, code: Str): Balances;
-    parseBalance(response: any): Balances;
+    parseBalanceList(response: Dict[]): Balances;
     /**
      * @method
      * @name bullish#fetchPositions
@@ -408,7 +408,7 @@ export default class bullish extends Exchange {
      * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     fetchBorrowRateHistory(code: string, since?: Int, limit?: Int, params?: Dict): Promise<Dict[]>;
-    parseBorrowRate(info: any, currency?: Currency): Dict;
+    parseBorrowRate(info: unknown, currency?: Currency): Dict;
     getTimestamp(): number;
     /**
      * @method
@@ -420,7 +420,7 @@ export default class bullish extends Exchange {
      * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchOpenInterest(symbol: string, params?: Dict): Promise<OpenInterest>;
-    parseOpenInterest(interest: any, market?: Market): OpenInterest;
+    parseOpenInterest(interest: NullableDict, market?: Market): OpenInterest;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
     /**
      * @method
@@ -432,5 +432,5 @@ export default class bullish extends Exchange {
      */
     signIn(params?: Dict): Promise<string>;
     handleToken(params?: Dict): Promise<string>;
-    handleErrors(httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

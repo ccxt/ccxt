@@ -9,13 +9,13 @@ use Exception; // a common import
 use ccxt\abstract\binanceus as binance;
 
 class binanceus extends binance {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'binanceus',
             'name' => 'Binance US',
-            'countries' => array( 'US' ), // US
+            'countries' => array('US'),
             'hostname' => 'binance.us',
-            'rateLimit' => 50, // 1200 req per min
+            'rateLimit' => 50,
             'certified' => false,
             'pro' => true,
             'urls' => array(
@@ -37,13 +37,13 @@ class binanceus extends binance {
                 'trading' => array(
                     'tierBased' => true,
                     'percentage' => true,
-                    'taker' => $this->parse_number('0.001'), // 0.1% trading fee, zero fees for all trading pairs before November 1.
-                    'maker' => $this->parse_number('0.001'), // 0.1% trading fee, zero fees for all trading pairs before November 1.
+                    'taker' => $this->parse_number('0.001'),
+                    'maker' => $this->parse_number('0.001'),
                 ),
             ),
             'options' => array(
                 'fetchMarkets' => array(
-                    'types' => array( 'spot' ),
+                    'types' => array('spot'),
                 ),
                 'defaultType' => 'spot',
                 'fetchMargins' => false,
@@ -121,127 +121,328 @@ class binanceus extends binance {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'ping' => array( 'cost' => 1 ),
-                        'time' => array( 'cost' => 1 ),
-                        'exchangeInfo' => array( 'cost' => 10 ),
-                        'trades' => array( 'cost' => 1 ),
-                        'historicalTrades' => array( 'cost' => 5 ),
-                        'aggTrades' => array( 'cost' => 1 ),
-                        'depth' => array( 'cost' => 1, 'byLimit' => array( array( 100, 1 ), array( 500, 5 ), array( 1000, 10 ), array( 5000, 50 ) ) ),
-                        'klines' => array( 'cost' => 1 ),
-                        'ticker/price' => array( 'cost' => 1, 'noSymbol' => 2 ),
-                        'avgPrice' => array( 'cost' => 1 ),
-                        'ticker/bookTicker' => array( 'cost' => 1, 'noSymbol' => 2 ),
-                        'ticker/24hr' => array( 'cost' => 1, 'noSymbol' => 40 ),
-                        'ticker' => array( 'cost' => 2, 'noSymbol' => 100 ),
-                        'ticker/tradingDay' => array( 'cost' => 4 ),
+                        'ping' => array(
+                            'cost' => 1,
+                        ),
+                        'time' => array(
+                            'cost' => 1,
+                        ),
+                        'exchangeInfo' => array(
+                            'cost' => 10,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'historicalTrades' => array(
+                            'cost' => 5,
+                        ),
+                        'aggTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'depth' => array(
+                            'cost' => 1,
+                            'byLimit' => array(
+                                array(100, 1),
+                                array(500, 5),
+                                array(1000, 10),
+                                array(5000, 50),
+                            ),
+                        ),
+                        'klines' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/price' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
+                        'avgPrice' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/bookTicker' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
+                        'ticker/24hr' => array(
+                            'cost' => 1,
+                            'noSymbol' => 40,
+                        ),
+                        'ticker' => array(
+                            'cost' => 2,
+                            'noSymbol' => 100,
+                        ),
+                        'ticker/tradingDay' => array(
+                            'cost' => 4,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'account' => array( 'cost' => 10 ),
-                        'account/commission' => array( 'cost' => 20 ),
-                        'rateLimit/order' => array( 'cost' => 20 ),
-                        'order' => array( 'cost' => 2 ),
-                        'openOrders' => array( 'cost' => 3, 'noSymbol' => 40 ),
-                        'myTrades' => array( 'cost' => 10 ),
-                        'myPreventedMatches' => array( 'cost' => 10 ), // with ID it has weight 1, but we don't have that complex handling yet
-                        'myFilters' => array( 'cost' => 40 ),
-                        'allOrders' => array( 'cost' => 10 ),
-                        'orderList' => array( 'cost' => 2 ),
-                        'allOrderList' => array( 'cost' => 10 ),
-                        'openOrderList' => array( 'cost' => 3 ),
+                        'account' => array(
+                            'cost' => 10,
+                        ),
+                        'account/commission' => array(
+                            'cost' => 20,
+                        ),
+                        'rateLimit/order' => array(
+                            'cost' => 20,
+                        ),
+                        'order' => array(
+                            'cost' => 2,
+                        ),
+                        'openOrders' => array(
+                            'cost' => 3,
+                            'noSymbol' => 40,
+                        ),
+                        'myTrades' => array(
+                            'cost' => 10,
+                        ),
+                        'myPreventedMatches' => array(
+                            'cost' => 10,
+                        ),
+                        'myFilters' => array(
+                            'cost' => 40,
+                        ),
+                        'allOrders' => array(
+                            'cost' => 10,
+                        ),
+                        'orderList' => array(
+                            'cost' => 2,
+                        ),
+                        'allOrderList' => array(
+                            'cost' => 10,
+                        ),
+                        'openOrderList' => array(
+                            'cost' => 3,
+                        ),
                     ),
                     'post' => array(
-                        'order' => array( 'cost' => 1 ),
-                        'order/test' => array( 'cost' => 1 ),
-                        'order/cancelReplace' => array( 'cost' => 1 ),
-                        'order/oco' => array( 'cost' => 1 ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
+                        'order/test' => array(
+                            'cost' => 1,
+                        ),
+                        'order/cancelReplace' => array(
+                            'cost' => 1,
+                        ),
+                        'order/oco' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'order' => array( 'cost' => 1 ),
-                        'openOrders' => array( 'cost' => 1 ),
-                        'orderList' => array( 'cost' => 1 ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
+                        'openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'orderList' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'sapi' => array(
                     'get' => array(
-                        'system/status' => array( 'cost' => 1 ),
-                        'asset/assetDistributionHistory' => array( 'cost' => 1 ),
-                        'asset/query/trading-fee' => array( 'cost' => 1 ),
-                        'asset/query/trading-volume' => array( 'cost' => 1 ),
-                        'sub-account/spotSummary' => array( 'cost' => 1 ),
-                        'sub-account/status' => array( 'cost' => 1 ),
-                        'otc/coinPairs' => array( 'cost' => 1 ),
-                        'otc/orders/{orderId}' => array( 'cost' => 1 ),
-                        'otc/orders' => array( 'cost' => 1 ),
-                        'ocbs/orders' => array( 'cost' => 1 ),
-                        'capital/config/getall' => array( 'cost' => 1 ),
-                        'capital/withdraw/history' => array( 'cost' => 1 ),
-                        'fiatpayment/query/withdraw/history' => array( 'cost' => 1 ),
-                        'capital/deposit/address' => array( 'cost' => 1 ),
-                        'capital/deposit/hisrec' => array( 'cost' => 1 ),
-                        'fiatpayment/query/deposit/history' => array( 'cost' => 1 ),
-                        'capital/sub-account/deposit/address' => array( 'cost' => 1 ),
-                        'capital/sub-account/deposit/history' => array( 'cost' => 1 ),
-                        'asset/query/dust-logs' => array( 'cost' => 1 ),
-                        'asset/query/dust-assets' => array( 'cost' => 1 ),
-                        'marketing/referral/reward/history' => array( 'cost' => 1 ),
-                        'staking/asset' => array( 'cost' => 1 ),
-                        'staking/stakingBalance' => array( 'cost' => 1 ),
-                        'staking/history' => array( 'cost' => 1 ),
-                        'staking/stakingRewardsHistory' => array( 'cost' => 1 ),
-                        'custodian/balance' => array( 'cost' => 1 ),
-                        'custodian/supportedAssetList' => array( 'cost' => 1 ),
-                        'custodian/walletTransferHistory' => array( 'cost' => 1 ),
-                        'custodian/custodianTransferHistory' => array( 'cost' => 1 ),
-                        'custodian/openOrders' => array( 'cost' => 1 ),
-                        'custodian/order' => array( 'cost' => 1 ),
-                        'custodian/orderHistory' => array( 'cost' => 1 ),
-                        'custodian/tradeHistory' => array( 'cost' => 1 ),
-                        'custodian/settlementSetting' => array( 'cost' => 1 ),
-                        'custodian/settlementHistory' => array( 'cost' => 1 ),
-                        'cl/transferHistory' => array( 'cost' => 1 ),
-                        'apipartner/checkEligibility' => array( 'cost' => 1 ),
-                        'apipartner/rebateHistory' => array( 'cost' => 1 ),
+                        'system/status' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/assetDistributionHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/query/trading-fee' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/query/trading-volume' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-account/spotSummary' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-account/status' => array(
+                            'cost' => 1,
+                        ),
+                        'otc/coinPairs' => array(
+                            'cost' => 1,
+                        ),
+                        'otc/orders/{orderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'otc/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'ocbs/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/config/getall' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/withdraw/history' => array(
+                            'cost' => 1,
+                        ),
+                        'fiatpayment/query/withdraw/history' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/deposit/address' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/deposit/hisrec' => array(
+                            'cost' => 1,
+                        ),
+                        'fiatpayment/query/deposit/history' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/sub-account/deposit/address' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/sub-account/deposit/history' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/query/dust-logs' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/query/dust-assets' => array(
+                            'cost' => 1,
+                        ),
+                        'marketing/referral/reward/history' => array(
+                            'cost' => 1,
+                        ),
+                        'staking/asset' => array(
+                            'cost' => 1,
+                        ),
+                        'staking/stakingBalance' => array(
+                            'cost' => 1,
+                        ),
+                        'staking/history' => array(
+                            'cost' => 1,
+                        ),
+                        'staking/stakingRewardsHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/supportedAssetList' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/walletTransferHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/custodianTransferHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/order' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/orderHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/tradeHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/settlementSetting' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/settlementHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'cl/transferHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'apipartner/checkEligibility' => array(
+                            'cost' => 1,
+                        ),
+                        'apipartner/rebateHistory' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'otc/quotes' => array( 'cost' => 1 ),
-                        'otc/orders' => array( 'cost' => 1 ),
-                        'fiatpayment/withdraw/apply' => array( 'cost' => 1 ),
-                        'capital/withdraw/apply' => array( 'cost' => 1 ),
-                        'asset/dust' => array( 'cost' => 10 ),
-                        'staking/stake' => array( 'cost' => 1 ),
-                        'staking/unstake' => array( 'cost' => 1 ),
-                        'custodian/walletTransfer' => array( 'cost' => 1 ),
-                        'custodian/custodianTransfer' => array( 'cost' => 1 ),
-                        'custodian/undoTransfer' => array( 'cost' => 1 ),
-                        'custodian/order' => array( 'cost' => 1 ),
-                        'custodian/ocoOrder' => array( 'cost' => 1 ),
-                        'cl/transfer' => array( 'cost' => 1 ),
+                        'otc/quotes' => array(
+                            'cost' => 1,
+                        ),
+                        'otc/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'fiatpayment/withdraw/apply' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/withdraw/apply' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/dust' => array(
+                            'cost' => 10,
+                        ),
+                        'staking/stake' => array(
+                            'cost' => 1,
+                        ),
+                        'staking/unstake' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/walletTransfer' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/custodianTransfer' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/undoTransfer' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/order' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/ocoOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'cl/transfer' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'custodian/cancelOrder' => array( 'cost' => 1 ),
-                        'custodian/cancelOrdersBySymbol' => array( 'cost' => 1 ),
-                        'custodian/cancelOcoOrder' => array( 'cost' => 1 ),
+                        'custodian/cancelOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/cancelOrdersBySymbol' => array(
+                            'cost' => 1,
+                        ),
+                        'custodian/cancelOcoOrder' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'sapiV2' => array(
                     'get' => array(
-                        'cl/account' => array( 'cost' => 10 ),
-                        'cl/alertHistory' => array( 'cost' => 1 ),
+                        'cl/account' => array(
+                            'cost' => 10,
+                        ),
+                        'cl/alertHistory' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'sapiV3' => array(
                     'get' => array(
-                        'accountStatus' => array( 'cost' => 1 ),
-                        'apiTradingStatus' => array( 'cost' => 1 ),
-                        'sub-account/list' => array( 'cost' => 1 ),
-                        'sub-account/transfer/history' => array( 'cost' => 1 ),
-                        'sub-account/assets' => array( 'cost' => 1 ),
+                        'accountStatus' => array(
+                            'cost' => 1,
+                        ),
+                        'apiTradingStatus' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-account/list' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-account/transfer/history' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-account/assets' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'sub-account/transfer' => array( 'cost' => 1 ),
+                        'sub-account/transfer' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),

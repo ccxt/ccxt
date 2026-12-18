@@ -1,8 +1,8 @@
 import geminiRest from '../gemini.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, OHLCV, Tickers, Dict, Market } from '../base/types.js';
+import type { List, Int, Str, Strings, OrderBook, Order, Trade, OHLCV, Tickers, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class gemini extends geminiRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name gemini#watchTrades
@@ -30,7 +30,7 @@ export default class gemini extends geminiRest {
     parseWsTrade(trade: Dict, market?: Market): Trade;
     handleTrade(client: Client, message: Dict): void;
     handleTrades(client: Client, message: Dict): void;
-    handleTradesForMultidata(client: Client, trades: any[], timestamp: Int): void;
+    handleTradesForMultidata(client: Client, trades: Dict[], timestamp: Int): void;
     /**
      * @method
      * @name gemini#watchOHLCV
@@ -78,9 +78,9 @@ export default class gemini extends geminiRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    handleBidsAsksForMultidata(client: Client, rawBidAskChanges: any[], timestamp: Int, nonce: Int): void;
-    helperForWatchMultipleConstruct(itemHashName: string, symbols?: Strings, params?: Dict): Promise<any>;
-    handleOrderBookForMultidata(client: Client, rawOrderBookChanges: any[], timestamp: Int, nonce: Int): void;
+    handleBidsAsksForMultidata(client: Client, rawBidAskChanges: Dict[], timestamp: Int, nonce: Int): void;
+    helperForWatchMultipleConstruct(itemHashName: string, symbols?: Strings, params?: Dict): Promise<unknown>;
+    handleOrderBookForMultidata(client: Client, rawOrderBookChanges: Dict[], timestamp: Int, nonce: Int): void;
     handleL2Updates(client: Client, message: Dict): void;
     /**
      * @method
@@ -96,11 +96,12 @@ export default class gemini extends geminiRest {
     watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     handleHeartbeat(client: Client, message: Dict): Dict;
     handleSubscription(client: Client, message: Dict): Dict;
-    handleOrder(client: Client, message: any[]): void;
+    handleOrder(client: Client, message: Dict[]): void;
     parseWsOrder(order: Dict, market?: Market): Order;
     parseWsOrderStatus(status: Str): Str;
     parseWsOrderType(type: Str): Str;
     handleError(client: Client, message: Dict): void;
-    handleMessage(client: Client, message: any): void;
-    authenticate(params?: Dict): Promise<void>;
+    handleListMessage(client: Client, message: List): void;
+    handleMessage(client: Client, message: Dict): void;
+    authenticate(params?: Dict): void;
 }

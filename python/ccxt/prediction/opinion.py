@@ -6,30 +6,30 @@
 from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.opinion import ImplicitAPI
 import asyncio
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByOutcomeById
-from ccxt.base.types import Balances, Int, Market, Num, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
+from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams
+from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import AccountNotEnabled
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.decimal_to_precision import ROUND
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import DECIMAL_PLACES
+from ccxt.base.errors import ExchangeError
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES, ROUND, TRUNCATE
 from ccxt.base.precise import Precise
 
 
 class opinion(PredictionExchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(opinion, self).describe(), {
             'id': 'opinion',
             'name': 'Opinion',
             'countries': ['HK'],
-            'rateLimit': 67,  # 15 requests per second per API key
+            'rateLimit': 67,
             'certified': False,
             'pro': True,
             'has': {
@@ -81,34 +81,72 @@ class opinion(PredictionExchange, ImplicitAPI):
                 'opinion': {
                     'public': {
                         'get': {
-                            'market': {'cost': 1},
-                            'market/{marketId}': {'cost': 1},
-                            'market/categorical/{marketId}': {'cost': 1},
-                            'market/slug/{slug}': {'cost': 1},
+                            'market': {
+                                'cost': 1,
+                            },
+                            'market/{marketId}': {
+                                'cost': 1,
+                            },
+                            'market/categorical/{marketId}': {
+                                'cost': 1,
+                            },
+                            'market/slug/{slug}': {
+                                'cost': 1,
+                            },
                             'label': 1,
-                            'token/latest-price': {'cost': 1},
-                            'token/orderbook': {'cost': 1},
-                            'token/price-history': {'cost': 1},
-                            'quoteToken': {'cost': 1},
+                            'token/latest-price': {
+                                'cost': 1,
+                            },
+                            'token/orderbook': {
+                                'cost': 1,
+                            },
+                            'token/price-history': {
+                                'cost': 1,
+                            },
+                            'quoteToken': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'order': {'cost': 1},
-                            'order/{orderId}': {'cost': 1},
-                            'positions/user/{walletAddress}': {'cost': 1},
-                            'trade/user/{walletAddress}': {'cost': 1},
-                            'auth/api-key': {'cost': 1},
-                            'user/auth': {'cost': 1},
-                            'user/balance': {'cost': 1},
+                            'order': {
+                                'cost': 1,
+                            },
+                            'order/{orderId}': {
+                                'cost': 1,
+                            },
+                            'positions/user/{walletAddress}': {
+                                'cost': 1,
+                            },
+                            'trade/user/{walletAddress}': {
+                                'cost': 1,
+                            },
+                            'auth/api-key': {
+                                'cost': 1,
+                            },
+                            'user/auth': {
+                                'cost': 1,
+                            },
+                            'user/balance': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'auth/api-key': {'cost': 1},
-                            'order': {'cost': 1},
-                            'order/cancel': {'cost': 1},
+                            'auth/api-key': {
+                                'cost': 1,
+                            },
+                            'order': {
+                                'cost': 1,
+                            },
+                            'order/cancel': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'auth/api-key': {'cost': 1},
+                            'auth/api-key': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -129,19 +167,19 @@ class opinion(PredictionExchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '10014': AccountNotEnabled,  # "Please enable trading first" - live-verified: account onboarded but trading wallet not enabled yet
-                    '10403': PermissionDenied,  # "API is not available to persons located in the United States, China, or persons located in restricted jurisdictions"
-                    '11001': AuthenticationError,  # "This API Key has no related Opinion Login Wallet yet"
-                    '11002': AuthenticationError,  # "Invalid API key"
-                    '10605': InvalidOrder,  # "Depth not enough" - live-verified: a market order with no matching book depth
-                    '10610': InvalidOrder,  # "postOnly is not allowed for market orders"
-                    '11004': AuthenticationError,  # "Self-service key issuance is temporarily disabled"
-                    '11005': AuthenticationError,  # "Wallet is not a registered Opinion account"
-                    '11009': AuthenticationError,  # "API key already exists"
-                    '11010': AuthenticationError,  # "No API key found for this wallet"
-                    '11011': AuthenticationError,  # "Invalid signature"
-                    '11012': AuthenticationError,  # "Signature expired"
-                    '11013': AuthenticationError,  # "Signature already used"
+                    '10014': AccountNotEnabled,
+                    '10403': PermissionDenied,
+                    '11001': AuthenticationError,
+                    '11002': AuthenticationError,
+                    '10605': InvalidOrder,
+                    '10610': InvalidOrder,
+                    '11004': AuthenticationError,
+                    '11005': AuthenticationError,
+                    '11009': AuthenticationError,
+                    '11010': AuthenticationError,
+                    '11011': AuthenticationError,
+                    '11012': AuthenticationError,
+                    '11013': AuthenticationError,
                 },
                 'broad': {
                     'Insufficient token balance': InsufficientFunds,
@@ -158,9 +196,9 @@ class opinion(PredictionExchange, ImplicitAPI):
                 'ordersLimit': 1000,
                 'myTradesLimit': 1000,
                 'eventScopeParams': ['labelId'],
-                'defaultFetchEventsLimit': 20,   # events page size for the paginated categorical listing
-                'maxFetchEventsResults': 100,    # default cap on events fetched when the caller gives no limit
-                'maxEventsPages': 50,            # safety cap on event pages fetched per call
+                'defaultFetchEventsLimit': 20,
+                'maxFetchEventsResults': 100,
+                'maxEventsPages': 50,
                 'marketsPageLimit': 20,
                 'maxMarketsPages': 50,
             },
@@ -169,12 +207,12 @@ class opinion(PredictionExchange, ImplicitAPI):
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         fetches every kind of opinion market
- categorical parents double as our unified "events" and are cached into self.events as a side effect
+        categorical parents double as our unified "events" and are cached into this.events as a side effect
 
         https://docs.opinion.trade/developer-guide/opinion-open-api/market
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.limit]: max number of markets to collect(defaults to options.marketsPageLimit * options.maxMarketsPages, 1000)
+        :param int [params.limit]: max number of markets to collect (defaults to options.marketsPageLimit * options.maxMarketsPages, 1000)
         :returns dict[]: an array of objects representing market data
         """
         rest = self.omit(params, ['limit'])
@@ -186,11 +224,11 @@ class opinion(PredictionExchange, ImplicitAPI):
         # so the cache gets the base indexing (id + handle + slug) instead of a raw assignment
         seenEvents = {}
         eventsList = []
-        page = 1
-        fetchedRawCount = 0
-        while(True):
+        # every raw (unflattened) row fetched so far, so its length is the raw fetched count
+        fetchedRawRows = []
+        for page in range(1, maxPages + 1):
             request = {
-                'marketType': 2,  # all - both standalone binaries and categorical parents
+                'marketType': 2,
                 'limit': pageLimit,
                 'page': page,
             }
@@ -198,17 +236,17 @@ class opinion(PredictionExchange, ImplicitAPI):
             result = self.safe_dict(response, 'result', {})
             rawMarkets = self.safe_list(result, 'list', [])
             rawMarketsLength = len(rawMarkets)
-            fetchedRawCount = self.sum(fetchedRawCount, rawMarketsLength)
             # categorical parents expand into several flatMarkets entries each, so the raw,
             # unflattened row count in 'total' must be compared against fetchedRawCount, not
             # flatMarkets.length - otherwise expansion makes the comparison meaningless
             total = self.safe_integer(result, 'total')
             for i in range(0, rawMarketsLength):
                 raw = rawMarkets[i]
+                fetchedRawRows.append(raw)
                 marketType = self.safe_integer(raw, 'marketType')
                 if marketType == 1:
-                    event = self.parse_event(raw)
-                    childMarkets = event['markets']
+                    event = self.parse_event(self.extend({}, rawMarkets[i]))
+                    childMarkets = self.safe_list(event, 'markets', [])
                     childMarketsLength = len(childMarkets)
                     for ci in range(0, childMarketsLength):
                         flatMarkets.append(childMarkets[ci])
@@ -219,21 +257,21 @@ class opinion(PredictionExchange, ImplicitAPI):
                 else:
                     flatMarkets.append(self.parse_opinion_market(raw))
             collectedLength = len(flatMarkets)
+            fetchedRawCount = len(fetchedRawRows)
             if (rawMarketsLength < pageLimit) or (page >= maxPages) or ((total is not None) and (fetchedRawCount >= total)) or ((userLimit is not None) and (collectedLength >= userLimit)):
                 break
-            page = self.sum(page, 1)
         self.set_events(eventsList)
         flatMarketsLength = len(flatMarkets)
         if (userLimit is not None) and (flatMarketsLength > userLimit):
-            return self.array_slice(flatMarkets, 0, userLimit)
+            return flatMarkets[0:userLimit]
         return flatMarkets
 
-    async def fetch_outcome(self, outcomeSymbol: str) -> object:
+    async def fetch_outcome(self, outcomeSymbol: str) -> dict:
         """
- @ignore
+        @ignore
         resolves a single outcome; a bare numeric token id carries no search text for
- the base's fetchEvents-driven resolution (opinion has no per-id lookup endpoint, unlike
- kalshi/polymarket), so bulk-warm the outcome cache via loadOutcomes() first for id-form input
+        the base's fetchEvents-driven resolution (opinion has no per-id lookup endpoint, unlike
+        kalshi/polymarket), so bulk-warm the outcome cache via loadOutcomes() first for id-form input
         :param str outcomeSymbol: the outcome handle or token id
         :returns dict: the outcome cache
         """
@@ -245,7 +283,7 @@ class opinion(PredictionExchange, ImplicitAPI):
 
     def parse_opinion_market(self, raw: dict, eventSlug: Str = None) -> Market:
         """
- @ignore
+        @ignore
         converts a single raw opinion market into one ccxt market with yes/no outcomes
         :param dict raw: the raw opinion market object
         :param str [eventSlug]: the slug of the parent event
@@ -287,19 +325,13 @@ class opinion(PredictionExchange, ImplicitAPI):
         resolved = (statusEnum == 'Resolved')
         resultTokenId = self.safe_string(raw, 'resultTokenId')
         hasResult = resolved and (resultTokenId is not None) and (resultTokenId != '')
-        outcomeLabels = [
-            self.safe_string(raw, 'yesLabel', 'YES'),
-            self.safe_string(raw, 'noLabel', 'NO'),
-        ]
-        outcomeTokenIds = [
-            self.safe_string(raw, 'yesTokenId'),
-            self.safe_string(raw, 'noTokenId'),
-        ]
+        outcomeLabels = [self.safe_string(raw, 'yesLabel', 'YES'), self.safe_string(raw, 'noLabel', 'NO')]
+        outcomeTokenIds = [self.safe_string(raw, 'yesTokenId'), self.safe_string(raw, 'noTokenId')]
         outcomes = []
         resolvedOutcome = None
         for i in range(0, len(outcomeLabels)):
-            label = outcomeLabels[i]
-            tokenId = outcomeTokenIds[i]
+            label = self.safe_string(outcomeLabels, i)
+            tokenId = self.safe_string(outcomeTokenIds, i)
             outcomeHandle = self.slug_to_outcome_symbol(effectiveEventSlug, slug, label)
             winner = None
             settleFraction = None
@@ -365,10 +397,22 @@ class opinion(PredictionExchange, ImplicitAPI):
                 'price': None,
             },
             'limits': {
-                'leverage': {'min': 1, 'max': 1},
-                'amount': {'min': None, 'max': None},
-                'price': {'min': 0, 'max': 1},
-                'cost': {'min': None, 'max': None},
+                'leverage': {
+                    'min': 1,
+                    'max': 1,
+                },
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
+                'price': {
+                    'min': 0,
+                    'max': 1,
+                },
+                'cost': {
+                    'min': None,
+                    'max': None,
+                },
             },
             'outcomes': outcomes,
             'info': raw,
@@ -383,7 +427,7 @@ class opinion(PredictionExchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.labelId]: filter by opinion category label id
-        :param int [params.limit]: max number of events to fetch(paginated server-side; defaults to options.maxFetchEventsResults, 100)
+        :param int [params.limit]: max number of events to fetch (paginated server-side; defaults to options.maxFetchEventsResults, 100)
         :returns dict[]: an array of event structures
         """
         self.require_event_query(params)
@@ -391,39 +435,56 @@ class opinion(PredictionExchange, ImplicitAPI):
         eventId = self.safe_string(params, 'eventId')
         slug = self.safe_string(params, 'slug')
         if (eventId is not None) or (slug is not None):
-            singleRest = self.omit(params, ['eventId', 'slug', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit'])
-            singleResponse = None
+            singleRest = self.omit(params, [
+                'eventId',
+                'slug',
+                'query',
+                'queries',
+                'tags',
+                'status',
+                'sort',
+                'searchIn',
+                'limit',
+            ])
+            singleResult = None
             if slug is not None:
-                singleResponse = await self.opinionPublicGetMarketSlugSlug(self.extend({'slug': slug}, singleRest))
+                response = await self.opinionPublicGetMarketSlugSlug(self.extend({
+                    'slug': slug,
+                }, singleRest))
+                singleResult = self.safe_dict(response, 'result', {})
             else:
-                singleResponse = await self.opinionPublicGetMarketCategoricalMarketId(self.extend({'marketId': eventId}, singleRest))
-            singleResult = self.safe_dict(singleResponse, 'result', {})
+                response = await self.opinionPublicGetMarketCategoricalMarketId(self.extend({
+                    'marketId': eventId,
+                }, singleRest))
+                singleResult = self.safe_dict(response, 'result', {})
             singleData = self.safe_dict(singleResult, 'data', {})
             single = self.parse_event(singleData)
             self.index_event_outcomes(single)
             return self.apply_event_fetch_params([single], params, queries)
-        rest = self.omit(params, ['query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit'])
-        pageLimit = self.safe_integer(self.options, 'defaultFetchEventsLimit', 20)
-        userLimit = self.safe_integer(params, 'limit')
+        rest = self.omit(params, [
+            'query',
+            'queries',
+            'tags',
+            'status',
+            'sort',
+            'searchIn',
+            'limit',
+        ])
+        pageLimit = self.parse_to_int(self.safe_integer(self.options, 'defaultFetchEventsLimit', 20))
         # bound how many events are actually FETCHED: the user limit when given, otherwise
         # options.maxFetchEventsResults - the scope filters keep the listing narrow, but a broad
         # label can still hold more than one page
-        fetchCap = self.safe_integer(self.options, 'maxFetchEventsResults', 100)
-        if userLimit is not None:
-            fetchCap = userLimit
+        fetchCap = self.safe_integer(params, 'limit', self.safe_integer(self.options, 'maxFetchEventsResults', 100))
         maxPages = self.safe_integer(self.options, 'maxEventsPages', 50)
         rawEvents = []
-        page = 1
-        fetchedRawCount = 0
-        while(True):
-            reqLimit = pageLimit
-            remaining = fetchCap - fetchedRawCount
-            if remaining < reqLimit:
-                reqLimit = remaining
+        for page in range(1, maxPages + 1):
+            fetchedSoFar = len(rawEvents)
+            remaining = self.parse_to_int(fetchCap - fetchedSoFar)
+            reqLimit = remaining if (remaining < pageLimit) else pageLimit
             if reqLimit <= 0:
                 break
             request = {
-                'marketType': 1,  # categorical only - these are the ones with childMarkets, our unified "event"
+                'marketType': 1,
                 'limit': reqLimit,
                 'page': page,
             }
@@ -431,26 +492,28 @@ class opinion(PredictionExchange, ImplicitAPI):
             result = self.safe_dict(response, 'result', {})
             pageEvents = self.safe_list(result, 'list', [])
             pageEventsLength = len(pageEvents)
-            fetchedRawCount = self.sum(fetchedRawCount, pageEventsLength)
             for i in range(0, pageEventsLength):
                 rawEvents.append(pageEvents[i])
+            # rawEvents holds every row fetched so far, so its length is the raw fetched count
+            fetchedRawCount = len(rawEvents)
             total = self.safe_integer(result, 'total')
             if (pageEventsLength < reqLimit) or (page >= maxPages) or ((total is not None) and (fetchedRawCount >= total)) or (fetchedRawCount >= fetchCap):
                 break
-            page = self.sum(page, 1)
         rawEventsLength = len(rawEvents)
         parsedEvents = []
         if self.markets is None:
             self.markets = self.create_safe_dictionary()
         for i in range(0, rawEventsLength):
-            event = self.parse_event(rawEvents[i])
+            event = self.parse_event(self.extend({}, rawEvents[i]))
             parsedEvents.append(event)
             # register the parsed markets so populateOutcomes can index their outcomes
             eventMarkets = self.safe_list(event, 'markets', [])
             eventMarketsLength = len(eventMarkets)
             for mi in range(0, eventMarketsLength):
                 m = eventMarkets[mi]
-                self.markets[m['market']] = m
+                marketKey = self.safe_string(m, 'market')
+                if marketKey is not None:
+                    self.markets[marketKey] = m
         self.populate_outcomes()
         return self.apply_event_fetch_params(parsedEvents, params, queries)
 
@@ -465,21 +528,26 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict: a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
         """
         isSlug = (id.find('-') >= 0)
-        response = None
+        result = None
         if isSlug:
-            response = await self.opinionPublicGetMarketSlugSlug(self.extend({'slug': id}, params))
+            response = await self.opinionPublicGetMarketSlugSlug(self.extend({
+                'slug': id,
+            }, params))
+            result = self.safe_dict(response, 'result', {})
         else:
-            response = await self.opinionPublicGetMarketCategoricalMarketId(self.extend({'marketId': id}, params))
-        result = self.safe_dict(response, 'result', {})
+            response = await self.opinionPublicGetMarketCategoricalMarketId(self.extend({
+                'marketId': id,
+            }, params))
+            result = self.safe_dict(response, 'result', {})
         data = self.safe_dict(result, 'data', {})
         event = self.parse_event(data)
         self.index_event_outcomes(event)
         return event
 
-    def parse_event(self, rawEvent: dict) -> object:
+    def parse_event(self, rawEvent: dict) -> PredictionEvent:
         """
- @ignore
-        parses a raw opinion categorical market(with nested childMarkets) into the unified event shape
+        @ignore
+        parses a raw opinion categorical market (with nested childMarkets) into the unified event shape
         :param dict rawEvent: the raw opinion categorical market object
         :returns dict: an event structure
         """
@@ -623,20 +691,27 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict: a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
         """
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
+        tokenId = self.safe_string(outcomeObj, 'outcomeId')
         promises = [
-            self.opinionPublicGetTokenLatestPrice(self.extend({'token_id': tokenId}, params)),
-            self.opinionPublicGetTokenOrderbook(self.extend({'token_id': tokenId}, params)),
+            self.opinionPublicGetTokenLatestPrice(self.extend({
+                'token_id': tokenId,
+            }, params)),
+            self.opinionPublicGetTokenOrderbook(self.extend({
+                'token_id': tokenId,
+            }, params)),
         ]
         priceResponse, bookResponse = await asyncio.gather(*promises)
-        response = {'price': priceResponse, 'book': bookResponse}
+        response = {
+            'price': priceResponse,
+            'book': bookResponse,
+        }
         return self.parse_prediction_ticker(response, outcomeObj)
 
     def parse_prediction_ticker(self, ticker: dict, market: Market = None) -> PredictionTicker:
         """
- @ignore
+        @ignore
         parses a raw opinion latest-price + orderbook pair into a unified ticker object
-        :param dict ticker: a {price, book} dict of the two raw responses
+        :param dict ticker: a { price, book } dict of the two raw responses
         :param dict [market]: the outcome object the ticker belongs to
         :returns dict: a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
         """
@@ -654,7 +729,6 @@ class opinion(PredictionExchange, ImplicitAPI):
         #         }
         #     }
         #
-        marketAny = market
         priceResponse = self.safe_dict(ticker, 'price', {})
         priceResult = self.safe_dict(priceResponse, 'result', {})
         bookResponse = self.safe_dict(ticker, 'book', {})
@@ -668,10 +742,10 @@ class opinion(PredictionExchange, ImplicitAPI):
         if timestamp == 0:
             timestamp = None  # the venue reports timestamp 0 for outcomes that have not traded yet
         return self.safe_prediction_ticker({
-            'outcome': self.safe_string(marketAny, 'outcome'),
-            'outcomeId': self.safe_string_2(marketAny, 'outcomeId', 'id'),
-            'label': self.safe_string(marketAny, 'label'),
-            'market': self.safe_string_2(marketAny, 'market', 'outcome'),
+            'outcome': self.safe_string(market, 'outcome'),
+            'outcomeId': self.safe_string_2(market, 'outcomeId', 'id'),
+            'label': self.safe_string(market, 'label'),
+            'market': self.safe_string_2(market, 'market', 'outcome'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'high': None,
@@ -708,17 +782,24 @@ class opinion(PredictionExchange, ImplicitAPI):
         promises = []
         for i in range(0, outcomesLength):
             outcomeObj = self.outcome(outcomes[i])
-            tokenId = outcomeObj['outcomeId']
-            promises.append(self.opinionPublicGetTokenLatestPrice(self.extend({'token_id': tokenId}, params)))
-            promises.append(self.opinionPublicGetTokenOrderbook(self.extend({'token_id': tokenId}, params)))
+            tokenId = self.safe_string(outcomeObj, 'outcomeId')
+            promises.append(self.opinionPublicGetTokenLatestPrice(self.extend({
+                'token_id': tokenId,
+            }, params)))
+            promises.append(self.opinionPublicGetTokenOrderbook(self.extend({
+                'token_id': tokenId,
+            }, params)))
         responses = await asyncio.gather(*promises)
         result = {}
         for i in range(0, outcomesLength):
             outcomeObj = self.outcome(outcomes[i])
             priceIndex = i * 2
-            priceResponse = responses[priceIndex]
-            bookResponse = responses[self.sum(priceIndex, 1)]
-            response = {'price': priceResponse, 'book': bookResponse}
+            priceResponse = self.safe_dict(responses, priceIndex)
+            bookResponse = self.safe_dict(responses, (priceIndex + 1))
+            response = {
+                'price': priceResponse,
+                'book': bookResponse,
+            }
             ticker = self.parse_prediction_ticker(response, outcomeObj)
             symbolKey = self.safe_string(ticker, 'outcome')
             if symbolKey is not None:
@@ -737,7 +818,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict: a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
         """
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
+        tokenId = self.safe_string(outcomeObj, 'outcomeId')
         request = {
             'token_id': tokenId,
         }
@@ -775,12 +856,12 @@ class opinion(PredictionExchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int[][]: a list of candles ordered as timestamp, open, high, low, close, volume
         """
-        if not (timeframe in self.timeframes):
+        interval = self.safe_string(self.timeframes, timeframe)
+        if interval is None:
             supportedKeys = list(self.timeframes.keys())
             raise BadRequest(self.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + ', '.join(supportedKeys))
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
-        interval = self.safe_string(self.timeframes, timeframe)
+        tokenId = self.safe_string(outcomeObj, 'outcomeId')
         response = await self.opinionPublicGetTokenPriceHistory(self.extend({
             'token_id': tokenId,
             'interval': interval,
@@ -809,10 +890,10 @@ class opinion(PredictionExchange, ImplicitAPI):
         sorted = self.sort_by(candles, 0)
         return self.filter_by_since_limit(sorted, since, limit, 0)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         """
         parses a single opinion price-history point into a unified OHLCV candle
-        :param dict ohlcv: the raw {p, t} point
+        :param dict ohlcv: the raw { p, t } point
         :param dict [market]: the outcome object the candle belongs to
         :returns int[]: a candle ordered as timestamp, open, high, low, close, volume
         """
@@ -825,7 +906,7 @@ class opinion(PredictionExchange, ImplicitAPI):
 
     async def load_quote_token(self, quoteTokenAddress: Str) -> dict:
         """
- @ignore
+        @ignore
         fetches and caches quote-token metadata needed to sign orders
         :param str quoteTokenAddress: the on-chain quote-token contract address, read from a 'quoteToken' field
         :returns dict: the matching quote-token entry
@@ -855,9 +936,9 @@ class opinion(PredictionExchange, ImplicitAPI):
 
     async def load_multi_sign_address(self) -> str:
         """
- @ignore
+        @ignore
         fetches and caches the per-wallet multi-signature address that owns order assets
-        :returns str: the multi-sig wallet address for self.walletAddress on chain 56, or self.walletAddress itself if none exists yet
+        :returns str: the multi-sig wallet address for this.walletAddress on chain 56, or this.walletAddress itself if none exists yet
         """
         cached = self.safe_string(self.options, 'multiSignAddress')
         if cached is not None:
@@ -878,32 +959,73 @@ class opinion(PredictionExchange, ImplicitAPI):
         }
         messageTypes = {
             'Order': [
-                {'name': 'salt', 'type': 'uint256'},
-                {'name': 'maker', 'type': 'address'},
-                {'name': 'signer', 'type': 'address'},
-                {'name': 'taker', 'type': 'address'},
-                {'name': 'tokenId', 'type': 'uint256'},
-                {'name': 'makerAmount', 'type': 'uint256'},
-                {'name': 'takerAmount', 'type': 'uint256'},
-                {'name': 'expiration', 'type': 'uint256'},
-                {'name': 'nonce', 'type': 'uint256'},
-                {'name': 'feeRateBps', 'type': 'uint256'},
-                {'name': 'side', 'type': 'uint8'},
-                {'name': 'signatureType', 'type': 'uint8'},
+                {
+                    'name': 'salt',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'maker',
+                    'type': 'address',
+                },
+                {
+                    'name': 'signer',
+                    'type': 'address',
+                },
+                {
+                    'name': 'taker',
+                    'type': 'address',
+                },
+                {
+                    'name': 'tokenId',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'makerAmount',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'takerAmount',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'expiration',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'nonce',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'feeRateBps',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'side',
+                    'type': 'uint8',
+                },
+                {
+                    'name': 'signatureType',
+                    'type': 'uint8',
+                },
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, order)
         sig = self.sign_message(encoded, self.privateKey)
-        return '0x' + self.remove0x_prefix(sig['r']) + self.remove0x_prefix(sig['s']) + self.int_to_base16(sig['v'])
+        return '0x' + self.remove0x_prefix(self.safe_string(sig, 'r')) + self.remove0x_prefix(self.safe_string(sig, 's')) + self.int_to_base16(self.safe_integer(sig, 'v'))
 
-    def opinion_order_raw_amounts(self, isMarket: bool, side: str, amount: Num, price: Num, decimals: float) -> dict:
+    def opinion_order_raw_amounts(self, isMarket: bool, side: str, amount: Num, price: Num, decimals: Int) -> dict:
         decimalsStr = '1'
-        for i in range(0, decimals):
-            decimalsStr = decimalsStr + '0'
+        if decimals is not None:
+            decimalsCount = self.parse_to_int(decimals)
+            for i in range(0, decimalsCount):
+                decimalsStr = decimalsStr + '0'
         amountStr = self.number_to_string(amount)
         if isMarket and (side == 'BUY'):
             marketMakerAmountWei = self.decimal_to_precision(Precise.string_mul(amountStr, decimalsStr), TRUNCATE, 0, DECIMAL_PLACES)
-            return {'makerAmount': marketMakerAmountWei, 'takerAmount': '0'}
+            return {
+                'makerAmount': marketMakerAmountWei,
+                'takerAmount': '0',
+            }
         priceStr = self.decimal_to_precision(self.number_to_string(price), ROUND, 6, DECIMAL_PLACES)
         priceParts = priceStr.split('.')
         priceInt = self.safe_string(priceParts, 0, '0')
@@ -916,8 +1038,8 @@ class opinion(PredictionExchange, ImplicitAPI):
         if side == 'BUY':
             makerRaw = Precise.string_mul(amountStr, priceStr)
         makerAmountWei = self.decimal_to_precision(Precise.string_mul(makerRaw, decimalsStr), TRUNCATE, 0, DECIMAL_PLACES)
-        makerAmount: Str
-        takerAmount: Str
+        makerAmount = None
+        takerAmount = None
         if side == 'BUY':
             k = Precise.string_div(makerAmountWei, priceNum, 0)
             makerAmount = Precise.string_mul(k, priceNum)
@@ -926,7 +1048,10 @@ class opinion(PredictionExchange, ImplicitAPI):
             k = Precise.string_div(makerAmountWei, priceDenom, 0)
             makerAmount = Precise.string_mul(k, priceDenom)
             takerAmount = Precise.string_mul(k, priceNum)
-        return {'makerAmount': makerAmount, 'takerAmount': takerAmount}
+        return {
+            'makerAmount': makerAmount,
+            'takerAmount': takerAmount,
+        }
 
     async def create_order(self, outcome: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> PredictionOrder:
         """
@@ -937,8 +1062,8 @@ class opinion(PredictionExchange, ImplicitAPI):
         :param str outcome: unified outcome or outcome token id
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
-        :param float amount: for limit orders, the number of outcome shares to trade; for market orders, the quote(USDT) to spend on a BUY or the shares to sell on a SELL
-        :param float [price]: the price per outcome token between 0 and 1; required for limit orders and market SELL orders(where it acts as the reference / worst acceptable price for the taker amount); ignored for market BUY orders(amount is already the quote to spend)
+        :param float amount: for limit orders, the number of outcome shares to trade; for market orders, the quote (USDT) to spend on a BUY or the shares to sell on a SELL
+        :param float [price]: the price per outcome token between 0 and 1; required for limit orders and market SELL orders (where it acts as the reference / worst acceptable price for the taker amount); ignored for market BUY orders (amount is already the quote to spend)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.postOnly]: limit orders only - reject the order if it would cross the spread
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
@@ -946,9 +1071,9 @@ class opinion(PredictionExchange, ImplicitAPI):
         await self.load_api_key()
         self.check_required_credentials()
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
+        tokenId = self.safe_string(outcomeObj, 'outcomeId')
         isMarket = (type == 'market')
-        sideStr = side.upper()
+        sideStr = (side).upper()
         if price is None:
             if not isMarket:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a price for limit orders')
@@ -962,9 +1087,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         topicId = self.safe_integer(info, 'marketId')
         quoteTokenAddress = self.safe_string(info, 'quoteToken')
         quoteToken = await self.load_quote_token(quoteTokenAddress)
-        exchangeAddress = self.safe_string(quoteToken, 'ctfExchangeAddress', '')
-        decimals = self.safe_integer(quoteToken, 'decimal', 18)
-        amounts = self.opinion_order_raw_amounts(isMarket, sideStr, amount, price, decimals)
+        amounts = self.opinion_order_raw_amounts(isMarket, sideStr, amount, price, self.safe_integer(quoteToken, 'decimal', 18))
         makerAmount = self.safe_string(amounts, 'makerAmount')
         takerAmount = self.safe_string(amounts, 'takerAmount')
         sideInt = 0 if (sideStr == 'BUY') else 1
@@ -992,12 +1115,18 @@ class opinion(PredictionExchange, ImplicitAPI):
             'side': sideInt,
             'signatureType': signatureType,
         }
-        signature = self.sign_opinion_order(order, exchangeAddress)
+        signature = self.sign_opinion_order(order, self.safe_string(quoteToken, 'ctfExchangeAddress', ''))
         signatureNo0x = self.remove0x_prefix(signature)
+        signer = self.walletAddress
+        sideString = str(sideInt)
+        signatureTypeString = str(signatureType)
+        signaturePrefix = signatureNo0x[0:64]
+        priceValue = marketOrderPrice if isMarket else self.number_to_string(price)
+        tradingMethod = 1 if isMarket else 2
         orderBody = self.extend({
             'salt': salt,
             'maker': maker,
-            'signer': self.walletAddress,
+            'signer': signer,
             'taker': '0x0000000000000000000000000000000000000000',
             'tokenId': tokenId,
             'makerAmount': makerAmount,
@@ -1005,15 +1134,15 @@ class opinion(PredictionExchange, ImplicitAPI):
             'expiration': '0',
             'nonce': '0',
             'feeRateBps': '0',
-            'side': str(sideInt),
-            'signatureType': str(signatureType),
+            'side': sideString,
+            'signatureType': signatureTypeString,
             'signature': signature,
-            'sign': signatureNo0x[0:64],
+            'sign': signaturePrefix,
             'contractAddress': '',
             'currencyAddress': quoteTokenAddress,
             'topicId': topicId,
-            'price': marketOrderPrice if isMarket else self.number_to_string(price),
-            'tradingMethod': 1 if isMarket else 2,
+            'price': priceValue,
+            'tradingMethod': tradingMethod,
             'timestamp': self.seconds(),
             'safeRate': '0',
             'orderExpTime': '0',
@@ -1036,19 +1165,25 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         await self.load_api_key()
-        request = {'orderId': id}
+        request = {
+            'orderId': id,
+        }
         response = await self.opinionPrivatePostOrderCancel(self.extend(request, params))
         result = self.safe_dict(response, 'result', {})
         canceled = self.safe_bool(result, 'result', False)
         # a false result does NOT mean the order is still open — it may already be filled,
         # already cancelled, or unknown; don't invent a status the venue didn't report.
         # error responses with an errno never reach this line, handleErrors throws on them
-        status = 'canceled' if (canceled is True) else None
-        return self.safe_prediction_order({'id': id, 'status': status, 'info': response})
+        status = 'canceled' if (canceled) else None
+        return self.safe_prediction_order({
+            'id': id,
+            'status': status,
+            'info': response,
+        })
 
     def parse_order_status(self, status: Str) -> Str:
         """
- @ignore
+        @ignore
         maps an opinion order statusEnum string to the unified status vocabulary
         :param str status: the raw opinion order statusEnum
         :returns str: a unified order status
@@ -1091,7 +1226,6 @@ class opinion(PredictionExchange, ImplicitAPI):
         #     }
         #
         id = self.safe_string(order, 'orderId')
-        marketAny = market
         statusEnum = self.safe_string(order, 'statusEnum')
         status = self.parse_order_status(statusEnum)
         sideEnum = self.safe_string_lower(order, 'sideEnum')
@@ -1105,10 +1239,10 @@ class opinion(PredictionExchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': None,
             'status': status,
-            'outcome': self.safe_string(marketAny, 'outcome'),
-            'outcomeId': self.safe_string_2(marketAny, 'outcomeId', 'id'),
-            'label': self.safe_string(marketAny, 'label'),
-            'market': self.safe_string_2(marketAny, 'market', 'outcome'),
+            'outcome': self.safe_string(market, 'outcome'),
+            'outcomeId': self.safe_string_2(market, 'outcomeId', 'id'),
+            'label': self.safe_string(market, 'label'),
+            'market': self.safe_string_2(market, 'market', 'outcome'),
             'type': tradingMethodEnum,
             'side': sideEnum,
             'price': self.safe_number(order, 'price'),
@@ -1134,10 +1268,11 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         await self.load_api_key()
-        outcomeObj = None
         request = {}
+        outcomeObj = None
         if outcome is not None:
-            outcomeObj = await self.load_outcome(outcome)
+            await self.load_outcome(outcome)
+            outcomeObj = self.outcome(outcome)
             info = self.safe_dict(outcomeObj, 'info', {})
             request['marketId'] = self.safe_integer(info, 'marketId')
         response = await self.opinionPrivateGetOrder(self.extend(request, params))
@@ -1159,8 +1294,11 @@ class opinion(PredictionExchange, ImplicitAPI):
         await self.load_api_key()
         outcomeObj = None
         if outcome is not None:
-            outcomeObj = await self.load_outcome(outcome)
-        response = await self.opinionPrivateGetOrderOrderId(self.extend({'orderId': id}, params))
+            await self.load_outcome(outcome)
+            outcomeObj = self.outcome(outcome)
+        response = await self.opinionPrivateGetOrderOrderId(self.extend({
+            'orderId': id,
+        }, params))
         result = self.safe_dict(response, 'result', {})
         orderData = self.safe_dict(result, 'orderData', {})
         return self.parse_prediction_order(orderData, outcomeObj)
@@ -1178,7 +1316,9 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         # 1 = pending - open status
-        request = {'status': '1'}
+        request = {
+            'status': '1',
+        }
         return await self.fetch_orders(outcome, since, limit, self.extend(request, params))
 
     async def fetch_closed_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
@@ -1194,7 +1334,9 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         # 2 = filled, 3 = canceled, 4 = expired, 5 = failed
-        request = {'status': '2,3,4,5'}
+        request = {
+            'status': '2,3,4,5',
+        }
         return await self.fetch_orders(outcome, since, limit, self.extend(request, params))
 
     async def fetch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
@@ -1212,43 +1354,53 @@ class opinion(PredictionExchange, ImplicitAPI):
         if self.walletAddress is None:
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a walletAddress')
         await self.load_api_key()
+        request = {
+            'walletAddress': self.walletAddress,
+        }
         outcomeObj = None
-        request = {'walletAddress': self.walletAddress}
         if outcome is not None:
-            outcomeObj = await self.load_outcome(outcome)
+            await self.load_outcome(outcome)
+            outcomeObj = self.outcome(outcome)
             info = self.safe_dict(outcomeObj, 'info', {})
             request['marketId'] = self.safe_integer(info, 'marketId')
         response = await self.opinionPrivateGetTradeUserWalletAddress(self.extend(request, params))
         result = self.safe_dict(response, 'result', {})
         trades = self.safe_list(result, 'list', [])
         tradesLength = len(trades)
+        filled = []
         for i in range(0, tradesLength):
-            trade = trades[i]
-            tokenId = self.safe_string(trade, 'tokenId')
-            marketId = self.safe_integer(trade, 'marketId')
+            tokenId = self.safe_string(trades[i], 'tokenId')
+            marketId = self.safe_integer(trades[i], 'marketId')
             if (tokenId is None) and (marketId is not None):
                 tradeMarket = await self.load_trade_market(marketId)
                 info = self.safe_dict(tradeMarket, 'info', {})
-                isYes = (self.safe_string_lower(trade, 'outcomeSideEnum') == 'yes')
-                trade['tokenId'] = self.safe_string(info, 'yesTokenId') if isYes else self.safe_string(info, 'noTokenId')
-        return self.parse_prediction_trades(trades, outcomeObj, since, limit)
+                isYes = (self.safe_string_lower(trades[i], 'outcomeSideEnum') == 'yes')
+                extra = {}
+                if isYes:
+                    extra['tokenId'] = self.safe_string(info, 'yesTokenId')
+                else:
+                    extra['tokenId'] = self.safe_string(info, 'noTokenId')
+                filled.append(self.extend(trades[i], extra))
+            else:
+                filled.append(trades[i])
+        return self.parse_prediction_trades(filled, outcomeObj, since, limit)
 
-    async def load_trade_market(self, marketId: Int) -> Market:
+    async def load_trade_market(self, marketId: int) -> Market:
         """
- @ignore
+        @ignore
         fetches and caches a single market by its numeric marketId, and indexes its outcomes
         :param int marketId: the numeric market id
         :returns dict: the parsed market
         """
-        if marketId is None:
-            raise ArgumentsRequired(self.id + ' loadTradeMarket() requires a marketId')
         cacheKey = 'tradeMarketsById'
         cached = self.safe_dict(self.options, cacheKey, {})
         idStr = str(marketId)
         existing = self.safe_dict(cached, idStr)
         if existing is not None:
             return existing
-        response = await self.opinionPublicGetMarketMarketId({'marketId': marketId})
+        response = await self.opinionPublicGetMarketMarketId({
+            'marketId': marketId,
+        })
         result = self.safe_dict(response, 'result', {})
         data = self.safe_dict(result, 'data', {})
         market = self.parse_opinion_market(data)
@@ -1265,7 +1417,7 @@ class opinion(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_trade(self, trade: dict, market: Market = None) -> PredictionTrade:
         """
- @ignore
+        @ignore
         parses a raw opinion trade object into a unified trade object
         :param dict trade: the raw opinion TradeData object
         :param dict [market]: the outcome object the trade belongs to
@@ -1302,26 +1454,37 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict: a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
         """
         await self.load_api_key()
-        request = {'chain_id': '56'}
+        request = {
+            'chain_id': '56',
+        }
         response = await self.opinionPrivateGetUserBalance(self.extend(request, params))
         result = self.safe_dict(response, 'result', {})
         rawBalances = self.safe_list(result, 'balances', [])
+        enrichedBalances = []
         rawBalancesLength = len(rawBalances)
         for i in range(0, rawBalancesLength):
-            rawBalance = rawBalances[i]
+            rawBalance = self.extend({}, rawBalances[i])
             quoteTokenAddress = self.safe_string(rawBalance, 'quoteToken')
             quoteToken = await self.load_quote_token(quoteTokenAddress)
             rawBalance['symbol'] = self.safe_string(quoteToken, 'symbol', 'USDT')
-        return self.parse_balance(response)
+            enrichedBalances.append(rawBalance)
+        enrichedResult = self.extend(result, {
+            'balances': enrichedBalances,
+        })
+        return self.parse_balance(self.extend(response, {
+            'result': enrichedResult,
+        }))
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         """
- @ignore
+        @ignore
         parses an opinion user-balance response into a unified balances object
         :param dict response: the raw user-balance response
         :returns dict: a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
         """
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         data = self.safe_dict(response, 'result', {})
         balances = self.safe_list(data, 'balances', [])
         balancesLength = len(balances)
@@ -1352,21 +1515,22 @@ class opinion(PredictionExchange, ImplicitAPI):
         if outcomes is not None:
             outcomesLength = len(outcomes)
             await self.load_outcomes(outcomes)
-        request = {'walletAddress': self.walletAddress}
+        request = {
+            'walletAddress': self.walletAddress,
+        }
         response = await self.opinionPrivateGetPositionsUserWalletAddress(self.extend(request, params))
         result = self.safe_dict(response, 'result', {})
         positions = self.safe_list(result, 'list', [])
-        parsed = self.parse_prediction_positions(positions)
         if outcomesLength == 0:
-            return parsed
+            return self.parse_prediction_positions(positions)
+        parsed = self.parse_prediction_positions(positions)
         wantedTokenIds = {}
-        # copy to a plain list so the strict null checks see one shape
-        outcomesList = [] if (outcomes is None) else outcomes
-        for i in range(0, len(outcomesList)):
-            outcomeObj = self.outcome(outcomesList[i])
-            tokenId = self.safe_string(outcomeObj, 'outcomeId')
-            if tokenId is not None:
-                wantedTokenIds[tokenId] = True
+        if outcomes is not None:
+            for i in range(0, len(outcomes)):
+                outcomeObj = self.outcome(outcomes[i])
+                tokenId = self.safe_string(outcomeObj, 'outcomeId')
+                if tokenId is not None:
+                    wantedTokenIds[tokenId] = True
         filtered = []
         for i in range(0, len(parsed)):
             position = parsed[i]
@@ -1378,7 +1542,7 @@ class opinion(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_position(self, position: dict, market: Market = None) -> PredictionPosition:
         """
- @ignore
+        @ignore
         parses a raw opinion position object into a unified position object
         :param dict position: the raw opinion PositionData object
         :param dict [market]: the outcome object the position belongs to
@@ -1399,23 +1563,23 @@ class opinion(PredictionExchange, ImplicitAPI):
             'info': position,
         })
 
-    def hash_message(self, message: object) -> str:
+    def hash_message(self, message: str | bytes) -> str:
         return '0x' + self.hash(message, 'keccak', 'hex')
 
     def sign_hash(self, hash: str, privateKey: str) -> dict:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         # assign before padStart so the PHP str_pad regex matches
-        rRaw = signature['r']
-        sRaw = signature['s']
+        rRaw = self.safe_string(signature, 'r', '')
+        sRaw = self.safe_string(signature, 's', '')
         r = rRaw.rjust(64, '0')
         s = sRaw.rjust(64, '0')
         return {
             'r': '0x' + r,
             's': '0x' + s,
-            'v': self.sum(27, signature['v']),
+            'v': (27 + (self.safe_integer(signature, 'v') or 0)),
         }
 
-    def sign_message(self, message: object, privateKey: str) -> dict:
+    def sign_message(self, message: str | bytes, privateKey: str) -> dict:
         return self.sign_hash(self.hash_message(message), privateKey[-64:])
 
     def sign_api_key_auth(self, walletAddress: str, action: str, timestamp: str) -> str:
@@ -1427,9 +1591,18 @@ class opinion(PredictionExchange, ImplicitAPI):
         }
         messageTypes = {
             'OpinionApiKeyAuth': [
-                {'name': 'walletAddress', 'type': 'address'},
-                {'name': 'action', 'type': 'string'},
-                {'name': 'timestamp', 'type': 'string'},
+                {
+                    'name': 'walletAddress',
+                    'type': 'address',
+                },
+                {
+                    'name': 'action',
+                    'type': 'string',
+                },
+                {
+                    'name': 'timestamp',
+                    'type': 'string',
+                },
             ],
         }
         messageData = {
@@ -1439,18 +1612,18 @@ class opinion(PredictionExchange, ImplicitAPI):
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, messageData)
         sig = self.sign_message(encoded, self.privateKey)
-        return '0x' + self.remove0x_prefix(sig['r']) + self.remove0x_prefix(sig['s']) + self.int_to_base16(sig['v'])
+        return '0x' + self.remove0x_prefix(self.safe_string(sig, 'r')) + self.remove0x_prefix(self.safe_string(sig, 's')) + self.int_to_base16(self.safe_integer(sig, 'v'))
 
     async def create_api_key(self, params: dict = {}) -> dict:
         """
-        self-service creation of an Open API key linked to self.walletAddress via
- an EIP-712-signed request - there is no "generate key" button in the Opinion GUI, self is
- the only documented way to obtain a wallet-linked key
+        self-service creation of an Open API key linked to this.walletAddress via
+        an EIP-712-signed request - there is no "generate key" button in the Opinion GUI, this is
+        the only documented way to obtain a wallet-linked key
 
         https://docs.opinion.trade/developer-guide/opinion-open-api/authentication
 
         :param dict [params]: extra parameters
-        :returns dict} the api credentials {apiKey, walletAddress:
+        :returns dict: the api credentials { apiKey, walletAddress }
         """
         response = await self.opinionPrivatePostAuthApiKey(params)
         result = self.safe_dict(response, 'result', {})
@@ -1458,12 +1631,12 @@ class opinion(PredictionExchange, ImplicitAPI):
 
     async def fetch_api_key(self, params: dict = {}) -> dict:
         """
-        fetches the currently active Open API key for self.walletAddress
+        fetches the currently active Open API key for this.walletAddress
 
         https://docs.opinion.trade/developer-guide/opinion-open-api/authentication
 
         :param dict [params]: extra parameters
-        :returns dict} the api credentials {apiKey, walletAddress:
+        :returns dict: the api credentials { apiKey, walletAddress }
         """
         response = await self.opinionPrivateGetAuthApiKey(params)
         result = self.safe_dict(response, 'result', {})
@@ -1471,7 +1644,7 @@ class opinion(PredictionExchange, ImplicitAPI):
 
     async def delete_api_key(self, params: dict = {}) -> dict:
         """
-        revokes the Open API key for self.walletAddress
+        revokes the Open API key for this.walletAddress
 
         https://docs.opinion.trade/developer-guide/opinion-open-api/authentication
 
@@ -1489,10 +1662,10 @@ class opinion(PredictionExchange, ImplicitAPI):
 
     async def load_api_key(self) -> Str:
         """
- @ignore
+        @ignore
         ensures an apiKey is available before a private call - reuses a directly-set key, otherwise
- self-issues one from the walletAddress/privateKey via fetchApiKey(), falling back to createApiKey() when
- the wallet has no key yet; freshly created keys can take ~15 seconds to activate venue-side
+        self-issues one from the walletAddress/privateKey via fetchApiKey(), falling back to createApiKey() when
+        the wallet has no key yet; freshly created keys can take ~15 seconds to activate venue-side
         :returns str: the apiKey
         """
         hasDirectApiKey = not self.is_empty_string(self.apiKey)
@@ -1503,14 +1676,18 @@ class opinion(PredictionExchange, ImplicitAPI):
             return optionsKey
         if (self.walletAddress is None) or (self.privateKey is None):
             raise AuthenticationError(self.id + ' private endpoints require an apiKey, or a walletAddress and privateKey to self-issue one')
-        creds = None
+        creds = await self.load_api_key_credentials()
+        return self.safe_string(creds, 'apiKey')
+
+    async def load_api_key_credentials(self) -> dict:
         try:
-            creds = await self.fetch_api_key()
+            fetched = await self.fetch_api_key()
+            return fetched
         except Exception as e:
             # no key exists for this wallet yet (11010) - self-issue one; any other
             # failure (unregistered wallet, disabled issuance) surfaces from the create call
-            creds = await self.create_api_key()
-        return self.safe_string(creds, 'apiKey')
+            issued = await self.create_api_key()
+            return issued
 
     def set_api_credentials(self, response: dict) -> dict:
         #
@@ -1523,12 +1700,13 @@ class opinion(PredictionExchange, ImplicitAPI):
         self.options['apiKey'] = creds['apiKey']
         # checkRequiredCredentials() (called by createOrder()) checks this.apiKey, not
         # options['apiKey'] - keep both in sync, same as deleteApiKey() clearing both
-        self.apiKey = creds['apiKey']
+        # an empty string, not undefined: the strict base types the credential as string
+        self.apiKey = self.safe_string(creds, 'apiKey', '')
         return creds
 
     def opinion_ws_url(self) -> str:
         """
- @ignore
+        @ignore
         builds the websocket url - the venue authenticates the whole connection with the apiKey passed as a query parameter, for public and private channels alike
         :returns str: the websocket url
         """
@@ -1539,30 +1717,32 @@ class opinion(PredictionExchange, ImplicitAPI):
         wsUrl = self.safe_string(self.urls['api'], 'ws', '')
         return wsUrl + '?apikey=' + apiKey
 
-    def ping(self, client: object):
+    def ping(self, client: Client) -> dict | Str:
         # the venue keeps the socket open only while application-level heartbeats arrive
-        return {'action': 'HEARTBEAT'}
+        return {
+            'action': 'HEARTBEAT',
+        }
 
-    async def subscribe_opinion_channel(self, messageHash: str, channel: str, marketId: Int) -> object:
+    async def subscribe_opinion_channel(self, messageHash: str, channel: str, marketId: Int) -> PredictionTicker | ArrayCache:
         """
- @ignore
+        @ignore
         subscribes to one venue channel scoped by the binary marketId and waits on the given message hash
         :param str messageHash: the internal hash the awaited payload resolves on
-        :param str channel: the venue channel name(e.g. 'market.depth.diff')
+        :param str channel: the venue channel name (e.g. 'market.depth.diff')
         :param int marketId: the numeric binary market id
-        :returns any: the first resolved payload
+        :returns dict: the ticker or trade/order cache resolved by the channel
         """
         await self.load_api_key()
         url = self.opinion_ws_url()
-        subscriptionKey = channel + ':' + self.number_to_string(marketId)
         subscribeMsg = {
             'action': 'SUBSCRIBE',
             'channel': channel,
             'marketId': marketId,
         }
+        subscriptionKey = channel + ':' + self.safe_string(subscribeMsg, 'marketId', '')
         return await self.watch(url, messageHash, subscribeMsg, subscriptionKey)
 
-    def handle_message(self, client: object, message: object):
+    def handle_message(self, client: Client, message: dict):
         # every data payload carries its channel name in msgType; frames without one -
         # subscribe acks and heartbeat echoes - carry nothing to route
         msgType = self.safe_string(message, 'msgType')
@@ -1579,10 +1759,10 @@ class opinion(PredictionExchange, ImplicitAPI):
         elif msgType == 'trade.record.new':
             self.handle_my_trade(client, message)
 
-    def opinion_outcome_by_market_id_side(self, marketId: Int, outcomeSide: Int) -> object:
+    def opinion_outcome_by_market_id_side(self, marketId: Int, outcomeSide: Int) -> Optional[dict]:
         """
- @ignore
-        resolves a cached outcome object from the numeric marketId + outcomeSide(1 yes / 2 no) the user channels report instead of a tokenId - cache-only, returns None on a cold cache
+        @ignore
+        resolves a cached outcome object from the numeric marketId + outcomeSide (1 yes / 2 no) the user channels report instead of a tokenId - cache-only, returns None on a cold cache
         :param int marketId: the numeric binary market id
         :param int outcomeSide: 1 for the yes token, 2 for the no token
         :returns dict: the outcome object, or None
@@ -1615,24 +1795,28 @@ class opinion(PredictionExchange, ImplicitAPI):
         info = self.safe_dict(outcomeObj, 'info', {})
         marketId = self.safe_integer(info, 'marketId')
         sym = self.safe_outcome_symbol(outcome, outcomeObj)
+        symStr = sym if (sym is not None) else ''
         channel = 'market.depth.diff'
-        messageHash = 'orderbook::' + sym
+        messageHash = 'orderbook::' + symStr
         await self.load_api_key()
         url = self.opinion_ws_url()
         client = self.client(url)
-        subscriptionKey = channel + ':' + self.number_to_string(marketId)
-        isNewSubscription = self.safe_value(client.subscriptions, subscriptionKey) is None
-        if isNewSubscription:
-            await self.seed_order_book(outcome, sym, limit)
         subscribeMsg = {
             'action': 'SUBSCRIBE',
             'channel': channel,
             'marketId': marketId,
         }
+        subscriptionKey = channel + ':' + self.safe_string(subscribeMsg, 'marketId', '')
+        isNewSubscription = self.safe_bool(client.subscriptions, subscriptionKey) is None
+        if isNewSubscription:
+            await self.seed_order_book(outcome, sym, limit)
         future = self.watch(url, messageHash, subscribeMsg, subscriptionKey)
         if isNewSubscription:
             # return the freshly-seeded book immediately instead of blocking until the next delta
-            client.resolve(self.safe_value(self.orderbooks, sym), messageHash)
+            if sym is not None:
+                client.resolve(self.orderbooks[sym], messageHash)
+            else:
+                client.resolve(None, messageHash)
         orderbook = await future
         return orderbook.limit()
 
@@ -1643,7 +1827,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         orderbook.reset(snapshot)
         self.orderbooks[sym] = orderbook
 
-    def handle_order_book(self, client: object, message: dict):
+    def handle_order_book(self, client: Client, message: dict):
         #
         #     {
         #         "marketId": 2764,
@@ -1660,7 +1844,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         sym = self.safe_string(outcomeObj, 'outcome')
         if sym is None:
             return
-        if self.safe_value(self.orderbooks, sym) is None:
+        if not (sym in self.orderbooks):
             # the delta belongs to the market's other token, whose book is not being watched
             return
         orderbook = self.orderbooks[sym]
@@ -1687,10 +1871,11 @@ class opinion(PredictionExchange, ImplicitAPI):
         info = self.safe_dict(outcomeObj, 'info', {})
         marketId = self.safe_integer(info, 'marketId')
         sym = self.safe_outcome_symbol(outcome, outcomeObj)
-        messageHash = 'ticker::' + sym
+        symStr = sym if (sym is not None) else ''
+        messageHash = 'ticker::' + symStr
         return await self.subscribe_opinion_channel(messageHash, 'market.last.price', marketId)
 
-    def handle_ticker(self, client: object, message: dict):
+    def handle_ticker(self, client: Client, message: dict):
         #
         #     {
         #         "tokenId": "19120407572139442221452465677574895365338028945317996490376653704877573103648",
@@ -1717,7 +1902,9 @@ class opinion(PredictionExchange, ImplicitAPI):
             'last': last,
             'info': message,
         }, outcomeObj)
-        self.tickers[sym] = ticker
+        cachedTickers = self.safe_dict(self.options, 'wsTickers', {})
+        cachedTickers[sym] = ticker
+        self.options['wsTickers'] = cachedTickers
         client.resolve(ticker, 'ticker::' + sym)
 
     async def watch_trades(self, outcome: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
@@ -1736,11 +1923,12 @@ class opinion(PredictionExchange, ImplicitAPI):
         info = self.safe_dict(outcomeObj, 'info', {})
         marketId = self.safe_integer(info, 'marketId')
         sym = self.safe_outcome_symbol(outcome, outcomeObj)
-        messageHash = 'trades::' + sym
+        symStr = sym if (sym is not None) else ''
+        messageHash = 'trades::' + symStr
         trades = await self.subscribe_opinion_channel(messageHash, 'market.last.trade', marketId)
         return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
 
-    def handle_trades(self, client: object, message: dict):
+    def handle_trades(self, client: Client, message: dict):
         #
         #     {
         #         "tokenId": "19120407572139442221452465677574895365338028945317996490376653704877573103648",
@@ -1778,7 +1966,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         }, outcomeObj)
         if self.trades is None:
             self.trades = self.create_safe_dictionary()
-        if self.safe_value(self.trades, sym) is None:
+        if not (sym in self.trades):
             tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.trades[sym] = ArrayCache(tradesLimit)
         stored = self.trades[sym]
@@ -1804,12 +1992,12 @@ class opinion(PredictionExchange, ImplicitAPI):
         marketId = self.safe_integer(info, 'marketId')
         messageHash = 'orders'
         orders = await self.subscribe_opinion_channel(messageHash, 'trade.order.update', marketId)
-        sym = self.safe_outcome_symbol(outcome, outcomeObj)
+        sym = self.safe_string(outcomeObj, 'outcome')
         return self.filter_by_value_since_limit(orders, 'outcome', sym, since, limit, 'timestamp', True)
 
     def parse_ws_order_status(self, status: Int) -> Str:
         """
- @ignore
+        @ignore
         maps the numeric order status of the websocket order channel onto the unified vocabulary
         :param int status: the numeric order status
         :returns str: a unified order status, or None
@@ -1827,7 +2015,7 @@ class opinion(PredictionExchange, ImplicitAPI):
             return 'rejected'
         return None
 
-    def handle_order(self, client: object, message: dict):
+    def handle_order(self, client: Client, message: dict):
         #
         #     {
         #         "orderUpdateType": "orderConfirm",
@@ -1911,10 +2099,10 @@ class opinion(PredictionExchange, ImplicitAPI):
         marketId = self.safe_integer(info, 'marketId')
         messageHash = 'myTrades'
         trades = await self.subscribe_opinion_channel(messageHash, 'trade.record.new', marketId)
-        sym = self.safe_outcome_symbol(outcome, outcomeObj)
+        sym = self.safe_string(outcomeObj, 'outcome')
         return self.filter_by_value_since_limit(trades, 'outcome', sym, since, limit, 'timestamp', True)
 
-    def handle_my_trade(self, client: object, message: dict):
+    def handle_my_trade(self, client: Client, message: dict):
         #
         #     {
         #         "orderId": "3c7af25f-e21f-11f0-9714-0a58a9feac02",
@@ -1969,21 +2157,22 @@ class opinion(PredictionExchange, ImplicitAPI):
         stored.append(trade)
         client.resolve(stored, 'myTrades')
 
-    def handle_errors(self, code: Int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         errno = self.safe_integer(response, 'errno')
         if (errno is not None) and (errno != 0):
             errmsg = self.safe_string(response, 'errmsg', '')
             feedback = self.id + ' ' + body
-            self.throw_exactly_matched_exception(self.exceptions['exact'], self.number_to_string(errno), feedback)
+            errnoStr = self.number_to_string(errno)
+            self.throw_exactly_matched_exception(self.exceptions['exact'], errnoStr, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], errmsg, feedback)
             raise ExchangeError(feedback)
         return None
 
-    def sign(self, path: str, api: list[str] = ['opinion'], method='GET', params: dict = {}):
+    def sign(self, path: str, api: list[str] = ['opinion'], method: str = 'GET', params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds the request url and attaches the apikey/EIP-712 authentication headers for private endpoints
         :param str path: the endpoint path
         :param str[] api: the api group and access level
@@ -1992,7 +2181,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         :returns dict: a dict with url, method, body and headers
         """
         apiGroup = api[0]
-        access = self.safe_string(api, 1, 'public')
+        access = api[1]
         baseUrls = self.urls['api']
         baseUrl = self.safe_string(baseUrls, apiGroup, baseUrls['opinion'])
         url = baseUrl + '/' + self.implode_params(path, params)
@@ -2007,11 +2196,14 @@ class opinion(PredictionExchange, ImplicitAPI):
                 # wallet-signature scheme: no apiKey involved, the signature itself is the credential
                 if (self.walletAddress is None) or (self.privateKey is None):
                     raise ArgumentsRequired(self.id + ' ' + path + ' requires a walletAddress and privateKey')
-                actionByMethod = {'POST': 'create', 'GET': 'get', 'DELETE': 'delete'}
-                action = self.safe_string(actionByMethod, method, 'get')
+                actionByMethod = {
+                    'POST': 'create',
+                    'GET': 'get',
+                    'DELETE': 'delete',
+                }
                 timestamp = self.number_to_string(self.seconds())
                 headersExtended['OPINION_ADDRESS'] = self.walletAddress
-                headersExtended['OPINION_SIGNATURE'] = self.sign_api_key_auth(self.walletAddress, action, timestamp)
+                headersExtended['OPINION_SIGNATURE'] = self.sign_api_key_auth(self.walletAddress, self.safe_string(actionByMethod, method, 'get'), timestamp)
                 headersExtended['OPINION_TIMESTAMP'] = timestamp
             else:
                 # an empty this.apiKey counts as absent - deleteApiKey clears it to '' (the
@@ -2027,4 +2219,9 @@ class opinion(PredictionExchange, ImplicitAPI):
                 url += '?' + self.urlencode(query)
         else:
             bodyValue = self.json(query)
-        return {'url': url, 'method': method, 'body': bodyValue, 'headers': headersExtended}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyValue,
+            'headers': headersExtended,
+        }

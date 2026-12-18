@@ -6,7 +6,7 @@ import Exchange from './abstract/gemini.js';
 import { ExchangeError, ArgumentsRequired, BadRequest, OrderNotFound, InvalidOrder, InvalidNonce, InsufficientFunds, AuthenticationError, PermissionDenied, NotSupported, OnMaintenance, RateLimitExceeded, ExchangeNotAvailable } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Balances, Currencies, Currency, CurrencyInterface, Dict, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, DepositAddress, Bool, Fee, NullableDict, Endpoint, DepositAddresses } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Currency, CurrencyInterface, Dict, Dictionary, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, DepositAddress, Bool, Fee, NullableDict, Endpoint, DepositAddresses } from './base/types.js';
 import type { OpenInterest } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
@@ -16,7 +16,7 @@ import type { OpenInterest } from './base/types.js';
  * @augments Exchange
  */
 export default class gemini extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'gemini',
             'name': 'Gemini',
@@ -201,7 +201,7 @@ export default class gemini extends Exchange {
                         'v1/clearing/status': { 'cost': 1 } as Endpoint<Dict>,
                         'v1/clearing/cancel': { 'cost': 1 } as Endpoint<Dict>,
                         'v1/clearing/confirm': { 'cost': 1 } as Endpoint<Dict>,
-                        'v1/balances': { 'cost': 1 } as Endpoint<Dict>,
+                        'v1/balances': { 'cost': 1 } as Endpoint<List>,
                         'v1/balances/staking': { 'cost': 1 } as Endpoint<List>,
                         'v1/notionalbalances/{currency}': { 'cost': 1 } as Endpoint<List>,
                         'v1/transfers': { 'cost': 1 } as Endpoint<List>,
@@ -563,7 +563,7 @@ export default class gemini extends Exchange {
             const promises: List = [];
             promises.push (this.fetchMarketsFromWeb (params)); // get usd markets
             promises.push (this.fetchUSDTMarkets (params)); // get usdt markets
-            const promisesResult = await Promise.all (promises);
+            const promisesResult: Market[][] = await Promise.all (promises);
             return this.arrayConcat (promisesResult[0], promisesResult[1]);
         }
         return await this.fetchMarketsFromAPI (params);
@@ -572,12 +572,16 @@ export default class gemini extends Exchange {
     async fetchMarketsFromWeb (params: Dict = {}): Promise<Market[]> {
         const data = await this.fetchWebEndpoint ('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         const error = this.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
-        const tables = data.split ('tbody>');
+        if (data === undefined) {
+            throw new NotSupported (error);
+        }
+        const tables = (data as string).split ('tbody>');
         const numTables = tables.length;
         if (numTables < 2) {
             throw new NotSupported (error);
         }
-        const rows = tables[1].split ("\n<tr>\n"); // eslint-disable-line quotes
+        const table = this.safeString (tables, 1, '');
+        const rows = table.split ("\n<tr>\n"); // eslint-disable-line quotes
         const numRows = rows.length;
         if (numRows < 2) {
             throw new NotSupported (error);
@@ -598,20 +602,24 @@ export default class gemini extends Exchange {
             //         '<td>0.01 USD', // quote currency price increment
             //         '</tr>'
             //     ]
-            let marketId = cells[0].replace ('<td>', '');
-            marketId = marketId.replace ('*', '');
+            const cell0 = this.safeString (cells, 0, '');
+            const marketIdRaw = cell0.replace ('<td>', '');
+            const marketId = marketIdRaw.replace ('*', '');
             // const base = this.safeCurrencyCode (baseId);
-            const minAmountString = cells[1].replace ('<td>', '');
+            const cell1 = this.safeString (cells, 1, '');
+            const minAmountString = cell1.replace ('<td>', '');
             const minAmountParts = minAmountString.split (' ');
             const minAmount = this.safeNumber (minAmountParts, 0);
-            const amountPrecisionString = cells[2].replace ('<td>', '');
+            const cell2 = this.safeString (cells, 2, '');
+            const amountPrecisionString = cell2.replace ('<td>', '');
             const amountPrecisionParts = amountPrecisionString.split (' ');
-            const idLength = marketId.length - 0;
+            const idLength = marketId.length;
             const startingIndex = idLength - 3;
-            const pricePrecisionString = cells[3].replace ('<td>', '');
+            const cell3 = this.safeString (cells, 3, '');
+            const pricePrecisionString = cell3.replace ('<td>', '');
             const pricePrecisionParts = pricePrecisionString.split (' ');
             const quoteId = this.safeStringLower (pricePrecisionParts, 1, marketId.slice (startingIndex, idLength));
-            const baseId = this.safeStringLower (amountPrecisionParts, 1, marketId.replace (quoteId, ''));
+            const baseId = this.safeStringLower (amountPrecisionParts, 1, marketId.replace (quoteId as string, ''));
             const base = this.safeCurrencyCode (baseId);
             const quote = this.safeCurrencyCode (quoteId);
             if ((base === undefined) || (quote === undefined)) {
@@ -693,7 +701,7 @@ export default class gemini extends Exchange {
         const fetchUsdtMarkets: string[] = this.safeList (this.options, 'fetchUsdtMarkets', []);
         const result: List = [];
         for (let i = 0; i < fetchUsdtMarkets.length; i++) {
-            const marketId = fetchUsdtMarkets[i];
+            const marketId = this.safeString (fetchUsdtMarkets, i, '');
             const request: Dict = {
                 'symbol': marketId,
             };
@@ -717,11 +725,11 @@ export default class gemini extends Exchange {
         //     ]
         //
         const result: List = [];
-        const options = this.safeDict (this.options, 'fetchMarketsFromAPI', {});
+        const options: Dict = this.options['fetchMarketsFromAPI'];
         const brokenPairs = this.safeList (this.options, 'brokenPairs', []);
-        const marketIds: List = [];
+        const marketIds: string[] = [];
         let allMarketIds: string[] = [];
-        if (Array.isArray (marketIdsRaw)) {
+        if (marketIdsRaw !== undefined) {
             allMarketIds = marketIdsRaw;
         }
         for (let i = 0; i < allMarketIds.length; i++) {
@@ -732,7 +740,7 @@ export default class gemini extends Exchange {
         if (this.safeBool (options, 'fetchDetailsForAllSymbols', false)) {
             const promises: List = [];
             for (let i = 0; i < marketIds.length; i++) {
-                const marketId = marketIds[i];
+                const marketId = this.safeString (marketIds, i, '');
                 const request: Dict = {
                     'symbol': marketId,
                 };
@@ -750,7 +758,7 @@ export default class gemini extends Exchange {
                 //     }
                 //
             }
-            const responses = await Promise.all (promises);
+            const responses: List = await Promise.all (promises);
             for (let i = 0; i < responses.length; i++) {
                 const parsed = this.parseMarket (responses[i]);
                 if (parsed !== undefined) {
@@ -763,7 +771,7 @@ export default class gemini extends Exchange {
             if (tradingPairs !== undefined) {
                 const indexedTradingPairs = this.indexBy (tradingPairs, 0);
                 for (let i = 0; i < marketIds.length; i++) {
-                    const marketId = marketIds[i];
+                    const marketId = this.safeString (marketIds, i, '');
                     const pairInfo = this.safeList (indexedTradingPairs, marketId.toUpperCase ());
                     if (pairInfo !== undefined && !this.inArray (marketId, brokenPairs)) {
                         const parsed = this.parseMarket (pairInfo);
@@ -844,7 +852,7 @@ export default class gemini extends Exchange {
             settleId = this.safeString (response, 'contract_price_currency');
         } else {
             // if no detailed API was called, then parse either string or array
-            if (isString) {
+            if (typeof response === 'string') {
                 marketId = response;
             } else {
                 marketId = this.safeStringLower (response, 0);
@@ -852,22 +860,30 @@ export default class gemini extends Exchange {
                 amountPrecision = this.parseNumber (this.parsePrecision (this.safeString (response, 2))); // quantityTickDecimalPlaces
                 minSize = this.safeNumber (response, 3); // quantityMinimum
             }
-            const marketIdUpper = (marketId as string).toUpperCase ();
+            if (marketId === undefined) {
+                throw new ExchangeError (this.id + ' parseMarket() missing marketId');
+            }
+            const marketIdUpper = marketId.toUpperCase ();
             const isPerp = (marketIdUpper.indexOf ('PERP') >= 0);
             const marketIdWithoutPerp = marketIdUpper.replace ('PERP', '');
-            const conflictingMarkets = this.safeDict (this.options, 'conflictingMarkets', {});
+            const conflictingMarkets: Dictionary<Dict> = this.options['conflictingMarkets'];
             const lowerCaseId = marketIdWithoutPerp.toLowerCase ();
             if (lowerCaseId in conflictingMarkets) {
                 const conflictingMarket = conflictingMarkets[lowerCaseId];
-                baseId = conflictingMarket['base'];
-                quoteId = conflictingMarket['quote'];
+                baseId = this.safeString (conflictingMarket, 'base');
+                quoteId = this.safeString (conflictingMarket, 'quote');
                 if (isPerp) {
-                    settleId = conflictingMarket['quote'];
+                    settleId = this.safeString (conflictingMarket, 'quote');
                 }
             } else {
-                const quoteCurrencies = this.handleOption ('fetchMarketsFromAPI', 'quoteCurrencies', []);
+                const quoteCurrenciesOption = this.handleOption ('fetchMarketsFromAPI', 'quoteCurrencies', []);
+                let quoteCurrencies: string[] = [];
+                const quoteCurrenciesList = this.safeStringList ([ quoteCurrenciesOption ], [ 0 ]);
+                if (quoteCurrenciesList !== undefined) {
+                    quoteCurrencies = quoteCurrenciesList;
+                }
                 for (let i = 0; i < quoteCurrencies.length; i++) {
-                    const quoteCurrency = quoteCurrencies[i];
+                    const quoteCurrency = this.safeString (quoteCurrencies, i, '');
                     if (marketIdWithoutPerp.endsWith (quoteCurrency)) {
                         const quoteLength = this.parseToInt (-1 * quoteCurrency.length);
                         baseId = marketIdWithoutPerp.slice (0, quoteLength);
@@ -887,8 +903,8 @@ export default class gemini extends Exchange {
         }
         const settle = this.safeCurrencyCode (settleId);
         let symbol = base + '/' + quote;
-        if (settleId !== undefined) {
-            symbol = symbol + ':' + settle;
+        if (settle !== undefined) {
+            symbol = base + '/' + quote + ':' + settle;
             swap = true;
             contractSize = tickSize; // always same
             linear = true; // always linear
@@ -1026,17 +1042,18 @@ export default class gemini extends Exchange {
     }
 
     async fetchTickerV1AndV2 (symbol: string, params: Dict = {}): Promise<Ticker> {
+        await this.loadMarkets ();
         const tickerPromiseA = this.fetchTickerV1 (symbol, params);
         const tickerPromiseB = this.fetchTickerV2 (symbol, params);
         const [ tickerA, tickerB ] = await Promise.all ([ tickerPromiseA, tickerPromiseB ]);
         return this.deepExtend (tickerA, {
-            'open': tickerB['open'],
-            'high': tickerB['high'],
-            'low': tickerB['low'],
-            'change': tickerB['change'],
-            'percentage': tickerB['percentage'],
-            'average': tickerB['average'],
-            'info': tickerB['info'],
+            'open': this.safeString (tickerB, 'open'),
+            'high': this.safeString (tickerB, 'high'),
+            'low': this.safeString (tickerB, 'low'),
+            'change': this.safeString (tickerB, 'change'),
+            'percentage': this.safeString (tickerB, 'percentage'),
+            'average': this.safeString (tickerB, 'average'),
+            'info': this.safeDict (tickerB, 'info'),
         }) as Ticker;
     }
 
@@ -1109,7 +1126,7 @@ export default class gemini extends Exchange {
         let base: Str = undefined;
         let quote: Str = undefined;
         if ((marketId !== undefined) && (marketResolved === undefined)) {
-            const idLength = marketId.length - 0;
+            const idLength = marketId.length;
             if (idLength === 7) {
                 baseId = marketId.slice (0, 4);
                 quoteId = marketId.slice (4, 7);
@@ -1297,13 +1314,13 @@ export default class gemini extends Exchange {
         return this.parseTrades (response, market, since, limit);
     }
 
-    override parseBalance (response: any): Balances {
+    parseBalanceList (response: Dict[]): Balances {
         const result: Dict = { 'info': response };
         for (let i = 0; i < response.length; i++) {
             const balance = this.safeDict (response, i);
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'available');
             account['total'] = this.safeString (balance, 'amount');
             if (code !== undefined) {
@@ -1389,7 +1406,7 @@ export default class gemini extends Exchange {
             await this.loadMarkets ();
         }
         const response = await this.privatePostV1Balances (params);
-        return this.parseBalance (response);
+        return this.parseBalanceList (response);
     }
 
     override parseOrder (order: Dict, market: Market = undefined): Order {
@@ -1512,7 +1529,6 @@ export default class gemini extends Exchange {
         } else {
             type = this.safeString (order, 'type');
         }
-        const fee = undefined;
         const marketId = this.safeString (order, 'symbol');
         const symbol = this.safeSymbol (marketId, market);
         const id = this.safeString (order, 'order_id');
@@ -1552,7 +1568,7 @@ export default class gemini extends Exchange {
             'amount': amount,
             'filled': filled,
             'remaining': remaining,
-            'fee': fee,
+            'fee': undefined,
             'trades': undefined,
         }, market);
     }
@@ -1689,7 +1705,10 @@ export default class gemini extends Exchange {
         const triggerPrice = this.safeStringN (params, [ 'triggerPrice', 'stop_price', 'stopPrice' ]);
         // timeInForce and postOnly are consumed only by non-trigger orders
         const omitKeys: string[] = [ 'clientOrderId', 'client_order_id', 'type', 'triggerPrice', 'stop_price', 'stopPrice' ];
-        const optionKeys: string[] = (triggerPrice === undefined) ? [ 'timeInForce', 'postOnly' ] : [];
+        let optionKeys: string[] = [];
+        if (triggerPrice === undefined) {
+            optionKeys = [ 'timeInForce', 'postOnly' ];
+        }
         const paramsOmitted: Dict = this.omit (params, this.arrayConcat (omitKeys, optionKeys));
         if (typeValue === 'stopLimit') {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a triggerPrice parameter or a stop_price parameter for ' + typeValue + ' orders');
@@ -1710,7 +1729,7 @@ export default class gemini extends Exchange {
                 }
             }
             const postOnly = this.safeBool (params, 'postOnly', false);
-            if (postOnly === true) {
+            if (postOnly) {
                 request['options'] = [ 'maker-or-cancel' ];
             }
             // allowing override for auction-only and indication-of-interest order options
@@ -1878,7 +1897,7 @@ export default class gemini extends Exchange {
         return this.parseTransaction (response, currency);
     }
 
-    override nonce (): number {
+    override nonce (): int {
         const nonceMethod = this.safeString (this.options, 'nonce', 'milliseconds');
         if (nonceMethod === 'milliseconds') {
             return this.milliseconds ();
@@ -1970,7 +1989,7 @@ export default class gemini extends Exchange {
         } as Transaction;
     }
 
-    parseTransactionStatus (status: Str) {
+    parseTransactionStatus (status: Str): Str {
         const statuses: Dict = {
             'Advanced': 'ok',
             'Complete': 'ok',
@@ -2013,7 +2032,7 @@ export default class gemini extends Exchange {
         }
         const indexedByNetwork = await this.fetchDepositAddressesByNetwork (code, params);
         const networkCode = this.handleNetworkCodeAndParams (params)[0];
-        return this.safeValue (indexedByNetwork, networkCode) as DepositAddress;
+        return this.safeDict (indexedByNetwork, networkCode) as DepositAddress;
     }
 
     /**
@@ -2036,7 +2055,7 @@ export default class gemini extends Exchange {
         if (networkCode === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchDepositAddresses() requires a network parameter');
         }
-        const networkId = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+        const networkId = this.networkCodeToId (networkCode, currency['code']);
         const request: Dict = {
             'network': networkId,
         };
@@ -2047,19 +2066,19 @@ export default class gemini extends Exchange {
         return this.indexBy (results, 'network') as DepositAddresses;
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
         let url = '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
         let headersSigned: NullableDict = undefined;
         if (apiName === 'private') {
             this.checkRequiredCredentials ();
-            const apiKey = this.apiKey;
-            if (apiKey.indexOf ('account') < 0) {
+            if (this.apiKey.indexOf ('account') < 0) {
                 throw new AuthenticationError (this.id + ' sign() requires an account-key, master-keys are not-supported');
             }
             // gemini rejects a nonce that is not greater than the previously used one (InvalidNonce)
-            const nonce = this.incrementingNonce ().toString ();
+            const nonceValue = this.incrementingNonce ();
+            const nonce = this.numberToString (nonceValue);
             const finalUrl = url;
             const request = this.extend ({
                 'request': finalUrl,
@@ -2075,7 +2094,7 @@ export default class gemini extends Exchange {
                 'X-GEMINI-SIGNATURE': signature,
             };
         } else {
-            if (Object.keys (query).length > 0) {
+            if (!(this.isEmpty (query))) {
                 url += '?' + this.urlencode (query);
             }
         }
@@ -2084,15 +2103,14 @@ export default class gemini extends Exchange {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
         const fullUrl = apiUrl + url;
-        const headersResolved = (apiName === 'private') ? headersSigned : undefined;
-        let bodyResolved = undefined;
+        let bodyResolved: Str = undefined;
         if ((method === 'POST') || (method === 'DELETE')) {
             bodyResolved = this.json (query);
         }
-        return { 'url': fullUrl, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
+        return { 'url': fullUrl, 'method': method, 'body': bodyResolved, 'headers': headersSigned };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             if (typeof body === 'string') {
                 const feedback = this.id + ' ' + body;
@@ -2110,7 +2128,7 @@ export default class gemini extends Exchange {
         const result = this.safeString (response, 'result');
         if (result === 'error') {
             const reasonInner = this.safeString (response, 'reason');
-            const message = this.safeString (response, 'message');
+            const message = this.safeString (response, 'message', '');
             const feedback = this.id + ' ' + message;
             this.throwExactlyMatchedException (this.exceptions['exact'], reasonInner, feedback);
             this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
@@ -2152,12 +2170,12 @@ export default class gemini extends Exchange {
     /**
      * @method
      * @name gemini#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.gemini.com/rest-api/#candles
+     * @description fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
+     * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+     * @param {int} [limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -2179,11 +2197,7 @@ export default class gemini extends Exchange {
         //         [1591514400000,0.02503,0.02503,0.02503,0.02503,0],
         //     ]
         //
-        let candles: List = [];
-        if (Array.isArray (response)) {
-            candles = response;
-        }
-        return this.parseOHLCVs (candles, market, timeframe, since, limit);
+        return this.parseOHLCVs (response, market, timeframe, since, limit);
     }
 
     /**
@@ -2216,7 +2230,7 @@ export default class gemini extends Exchange {
         return this.parseOpenInterest (response, market);
     }
 
-    override parseOpenInterest (interest: any, market: Market = undefined): OpenInterest {
+    override parseOpenInterest (interest: NullableDict, market: Market = undefined): OpenInterest {
         //
         //    {
         //        product_type: 'PerpetualSwapContract',

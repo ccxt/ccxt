@@ -1,9 +1,10 @@
 import krakenRest from '../kraken.js';
-import type { Int, Strings, OrderSide, OrderType, Str, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Num, Dict, Balances, Bool, Market } from '../base/types.js';
+import type { Int, int, Strings, OrderSide, OrderType, Str, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Num, Dict, Balances, Market, List, Dictionary } from '../base/types.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Client from '../base/ws/Client.js';
 export default class kraken extends krakenRest {
-    describe(): any;
-    orderRequestWs(method: string, symbol: string, type: string, request: Dict, amount: Num, price?: Num, params?: Dict): [Dict, Dict];
+    describe(): Dict;
+    orderRequestWs(method: string, symbol: string, type: string, request: Dict, orderParams: Dict, amount: Num, price?: Num, params?: Dict): [Dict, Dict];
     /**
      * @method
      * @name kraken#createOrderWs
@@ -71,7 +72,7 @@ export default class kraken extends krakenRest {
     handleTicker(client: Client, message: Dict): void;
     handleTrades(client: Client, message: Dict): void;
     handleOHLCV(client: Client, message: Dict): void;
-    requestId(): number;
+    requestId(): int;
     /**
      * @method
      * @name kraken#watchTicker
@@ -128,6 +129,26 @@ export default class kraken extends krakenRest {
     watchTradesForSymbols(symbols: string[], since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     /**
      * @method
+     * @name kraken#unWatchTrades
+     * @description stop watching the list of most recent trades for a particular symbol
+     * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
+     * @param {string} symbol unified symbol of the market to stop watching the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
+    /**
+     * @method
+     * @name kraken#unWatchTradesForSymbols
+     * @description stop watching the list of most recent trades for a list of symbols
+     * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
+     * @param {string[]} symbols unified symbols of the markets to stop watching the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
+    /**
+     * @method
      * @name kraken#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/book
@@ -161,17 +182,28 @@ export default class kraken extends krakenRest {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    loadMarkets(reload?: boolean, params?: Dict): Promise<import("../base/types.js").Dictionary<Market>>;
+    /**
+     * @method
+     * @name kraken#unWatchOHLCV
+     * @description stop watching historical candlestick data for a market
+     * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ohlc
+     * @param {string} symbol unified symbol of the market to stop watching the candles for
+     * @param {string} timeframe the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
+    loadMarkets(reload?: boolean, params?: Dict): Promise<Dictionary<Market>>;
     ping(client: Client): Dict;
     handlePong(client: Client, message: Dict): Dict;
-    watchHeartbeat(params?: Dict): Promise<any>;
+    watchHeartbeat(params?: Dict): Promise<Dict>;
     handleHeartbeat(client: Client, message: Dict): void;
     handleOrderBook(client: Client, message: Dict): void;
-    customHandleDeltas(bookside: any, deltas: any[]): void;
+    customHandleDeltas(bookside: OrderBookSide, deltas: List): void;
     formatNumber(data: string): string;
     handleSystemStatus(client: Client, message: Dict): Dict;
     authenticate(params?: Dict): Promise<Str>;
-    watchPrivate(name: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<any[]>;
+    watchPrivate(name: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<List>;
     /**
      * @method
      * @name kraken#watchMyTrades
@@ -200,7 +232,7 @@ export default class kraken extends krakenRest {
     watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     handleOrders(client: Client, message: Dict, subscription?: Dict | undefined): void;
     parseWsOrder(order: Dict, market?: Market): Order;
-    watchMultiHelper(unifiedName: string, channelName: string, symbols?: Strings, subscriptionArgs?: Dict | undefined, params?: Dict): Promise<any>;
+    watchMultiHelper(unifiedName: string, channelName: string, symbols?: Strings, subscriptionArgs?: Dict | undefined, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name kraken#watchBalance
@@ -213,6 +245,7 @@ export default class kraken extends krakenRest {
     handleBalance(client: Client, message: Dict): void;
     getMessageHash(unifiedElementName: string, subChannelName?: Str, symbol?: Str): string;
     handleSubscriptionStatus(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleUnsubscriptionStatus(client: Client, message: Dict): Dict;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
 }

@@ -7,13 +7,13 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.cex import ImplicitAPI
 import hashlib
 from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NullResponse
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
@@ -21,17 +21,17 @@ from ccxt.base.precise import Precise
 
 class cex(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(cex, self).describe(), {
             'id': 'cex',
             'name': 'CEX.IO',
             'countries': ['GB', 'EU', 'CY', 'RU'],
-            'rateLimit': 300,  # 200 req/min
+            'rateLimit': 300,
             'pro': True,
             'has': {
                 'CORS': None,
                 'spot': True,
-                'margin': False,  # has, but not through api
+                'margin': False,
                 'swap': False,
                 'future': False,
                 'option': False,
@@ -135,50 +135,105 @@ class cex(Exchange, ImplicitAPI):
                 },
                 'www': 'https://cex.io',
                 'doc': 'https://trade.cex.io/docs/',
-                'fees': [
-                    'https://cex.io/fee-schedule',
-                    'https://cex.io/limits-commissions',
-                ],
+                'fees': ['https://cex.io/fee-schedule', 'https://cex.io/limits-commissions'],
                 'referral': 'https://cex.io/r/0/up105393824/0/',
             },
             'api': {
                 'public': {
                     'get': {},
                     'post': {
-                        'get_server_time': {'cost': 1},
-                        'get_pairs_info': {'cost': 1},
-                        'get_currencies_info': {'cost': 1},
-                        'get_processing_info': {'cost': 10},
-                        'get_ticker': {'cost': 1},
-                        'get_trade_history': {'cost': 1},
-                        'get_order_book': {'cost': 1},
-                        'get_candles': {'cost': 1},
+                        'get_server_time': {
+                            'cost': 1,
+                        },
+                        'get_pairs_info': {
+                            'cost': 1,
+                        },
+                        'get_currencies_info': {
+                            'cost': 1,
+                        },
+                        'get_processing_info': {
+                            'cost': 10,
+                        },
+                        'get_ticker': {
+                            'cost': 1,
+                        },
+                        'get_trade_history': {
+                            'cost': 1,
+                        },
+                        'get_order_book': {
+                            'cost': 1,
+                        },
+                        'get_candles': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {},
                     'post': {
-                        'get_my_current_fee': {'cost': 5},
-                        'get_fee_strategy': {'cost': 1},
-                        'get_my_volume': {'cost': 5},
-                        'do_create_account': {'cost': 1},
-                        'get_my_account_status_v3': {'cost': 5},
-                        'get_my_wallet_balance': {'cost': 5},
-                        'get_my_orders': {'cost': 5},
-                        'do_my_new_order': {'cost': 1},
-                        'do_cancel_my_order': {'cost': 1},
-                        'do_cancel_all_orders': {'cost': 5},
-                        'get_order_book': {'cost': 1},
-                        'get_ticker': {'cost': 1},
-                        'get_candles': {'cost': 1},
-                        'get_trade_history': {'cost': 1},
-                        'get_my_transaction_history': {'cost': 1},
-                        'get_my_funding_history': {'cost': 5},
-                        'do_my_internal_transfer': {'cost': 1},
-                        'get_processing_info': {'cost': 10},
-                        'get_deposit_address': {'cost': 5},
-                        'do_deposit_funds_from_wallet': {'cost': 1},
-                        'do_withdrawal_funds_to_wallet': {'cost': 1},
+                        'get_my_current_fee': {
+                            'cost': 5,
+                        },
+                        'get_fee_strategy': {
+                            'cost': 1,
+                        },
+                        'get_my_volume': {
+                            'cost': 5,
+                        },
+                        'do_create_account': {
+                            'cost': 1,
+                        },
+                        'get_my_account_status_v3': {
+                            'cost': 5,
+                        },
+                        'get_my_wallet_balance': {
+                            'cost': 5,
+                        },
+                        'get_my_orders': {
+                            'cost': 5,
+                        },
+                        'do_my_new_order': {
+                            'cost': 1,
+                        },
+                        'do_cancel_my_order': {
+                            'cost': 1,
+                        },
+                        'do_cancel_all_orders': {
+                            'cost': 5,
+                        },
+                        'get_order_book': {
+                            'cost': 1,
+                        },
+                        'get_ticker': {
+                            'cost': 1,
+                        },
+                        'get_candles': {
+                            'cost': 1,
+                        },
+                        'get_trade_history': {
+                            'cost': 1,
+                        },
+                        'get_my_transaction_history': {
+                            'cost': 1,
+                        },
+                        'get_my_funding_history': {
+                            'cost': 5,
+                        },
+                        'do_my_internal_transfer': {
+                            'cost': 1,
+                        },
+                        'get_processing_info': {
+                            'cost': 10,
+                        },
+                        'get_deposit_address': {
+                            'cost': 5,
+                        },
+                        'do_deposit_funds_from_wallet': {
+                            'cost': 1,
+                        },
+                        'do_withdrawal_funds_to_wallet': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -190,19 +245,19 @@ class cex(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
                             'FOK': True,
-                            'PO': False,  # todo check
+                            'PO': False,
                             'GTD': True,
                         },
                         'hedged': False,
                         'leverage': False,
                         'marketBuyRequiresPrice': False,
-                        'marketBuyByCost': True,  # todo check
+                        'marketBuyByCost': True,
                         'selfTradePrevention': False,
                         'trailing': False,
                         'iceberg': False,
@@ -251,9 +306,9 @@ class cex(Exchange, ImplicitAPI):
                     'check failed': BadRequest,
                     'Insufficient funds': InsufficientFunds,
                     'Get deposit address for main account is not allowed': PermissionDenied,
-                    'Market Trigger orders are not allowed': BadRequest,  # for some reason, triggerPrice does not work for market orders
+                    'Market Trigger orders are not allowed': BadRequest,
                     'key not passed or incorrect': AuthenticationError,
-                    'API rate limit reached': RateLimitExceeded,  # {"error":"API rate limit reached"}
+                    'API rate limit reached': RateLimitExceeded,
                 },
             },
             'timeframes': {
@@ -628,7 +683,7 @@ class cex(Exchange, ImplicitAPI):
             'askVolume': None,
             'vwap': None,
             'open': None,
-            'close': self.safe_string(ticker, 'last'),  # last indicative price per api docs (difference also seen here: https://github.com/ccxt/ccxt/actions/runs/14593899575/job/40935513901?pr=25767#step:11:456 )
+            'close': self.safe_string(ticker, 'last'),
             'previousClose': None,
             'change': self.safe_number(ticker, 'priceChange'),
             'percentage': self.safe_number(ticker, 'priceChangePercentage'),
@@ -717,7 +772,7 @@ class cex(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://trade.cex.io/docs/#rest-public-api-calls-order-book
 
@@ -815,7 +870,7 @@ class cex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_ohlcvs(data, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 'timestamp'),
             self.safe_number(ohlcv, 'open'),
@@ -859,7 +914,7 @@ class cex(Exchange, ImplicitAPI):
             market = None
             if useKeyAsId:
                 market = self.safe_market(key)
-            parsed = self.parse_trading_fee(response[key], market)
+            parsed = self.parse_trading_fee(self.safe_dict(response, key, {}), market)
             parsedSymbol = self.safe_string(parsed, 'symbol')
             if parsedSymbol is not None:
                 result[parsedSymbol] = parsed
@@ -926,7 +981,7 @@ class cex(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param dict [params.method]: 'privatePostGetMyWalletBalance' or 'privatePostGetMyAccountStatusV3'
-        :param dict [params.account]:  in case 'privatePostGetMyAccountStatusV3' is chosen, self can specify the account name(default is empty string)
+        :param dict [params.account]: in case 'privatePostGetMyAccountStatusV3' is chosen, this can specify the account name (default is empty string)
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         accountName, paramsAccount = self.handle_param_string(params, 'account', '')  # default is empty string
@@ -967,7 +1022,7 @@ class cex(Exchange, ImplicitAPI):
             accountBalance = self.safe_dict(response, 'data', {})
         return self.parse_balance(accountBalance)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {
             'info': response,
         }
@@ -1064,7 +1119,6 @@ class cex(Exchange, ImplicitAPI):
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://trade.cex.io/docs/#rest-private-api-calls-orders
 
         fetches information on multiple canceled orders made by the user
@@ -1078,7 +1132,6 @@ class cex(Exchange, ImplicitAPI):
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://trade.cex.io/docs/#rest-private-api-calls-orders
 
         fetches information on multiple canceled orders made by the user
@@ -1104,10 +1157,11 @@ class cex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         request = {
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
         }
         result = self.fetch_open_orders(symbol, None, None, self.extend(request, params))
-        return result[0]
+        order = self.safe_dict(result, 0)
+        return order
 
     def fetch_closed_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1123,12 +1177,13 @@ class cex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         request = {
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
         }
         result = self.fetch_closed_orders(symbol, None, None, self.extend(request, params))
-        return result[0]
+        order = self.safe_dict(result, 0)
+        return order
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'PENDING_NEW': 'open',
             'NEW': 'open',
@@ -1180,7 +1235,7 @@ class cex(Exchange, ImplicitAPI):
         if currency1 is not None and currency2 is not None:
             marketId = currency1 + '-' + currency2
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         status = self.parse_order_status(self.safe_string(order, 'status'))
         fee = {}
         feeAmount = self.safe_number(order, 'feeAmount')
@@ -1231,7 +1286,7 @@ class cex(Exchange, ImplicitAPI):
         :param float amount: how much of currency you want to trade in units of base currency
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.accountId]: account-id to use(default is empty string)
+        :param str [params.accountId]: account-id to use (default is empty string)
         :param float [params.triggerPrice]: the price at which a trigger order is triggered at
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1326,7 +1381,7 @@ class cex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         request = {
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
             'cancelRequestId': 'c_' + str((self.milliseconds())),
             'timestamp': self.milliseconds(),
         }
@@ -1343,7 +1398,7 @@ class cex(Exchange, ImplicitAPI):
 
         https://trade.cex.io/docs/#rest-private-api-calls-cancel-all-orders
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1365,7 +1420,9 @@ class cex(Exchange, ImplicitAPI):
         orders = []
         for i in range(0, len(ids)):
             id = ids[i]
-            orders.append({'clientOrderId': id})
+            orders.append({
+                'clientOrderId': id,
+            })
         return self.parse_orders(orders)
 
     def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
@@ -1452,7 +1509,7 @@ class cex(Exchange, ImplicitAPI):
             'withdraw': 'withdrawal',
             'commission': 'fee',
         }
-        return self.safe_string(ledgerType, type, type)
+        return self.safe_string(ledgerType, (type), type)
 
     def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1536,7 +1593,7 @@ class cex(Exchange, ImplicitAPI):
             'internal': None,
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'rejected': 'rejected',
             'pending': 'pending',
@@ -1557,26 +1614,20 @@ class cex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        transfer = None
-        if toAccount != '' and fromAccount != '':
-            transfer = self.transfer_between_sub_accounts(code, amount, fromAccount, toAccount, params)
-        else:
-            transfer = self.transfer_between_main_and_sub_account(code, amount, fromAccount, toAccount, params)
+        betweenSubAccounts = (toAccount != '') and (fromAccount != '')
+        transfer = self.transfer_between_sub_accounts(code, amount, fromAccount, toAccount, params) if betweenSubAccounts else self.transfer_between_main_and_sub_account(code, amount, fromAccount, toAccount, params)
         fillResponseFromRequest = self.handle_option('transfer', 'fillResponseFromRequest', True)
-        filled = {}
         if fillResponseFromRequest is True:
-            filled['fromAccount'] = fromAccount
-            filled['toAccount'] = toAccount
-        return self.extend(transfer, filled)
+            transfer['fromAccount'] = fromAccount
+            transfer['toAccount'] = toAccount
+        return transfer
 
     def transfer_between_main_and_sub_account(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
         fromMain = (fromAccount == '')
-        targetAccount = fromAccount
-        if fromMain:
-            targetAccount = toAccount
+        targetAccount = toAccount if (fromMain) else fromAccount
         guid = self.safe_string(params, 'guid', self.uuid())
         request = {
             'currency': currency['id'],
@@ -1584,11 +1635,8 @@ class cex(Exchange, ImplicitAPI):
             'accountId': targetAccount,
             'clientTxId': guid,
         }
-        response = None
-        if fromMain:
-            response = self.privatePostDoDepositFundsFromWallet(self.extend(request, params))
-        else:
-            response = self.privatePostDoWithdrawalFundsToWallet(self.extend(request, params))
+        query = self.extend(request, params)
+        response = self.privatePostDoDepositFundsFromWallet(query) if fromMain else self.privatePostDoWithdrawalFundsToWallet(query)
         # both endpoints return the same structure, the only difference is that
         # the "accountId" is filled with the "subAccount"
         #
@@ -1666,13 +1714,13 @@ class cex(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://trade.cex.io/docs/#rest-private-api-calls-deposit-address
 
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.accountId]: account-id(default to empty string) to refer to(at self moment, only sub-accounts allowed by exchange)
+        :param str [params.accountId]: account-id (default to empty string) to refer to (at this moment, only sub-accounts allowed by exchange)
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         accountId, paramsAccountId = self.handle_option_string_and_params(params, 'createOrder', 'accountId')
@@ -1684,8 +1732,8 @@ class cex(Exchange, ImplicitAPI):
         currency = self.currency(code)
         request = {
             'accountId': accountId,
-            'currency': currency['id'],  # documentation is wrong about this param
-            'blockchain': self.network_code_to_id(networkCode, self.safe_string(currency, 'code')),
+            'currency': currency['id'],
+            'blockchain': self.network_code_to_id(networkCode, currency['code']),
         }
         response = self.privatePostGetDepositAddress(self.extend(request, paramsNetworkCode))
         #
@@ -1715,11 +1763,11 @@ class cex(Exchange, ImplicitAPI):
             'tag': None,
         }
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         if apiName == 'public':
@@ -1731,7 +1779,12 @@ class cex(Exchange, ImplicitAPI):
                 headersJson = {
                     'Content-Type': 'application/json',
                 }
-                return {'url': url, 'method': method, 'body': bodyJson, 'headers': headersJson}
+                return {
+                    'url': url,
+                    'method': method,
+                    'body': bodyJson,
+                    'headers': headersJson,
+                }
         else:
             self.check_required_credentials()
             seconds = str(self.seconds())
@@ -1744,10 +1797,20 @@ class cex(Exchange, ImplicitAPI):
                 'X-AGGR-TIMESTAMP': seconds,
                 'X-AGGR-SIGNATURE': signature,
             }
-            return {'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': bodySigned,
+                'headers': headersSigned,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         # in some cases, like from createOrder, exchange returns nested escaped JSON string:
         #      {"ok":"ok","data":{"messageType":"executionReport", "orderRejectReason":"{\"code\":405}"} }
         # and because of `.parseJson` bug, we need extra fix
@@ -1755,7 +1818,7 @@ class cex(Exchange, ImplicitAPI):
         if response is None:
             if body is None:
                 raise NullResponse(self.id + ' returned empty response')
-            elif body[0] == '{':
+            elif body.startswith('{'):
                 fixed = self.fix_stringified_json_members(body)
                 responseFixed = self.parse_json(fixed)
             else:

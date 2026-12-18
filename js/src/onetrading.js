@@ -589,15 +589,20 @@ export default class onetrading extends Exchange {
         else if (isFuture) {
             marketType = 'future';
         }
+        const settle = isContract ? quote : undefined;
+        const settleId = isContract ? quoteId : undefined;
+        const linear = isContract ? true : undefined;
+        const inverse = isContract ? false : undefined;
+        const contractSize = isContract ? this.parseNumber('1') : undefined;
         return this.safeMarketStructure({
             'id': id,
             'symbol': symbol,
             'base': base,
             'quote': quote,
-            'settle': isContract ? quote : undefined,
+            'settle': settle,
             'baseId': baseId,
             'quoteId': quoteId,
-            'settleId': isContract ? quoteId : undefined,
+            'settleId': settleId,
             'type': marketType,
             'spot': !isContract,
             'margin': false,
@@ -606,9 +611,9 @@ export default class onetrading extends Exchange {
             'option': false,
             'active': (state === 'ACTIVE') || (state === 'POST_ONLY'), // POST_ONLY markets accept maker orders and reject taker orders — deliberately flagged tradeable rather than hidden, ccxt has no partial-trading flag
             'contract': isContract,
-            'linear': isContract ? true : undefined,
-            'inverse': isContract ? false : undefined,
-            'contractSize': isContract ? this.parseNumber('1') : undefined,
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': this.iso8601(expiry),
             'strike': undefined,
@@ -653,7 +658,7 @@ export default class onetrading extends Exchange {
         let method = this.safeString(params, 'method');
         const paramsOmitted = this.omit(params, 'method');
         if (method === undefined) {
-            const options = this.safeDict(this.options, 'fetchTradingFees', {});
+            const options = this.options['fetchTradingFees'];
             method = this.safeString(options, 'method', 'fetchPrivateTradingFees');
         }
         if (method === 'fetchPrivateTradingFees') {
@@ -726,7 +731,7 @@ export default class onetrading extends Exchange {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market(symbol);
-            const tierObject = (market['spot'] === true) ? firstSpotTier : firstFuturesTier;
+            const tierObject = (market['spot']) ? firstSpotTier : firstFuturesTier;
             result[symbol] = {
                 'info': spotFees,
                 'symbol': symbol,
@@ -793,8 +798,8 @@ export default class onetrading extends Exchange {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market(symbol);
-            const makerFee = (market['spot'] === true) ? spotMakerFee : futuresMakerFee;
-            const takerFee = (market['spot'] === true) ? spotTakerFee : futuresTakerFee;
+            const makerFee = (market['spot']) ? spotMakerFee : futuresMakerFee;
+            const takerFee = (market['spot']) ? spotTakerFee : futuresTakerFee;
             result[symbol] = {
                 'info': response,
                 'symbol': symbol,
@@ -953,7 +958,7 @@ export default class onetrading extends Exchange {
         const result = {};
         const rawTickers = this.toArray(response);
         for (let i = 0; i < rawTickers.length; i++) {
-            const ticker = this.parseTicker(rawTickers[i]);
+            const ticker = this.parseTicker(this.safeDict(rawTickers, i, {}));
             const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
@@ -1083,7 +1088,8 @@ export default class onetrading extends Exchange {
         if (timestamp === undefined) {
             throw new ExchangeError(this.id + ' parseOHLCV() missing timestamp');
         }
-        const alignedTimestamp = duration * this.parseToInt(timestamp / duration);
+        const periods = this.parseToInt(timestamp / duration);
+        const alignedTimestamp = duration * periods;
         const options = this.safeDict(this.options, 'fetchOHLCV', {});
         const volumeField = this.safeString(options, 'volume', 'total_amount');
         return [
@@ -1116,7 +1122,9 @@ export default class onetrading extends Exchange {
         if (periodUnit === undefined) {
             throw new ExchangeError(this.id + ' fetchOHLCV() missing periodUnit');
         }
-        const [period, unit] = periodUnit.split('/');
+        const periodUnitParts = periodUnit.split('/');
+        const period = periodUnitParts[0];
+        const unit = periodUnitParts[1];
         const durationInSeconds = this.parseTimeframe(timeframe);
         const duration = durationInSeconds * 1000;
         const limitResolved = (limit === undefined) ? 1500 : limit;
@@ -1502,26 +1510,14 @@ export default class onetrading extends Exchange {
         }
         const clientOrderId = this.safeString2(params, 'clientOrderId', 'client_id');
         const paramsOmitted = this.omit(params, ['clientOrderId', 'client_id']);
-        let method = 'privateDeleteAccountOrdersOrderId';
         const request = {};
-        if (clientOrderId !== undefined) {
-            method = 'privateDeleteAccountOrdersClientClientId';
-            request['client_id'] = clientOrderId;
-        }
-        else {
-            request['order_id'] = id;
-        }
-        let response = undefined;
-        if (method === 'privateDeleteAccountOrdersOrderId') {
-            response = await this.privateDeleteAccountOrdersOrderId(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privateDeleteAccountOrdersClientClientId(this.extend(request, paramsOmitted));
-        }
-        //
         // responds with an empty body
-        //
-        return this.parseOrder(response);
+        if (clientOrderId !== undefined) {
+            request['client_id'] = clientOrderId;
+            return this.parseOrder(this.extend({}, await this.privateDeleteAccountOrdersClientClientId(this.extend(request, paramsOmitted))));
+        }
+        request['order_id'] = id;
+        return this.parseOrder(this.extend({}, await this.privateDeleteAccountOrdersOrderId(this.extend(request, paramsOmitted))));
     }
     /**
      * @method

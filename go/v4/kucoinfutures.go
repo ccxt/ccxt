@@ -9,11 +9,10 @@ type Kucoinfutures struct {
 
 func newKucoinfutures() *Kucoinfutures {
 	p := &Kucoinfutures{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Kucoinfutures) Describe() any {
+func (this *Kucoinfutures) Describe() map[string]any {
 	return this.DeepExtend(this.Kucoin.Describe(), map[string]any{
 		"id":   "kucoinfutures",
 		"name": "KuCoin Futures",
@@ -52,34 +51,25 @@ func (this *Kucoinfutures) Describe() any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
-func (this *Kucoinfutures) FetchBidsAsksAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Kucoinfutures) FetchBidsAsksAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
+	ch := make(chan AsyncResult[map[string]Ticker], 1)
 	go this.fetchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoinfutures) fetchBidsAsksBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Kucoinfutures) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	var request map[string]any = map[string]any{
 		"method": "futuresPublicGetAllTickers",
 	}
 	var extendedRequest map[string]any = this.Extend(request, params)
-
 	r := <-this.FetchTickersAsync(symbols, extendedRequest)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes5815 map[string]any = MapTyped(r.Value)
-	if retRes5815 == nil {
-		ch <- AsyncResult[any]{Value: nil}
-	} else {
-		ch <- AsyncResult[any]{Value: retRes5815}
-	}
-	return nil
+	ch <- AsyncResult[map[string]Ticker]{Value: r.Value}
 }
 
 /**
@@ -93,60 +83,69 @@ func (this *Kucoinfutures) fetchBidsAsksBody(ch chan AsyncResult[any], optionalA
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
-func (this *Kucoinfutures) TransferAsync(code string, amount any, fromAccount any, toAccount string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Kucoinfutures) TransferAsync(code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
+	ch := make(chan AsyncResult[TransferEntry], 1)
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Kucoinfutures) transferBody(ch chan AsyncResult[map[string]any], code string, amount any, fromAccount any, toAccount string, optionalArgs ...any) any {
+func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
-	var amountToPrecision any = this.CurrencyToPrecision(code, amount)
+	var currency map[string]any = this.Currency(&code)
+	var amountToPrecision *string = this.CurrencyToPrecision(&code, amount)
 	var request map[string]any = map[string]any{
 		"currency": this.SafeString(currency, "id"),
 		"amount":   amountToPrecision,
 	}
-	var toAccountString *string = this.ParseTransferType(toAccount)
-	var response map[string]any = nil
-	if (toAccountString != nil && *toAccountString == "TRADE") || (toAccountString != nil && *toAccountString == "MAIN") {
-		request["recAccountType"] = toAccountString
-
-		r1 := <-this.FuturesPrivatePostTransferOut(this.Extend(request, params))
-		if r1.Err != nil {
-			panic(r1.Err)
+	var toAccountString *string = this.ParseTransferType(&toAccount)
+	var transferOut bool = (toAccountString != nil && *toAccountString == "TRADE") || (toAccountString != nil && *toAccountString == "MAIN")
+	if transferOut {
+		if toAccountString != nil {
+			request["recAccountType"] = *toAccountString
+		} else {
+			request["recAccountType"] = nil
 		}
-		response = r1.Value
-	} else if (toAccount == "future") || (toAccount == "swap") || (toAccount == "contract") {
-		request["payAccountType"] = this.ParseTransferType(fromAccount)
-
-		r2 := <-this.FuturesPrivatePostTransferIn(this.Extend(request, params))
-		if r2.Err != nil {
-			panic(r2.Err)
-		}
-		response = r2.Value
+	} else if ((toAccount == "future") || (toAccount == "swap")) || (toAccount == "contract") {
+		request["payAccountType"] = this.ParseTransferType(&fromAccount)
 	} else {
 		panic(BadRequest(this.Id + " transfer() only supports transfers between future/swap, spot and funding accounts"))
 	}
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
-
-	ch <- AsyncResult[map[string]any]{Value: this.Extend(this.ParseTransfer(data, currency), map[string]any{
+	var query map[string]any = this.Extend(request, params)
+	var tern1 map[string]any
+	if transferOut {
+		r1 := <-this.FuturesPrivatePostTransferOut(query)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		tern1 = r1.Value
+	} else {
+		r2 := <-this.FuturesPrivatePostTransferIn(query)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		tern1 = r2.Value
+	}
+	var response map[string]any = tern1
+	dict2, _ := response["data"].(map[string]any)
+	if dict2 == nil {
+		dict2 = map[string]any{}
+	}
+	var data map[string]any = dict2
+	ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(this.Extend(TransferEntryToMap(this.ParseTransfer(data, currency)), map[string]any{
 		"amount":      this.ParseNumber(amountToPrecision),
 		"fromAccount": fromAccount,
 		"toAccount":   toAccount,
-	})}
-	return nil
+	}))}
 }
-func (this *Kucoinfutures) ParseTransferType(transferType any) *string {
+
+func (this *Kucoinfutures) ParseTransferType(transferType *string) *string {
 	var transferTypes map[string]any = map[string]any{
 		"spot":    "TRADE",
 		"funding": "MAIN",
@@ -187,7 +186,7 @@ func (this *Kucoinfutures) FetchBidsAsks(options ...FetchBidsAsksOptions) (Ticke
 	if r.Err != nil {
 		return Tickers{}, r.Err
 	}
-	var res Tickers = NewTickers(r.Value)
+	var res Tickers = Tickers{Tickers: r.Value}
 	return res, nil
 }
 
@@ -213,6 +212,6 @@ func (this *Kucoinfutures) Transfer(code string, amount float64, fromAccount str
 	if r.Err != nil {
 		return TransferEntry{}, r.Err
 	}
-	var res TransferEntry = NewTransferEntry(r.Value)
+	var res TransferEntry = r.Value
 	return res, nil
 }

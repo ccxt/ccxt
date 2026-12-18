@@ -6,7 +6,7 @@
 
 //  ---------------------------------------------------------------------------
 import ndaxRest from '../ndax.js';
-import { ArrayCache } from '../base/ws/Cache.js';
+import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 //  ---------------------------------------------------------------------------
 export default class ndax extends ndaxRest {
     describe() {
@@ -54,8 +54,9 @@ export default class ndax extends ndaxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const marketId = this.safeString(market, 'id', '');
         const name = 'SubscribeLevel1';
-        const messageHash = name + ':' + market['id'];
+        const messageHash = name + ':' + marketId;
         const url = this.urls['api']['ws'];
         const requestId = this.requestId();
         const payload = {
@@ -105,8 +106,9 @@ export default class ndax extends ndaxRest {
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
         }
+        const marketId = this.safeString(market, 'id', '');
         const name = 'SubscribeLevel1';
-        const messageHash = name + ':' + market['id'];
+        const messageHash = name + ':' + marketId;
         client.resolve(ticker, messageHash);
     }
     /**
@@ -127,8 +129,9 @@ export default class ndax extends ndaxRest {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
+        const marketId = this.safeString(market, 'id', '');
         const name = 'SubscribeTrades';
-        const messageHash = name + ':' + market['id'];
+        const messageHash = name + ':' + marketId;
         const url = this.urls['api']['ws'];
         const requestId = this.requestId();
         const payload = {
@@ -149,6 +152,18 @@ export default class ndax extends ndaxRest {
             limitResolved = trades.getLimit(symbolValue, limit);
         }
         return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
+    }
+    lastUpdateByMarket(payload, marketIdIndex) {
+        // Resolve once per market, after all of its rows have reached the cache.
+        const updates = {};
+        for (let i = 0; i < payload.length; i++) {
+            const row = this.safeList(payload, i);
+            const marketId = this.safeString(row, marketIdIndex, '');
+            if (marketId !== '') {
+                updates[marketId] = i;
+            }
+        }
+        return updates;
     }
     handleTrades(client, message) {
         const payload = this.safeList(message, 'o', []);
@@ -172,30 +187,25 @@ export default class ndax extends ndaxRest {
         //     ]
         //
         const name = 'SubscribeTrades';
-        const updates = {};
+        const updates = this.lastUpdateByMarket(payload, 1);
         for (let i = 0; i < payload.length; i++) {
             const trade = this.parseTrade(payload[i]);
             const symbol = trade['symbol'];
-            let tradesArray = (symbol === undefined) ? undefined : this.safeValue(this.trades, symbol);
-            if (tradesArray === undefined) {
+            if (symbol === undefined) {
+                continue;
+            }
+            if (!(symbol in this.trades)) {
                 const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-                tradesArray = new ArrayCache(limit);
+                this.trades[symbol] = new ArrayCache(limit);
             }
+            const tradesArray = this.trades[symbol];
             tradesArray.append(trade);
-            if (symbol !== undefined) {
-                this.trades[symbol] = tradesArray;
+            const marketId = this.safeString(payload[i], 1, '');
+            const lastIndex = this.safeInteger(updates, marketId);
+            if ((lastIndex !== undefined) && (i >= lastIndex)) {
+                const messageHash = name + ':' + marketId;
+                client.resolve(tradesArray, messageHash);
             }
-            if (symbol !== undefined) {
-                updates[symbol] = true;
-            }
-        }
-        const symbols = Object.keys(updates);
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            const market = this.market(symbol);
-            const messageHash = name + ':' + market['id'];
-            const tradesArray = this.safeValue(this.trades, symbol);
-            client.resolve(tradesArray, messageHash);
         }
     }
     /**
@@ -217,14 +227,15 @@ export default class ndax extends ndaxRest {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
+        const marketId = this.safeString(market, 'id', '');
         const name = 'SubscribeTicker';
-        const messageHash = name + ':' + timeframe + ':' + market['id'];
+        const messageHash = name + ':' + timeframe + ':' + marketId;
         const url = this.urls['api']['ws'];
         const requestId = this.requestId();
         const payload = {
             'OMSId': omsId,
             'InstrumentId': this.safeInteger(market, 'id'), // conditionally optional
-            'Interval': parseInt(this.safeString(this.timeframes, timeframe, timeframe)),
+            'Interval': this.parseToInt(this.safeString(this.timeframes, timeframe, timeframe)),
             'IncludeLastCount': 100, // the number of previous candles to retrieve in the immediate snapshot, 100 by default
         };
         const request = {
@@ -267,93 +278,83 @@ export default class ndax extends ndaxRest {
         //         ]
         //     ]
         //
-        const updates = {};
+        const updates = this.lastUpdateByMarket(payload, 8);
+        const keys = Object.keys(this.timeframes);
         for (let i = 0; i < payload.length; i++) {
             const ohlcv = this.safeList(payload, i);
             const marketId = this.safeString(ohlcv, 8);
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
-            if (marketId !== undefined) {
-                updates[marketId] = {};
-            }
-            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-            const keys = Object.keys(this.timeframes);
+            const symbol = this.safeString(market, 'symbol', '');
+            const lastIndex = this.safeInteger(updates, marketId);
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
             for (let j = 0; j < keys.length; j++) {
                 const timeframe = keys[j];
                 const interval = this.safeString(this.timeframes, timeframe, timeframe);
-                const duration = parseInt(interval) * 1000;
+                const duration = this.parseToInt(interval) * 1000;
                 const timestamp = this.safeInteger(ohlcv, 0);
                 if (timestamp === undefined) {
                     continue;
                 }
+                const candleTimestamp = this.parseToInt(timestamp / duration) * duration;
                 const parsed = [
-                    this.parseToInt((timestamp / duration) * duration),
+                    candleTimestamp,
                     this.safeFloat(ohlcv, 3),
                     this.safeFloat(ohlcv, 1),
                     this.safeFloat(ohlcv, 2),
                     this.safeFloat(ohlcv, 4),
                     this.safeFloat(ohlcv, 5),
                 ];
-                const stored = this.safeValue(this.ohlcvs[symbol], timeframe, []);
-                const length = stored.length;
-                if ((length > 0) && (parsed[0] === stored[length - 1][0])) {
-                    const previous = stored[length - 1];
-                    let high = parsed[1];
-                    if (parsed[1] === undefined) {
-                        high = previous[1];
+                if (!(timeframe in symbolOhlcvs)) {
+                    const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                    this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                    this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
+                }
+                const current = this.safeDict(this.ohlcvs, symbol, {});
+                const stored = current[timeframe];
+                const candles = stored;
+                const length = candles.length;
+                const previous = this.safeList(candles, length - 1, parsed);
+                const previousTimestamp = this.safeInteger(previous, 0);
+                if ((length > 0) && (previousTimestamp !== undefined) && (previousTimestamp === candleTimestamp)) {
+                    const parsedHigh = this.safeFloat(ohlcv, 1);
+                    const previousHigh = this.safeFloat(previous, 1);
+                    let high = previousHigh;
+                    if (parsedHigh !== undefined) {
+                        high = parsedHigh;
+                        if ((previousHigh !== undefined) && (previousHigh > parsedHigh)) {
+                            high = previousHigh;
+                        }
                     }
-                    else if (previous[1] !== undefined) {
-                        high = Math.max(parsed[1], previous[1]);
+                    const parsedLow = this.safeFloat(ohlcv, 2);
+                    const previousLow = this.safeFloat(previous, 2);
+                    let low = previousLow;
+                    if (parsedLow !== undefined) {
+                        low = parsedLow;
+                        if ((previousLow !== undefined) && (parsedLow > previousLow)) {
+                            low = previousLow;
+                        }
                     }
-                    let low = parsed[2];
-                    if (parsed[2] === undefined) {
-                        low = previous[2];
-                    }
-                    else if (previous[2] !== undefined) {
-                        low = Math.min(parsed[2], previous[2]);
-                    }
-                    stored[length - 1] = [
-                        parsed[0],
-                        previous[1],
+                    stored.append([
+                        candleTimestamp,
+                        this.safeFloat(previous, 1),
                         high,
                         low,
-                        parsed[4],
-                        this.sum(parsed[5], previous[5]),
-                    ];
-                    if (marketId !== undefined) {
-                        updates[marketId][timeframe] = true;
-                    }
+                        this.safeFloat(ohlcv, 4),
+                        this.sum(this.safeFloat(ohlcv, 5), this.safeFloat(previous, 5)),
+                    ]);
                 }
                 else {
-                    if ((length > 0) && (this.parseToInt(parsed[0]) < this.parseToInt(stored[length - 1][0]))) {
-                        continue;
-                    }
-                    else {
-                        stored.push(parsed);
-                        const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                        if (length >= limit) {
-                            stored.shift();
-                        }
-                        if (marketId !== undefined) {
-                            updates[marketId][timeframe] = true;
+                    if (length > 0) {
+                        if ((previousTimestamp !== undefined) && (previousTimestamp > candleTimestamp)) {
+                            continue;
                         }
                     }
+                    stored.append(parsed);
                 }
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
-        }
-        const name = 'SubscribeTicker';
-        const marketIds = Object.keys(updates);
-        for (let i = 0; i < marketIds.length; i++) {
-            const marketId = marketIds[i];
-            const timeframes = Object.keys(updates[marketId]);
-            for (let j = 0; j < timeframes.length; j++) {
-                const timeframe = timeframes[j];
-                const messageHash = name + ':' + timeframe + ':' + marketId;
-                const market = this.safeMarket(marketId);
-                const symbol = market['symbol'];
-                const stored = this.safeList(this.ohlcvs[symbol], timeframe, []);
-                client.resolve(stored, messageHash);
+                if ((marketId !== undefined) && (lastIndex !== undefined) && (i >= lastIndex)) {
+                    const messageHash = 'SubscribeTicker:' + timeframe + ':' + marketId;
+                    client.resolve(stored, messageHash);
+                }
             }
         }
     }
@@ -374,8 +375,9 @@ export default class ndax extends ndaxRest {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
+        const marketId = this.safeString(market, 'id', '');
         const name = 'SubscribeLevel2';
-        const messageHash = name + ':' + market['id'];
+        const messageHash = name + ':' + marketId;
         const url = this.urls['api']['ws'];
         const requestId = this.requestId();
         const limitValue = (limit === undefined) ? 100 : limit;
@@ -435,13 +437,21 @@ export default class ndax extends ndaxRest {
             return;
         }
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        const orderbook = this.safeValue(this.orderbooks, symbol);
-        if (orderbook === undefined) {
+        const symbol = this.safeString(market, 'symbol', '');
+        if (!(symbol in this.orderbooks)) {
             return;
         }
-        let timestamp = undefined;
-        let nonce = undefined;
+        const orderbook = this.orderbooks[symbol];
+        this.handleBookDeltas(orderbook, payload);
+        const messageHash = 'SubscribeLevel2:' + marketId;
+        client.resolve(orderbook, messageHash);
+    }
+    handleBookDeltas(orderbook, payload) {
+        const firstBidAsk = this.safeList(payload, 0, []);
+        const sides = orderbook;
+        // seeded from the first entry so the locals keep a typed initializer (the loop re-reads it as a no-op)
+        let timestamp = this.safeInteger(firstBidAsk, 2);
+        let nonce = this.safeInteger(firstBidAsk, 0);
         for (let i = 0; i < payload.length; i++) {
             const bidask = this.safeList(payload, i);
             if (timestamp === undefined) {
@@ -449,44 +459,44 @@ export default class ndax extends ndaxRest {
             }
             else {
                 const newTimestamp = this.safeInteger(bidask, 2);
-                const currentTimestampValue = (timestamp === undefined) ? 0 : timestamp;
-                const newTimestampValue = (newTimestamp === undefined) ? 0 : newTimestamp;
-                timestamp = Math.max(currentTimestampValue, newTimestampValue);
+                if ((newTimestamp !== undefined) && (newTimestamp > timestamp)) {
+                    timestamp = newTimestamp;
+                }
             }
             if (nonce === undefined) {
                 nonce = this.safeInteger(bidask, 0);
             }
             else {
                 const newNonce = this.safeInteger(bidask, 0);
-                const currentNonceValue = (nonce === undefined) ? 0 : nonce;
-                const newNonceValue = (newNonce === undefined) ? 0 : newNonce;
-                nonce = Math.max(currentNonceValue, newNonceValue);
+                if ((newNonce !== undefined) && (newNonce > nonce)) {
+                    nonce = newNonce;
+                }
             }
             // 0 new, 1 update, 2 remove
             const type = this.safeInteger(bidask, 3);
             const price = this.safeFloat(bidask, 6);
             const amount = this.safeFloat(bidask, 8);
             const side = this.safeInteger(bidask, 9);
+            let size = amount;
+            if (type === 2) {
+                size = 0;
+            }
+            else if ((type !== 0) && (type !== 1)) {
+                continue;
+            }
             // 0 buy, 1 sell, 2 short reserved for future use, 3 unknown
-            const orderbookSide = (side === 0) ? orderbook['bids'] : orderbook['asks'];
-            // 0 new, 1 update, 2 remove
-            if (type === 0) {
-                orderbookSide.store(price, amount);
+            if (side === 0) {
+                const bids = sides['bids'];
+                bids.store(price, size);
             }
-            else if (type === 1) {
-                orderbookSide.store(price, amount);
-            }
-            else if (type === 2) {
-                orderbookSide.store(price, 0);
+            else {
+                const asks = sides['asks'];
+                asks.store(price, size);
             }
         }
-        orderbook['nonce'] = nonce;
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601(timestamp);
-        const name = 'SubscribeLevel2';
-        const messageHash = name + ':' + marketId;
-        this.orderbooks[symbol] = orderbook;
-        client.resolve(orderbook, messageHash);
+        sides['nonce'] = nonce;
+        sides['timestamp'] = timestamp;
+        sides['datetime'] = this.iso8601(timestamp);
     }
     handleOrderBookSubscription(client, message, subscription) {
         //
@@ -515,12 +525,19 @@ export default class ndax extends ndaxRest {
         //     ]
         //
         const symbol = this.safeString(subscription, 'symbol');
+        if (symbol === undefined) {
+            return;
+        }
         const snapshot = this.parseOrderBook(payload, symbol);
         const limit = this.safeInteger(subscription, 'limit');
-        const orderbook = this.orderBook(snapshot, limit);
-        if (symbol !== undefined) {
-            this.orderbooks[symbol] = orderbook;
+        // reset the existing orderbook instead of replacing it: a consumer
+        // holds a reference to the old object and would never see updates
+        // after a re-subscription snapshot
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook({}, limit);
         }
+        const orderbook = this.orderbooks[symbol];
+        orderbook.reset(snapshot);
         const messageHash = this.safeString(subscription, 'messageHash');
         client.resolve(orderbook, messageHash);
     }
@@ -535,12 +552,9 @@ export default class ndax extends ndaxRest {
         //
         const subscriptionsById = this.indexBy(client.subscriptions, 'id');
         const id = this.safeInteger(message, 'i');
-        const subscription = (id === undefined) ? undefined : this.safeDict(subscriptionsById, id);
-        if (subscription !== undefined) {
-            const method = this.safeValue(subscription, 'method');
-            if (method !== undefined) {
-                method.call(this, client, message, subscription);
-            }
+        const subscription = this.safeDict(subscriptionsById, id, {});
+        if ('method' in subscription) {
+            this.handleOrderBookSubscription(client, message, subscription);
         }
     }
     handleMessage(client, message) {
@@ -582,8 +596,8 @@ export default class ndax extends ndaxRest {
             'TickerDataUpdateEvent': this.handleOHLCV,
         };
         const event = this.safeString(message, 'n');
-        const method = (event === undefined) ? undefined : this.safeValue(methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call(this, client, message);
         }
     }

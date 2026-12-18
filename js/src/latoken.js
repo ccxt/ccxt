@@ -51,6 +51,7 @@ export default class latoken extends Exchange {
                 'fetchBorrowRateHistory': false,
                 'fetchBorrowRates': false,
                 'fetchBorrowRatesPerSymbol': false,
+                'fetchClosedOrders': 'emulated',
                 'fetchCrossBorrowRate': false,
                 'fetchCrossBorrowRates': false,
                 'fetchCurrencies': true,
@@ -282,6 +283,33 @@ export default class latoken extends Exchange {
                     'ACCOUNT_TYPE_WALLET': 'wallet',
                     'ACCOUNT_TYPE_SPOT': 'spot',
                 },
+                'networks': {
+                    // the venue names a token chain "<CHAIN>_TOKEN" and the native
+                    // chain by its own ticker, so only the former needs a mapping
+                    'BEP20': 'BSC_TOKEN',
+                    'TRC20': 'TRON',
+                    'ADA': 'ADA_TOKEN',
+                    'ALGO': 'ALGO_TOKEN',
+                    'ARBITRUM': 'ARB_TOKEN',
+                    'AVAXC': 'AVAXC_TOKEN',
+                    'BASE': 'BASE_TOKEN',
+                    'CELO': 'CELO_TOKEN',
+                    'EOS': 'EOS_TOKEN',
+                    'FTM': 'FTM_TOKEN',
+                    'MATIC': 'MATIC_TOKEN',
+                    'OP': 'OP_TOKEN',
+                    'QTUM': 'QTUM_TOKEN',
+                    'SOL': 'SOL_TOKEN',
+                    'TON': 'TON_TOKEN',
+                    'VET': 'VECHAIN_TOKEN',
+                    'WAVES': 'WAVES_TOKEN',
+                    'XDC': 'XDC_TOKEN',
+                    'XLM': 'XLM_TOKEN',
+                    'XRP': 'XRP_TOKEN',
+                },
+                'networksById': {
+                    'BSC': 'BEP20', // second provider id for the same chain
+                },
                 'fetchTradingFee': {
                     'method': 'fetchPrivateTradingFee', // or 'fetchPublicTradingFee'
                 },
@@ -309,7 +337,7 @@ export default class latoken extends Exchange {
                         'selfTradePrevention': false,
                         'trailing': false,
                         'leverage': false,
-                        'marketBuyByCost': true,
+                        'marketBuyByCost': false,
                         'marketBuyRequiresPrice': false,
                         'iceberg': false,
                     },
@@ -330,11 +358,19 @@ export default class latoken extends Exchange {
                     'fetchOpenOrders': {
                         'marginMode': false,
                         'limit': undefined,
-                        'trigger': false,
+                        'trigger': true,
                         'trailing': false,
                         'symbolRequired': true,
                     },
-                    'fetchOrders': undefined,
+                    'fetchOrders': {
+                        'marginMode': false,
+                        'limit': undefined,
+                        'daysBack': undefined,
+                        'untilDays': undefined,
+                        'trigger': true,
+                        'trailing': false,
+                        'symbolRequired': false,
+                    },
                     'fetchClosedOrders': {
                         'marginMode': false,
                         'limit': 1000,
@@ -420,7 +456,7 @@ export default class latoken extends Exchange {
         const result = [];
         const rawMarkets = this.toArray(response);
         for (let i = 0; i < rawMarkets.length; i++) {
-            const market = rawMarkets[i];
+            const market = this.safeDict(rawMarkets, i, {});
             const id = this.safeString(market, 'id');
             // the exchange shows them inverted
             const baseId = this.safeString(market, 'baseCurrency');
@@ -495,10 +531,14 @@ export default class latoken extends Exchange {
      * @method
      * @name latoken#fetchCurrencies
      * @description fetches all available currencies on an exchange
+     * @see https://api.latoken.com/doc/v2/#tag/Currency/operation/getActiveCurrencies
+     * @see https://api.latoken.com/doc/v2/#tag/Transaction/operation/getBindings
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
     async fetchCurrencies(params = {}) {
+        // sequential on purpose - with Promise.all the static request harness records
+        // whichever call finished last, which differs between the sync and async ports
         const response = await this.publicGetCurrency(params);
         //
         //     [
@@ -532,7 +572,41 @@ export default class latoken extends Exchange {
         //         },
         //     ]
         //
-        return this.parseCurrencies(response);
+        //     [
+        //         {
+        //             "id":"0c3a106d-bde3-4c13-a26e-3fd2394529e5",
+        //             "tag":"USDT",
+        //             "bindings":[
+        //                 {
+        //                     "minAmount":"5.000000000000000000",
+        //                     "maxAmount":"0",
+        //                     "fee":"3.000000000000000000",
+        //                     "percentFee":"0.250000000000000000",
+        //                     "providerName":"ERC20",
+        //                     "id":"973d2079-1fae-4fa7-82e4-bae55eba8284",
+        //                     "currencyProvider":"4d26b9ec-4bed-4bec-ba2f-02aaca8e84a1",
+        //                     "deflation":"0"
+        //                 },
+        //             ]
+        //         },
+        //     ]
+        //
+        // no params on this one - they belong to the currency request, not to the bindings
+        const bindingsResponse = await this.publicGetTransactionBindings();
+        const bindingsById = this.indexBy(bindingsResponse, 'id');
+        const rawCurrencies = this.toArray(response);
+        const merged = [];
+        for (let i = 0; i < rawCurrencies.length; i++) {
+            const rawCurrency = this.safeDict(rawCurrencies, i);
+            const bindingEntry = this.safeDict(bindingsById, this.safeString(rawCurrency, 'id'));
+            const bindings = this.safeList(bindingEntry, 'bindings');
+            let mergedCurrency = rawCurrency;
+            if (bindings !== undefined) {
+                mergedCurrency = this.extend(rawCurrency, { 'bindings': bindings });
+            }
+            merged.push(mergedCurrency);
+        }
+        return this.parseCurrencies(merged);
     }
     parseCurrency(currency) {
         const id = this.safeString(currency, 'id');
@@ -540,16 +614,53 @@ export default class latoken extends Exchange {
         const code = this.safeCurrencyCode(tag);
         const currencyType = this.safeString(currency, 'type');
         const isCrypto = (currencyType === 'CURRENCY_TYPE_CRYPTO' || currencyType === 'CURRENCY_TYPE_IEO');
+        const bindings = this.safeList(currency, 'bindings', []);
+        const networks = {};
+        for (let i = 0; i < bindings.length; i++) {
+            const binding = bindings[i];
+            const networkId = this.safeString(binding, 'providerName');
+            const networkCode = this.networkIdToCode(networkId, code);
+            // the venue lists one provider twice on a currency (MBS, SOL_TOKEN), and both
+            // entries would land on the same unified code - keep the first one for a
+            // deterministic binding id, since withdrawals resolve the chain through it
+            if ((networkCode !== undefined) && !(networkCode in networks)) {
+                networks[networkCode] = {
+                    'info': binding,
+                    'id': this.safeString(binding, 'id'),
+                    'network': networkCode,
+                    'active': undefined,
+                    // the public endpoint serves one entry per chain without saying
+                    // whether it is bound for deposits, withdrawals or both
+                    'deposit': undefined,
+                    'withdraw': undefined,
+                    'fee': this.safeNumber(binding, 'fee'),
+                    'precision': undefined,
+                    'limits': {
+                        'deposit': {
+                            'min': undefined,
+                            'max': undefined,
+                        },
+                        'withdraw': {
+                            'min': this.safeNumber(binding, 'minAmount'),
+                            // maxAmount is "0" on 1990 of the 1996 bindings and contradicts its
+                            // own minimum on the rest, so the venue does not keep it as a real cap
+                            'max': undefined,
+                        },
+                    },
+                };
+            }
+        }
+        const currencyTypeValue = isCrypto ? 'crypto' : 'other';
         return this.safeCurrencyStructure({
             'id': id,
             'code': code,
             'info': currency,
             'name': this.safeString(currency, 'name'),
-            'type': isCrypto ? 'crypto' : 'other',
+            'type': currencyTypeValue,
             'active': this.safeString(currency, 'status') === 'CURRENCY_STATUS_ACTIVE',
             'deposit': undefined,
             'withdraw': undefined,
-            'fee': this.safeNumber(currency, 'fee'),
+            'fee': undefined,
             'precision': this.parseNumber(this.parsePrecision(this.safeString(currency, 'decimals'))),
             'limits': {
                 'amount': {
@@ -561,7 +672,7 @@ export default class latoken extends Exchange {
                     'max': undefined,
                 },
             },
-            'networks': {},
+            'networks': networks,
         });
     }
     /**
@@ -607,21 +718,19 @@ export default class latoken extends Exchange {
             'timestamp': undefined,
             'datetime': undefined,
         };
-        let maxTimestamp = undefined;
-        const types = this.safeDict(this.options, 'types', {});
+        const types = this.options['types'];
         const accountType = this.safeString(types, type, type);
         const balancesByType = this.groupBy(response, 'type');
         const balances = this.safeList(balancesByType, accountType, []);
+        const firstBalance = this.safeDict(balances, 0);
+        let maxTimestamp = this.safeInteger(firstBalance, 'timestamp');
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict(balances, i);
             const currencyId = this.safeString(balance, 'currency');
             const timestamp = this.safeInteger(balance, 'timestamp');
             if (timestamp !== undefined) {
-                if (maxTimestamp === undefined) {
+                if ((maxTimestamp === undefined) || (timestamp > maxTimestamp)) {
                     maxTimestamp = timestamp;
-                }
-                else {
-                    maxTimestamp = Math.max(maxTimestamp, timestamp);
                 }
             }
             const code = this.safeCurrencyCode(currencyId);
@@ -735,13 +844,24 @@ export default class latoken extends Exchange {
         let symbol = undefined;
         let marketResolved = market;
         if ((base !== undefined) && (quote !== undefined)) {
-            symbol = base + '/' + quote;
-            if ((this.markets !== undefined) && (symbol in this.markets)) {
-                marketResolved = this.market(symbol);
+            const knownSymbol = base + '/' + quote;
+            if ((this.markets !== undefined) && (knownSymbol in this.markets)) {
+                marketResolved = this.market(knownSymbol);
             }
+            symbol = knownSymbol;
         }
         const last = this.safeString(ticker, 'lastPrice');
         const timestamp = this.safeIntegerOmitZero(ticker, 'updateTimestamp'); // sometimes latoken provided '0' ts from /ticker endpoint
+        // during venue incidents a deleted level leaks a signed aggregate into the
+        // best sizes - the quoted prices stay usable, so only negatives are dropped
+        let bidVolume = this.safeString(ticker, 'bestBidQuantity');
+        if ((bidVolume !== undefined) && Precise.stringLt(bidVolume, '0')) {
+            bidVolume = undefined;
+        }
+        let askVolume = this.safeString(ticker, 'bestAskQuantity');
+        if ((askVolume !== undefined) && Precise.stringLt(askVolume, '0')) {
+            askVolume = undefined;
+        }
         return this.safeTicker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -749,9 +869,9 @@ export default class latoken extends Exchange {
             'low': undefined,
             'high': undefined,
             'bid': this.safeString(ticker, 'bestBid'),
-            'bidVolume': this.safeString(ticker, 'bestBidQuantity'),
+            'bidVolume': bidVolume,
             'ask': this.safeString(ticker, 'bestAsk'),
-            'askVolume': this.safeString(ticker, 'bestAskQuantity'),
+            'askVolume': askVolume,
             'vwap': undefined,
             'open': undefined,
             'close': last,
@@ -877,15 +997,14 @@ export default class latoken extends Exchange {
         //         "makerBuyer":false
         //     }
         //
-        const type = undefined;
         const timestamp = this.safeInteger(trade, 'timestamp');
         const priceString = this.safeString(trade, 'price');
         const amountString = this.safeString(trade, 'quantity');
         const costString = this.safeString(trade, 'cost');
-        const makerBuyer = this.safeBool(trade, 'makerBuyer');
+        const makerBuyer = this.safeBool(trade, 'makerBuyer', false);
         let side = this.safeString(trade, 'direction');
         if (side === undefined) {
-            side = (makerBuyer === true) ? 'sell' : 'buy';
+            side = makerBuyer ? 'sell' : 'buy';
         }
         else {
             if (side === 'TRADE_DIRECTION_BUY') {
@@ -896,7 +1015,7 @@ export default class latoken extends Exchange {
             }
         }
         const isBuy = (side === 'buy');
-        const isMaker = (makerBuyer === true) && isBuy;
+        const isMaker = makerBuyer && isBuy;
         const takerOrMaker = isMaker ? 'maker' : 'taker';
         const baseId = this.safeString(trade, 'baseCurrency');
         const quoteId = this.safeString(trade, 'quoteCurrency');
@@ -905,10 +1024,11 @@ export default class latoken extends Exchange {
         let symbol = undefined;
         let marketResolved = market;
         if ((base !== undefined) && (quote !== undefined)) {
-            symbol = base + '/' + quote;
-            if ((this.markets !== undefined) && (symbol in this.markets)) {
-                marketResolved = this.market(symbol);
+            const knownSymbol = base + '/' + quote;
+            if ((this.markets !== undefined) && (knownSymbol in this.markets)) {
+                marketResolved = this.market(knownSymbol);
             }
+            symbol = knownSymbol;
         }
         const id = this.safeString(trade, 'id');
         const orderId = this.safeString(trade, 'order');
@@ -927,7 +1047,7 @@ export default class latoken extends Exchange {
             'symbol': symbol,
             'id': id,
             'order': orderId,
-            'type': type,
+            'type': undefined,
             'takerOrMaker': takerOrMaker,
             'side': side,
             'price': priceString,
@@ -982,7 +1102,7 @@ export default class latoken extends Exchange {
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     async fetchTradingFee(symbol, params = {}) {
-        const options = this.safeDict(this.options, 'fetchTradingFee', {});
+        const options = this.options['fetchTradingFee'];
         const defaultMethod = this.safeString(options, 'method', 'fetchPrivateTradingFee');
         const method = this.safeString(params, 'method', defaultMethod);
         const paramsOmitted = this.omit(params, 'method');
@@ -1076,16 +1196,13 @@ export default class latoken extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
-        let response = [];
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            response = await this.privateGetAuthTradePairCurrencyQuote(this.extend(request, params));
         }
-        else {
-            response = await this.privateGetAuthTrade(this.extend(request, params));
-        }
+        const requestParams = this.extend(request, params);
+        const response = (symbol !== undefined) ? await this.privateGetAuthTradePairCurrencyQuote(requestParams) : await this.privateGetAuthTrade(requestParams);
         //
         //     [
         //         {
@@ -1180,13 +1297,13 @@ export default class latoken extends Exchange {
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
         let symbol = undefined;
-        if ((base !== undefined) && (quote !== undefined)) {
-            symbol = base + '/' + quote;
-        }
-        const symbolKnown = (symbol !== undefined) && (this.markets !== undefined) && (symbol in this.markets);
         let marketResolved = market;
-        if (symbolKnown) {
-            marketResolved = this.market(symbol);
+        if ((base !== undefined) && (quote !== undefined)) {
+            const knownSymbol = base + '/' + quote;
+            if ((this.markets !== undefined) && (knownSymbol in this.markets)) {
+                marketResolved = this.market(knownSymbol);
+            }
+            symbol = knownSymbol;
         }
         const orderSide = this.safeString(order, 'side');
         let side = undefined;
@@ -1256,7 +1373,6 @@ export default class latoken extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let response;
         const isTrigger = this.safeBool2(params, 'trigger', 'stop');
         const paramsOmitted = this.omit(params, ['stop', 'trigger']);
         // privateGetAuthOrderActive doesn't work even though its listed at https://api.latoken.com/doc/v2/#tag/Order/operation/getMyActiveOrders
@@ -1265,12 +1381,8 @@ export default class latoken extends Exchange {
             'currency': market['baseId'],
             'quote': market['quoteId'],
         };
-        if (isTrigger === true) {
-            response = await this.privateGetAuthStopOrderPairCurrencyQuoteActive(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privateGetAuthOrderPairCurrencyQuoteActive(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (isTrigger === true) ? await this.privateGetAuthStopOrderPairCurrencyQuoteActive(requestParams) : await this.privateGetAuthOrderPairCurrencyQuoteActive(requestParams);
         //
         //     [
         //         {
@@ -1326,25 +1438,18 @@ export default class latoken extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
-        let response;
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            if (isTrigger === true) {
-                response = await this.privateGetAuthStopOrderPairCurrencyQuote(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privateGetAuthOrderPairCurrencyQuote(this.extend(request, paramsOmitted));
-            }
+            const requestParams = this.extend(request, paramsOmitted);
+            const response = (isTrigger === true) ? await this.privateGetAuthStopOrderPairCurrencyQuote(requestParams) : await this.privateGetAuthOrderPairCurrencyQuote(requestParams);
+            return this.parseOrders(response, market, since, limit);
         }
         else {
-            if (isTrigger === true) {
-                response = await this.privateGetAuthStopOrder(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privateGetAuthOrder(this.extend(request, paramsOmitted));
-            }
+            const requestParams = this.extend(request, paramsOmitted);
+            const response = (isTrigger === true) ? await this.privateGetAuthStopOrder(requestParams) : await this.privateGetAuthOrder(requestParams);
+            return this.parseOrders(response, market, since, limit);
         }
         //
         //     [
@@ -1368,7 +1473,6 @@ export default class latoken extends Exchange {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit);
     }
     /**
      * @method
@@ -1391,13 +1495,8 @@ export default class latoken extends Exchange {
         };
         const isTrigger = this.safeBool2(params, 'trigger', 'stop');
         const paramsOmitted = this.omit(params, ['stop', 'trigger']);
-        let response;
-        if (isTrigger === true) {
-            response = await this.privateGetAuthStopOrderGetOrderId(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privateGetAuthOrderGetOrderId(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (isTrigger === true) ? await this.privateGetAuthStopOrderGetOrderId(requestParams) : await this.privateGetAuthOrderGetOrderId(requestParams);
         //
         //     {
         //         "id":"a76bd262-3560-4bfb-98ac-1cedd394f4fc",
@@ -1463,14 +1562,11 @@ export default class latoken extends Exchange {
         }
         const triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
         const paramsOmitted = this.omit(params, ['triggerPrice', 'stopPrice']);
-        let response;
         if (triggerPrice !== undefined) {
             request['stopPrice'] = this.priceToPrecision(symbol, triggerPrice);
-            response = await this.privatePostAuthStopOrderPlace(this.extend(request, paramsOmitted));
         }
-        else {
-            response = await this.privatePostAuthOrderPlace(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (triggerPrice !== undefined) ? await this.privatePostAuthStopOrderPlace(requestParams) : await this.privatePostAuthOrderPlace(requestParams);
         //
         //    {
         //        "baseCurrency": "f7dac554-8139-4ff6-841f-0e586a5984a0",
@@ -1506,13 +1602,8 @@ export default class latoken extends Exchange {
         };
         const isTrigger = this.safeBool2(params, 'trigger', 'stop');
         const paramsOmitted = this.omit(params, ['stop', 'trigger']);
-        let response;
-        if (isTrigger === true) {
-            response = await this.privatePostAuthStopOrderCancel(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privatePostAuthOrderCancel(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (isTrigger === true) ? await this.privatePostAuthStopOrderCancel(requestParams) : await this.privatePostAuthOrderCancel(requestParams);
         //
         //     {
         //         "id": "12345678-1234-1244-1244-123456789012",
@@ -1546,25 +1637,18 @@ export default class latoken extends Exchange {
         let market = undefined;
         const isTrigger = this.safeBool2(params, 'trigger', 'stop');
         const paramsOmitted = this.omit(params, ['stop', 'trigger']);
-        let response;
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            if (isTrigger === true) {
-                response = await this.privatePostAuthStopOrderCancelAllCurrencyQuote(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privatePostAuthOrderCancelAllCurrencyQuote(this.extend(request, paramsOmitted));
-            }
+            const requestParams = this.extend(request, paramsOmitted);
+            const response = (isTrigger === true) ? await this.privatePostAuthStopOrderCancelAllCurrencyQuote(requestParams) : await this.privatePostAuthOrderCancelAllCurrencyQuote(requestParams);
+            return [this.safeOrder({ 'info': response })];
         }
         else {
-            if (isTrigger === true) {
-                response = await this.privatePostAuthStopOrderCancelAll(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privatePostAuthOrderCancelAll(this.extend(request, paramsOmitted));
-            }
+            const requestParams = this.extend(request, paramsOmitted);
+            const response = (isTrigger === true) ? await this.privatePostAuthStopOrderCancelAll(requestParams) : await this.privatePostAuthOrderCancelAll(requestParams);
+            return [this.safeOrder({ 'info': response })];
         }
         //
         //     {
@@ -1572,11 +1656,6 @@ export default class latoken extends Exchange {
         //         "status":"SUCCESS"
         //     }
         //
-        return [
-            this.safeOrder({
-                'info': response,
-            }),
-        ];
     }
     /**
      * @method
@@ -1788,15 +1867,17 @@ export default class latoken extends Exchange {
             'recipient': toAccount,
             'value': this.currencyToPrecision(code, amount),
         };
-        let response;
         if (toAccount.indexOf('@') >= 0) {
-            response = await this.privatePostAuthTransferEmail(this.extend(request, params));
+            const response = await this.privatePostAuthTransferEmail(this.extend(request, params));
+            return this.parseTransfer(response);
         }
         else if (toAccount.length === 36) {
-            response = await this.privatePostAuthTransferId(this.extend(request, params));
+            const response = await this.privatePostAuthTransferId(this.extend(request, params));
+            return this.parseTransfer(response);
         }
         else {
-            response = await this.privatePostAuthTransferPhone(this.extend(request, params));
+            const response = await this.privatePostAuthTransferPhone(this.extend(request, params));
+            return this.parseTransfer(response);
         }
         //
         //     {
@@ -1820,7 +1901,6 @@ export default class latoken extends Exchange {
         //         "fee": 0
         //     }
         //
-        return this.parseTransfer(response);
     }
     parseTransfer(transfer, currency = undefined) {
         //
@@ -1879,7 +1959,7 @@ export default class latoken extends Exchange {
         const query = this.omit(params, this.extractParams(path));
         const urlencodedQuery = this.urlencode(query);
         if (method === 'GET') {
-            if (Object.keys(query).length > 0) {
+            if (urlencodedQuery !== '') {
                 requestString += '?' + urlencodedQuery;
             }
         }
@@ -1897,7 +1977,7 @@ export default class latoken extends Exchange {
                 requestBody = this.json(query);
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

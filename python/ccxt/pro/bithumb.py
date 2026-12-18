@@ -5,16 +5,16 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadRequest
 
 
 class bithumb(ccxt.async_support.bithumb):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bithumb, self).describe(), {
             'has': {
                 'ws': True,
@@ -29,11 +29,11 @@ class bithumb(ccxt.async_support.bithumb):
             'urls': {
                 'api': {
                     'ws': {
-                        'public': 'wss://pubwss.bithumb.com/pub/ws',  # v1.2.0
-                        'publicV2': 'wss://ws-api.bithumb.com/websocket/v1',  # backwards compatible alias
-                        'privateV2': 'wss://ws-api.bithumb.com/websocket/v2/private',  # backwards compatible alias
-                        'publicGen2': 'wss://ws-api.bithumb.com/websocket/v1',  # v2.1.5
-                        'privateGen2': 'wss://ws-api.bithumb.com/websocket/v2/private',  # v2.1.5
+                        'public': 'wss://pubwss.bithumb.com/pub/ws',
+                        'publicV2': 'wss://ws-api.bithumb.com/websocket/v1',
+                        'privateV2': 'wss://ws-api.bithumb.com/websocket/v2/private',
+                        'publicGen2': 'wss://ws-api.bithumb.com/websocket/v1',
+                        'privateGen2': 'wss://ws-api.bithumb.com/websocket/v2/private',
                     },
                 },
             },
@@ -45,17 +45,19 @@ class bithumb(ccxt.async_support.bithumb):
             'exceptions': {},
         })
 
-    async def pong(self, client: Client, message: object):
+    async def pong(self, client: Client, message: dict | str):
         ping = self.safe_integer(message, 'ping')
         if ping is not None:
-            await client.send({'pong': ping})
+            await client.send({
+                'pong': ping,
+            })
         else:
             await client.send('PONG')
 
-    def handle_ping(self, client: Client, message: object):
+    def handle_ping(self, client: Client, message: dict | str):
         self.spawn(self.pong, client, message)
 
-    def handle_pong(self, client: Client, message: object):
+    def handle_pong(self, client: Client, message: dict | str):
         client.lastPong = self.milliseconds()
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -67,7 +69,7 @@ class bithumb(ccxt.async_support.bithumb):
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.tickTypes]: generation 1 only, the tick type to subscribe to, '24H' by default(30M, 1H, 12H, 24H, MID)
+        :param str [params.tickTypes]: generation 1 only, the tick type to subscribe to, '24H' by default (30M, 1H, 12H, 24H, MID)
         :param int [params.generation]: if you want to use the API generation 1 or 2, default is 2
         :returns dict: a `ticker structure <https://github.com/ccxt/ccxt/wiki/Manual#ticker-structure>`
         """
@@ -80,22 +82,27 @@ class bithumb(ccxt.async_support.bithumb):
         messageHash = 'ticker:' + market['symbol']
         tickTypes = self.safe_string(paramsGeneration, 'tickTypes', '24H')
         paramsOmitted = self.omit(paramsGeneration, 'tickTypes')
+        if isGenerationTwo:
+            marketIdRequest = self.get_gen2_market_id(market)
+            frames = self.gen2_subscription('ticker', [marketIdRequest], paramsOmitted)
+            return await self.watch(url, messageHash, frames, messageHash)
         request = {
             'type': 'ticker',
             'symbols': [market['base'] + '_' + market['quote']],
             'tickTypes': [tickTypes],
         }
-        if isGenerationTwo:
-            marketIdRequest = self.getGen2MarketId(market)
-            request = [
-                {'ticket': self.uuid()},
-                self.extend({
-                    'type': 'ticker',
-                    'codes': [marketIdRequest],
-                }, paramsOmitted),
-            ]
-            return await self.watch(url, messageHash, request, messageHash)
         return await self.watch(url, messageHash, self.extend(request, paramsOmitted), messageHash)
+
+    def gen2_subscription(self, type: str, codes: list[str], params: dict) -> list[dict]:
+        return [
+            {
+                'ticket': self.uuid(),
+            },
+            self.extend({
+                'type': type,
+                'codes': codes,
+            }, params),
+        ]
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -106,7 +113,7 @@ class bithumb(ccxt.async_support.bithumb):
 
         :param str[] symbols: unified symbols of the markets to fetch tickers for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.tickTypes]: generation 1 only, the tick type to subscribe to, '24H' by default(30M, 1H, 12H, 24H, MID)
+        :param str [params.tickTypes]: generation 1 only, the tick type to subscribe to, '24H' by default (30M, 1H, 12H, 24H, MID)
         :param int [params.generation]: if you want to use the API generation 1 or 2, default is 2
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>` indexed by market symbols
         """
@@ -118,7 +125,9 @@ class bithumb(ccxt.async_support.bithumb):
         symbolsLength = 0 if (symbolsNormalized is None) else len(symbolsNormalized)
         if isGenerationTwo and (symbolsLength == 0):
             raise ArgumentsRequired(self.id + ' watchTickers() requires symbols for the generation 2 API')
-        symbolsResolved = self.symbols if (symbolsNormalized is None) else symbolsNormalized
+        symbolsResolved = self.symbols
+        if symbolsNormalized is not None:
+            symbolsResolved = symbolsNormalized
         symbolsLengthDefined = len(symbolsResolved)
         url = self.urls['api']['ws']['publicGen2'] if isGenerationTwo else self.urls['api']['ws']['public']
         streamMarketIds = []
@@ -128,29 +137,26 @@ class bithumb(ccxt.async_support.bithumb):
             market = self.market(symbol)
             streamMarketId = None
             if isGenerationTwo:
-                streamMarketId = self.getGen2MarketId(market)
+                streamMarketId = self.get_gen2_market_id(market)
             else:
-                streamMarketId = (market['base'] + '_' + market['quote'])
+                streamMarketId = market['base'] + '_' + market['quote']
             streamMarketIds.append(streamMarketId)
             messageHashes.append('ticker:' + market['symbol'])
         tickTypes = self.safe_string(paramsGeneration, 'tickTypes', '24H')
         paramsOmitted = self.omit(paramsGeneration, 'tickTypes')
+        if isGenerationTwo:
+            frames = self.gen2_subscription('ticker', streamMarketIds, paramsOmitted)
+            ticker = await self.watch_multiple(url, messageHashes, frames, messageHashes)
+            return self.get_watched_tickers(ticker, symbolsResolved)
         message = {
             'type': 'ticker',
             'symbols': streamMarketIds,
             'tickTypes': [tickTypes],
         }
-        if isGenerationTwo:
-            message = [
-                {'ticket': self.uuid()},
-                self.extend({
-                    'type': 'ticker',
-                    'codes': streamMarketIds,
-                }, paramsOmitted),
-            ]
-        else:
-            message = self.extend(message, paramsOmitted)
-        newTicker = await self.watch_multiple(url, messageHashes, message, messageHashes)
+        newTicker = await self.watch_multiple(url, messageHashes, self.extend(message, paramsOmitted), messageHashes)
+        return self.get_watched_tickers(newTicker, symbolsResolved)
+
+    def get_watched_tickers(self, newTicker: dict, symbolsResolved: Strings) -> Tickers:
         if self.newUpdates:
             result = {}
             newTickerSymbol = self.safe_string(newTicker, 'symbol')
@@ -225,19 +231,14 @@ class bithumb(ccxt.async_support.bithumb):
         #
         content = self.safe_dict(message, 'content')
         isGenerationTwo = (content is None)
-        tickerMessage = None
-        if isGenerationTwo:
-            tickerMessage = message
-        else:
-            tickerMessage = content
+        tickerMessage = message
+        if not isGenerationTwo:
+            tickerMessage = self.safe_dict(message, 'content', {})
         marketId = self.safe_string_2(tickerMessage, 'symbol', 'code')
         if marketId is None:
             return
-        symbol = None
-        if isGenerationTwo:
-            symbol = self.safe_symbol(marketId, None, '-')
-        else:
-            symbol = self.safe_symbol(marketId, None, '_')
+        delimiter = '-' if isGenerationTwo else '_'
+        symbol = self.safe_symbol(marketId, None, delimiter)
         if symbol is None:
             return
         ticker = self.parse_ws_ticker(tickerMessage)
@@ -306,15 +307,17 @@ class bithumb(ccxt.async_support.bithumb):
         #
         code = self.safe_string(ticker, 'code')
         if code is not None:
-            ticker['market'] = self.safe_string(ticker, 'market', code)
-            return self.parse_ticker(ticker, market)
+            return self.parse_ticker(self.extend(ticker, {
+                'market': self.safe_string(ticker, 'market', code),
+            }), market)
         date = self.safe_string(ticker, 'date', '')
         time = self.safe_string(ticker, 'time', '')
         kstDatetime = date[0:4] + '-' + date[4:6] + '-' + date[6:8] + 'T' + time[0:2] + ':' + time[2:4] + ':' + time[4:6]
         # date/time are the exchange's local KST wall-clock, not UTC — shift -9h like parseWsTrade
-        timestamp = self.parse8601(kstDatetime)
-        if timestamp is not None:
-            timestamp = (timestamp - 32400000)
+        timestamp = None
+        kstTimestamp = self.parse8601(kstDatetime)
+        if kstTimestamp is not None:
+            timestamp = kstTimestamp - 32400000
         marketId = self.safe_string(ticker, 'symbol')
         return self.safe_ticker({
             'symbol': self.safe_symbol(marketId, market, '_'),
@@ -342,7 +345,7 @@ class bithumb(ccxt.async_support.bithumb):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://apidocs.bithumb.com/v1.2.0/reference/%EB%B9%97%EC%8D%B8-%EA%B1%B0%EB%9E%98%EC%86%8C-%EC%A0%95%EB%B3%B4-%EC%88%98%EC%8B%A0
         https://apidocs.bithumb.com/reference/%ED%98%B8%EA%B0%80-orderbook
@@ -361,22 +364,16 @@ class bithumb(ccxt.async_support.bithumb):
         market = self.market(symbol)
         symbolValue = market['symbol']
         messageHash = 'orderbook' + ':' + symbolValue
+        if isGenerationTwo:
+            marketIdRequest = self.get_gen2_market_id(market)
+            frames = self.gen2_subscription('orderbook', [marketIdRequest], paramsGeneration)
+            book = await self.watch(url, messageHash, frames, messageHash)
+            return book.limit()
         request = {
             'type': 'orderbookdepth',
             'symbols': [market['base'] + '_' + market['quote']],
         }
-        if isGenerationTwo:
-            marketIdRequest = self.getGen2MarketId(market)
-            request = [
-                {'ticket': self.uuid()},
-                self.extend({
-                    'type': 'orderbook',
-                    'codes': [marketIdRequest],
-                }, paramsGeneration),
-            ]
-        else:
-            request = self.extend(request, paramsGeneration)
-        orderbook = await self.watch(url, messageHash, request, messageHash)
+        orderbook = await self.watch(url, messageHash, self.extend(request, paramsGeneration), messageHash)
         return orderbook.limit()
 
     def handle_order_book(self, client: Client, message: dict):
@@ -459,11 +456,9 @@ class bithumb(ccxt.async_support.bithumb):
         orderbook = self.orderbooks[symbol]
         units = self.safe_list(message, 'orderbook_units', [])
         gen2TimestampStr = self.safe_string_2(message, 'timestamp', 'datetime')
-        timestamp = None
+        timestamp = self.milliseconds()
         if gen2TimestampStr is not None:
             timestamp = self.parse_to_int(gen2TimestampStr[0:13])
-        if timestamp is None:
-            timestamp = self.milliseconds()
         bidsSnapshot = []
         asksSnapshot = []
         for i in range(0, len(units)):
@@ -476,12 +471,15 @@ class bithumb(ccxt.async_support.bithumb):
                 bidsSnapshot.append([bidPrice, bidSize])
             if (askPrice is not None) and (askSize is not None):
                 asksSnapshot.append([askPrice, askSize])
-        snapshot = self.parse_order_book({'bids': bidsSnapshot, 'asks': asksSnapshot}, symbol, timestamp)
+        snapshot = self.parse_order_book({
+            'bids': bidsSnapshot,
+            'asks': asksSnapshot,
+        }, symbol, timestamp)
         orderbook.reset(snapshot)
         messageHash = 'orderbook' + ':' + symbol
         client.resolve(orderbook, messageHash)
 
-    def handle_book_delta(self, orderbook: object, delta: object):
+    def handle_book_delta(self, orderbook: object, delta: dict | list):
         #
         #    {
         #        symbol: "ETH_BTC",
@@ -498,10 +496,6 @@ class bithumb(ccxt.async_support.bithumb):
         bidAsk = self.parse_order_book_bid_ask(delta, 'price', 'quantity')
         orderbookSide = orderbook[side]
         orderbookSide.storeArray(bidAsk)
-
-    def handle_book_deltas(self, orderbook: object, deltas: object):
-        for i in range(0, len(deltas)):
-            self.handle_book_delta(orderbook, deltas[i])
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -525,26 +519,23 @@ class bithumb(ccxt.async_support.bithumb):
         market = self.market(symbol)
         symbolValue = market['symbol']
         messageHash = 'trade:' + symbolValue
-        request = {
-            'type': 'transaction',
-            'symbols': [market['base'] + '_' + market['quote']],
-        }
-        if isGenerationTwo:
-            marketIdRequest = self.getGen2MarketId(market)
-            request = [
-                {'ticket': self.uuid()},
-                self.extend({
-                    'type': 'trade',
-                    'codes': [marketIdRequest],
-                }, paramsGeneration),
-            ]
-        else:
-            request = self.extend(request, paramsGeneration)
-        trades = await self.watch(url, messageHash, request, messageHash)
         limitResolved = limit
-        if self.newUpdates:
-            limitResolved = trades.getLimit(symbolValue, limit)
-        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+        if isGenerationTwo:
+            marketIdRequest = self.get_gen2_market_id(market)
+            frames = self.gen2_subscription('trade', [marketIdRequest], paramsGeneration)
+            trades = await self.watch(url, messageHash, frames, messageHash)
+            if self.newUpdates:
+                limitResolved = trades.getLimit(symbolValue, limit)
+            return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+        else:
+            request = {
+                'type': 'transaction',
+                'symbols': [market['base'] + '_' + market['quote']],
+            }
+            trades = await self.watch(url, messageHash, self.extend(request, paramsGeneration), messageHash)
+            if self.newUpdates:
+                limitResolved = trades.getLimit(symbolValue, limit)
+            return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -587,9 +578,7 @@ class bithumb(ccxt.async_support.bithumb):
         #     }
         #
         content = self.safe_dict(message, 'content')
-        rawTrades = self.safe_list(content, 'list')
-        if rawTrades is None:
-            rawTrades = [message]
+        rawTrades = self.safe_list(content, 'list', [message])
         for i in range(0, len(rawTrades)):
             rawTrade = rawTrades[i]
             marketId = self.safe_string_2(rawTrade, 'symbol', 'code')
@@ -657,8 +646,12 @@ class bithumb(ccxt.async_support.bithumb):
         marketId = self.safe_string(trade, 'symbol')
         datetime = self.safe_string(trade, 'contDtm')
         # that date is not UTC iso8601, but exchange's local time, -9hr difference
-        timestamp = self.parse_to_int(self.parse8601(datetime)) - 32400000
+        timestamp = None
+        kstTimestamp = self.parse8601(datetime)
+        if kstTimestamp is not None:
+            timestamp = kstTimestamp - 32400000
         sideId = self.safe_string(trade, 'buySellGb')
+        side = 'buy' if (sideId == '1') else 'sell'
         return self.safe_trade({
             'id': None,
             'info': trade,
@@ -667,7 +660,7 @@ class bithumb(ccxt.async_support.bithumb):
             'symbol': self.safe_symbol(marketId, market, '_'),
             'order': None,
             'type': None,
-            'side': 'buy' if (sideId == '1') else 'sell',
+            'side': side,
             'takerOrMaker': None,
             'price': self.safe_string(trade, 'contPrice'),
             'amount': self.safe_string(trade, 'contQty'),
@@ -675,7 +668,7 @@ class bithumb(ccxt.async_support.bithumb):
             'fee': None,
         }, market)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "status" : "5100",
@@ -686,11 +679,9 @@ class bithumb(ccxt.async_support.bithumb):
         if error is not None:
             errorName = self.safe_string(error, 'name', 'Error')
             errorMessage = self.safe_string(error, 'message', '')
-            addedMessage = None
-            if (len(errorMessage) > 0):
-                addedMessage = (' ' + errorMessage)
-            else:
-                addedMessage = ''
+            addedMessage = ''
+            if len(errorMessage) > 0:
+                addedMessage = ' ' + errorMessage
             client.reject(ExchangeError(self.id + ' websocket error ' + errorName + addedMessage))
             return False
         if not ('status' in message):
@@ -700,7 +691,7 @@ class bithumb(ccxt.async_support.bithumb):
             if (errorCode == 'UP') or (errorCode == '0000'):
                 return True
             if errorCode != '0000':
-                msg = self.safe_string(message, 'resmsg')
+                msg = self.safe_string(message, 'resmsg', '')
                 raise ExchangeError(self.id + ' ' + msg)
             return True
         except Exception as e:
@@ -725,7 +716,9 @@ class bithumb(ccxt.async_support.bithumb):
         await self.authenticate()
         url = self.urls['api']['ws']['privateGen2']
         messageHash = 'myAsset'
-        request = self.build_gen2_subscription_request(messageHash, {'type': messageHash})
+        request = self.build_gen2_subscription_request(messageHash, {
+            'type': messageHash,
+        })
         balance = await self.watch(url, messageHash, request, messageHash)
         return balance
 
@@ -765,14 +758,14 @@ class bithumb(ccxt.async_support.bithumb):
         self.balance = self.safe_balance(self.balance)
         client.resolve(self.balance, messageHash)
 
-    def build_gen2_subscription_request(self, subscriptionType: str, subscription: dict) -> list[object]:
+    def build_gen2_subscription_request(self, subscriptionType: str, subscription: dict) -> list[dict]:
         """
- @ignore
+        @ignore
         builds the SUBSCRIBE frame for the generation 2 private socket - the venue replaces
- the socket's whole subscription list with every SUBSCRIBE frame, so the frame always carries the
- union of everything subscribed so far, otherwise a second stream(e.g. watchOrders after
- watchBalance) would silently cancel the first one
-        :param str subscriptionType: the venue subscription type('myAsset' / 'myOrder')
+        the socket's whole subscription list with every SUBSCRIBE frame, so the frame always carries the
+        union of everything subscribed so far, otherwise a second stream (e.g. watchOrders after
+        watchBalance) would silently cancel the first one
+        :param str subscriptionType: the venue subscription type ('myAsset' / 'myOrder')
         :param dict subscription: the subscription entry for that type
         :returns dict[]: the SUBSCRIBE frame to send
         """
@@ -782,7 +775,9 @@ class bithumb(ccxt.async_support.bithumb):
         wsOptions['gen2Subscriptions'] = subscriptions
         self.options['ws'] = wsOptions
         request = [
-            {'ticket': 'ccxt'},
+            {
+                'ticket': 'ccxt',
+            },
         ]
         keys = list(subscriptions.keys())
         for i in range(0, len(keys)):
@@ -834,12 +829,15 @@ class bithumb(ccxt.async_support.bithumb):
         url = self.urls['api']['ws']['privateGen2']
         messageHash = 'myOrder'
         codes = self.safe_list(params, 'codes', [])
-        request = self.build_gen2_subscription_request(messageHash, {'type': messageHash, 'codes': codes})
+        request = self.build_gen2_subscription_request(messageHash, {
+            'type': messageHash,
+            'codes': codes,
+        })
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash = messageHash + ':' + symbolResolved
+            symbolResolved = market['symbol']
+            messageHash = messageHash + ':' + market['symbol']
         orders = await self.watch(url, messageHash, request, messageHash)
         limitResolved = limit
         if self.newUpdates:
@@ -873,7 +871,6 @@ class bithumb(ccxt.async_support.bithumb):
         #
         messageHash = 'myOrder'
         parsed = self.parse_ws_order(message)
-        symbol = self.safe_string(parsed, 'symbol')
         # const orderId = this.safeString (parsed, 'id');
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
@@ -881,8 +878,7 @@ class bithumb(ccxt.async_support.bithumb):
         cachedOrders = self.orders
         cachedOrders.append(parsed)
         client.resolve(cachedOrders, messageHash)
-        symbolSpecificMessageHash = messageHash + ':' + symbol
-        client.resolve(cachedOrders, symbolSpecificMessageHash)
+        client.resolve(cachedOrders, messageHash + ':' + self.safe_string(parsed, 'symbol', ''))
 
     def parse_ws_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -973,16 +969,14 @@ class bithumb(ccxt.async_support.bithumb):
             'trades': None,
         }, market)
 
-    def handle_message(self, client: Client, message: object):
-        if isinstance(message, str):
-            content = message.lower()
-            if content == 'pong':
-                self.handle_pong(client, message)
-                return
-            if content == 'ping':
-                self.handle_ping(client, message)
-                return
-            return
+    def handle_text_message(self, client: Client, message: str):
+        content = message.lower()
+        if content == 'pong':
+            self.handle_pong(client, message)
+        elif content == 'ping':
+            self.handle_ping(client, message)
+
+    def handle_message(self, client: Client, message: dict):
         status = self.safe_string(message, 'status')
         if status == 'UP':
             self.handle_pong(client, message)
@@ -996,16 +990,13 @@ class bithumb(ccxt.async_support.bithumb):
         if self.handle_error_message(client, message) is not True:
             return
         topic = self.safe_string(message, 'type')
-        if topic is not None:
-            methods = {
-                'ticker': self.handle_ticker,
-                'orderbookdepth': self.handle_order_book,
-                'orderbook': self.handle_order_book,
-                'transaction': self.handle_trades,
-                'trade': self.handle_trades,
-                'myAsset': self.handle_balance,
-                'myOrder': self.handle_orders,
-            }
-            method = self.safe_value(methods, topic)
-            if method is not None:
-                method(client, message)
+        if topic == 'ticker':
+            self.handle_ticker(client, message)
+        elif (topic == 'orderbookdepth') or (topic == 'orderbook'):
+            self.handle_order_book(client, message)
+        elif (topic == 'transaction') or (topic == 'trade'):
+            self.handle_trades(client, message)
+        elif topic == 'myAsset':
+            self.handle_balance(client, message)
+        elif topic == 'myOrder':
+            self.handle_orders(client, message)

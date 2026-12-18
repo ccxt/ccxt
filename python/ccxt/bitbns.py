@@ -6,24 +6,24 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitbns import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class bitbns(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitbns, self).describe(), {
             'id': 'bitbns',
             'name': 'Bitbns',
-            'countries': ['IN'],  # India
+            'countries': ['IN'],
             'rateLimit': 1000,
             'certified': False,
             'version': 'v2',
@@ -31,10 +31,10 @@ class bitbns(Exchange, ImplicitAPI):
             'has': {
                 'CORS': None,
                 'spot': True,
-                'margin': None,  # has but unimplemented
+                'margin': None,
                 'swap': False,
                 'future': False,
-                'option': None,  # coming soon
+                'option': None,
                 'cancelAllOrders': False,
                 'cancelOrder': True,
                 'createOrder': True,
@@ -84,65 +84,145 @@ class bitbns(Exchange, ImplicitAPI):
                 },
                 'www': 'https://bitbns.com',
                 'referral': 'https://ref.bitbns.com/1090961',
-                'doc': [
-                    'https://bitbns.com/trade/#/api-trading/',
-                ],
+                'doc': ['https://bitbns.com/trade/#/api-trading/'],
                 'fees': 'https://bitbns.com/fees',
             },
             'api': {
                 'www': {
                     'get': {
-                        'order/fetchMarkets': {'cost': 1},
-                        'order/fetchTickers': {'cost': 1},
-                        'order/fetchOrderbook': {'cost': 1},
-                        'order/getTickerWithVolume': {'cost': 1},
-                        'exchangeData/ohlc': {'cost': 1},
-                        'exchangeData/orderBook': {'cost': 1},
-                        'exchangeData/tradedetails': {'cost': 1},
+                        'order/fetchMarkets': {
+                            'cost': 1,
+                        },
+                        'order/fetchTickers': {
+                            'cost': 1,
+                        },
+                        'order/fetchOrderbook': {
+                            'cost': 1,
+                        },
+                        'order/getTickerWithVolume': {
+                            'cost': 1,
+                        },
+                        'exchangeData/ohlc': {
+                            'cost': 1,
+                        },
+                        'exchangeData/orderBook': {
+                            'cost': 1,
+                        },
+                        'exchangeData/tradedetails': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v1': {
                     'get': {
-                        'platform/status': {'cost': 1},
-                        'tickers': {'cost': 1},
-                        'orderbook/sell/{symbol}': {'cost': 1},
-                        'orderbook/buy/{symbol}': {'cost': 1},
+                        'platform/status': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'orderbook/sell/{symbol}': {
+                            'cost': 1,
+                        },
+                        'orderbook/buy/{symbol}': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'currentCoinBalance/EVERYTHING': {'cost': 1},
-                        'getApiUsageStatus/USAGE': {'cost': 1},
-                        'getOrderSocketToken/USAGE': {'cost': 1},
-                        'currentCoinBalance/{symbol}': {'cost': 1},
-                        'orderStatus/{symbol}': {'cost': 1},
-                        'depositHistory/{symbol}': {'cost': 1},
-                        'withdrawHistory/{symbol}': {'cost': 1},
-                        'withdrawHistoryAll/{symbol}': {'cost': 1},
-                        'depositHistoryAll/{symbol}': {'cost': 1},
-                        'userHistoryNew': {'cost': 1},
-                        'listOpenOrders/{symbol}': {'cost': 1},
-                        'listOpenOrdersOther/{symbol}': {'cost': 1},
-                        'listOpenStopOrders/{symbol}': {'cost': 1},
-                        'getCoinAddress/{symbol}': {'cost': 1},
-                        'placeSellOrder/{symbol}': {'cost': 1},
-                        'placeSellOrderOther/{symbol}': {'cost': 1},
-                        'placeBuyOrder/{symbol}': {'cost': 1},
-                        'placeBuyOrderOther/{symbol}': {'cost': 1},
-                        'buyStopLoss/{symbol}': {'cost': 1},
-                        'sellStopLoss/{symbol}': {'cost': 1},
-                        'cancelOrder/{symbol}': {'cost': 1},
-                        'cancelOrderOther/{symbol}': {'cost': 1},
-                        'cancelStopLossOrder/{symbol}': {'cost': 1},
-                        'listExecutedOrders/{symbol}': {'cost': 1},
-                        'placeMarketOrder/{symbol}': {'cost': 1},
-                        'placeMarketOrderQnty/{symbol}': {'cost': 1},
+                        'currentCoinBalance/EVERYTHING': {
+                            'cost': 1,
+                        },
+                        'getApiUsageStatus/USAGE': {
+                            'cost': 1,
+                        },
+                        'getOrderSocketToken/USAGE': {
+                            'cost': 1,
+                        },
+                        'currentCoinBalance/{symbol}': {
+                            'cost': 1,
+                        },
+                        'orderStatus/{symbol}': {
+                            'cost': 1,
+                        },
+                        'depositHistory/{symbol}': {
+                            'cost': 1,
+                        },
+                        'withdrawHistory/{symbol}': {
+                            'cost': 1,
+                        },
+                        'withdrawHistoryAll/{symbol}': {
+                            'cost': 1,
+                        },
+                        'depositHistoryAll/{symbol}': {
+                            'cost': 1,
+                        },
+                        'userHistoryNew': {
+                            'cost': 1,
+                        },
+                        'listOpenOrders/{symbol}': {
+                            'cost': 1,
+                        },
+                        'listOpenOrdersOther/{symbol}': {
+                            'cost': 1,
+                        },
+                        'listOpenStopOrders/{symbol}': {
+                            'cost': 1,
+                        },
+                        'getCoinAddress/{symbol}': {
+                            'cost': 1,
+                        },
+                        'placeSellOrder/{symbol}': {
+                            'cost': 1,
+                        },
+                        'placeSellOrderOther/{symbol}': {
+                            'cost': 1,
+                        },
+                        'placeBuyOrder/{symbol}': {
+                            'cost': 1,
+                        },
+                        'placeBuyOrderOther/{symbol}': {
+                            'cost': 1,
+                        },
+                        'buyStopLoss/{symbol}': {
+                            'cost': 1,
+                        },
+                        'sellStopLoss/{symbol}': {
+                            'cost': 1,
+                        },
+                        'cancelOrder/{symbol}': {
+                            'cost': 1,
+                        },
+                        'cancelOrderOther/{symbol}': {
+                            'cost': 1,
+                        },
+                        'cancelStopLossOrder/{symbol}': {
+                            'cost': 1,
+                        },
+                        'listExecutedOrders/{symbol}': {
+                            'cost': 1,
+                        },
+                        'placeMarketOrder/{symbol}': {
+                            'cost': 1,
+                        },
+                        'placeMarketOrderQnty/{symbol}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v2': {
                     'post': {
-                        'orders': {'cost': 1},
-                        'cancel': {'cost': 1},
-                        'getordersnew': {'cost': 1},
-                        'marginOrders': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'cancel': {
+                            'cost': 1,
+                        },
+                        'getordersnew': {
+                            'cost': 1,
+                        },
+                        'marginOrders': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -164,8 +244,8 @@ class bitbns(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo with triggerPrice
-                        'takeProfitPrice': False,  # todo with triggerPrice
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': False,
@@ -174,7 +254,7 @@ class bitbns(Exchange, ImplicitAPI):
                             'GTD': False,
                         },
                         'hedged': False,
-                        'trailing': False,  # todo recheck
+                        'trailing': False,
                         'leverage': False,
                         'marketBuyRequiresPrice': False,
                         'marketBuyByCost': False,
@@ -221,10 +301,10 @@ class bitbns(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '400': BadRequest,  # {"msg":"Invalid Request","status":-1,"code":400}
-                    '409': BadSymbol,  # {"data":"","status":0,"error":"coin name not supplied or not yet supported","code":409}
-                    '416': InsufficientFunds,  # {"data":"Oops ! Not sufficient currency to sell","status":0,"error":null,"code":416}
-                    '417': OrderNotFound,  # {"data":[],"status":0,"error":"Nothing to show","code":417}
+                    '400': BadRequest,
+                    '409': BadSymbol,
+                    '416': InsufficientFunds,
+                    '417': OrderNotFound,
                 },
                 'broad': {},
             },
@@ -251,7 +331,9 @@ class bitbns(Exchange, ImplicitAPI):
         #
         statusRaw = self.safe_string(response, 'status')
         return {
-            'status': self.safe_string({'1': 'ok'}, statusRaw, statusRaw),
+            'status': self.safe_string({
+                '1': 'ok',
+            }, statusRaw, statusRaw),
             'updated': None,
             'eta': None,
             'url': None,
@@ -308,7 +390,7 @@ class bitbns(Exchange, ImplicitAPI):
             # INR markets don't need a _INR prefix
             uppercaseId = baseId
             if usdt:
-                uppercaseId = (baseId + '_' + quoteId)
+                uppercaseId = (baseId + '_USDT')
             result.append({
                 'id': id,
                 'uppercaseId': uppercaseId,
@@ -363,7 +445,7 @@ class bitbns(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -447,7 +529,7 @@ class bitbns(Exchange, ImplicitAPI):
             'open': self.safe_string(ticker, 'open'),
             'close': last,
             'last': last,
-            'previousClose': self.safe_string(ticker, 'previousClose'),  # previous day close
+            'previousClose': self.safe_string(ticker, 'previousClose'),
             'change': self.safe_string(ticker, 'change'),
             'percentage': self.safe_string(ticker, 'percentage'),
             'average': self.safe_string(ticker, 'average'),
@@ -500,7 +582,7 @@ class bitbns(Exchange, ImplicitAPI):
         #
         return self.parse_tickers(response, symbols)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         timestamp = None
         result = {
             'info': response,
@@ -514,11 +596,12 @@ class bitbns(Exchange, ImplicitAPI):
             parts = key.split('availableorder')
             numParts = len(parts)
             if numParts > 1:
+                usedCurrencyId = self.safe_string(parts, 1, '')
                 currencyId = self.safe_string(parts, 1)
                 # note that "Money" stands for INR - the only fiat in bitbns
                 account = self.account()
                 account['free'] = self.safe_string(data, key)
-                account['used'] = self.safe_string(data, 'inorder' + currencyId)
+                account['used'] = self.safe_string(data, 'inorder' + usedCurrencyId)
                 if currencyId == 'Money':
                     currencyId = 'INR'
                 code = self.safe_currency_code(currencyId)
@@ -554,18 +637,12 @@ class bitbns(Exchange, ImplicitAPI):
         # note that "Money" stands for INR - the only fiat in bitbns
         return self.parse_balance(response)
 
-    def parse_status(self, status: Str):
+    def parse_status(self, status: Str) -> Str:
         statuses = {
             '-1': 'cancelled',
             '0': 'open',
             '1': 'open',
             '2': 'done',
-            # 'PARTIALLY_FILLED': 'open',
-            # 'FILLED': 'closed',
-            # 'CANCELED': 'canceled',
-            # 'PENDING_CANCEL': 'canceling', // currently unused
-            # 'REJECTED': 'rejected',
-            # 'EXPIRED': 'expired',
         }
         return self.safe_string(statuses, status, status)
 
@@ -649,7 +726,7 @@ class bitbns(Exchange, ImplicitAPI):
         create a trade order
 
         https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-2/place-orders
-        https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-1/market-orders-quantity  # market orders
+        https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-1/market-orders-quantity  // market orders
 
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -659,7 +736,7 @@ class bitbns(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: the price at which a trigger order is triggered at
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param float [params.target_rate]: *requires params.trail_rate when set, type must be 'limit'* a bracket order is placed when set
         :param float [params.trail_rate]: *requires params.target_rate when set, type must be 'limit'* a bracket order is placed when set
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -676,9 +753,6 @@ class bitbns(Exchange, ImplicitAPI):
             'side': side.upper(),
             'symbol': market['uppercaseId'],
             'quantity': self.amount_to_precision(symbol, amount),
-            # 'target_rate': this.priceToPrecision (symbol, targetRate),
-            # 't_rate': this.priceToPrecision (symbol, stopPrice),
-            # 'trail_rate': this.priceToPrecision (symbol, trailRate),
         }
         if type == 'limit':
             request['rate'] = self.price_to_precision(symbol, price)
@@ -690,11 +764,8 @@ class bitbns(Exchange, ImplicitAPI):
             request['target_rate'] = self.price_to_precision(symbol, targetRate)
         if trailRate is not None:
             request['trail_rate'] = self.price_to_precision(symbol, trailRate)
-        response = None
-        if type == 'limit':
-            response = self.v2PostOrders(self.extend(request, paramsOmitted))
-        else:
-            response = self.v1PostPlaceMarketOrderQntySymbol(self.extend(request, paramsOmitted))
+        requestParams = self.extend(request, paramsOmitted)
+        response = self.v2PostOrders(requestParams) if (type == 'limit') else self.v1PostPlaceMarketOrderQntySymbol(requestParams)
         #
         #     {
         #         "data":"Successfully placed bid to purchase currency",
@@ -817,10 +888,11 @@ class bitbns(Exchange, ImplicitAPI):
         quoteSide = 'listOpen'
         if market['quoteId'] == 'USDT':
             quoteSide = 'usdtListOpen'
+        side = (quoteSide + 'StopOrders') if (isTrigger is True) else (quoteSide + 'Orders')
         request = {
             'symbol': market['uppercaseId'],
             'page': 0,
-            'side': (quoteSide + 'StopOrders') if (isTrigger is True) else (quoteSide + 'Orders'),
+            'side': side,
         }
         response = self.v2PostGetordersnew(self.extend(request, paramsOmitted))
         #
@@ -897,11 +969,11 @@ class bitbns(Exchange, ImplicitAPI):
         else:
             amountString = self.safe_string(trade, 'base_volume')
             costString = self.safe_string(trade, 'quote_volume')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         fee = None
         feeCostString = self.safe_string(trade, 'fee')
         if feeCostString is not None:
-            feeCurrencyCode = marketResolved['quote']
+            feeCurrencyCode = self.safe_string(marketResolved, 'quote')
             fee = {
                 'cost': feeCostString,
                 'currency': feeCurrencyCode,
@@ -1085,20 +1157,20 @@ class bitbns(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_transactions(data, currency, since, limit)
 
-    def parse_transaction_status_by_type(self, status: Str, type: Str = None):
+    def parse_transaction_status_by_type(self, status: Str, type: Str = None) -> Str:
         statusesByType = {
             'deposit': {
                 '0': 'pending',
                 '1': 'ok',
             },
             'withdrawal': {
-                '0': 'pending',  # Email Sent
-                '1': 'canceled',  # Cancelled (different from 1 = ok in deposits)
-                '2': 'pending',  # Awaiting Approval
-                '3': 'failed',  # Rejected
-                '4': 'pending',  # Processing
-                '5': 'failed',  # Failure
-                '6': 'ok',  # Completed
+                '0': 'pending',
+                '1': 'canceled',
+                '2': 'pending',
+                '3': 'failed',
+                '4': 'pending',
+                '5': 'failed',
+                '6': 'ok',
             },
         }
         statuses = self.safe_dict(statusesByType, type, {})
@@ -1144,7 +1216,10 @@ class bitbns(Exchange, ImplicitAPI):
         feeCost = self.safe_number(transaction, 'fee')
         fee = None
         if feeCost is not None:
-            fee = {'currency': code, 'cost': feeCost}
+            fee = {
+                'currency': code,
+                'cost': feeCost,
+            }
         return {
             'info': transaction,
             'id': None,
@@ -1170,7 +1245,7 @@ class bitbns(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
@@ -1204,27 +1279,23 @@ class bitbns(Exchange, ImplicitAPI):
             'tag': tag,
         }
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: str, api: list[str] = ['www'], method='GET', params: dict = {}) -> dict:
-        urls = self.urls
+    def sign(self, path: str, api: list[str] = ['www'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
-        if not (apiName in urls['api']):
+        baseApiUrl = self.safe_string(self.urls['api'], apiName)
+        if baseApiUrl is None:
             raise ExchangeError(self.id + ' does not have a testnet/sandbox URL for ' + apiName + ' endpoints')
         if apiName != 'www':
             self.check_required_credentials()
-        apiKeyHeaders = {
-            'X-BITBNS-APIKEY': self.apiKey,
-        }
-        requestHeaders = apiKeyHeaders if (apiName != 'www') else None
-        baseApiUrl = self.safe_string(self.urls['api'], apiName)
-        if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        requestHeaders = {}
+        if apiName != 'www':
+            requestHeaders['X-BITBNS-APIKEY'] = self.apiKey
         baseUrl = self.implode_hostname(baseApiUrl)
         url = baseUrl + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
-        nonce = str(self.nonce())
+        nonce = self.number_to_string(self.nonce())
         queryLength = len(query)
         postBody = '{}'
         if queryLength > 0:
@@ -1240,25 +1311,29 @@ class bitbns(Exchange, ImplicitAPI):
             }
             payload = self.string_to_base64(self.json(auth))
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha512)
-            requestHeaders = {} if (requestHeaders is None) else requestHeaders
             requestHeaders['X-BITBNS-PAYLOAD'] = payload
             requestHeaders['X-BITBNS-SIGNATURE'] = signature
             requestHeaders['Content-Type'] = 'application/x-www-form-urlencoded'
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
         #     {"msg":"Invalid Request","status":-1,"code":400}
         #     {"data":[],"status":0,"error":"Nothing to show","code":417}
         #
-        code = self.safe_string(response, 'code')
+        codeError = self.safe_string(response, 'code')
         message = self.safe_string(response, 'msg')
-        error = (code is not None) and (code != '200') and (code != '204')
+        error = (codeError is not None) and (codeError != '200') and (codeError != '204')
         if error or (message is not None):
             feedback = self.id + ' ' + body
-            self.throw_exactly_matched_exception(self.exceptions['exact'], code, feedback)
+            self.throw_exactly_matched_exception(self.exceptions['exact'], codeError, feedback)
             self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
             raise ExchangeError(feedback)  # unknown message

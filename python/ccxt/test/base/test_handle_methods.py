@@ -34,39 +34,38 @@ def helper_test_handle_market_type_and_params():
     #
     # case #1, should prevail: param
     #
-    [market_type_1, params1] = exchange.handle_market_type_and_params('fetchX', market, initial_params, 'valueDefault')
+    market_type_1, params1 = exchange.handle_market_type_and_params('fetchX', market, initial_params, 'valueDefault')
     assert 'defaultType' in initial_params
     assert not ('defaultType' in params1)
     assert market_type_1 == 'valueFromParam'
     #
     # case #2, should prevail: market.type
     #
-    [market_type_2, params2] = exchange.handle_market_type_and_params('fetchX', market, {}, 'valueDefault')
+    market_type_2, params2 = exchange.handle_market_type_and_params('fetchX', market, {}, 'valueDefault')
     assert market_type_2 == 'spot'
     #
     # case #3, should prevail: valueDefault
     #
-    [market_type_3, params3] = exchange.handle_market_type_and_params('fetchX', None, {}, 'valueDefault')
+    market_type_3, params3 = exchange.handle_market_type_and_params('fetchX', None, {}, 'valueDefault')
     assert market_type_3 == 'valueDefault'
     #
     # case #4, should prevail: method options
     #
-    [market_type_4, params4] = exchange.handle_market_type_and_params('fetchX', None, {})
+    market_type_4, params4 = exchange.handle_market_type_and_params('fetchX', None, {})
     assert market_type_4 == 'valueFromMethodOptions'
     #
     # case #5, should prevail: options
     #
-    [market_type_5, params5] = exchange.handle_market_type_and_params('fetchY', None, {}, None)
+    market_type_5, params5 = exchange.handle_market_type_and_params('fetchY', None, {}, None)
     assert market_type_5 == 'option'
     #
     # case #6, should prevail: spot (because hardcoded in base)
     #
     exchange.options['defaultType'] = None
-    [market_type_6, params6] = exchange.handle_market_type_and_params('fetchY', None, {}, None)
+    market_type_6, params6 = exchange.handle_market_type_and_params('fetchY', None, {}, None)
     assert market_type_6 == 'spot'
     # fake assertion to avoid unused vars
     assert params1 is not None or params2 is not None or params3 is not None or params4 is not None or params5 is not None or params6 is not None
-
 
 def helper_test_handle_typed_options():
     exchange = ccxt.Exchange({
@@ -75,23 +74,38 @@ def helper_test_handle_typed_options():
             'marginMode': 'isolated',
             'fetchX': {
                 'uta': True,
+                'boolString': 'false',
+                'boolNumber': 1,
             },
         },
     })
-    [margin_mode, params1] = exchange.handle_margin_mode_and_params('fetchX', {}, 'cross')
+    margin_mode, params1 = exchange.handle_margin_mode_and_params('fetchX', {}, 'cross')
     assert margin_mode == 'isolated'
-    [uta, params2] = exchange.handle_option_bool_and_params({}, 'fetchX', 'uta', False)
+    uta, params2 = exchange.handle_option_bool_and_params({}, 'fetchX', 'uta', False)
     assert uta
-    [absent, params3] = exchange.handle_option_string_and_params({}, 'fetchX', 'absentKey', 'fallback')
+    absent, params3 = exchange.handle_option_string_and_params({}, 'fetchX', 'absentKey', 'fallback')
     assert absent == 'fallback'
-    [from_params, params4] = exchange.handle_option_string_and_params({
+    from_params, params4 = exchange.handle_option_string_and_params({
         'absentKey': 'p',
     }, 'fetchX', 'absentKey', 'fallback')
     assert from_params == 'p'
     assert not ('absentKey' in params4)
-    # a wrong-typed option is covered per language in language_specific (it throws only in C#, Java and Go)
+    # "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws
+    bool_string, params5 = exchange.handle_option_bool_and_params({}, 'fetchX', 'boolString', True)
+    assert bool_string is False
+    bool_number, params6 = exchange.handle_option_bool_and_params({
+        'boolNumber': 1,
+    }, 'fetchX', 'boolNumber', False)
+    assert bool_number is True
+    assert not ('boolNumber' in params6)
+    caught = False
+    try:
+        exchange.check_option_bool('fetchX', 'wrongBool', 'yes')
+    except Exception as error:
+        caught = True
+    assert caught, 'a non-boolean option should have thrown'
+    assert params5 is not None
     assert params1 is not None or params2 is not None or params3 is not None
-
 
 def test_handle_methods():
     helper_test_handle_market_type_and_params()

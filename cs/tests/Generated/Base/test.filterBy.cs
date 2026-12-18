@@ -7,38 +7,60 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testFilterBy()
+    public void testFilterBy()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        List<object> sampleArray = new List<object> {new Dictionary<string, object> {
+            ["foo"] = "a",
+        }, new Dictionary<string, object> {
+            ["foo"] = null,
+        }, new Dictionary<string, object> {
+            ["foo"] = "b",
+        }, new Dictionary<string, object> {
+            ["foo"] = "a",
+            ["bar"] = "b",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
+        }, new Dictionary<string, object> {
+            ["foo"] = "d",
+        }, new Dictionary<string, object> {
+            ["foo"] = "b",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
+        }};
+        List<object> currentValue = exchange.filterBy(sampleArray, "foo", "a");
+        List<object> storedValue = new List<object> {new Dictionary<string, object> {
+            ["foo"] = "a",
+        }, new Dictionary<string, object> {
+            ["foo"] = "a",
+            ["bar"] = "b",
+        }};
+        AssertDeepEqual(exchange, null, "testFilterBy", currentValue, storedValue);
+        // Keep source order and duplicate rows when filtering a large symbol list.
+        List<object> symbols = new List<object> {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"};
+        List<object> rows = new List<object> {};
+        List<object> expected = new List<object> {};
+        Dictionary<string, object> first = new Dictionary<string, object> {
+            ["symbol"] = "P",
+        };
+        Dictionary<string, object> second = new Dictionary<string, object> {
+            ["symbol"] = "A",
+        };
+        for (int i = 0; i < 32; i++)
         {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
+            rows.Add(first);
+            rows.Add(new Dictionary<string, object> {
+                ["symbol"] = "Q",
             });
-            List<object> sampleArray = new List<object>() {new Dictionary<string, object>() {
-            { "foo", "a" },
-        }, new Dictionary<string, object>() {
-            { "foo", null },
-        }, new Dictionary<string, object>() {
-            { "foo", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "a" },
-            { "bar", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }, new Dictionary<string, object>() {
-            { "foo", "d" },
-        }, new Dictionary<string, object>() {
-            { "foo", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }};
-            List<object> currentValue = exchange.filterBy(sampleArray, "foo", "a");
-            List<object> storedValue = new List<object>() {new Dictionary<string, object>() {
-            { "foo", "a" },
-        }, new Dictionary<string, object>() {
-            { "foo", "a" },
-            { "bar", "b" },
-        }};
-            AssertDeepEqual(exchange, null, "testFilterBy", currentValue, storedValue);
+            rows.Add(second);
+            expected.Add(first);
+            expected.Add(second);
         }
+        object selected = exchange.filterByArray(rows, "symbol", symbols, false);
+        AssertDeepEqual(exchange, null, "testFilterByArray", selected, expected);
+    }
 }

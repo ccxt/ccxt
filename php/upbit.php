@@ -9,11 +9,11 @@ use Exception; // a common import
 use ccxt\abstract\upbit as Exchange;
 
 class upbit extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'upbit',
             'name' => 'Upbit',
-            'countries' => array( 'KR', 'ID', 'SG', 'TH' ),
+            'countries' => array('KR', 'ID', 'SG', 'TH'),
             'version' => 'v1',
             'rateLimit' => 50,
             'pro' => true,
@@ -86,7 +86,7 @@ class upbit extends Exchange {
                 '1M' => 'months',
                 '1y' => 'years',
             ),
-            'hostname' => 'api.upbit.com', // 'api.upbit.com' for KR, '{countryCode}-api.upbit.com' for ID, SG, TH
+            'hostname' => 'api.upbit.com',
             'urls' => array(
                 'logo' => 'https://user-images.githubusercontent.com/1294454/49245610-eeaabe00-f423-11e8-9cba-4b0aed794799.jpg',
                 'api' => array(
@@ -94,7 +94,7 @@ class upbit extends Exchange {
                     'private' => 'https://{hostname}',
                 ),
                 'www' => 'https://upbit.com',
-                'doc' => array( 'https://docs.upbit.com/kr', 'https://global-docs.upbit.com' ),
+                'doc' => array('https://docs.upbit.com/kr', 'https://global-docs.upbit.com'),
                 'fees' => 'https://upbit.com/service_center/guide',
             ),
             'api' => array(
@@ -102,74 +102,194 @@ class upbit extends Exchange {
                 // cost = 1000 / (rateLimit * RPS)
                 'public' => array(
                     'get' => array(
-                        'market/all' => array( 'cost' => 2 ), // RPS: 10
-                        'candles/{timeframe}' => array( 'cost' => 2 ),
-                        'candles/{timeframe}/{unit}' => array( 'cost' => 2 ),
-                        'candles/seconds' => array( 'cost' => 2 ),
-                        'candles/minutes/{unit}' => array( 'cost' => 2 ),
-                        'candles/minutes/1' => array( 'cost' => 2 ),
-                        'candles/minutes/3' => array( 'cost' => 2 ),
-                        'candles/minutes/5' => array( 'cost' => 2 ),
-                        'candles/minutes/10' => array( 'cost' => 2 ),
-                        'candles/minutes/15' => array( 'cost' => 2 ),
-                        'candles/minutes/30' => array( 'cost' => 2 ),
-                        'candles/minutes/60' => array( 'cost' => 2 ),
-                        'candles/minutes/240' => array( 'cost' => 2 ),
-                        'candles/days' => array( 'cost' => 2 ),
-                        'candles/weeks' => array( 'cost' => 2 ),
-                        'candles/months' => array( 'cost' => 2 ),
-                        'candles/years' => array( 'cost' => 2 ),
-                        'trades/ticks' => array( 'cost' => 2 ),
-                        'ticker' => array( 'cost' => 2 ),
-                        'ticker/all' => array( 'cost' => 2 ),
-                        'orderbook' => array( 'cost' => 2 ),
-                        'orderbook/instruments' => array( 'cost' => 2 ),
+                        'market/all' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/{timeframe}' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/{timeframe}/{unit}' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/seconds' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/{unit}' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/1' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/3' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/5' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/10' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/15' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/30' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/60' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/minutes/240' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/days' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/weeks' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/months' => array(
+                            'cost' => 2,
+                        ),
+                        'candles/years' => array(
+                            'cost' => 2,
+                        ),
+                        'trades/ticks' => array(
+                            'cost' => 2,
+                        ),
+                        'ticker' => array(
+                            'cost' => 2,
+                        ),
+                        'ticker/all' => array(
+                            'cost' => 2,
+                        ),
+                        'orderbook' => array(
+                            'cost' => 2,
+                        ),
+                        'orderbook/instruments' => array(
+                            'cost' => 2,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'accounts' => array( 'cost' => 0.67 ), // RPS: 30
-                        'orders/chance' => array( 'cost' => 0.67 ),
-                        'order' => array( 'cost' => 0.67 ),
-                        'orders/closed' => array( 'cost' => 0.67 ),
-                        'orders/open' => array( 'cost' => 0.67 ),
-                        'orders/uuids' => array( 'cost' => 0.67 ),
-                        'withdraws' => array( 'cost' => 0.67 ),
-                        'withdraw' => array( 'cost' => 0.67 ),
-                        'withdraws/chance' => array( 'cost' => 0.67 ),
-                        'withdraws/coin_addresses' => array( 'cost' => 0.67 ),
-                        'deposits' => array( 'cost' => 0.67 ),
-                        'deposits/chance/coin' => array( 'cost' => 0.67 ),
-                        'deposit' => array( 'cost' => 0.67 ),
-                        'deposits/coin_addresses' => array( 'cost' => 0.67 ),
-                        'deposits/coin_address' => array( 'cost' => 0.67 ),
-                        'travel_rule/vasps' => array( 'cost' => 0.67 ),
-                        'status/wallet' => array( 'cost' => 0.67 ),
-                        'api_keys' => array( 'cost' => 0.67 ), // Upbit KR only
-                        'pockets' => array( 'cost' => 0.67 ),
-                        'pockets/api_keys' => array( 'cost' => 0.67 ),
-                        'pockets/assets' => array( 'cost' => 0.67 ),
-                        'pockets/universal_transfers' => array( 'cost' => 0.67 ),
-                        'pockets/transfers' => array( 'cost' => 0.67 ),
+                        'accounts' => array(
+                            'cost' => 0.67,
+                        ),
+                        'orders/chance' => array(
+                            'cost' => 0.67,
+                        ),
+                        'order' => array(
+                            'cost' => 0.67,
+                        ),
+                        'orders/closed' => array(
+                            'cost' => 0.67,
+                        ),
+                        'orders/open' => array(
+                            'cost' => 0.67,
+                        ),
+                        'orders/uuids' => array(
+                            'cost' => 0.67,
+                        ),
+                        'withdraws' => array(
+                            'cost' => 0.67,
+                        ),
+                        'withdraw' => array(
+                            'cost' => 0.67,
+                        ),
+                        'withdraws/chance' => array(
+                            'cost' => 0.67,
+                        ),
+                        'withdraws/coin_addresses' => array(
+                            'cost' => 0.67,
+                        ),
+                        'deposits' => array(
+                            'cost' => 0.67,
+                        ),
+                        'deposits/chance/coin' => array(
+                            'cost' => 0.67,
+                        ),
+                        'deposit' => array(
+                            'cost' => 0.67,
+                        ),
+                        'deposits/coin_addresses' => array(
+                            'cost' => 0.67,
+                        ),
+                        'deposits/coin_address' => array(
+                            'cost' => 0.67,
+                        ),
+                        'travel_rule/vasps' => array(
+                            'cost' => 0.67,
+                        ),
+                        'status/wallet' => array(
+                            'cost' => 0.67,
+                        ),
+                        'api_keys' => array(
+                            'cost' => 0.67,
+                        ),
+                        'pockets' => array(
+                            'cost' => 0.67,
+                        ),
+                        'pockets/api_keys' => array(
+                            'cost' => 0.67,
+                        ),
+                        'pockets/assets' => array(
+                            'cost' => 0.67,
+                        ),
+                        'pockets/universal_transfers' => array(
+                            'cost' => 0.67,
+                        ),
+                        'pockets/transfers' => array(
+                            'cost' => 0.67,
+                        ),
                     ),
                     'post' => array(
-                        'orders' => array( 'cost' => 2.5 ), // RPS: 8
-                        'orders/test' => array( 'cost' => 2.5 ), // RPS: 8
-                        'orders/cancel_and_new' => array( 'cost' => 2.5 ), // RPS: 8
-                        'withdraws/coin' => array( 'cost' => 0.67 ),
-                        'withdraws/krw' => array( 'cost' => 0.67 ), // Upbit KR only.
-                        'deposits/krw' => array( 'cost' => 0.67 ), // Upbit KR only.
-                        'deposits/generate_coin_address' => array( 'cost' => 0.67 ),
-                        'travel_rule/deposit/uuid' => array( 'cost' => 0.67 ), // RPS: 30, but each deposit can only be queried once every 10 minutes
-                        'travel_rule/deposit/txid' => array( 'cost' => 0.67 ), // RPS: 30, but each deposit can only be queried once every 10 minutes
-                        'pockets/universal_transfers' => array( 'cost' => 0.67 ),
-                        'pockets/transfers' => array( 'cost' => 0.67 ),
+                        'orders' => array(
+                            'cost' => 2.5,
+                        ),
+                        'orders/test' => array(
+                            'cost' => 2.5,
+                        ),
+                        'orders/cancel_and_new' => array(
+                            'cost' => 2.5,
+                        ),
+                        'withdraws/coin' => array(
+                            'cost' => 0.67,
+                        ),
+                        'withdraws/krw' => array(
+                            'cost' => 0.67,
+                        ),
+                        'deposits/krw' => array(
+                            'cost' => 0.67,
+                        ),
+                        'deposits/generate_coin_address' => array(
+                            'cost' => 0.67,
+                        ),
+                        'travel_rule/deposit/uuid' => array(
+                            'cost' => 0.67,
+                        ),
+                        'travel_rule/deposit/txid' => array(
+                            'cost' => 0.67,
+                        ),
+                        'pockets/universal_transfers' => array(
+                            'cost' => 0.67,
+                        ),
+                        'pockets/transfers' => array(
+                            'cost' => 0.67,
+                        ),
                     ),
                     'delete' => array(
-                        'order' => array( 'cost' => 0.67 ),
-                        'orders/open' => array( 'cost' => 40 ), // RPS: 0.5
-                        'orders/uuids' => array( 'cost' => 0.67 ),
-                        'withdraws/coin' => array( 'cost' => 0.67 ),
+                        'order' => array(
+                            'cost' => 0.67,
+                        ),
+                        'orders/open' => array(
+                            'cost' => 40,
+                        ),
+                        'orders/uuids' => array(
+                            'cost' => 0.67,
+                        ),
+                        'withdraws/coin' => array(
+                            'cost' => 0.67,
+                        ),
                     ),
                 ),
             ),
@@ -227,7 +347,7 @@ class upbit extends Exchange {
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
-                    'fetchOrders' => null, // todo
+                    'fetchOrders' => null,
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 1000,
@@ -346,13 +466,13 @@ class upbit extends Exchange {
         $walletLocked = $this->safe_bool($memberInfo, 'wallet_locked');
         $locked = $this->safe_bool($memberInfo, 'locked');
         $active = true;
-        if (($canWithdraw !== null) && ($canWithdraw !== true)) {
+        if (($canWithdraw !== null) && (!$canWithdraw)) {
             $active = false;
         } elseif ($walletState !== 'working') {
             $active = false;
-        } elseif (($walletLocked !== null) && ($walletLocked === true)) {
+        } elseif (($walletLocked !== null) && ($walletLocked)) {
             $active = false;
-        } elseif (($locked !== null) && ($locked === true)) {
+        } elseif (($locked !== null) && ($locked)) {
             $active = false;
         }
         $maxOnetimeWithdrawal = $this->safe_string($withdrawLimits, 'onetime');
@@ -383,7 +503,7 @@ class upbit extends Exchange {
         );
     }
 
-    public function fetch_market(string $symbol, $params = array()): array {
+    public function fetch_market(string $symbol, $params = array()): ?array {
         // this method is for retrieving trading fees and limits per market
         // it requires private access and API keys properly set up
         if ($this->markets === null) {
@@ -393,7 +513,7 @@ class upbit extends Exchange {
         return $this->fetch_market_by_id($market['id'], $params);
     }
 
-    public function fetch_market_by_id(?string $id, $params = array()): array {
+    public function fetch_market_by_id(?string $id, $params = array()): ?array {
         // this method is for retrieving trading fees and limits per market
         // it requires private access and API keys properly set up
         $request = array(
@@ -501,7 +621,6 @@ class upbit extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/list-trading-pairs
          * @see https://global-docs.upbit.com/reference/list-trading-pairs
          *
@@ -523,17 +642,21 @@ class upbit extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'market');
         if ($id === null) {
             throw new ExchangeError($this->id . ' parseMarket() missing id');
         }
-        list($quoteId, $baseId) = explode('-', $id);
+        $parts = explode('-', $id);
+        $quoteId = $this->safe_string($parts, 0);
+        $baseId = $this->safe_string($parts, 1);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
         if (($base === null) || ($quote === null)) {
             return null;
         }
+        $tradingFeesByQuoteCurrency = $this->options['tradingFeesByQuoteCurrency'];
+        $tradingFees = $this->fees['trading'];
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $base . '/' . $quote,
@@ -553,8 +676,8 @@ class upbit extends Exchange {
             'contract' => false,
             'linear' => null,
             'inverse' => null,
-            'taker' => $this->safe_number($this->options['tradingFeesByQuoteCurrency'], $quote, $this->fees['trading']['taker']),
-            'maker' => $this->safe_number($this->options['tradingFeesByQuoteCurrency'], $quote, $this->fees['trading']['maker']),
+            'taker' => $this->safe_number($tradingFeesByQuoteCurrency, $quote, $this->safe_number($tradingFees, 'taker')),
+            'maker' => $this->safe_number($tradingFeesByQuoteCurrency, $quote, $this->safe_number($tradingFees, 'maker')),
             'contractSize' => null,
             'expiry' => null,
             'expiryDatetime' => null,
@@ -587,7 +710,7 @@ class upbit extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         $result = array(
             'info' => $response,
             'timestamp' => null,
@@ -609,13 +732,12 @@ class upbit extends Exchange {
 
     public function fetch_balance($params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/get-balance
          * @see https://global-docs.upbit.com/reference/get-balance
          *
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -633,29 +755,27 @@ class upbit extends Exchange {
         //         "avg_krw_buy_price": "250000",
         //                  "modified":  false    }   ]
         //
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
     public function fetch_order_books(?array $symbols = null, ?int $limit = null, $params = array()): array {
         /**
-         *
-         * @see https://docs.upbit.com/kr/reference/list-$orderbooks
-         * @see https://global-docs.upbit.com/reference/list-$orderbooks
+         * @see https://docs.upbit.com/kr/reference/list-orderbooks
+         * @see https://global-docs.upbit.com/reference/list-orderbooks
          *
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
-         * @param {string[]|null} $symbols list of unified market $symbols, all $symbols fetched if null, default is null
+         * @param {string[]|undefined} $symbols list of unified market symbols, all symbols fetched if undefined, default is undefined
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~ indexed by market $symbol
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures} indexed by market symbol
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $ids = null;
         if ($symbols === null) {
-            $allIds = $this->ids;
-            if ($allIds !== null) {
-                $ids = implode(',', $allIds);
+            if ($this->ids !== null) {
+                $ids = implode(',', $this->ids);
             }
         } else {
             $marketIds = $this->market_ids($symbols);
@@ -663,7 +783,6 @@ class upbit extends Exchange {
         }
         $request = array(
             'markets' => $ids,
-            // 'count': limit,
         );
         if ($limit !== null) {
             $request['count'] = $limit;
@@ -700,14 +819,14 @@ class upbit extends Exchange {
         $result = array();
         $orderbooks = $this->to_array($response);
         for ($i = 0; $i < count($orderbooks); $i++) {
-            $orderbook = $orderbooks[$i];
+            $orderbook = $this->safe_dict($orderbooks, $i, array());
             $marketId = $this->safe_string($orderbook, 'market');
             $symbol = $this->safe_symbol($marketId, null, '-');
             $timestamp = $this->safe_integer($orderbook, 'timestamp');
             $result[$symbol] = array(
                 'symbol' => $symbol,
-                'bids' => $this->sort_by($this->parse_order_book_bids_asks($orderbook['orderbook_units'], 'bid_price', 'bid_size'), 0, true),
-                'asks' => $this->sort_by($this->parse_order_book_bids_asks($orderbook['orderbook_units'], 'ask_price', 'ask_size'), 0),
+                'bids' => $this->sort_by($this->parse_order_book_bids_asks($this->safe_list($orderbook, 'orderbook_units', array()), 'bid_price', 'bid_size'), 0, true),
+                'asks' => $this->sort_by($this->parse_order_book_bids_asks($this->safe_list($orderbook, 'orderbook_units', array()), 'ask_price', 'ask_size'), 0),
                 'timestamp' => $timestamp,
                 'datetime' => $this->iso8601($timestamp),
                 'nonce' => null,
@@ -718,17 +837,16 @@ class upbit extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         *
-         * @see https://docs.upbit.com/kr/reference/list-$orderbooks
-         * @see https://global-docs.upbit.com/reference/list-$orderbooks
+         * @see https://docs.upbit.com/kr/reference/list-orderbooks
+         * @see https://global-docs.upbit.com/reference/list-orderbooks
          *
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
-        $orderbooks = $this->fetch_order_books(array( $symbol ), $limit, $params);
+        $orderbooks = $this->fetch_order_books(array($symbol), $limit, $params);
         $orderbook = $this->safe_dict($orderbooks, $symbol);
         return $orderbook;
     }
@@ -795,23 +913,21 @@ class upbit extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         *
-         * @see https://docs.upbit.com/kr/reference/list-$tickers
-         * @see https://global-docs.upbit.com/reference/list-$tickers
+         * @see https://docs.upbit.com/kr/reference/list-tickers
+         * @see https://global-docs.upbit.com/reference/list-tickers
          * @see https://docs.upbit.com/kr/reference/tickers_by_quote
          * @see https://global-docs.upbit.com/reference/tickers_by_quote
          *
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market $tickers are returned if not assigned
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->quote_currencies] comma-separated quote currency $ids to fetch all $tickers for, defaults to every quote currency of the loaded markets, only used when $symbols is null
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.quote_currencies] comma-separated quote currency ids to fetch all tickers for, defaults to every quote currency of the loaded markets, only used when symbols is undefined
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $tickers = array();
         if ($symbolsNormalized === null) {
             // ticker/all returns every market of the requested quote currencies with a single request
             $quoteIds = array();
@@ -819,7 +935,7 @@ class upbit extends Exchange {
             for ($i = 0; $i < count($marketSymbols); $i++) {
                 $market = $this->market($marketSymbols[$i]);
                 $quoteId = $market['quoteId'];
-                if (!$this->in_array($quoteId, $quoteIds)) {
+                if (!in_array($quoteId, $quoteIds, true)) {
                     $quoteIds[] = $quoteId;
                 }
             }
@@ -829,23 +945,23 @@ class upbit extends Exchange {
                 if ($quoteCurrencies !== '') {
                     $quoteCurrencies = $quoteCurrencies . ',';
                 }
-                $quoteCurrencies = $quoteCurrencies . $sortedQuoteIds[$i];
+                $quoteCurrencies = $quoteCurrencies . $this->safe_string($sortedQuoteIds, $i, '');
             }
             $request = array(
                 'quote_currencies' => $quoteCurrencies,
             );
-            $tickers = $this->publicGetTickerAll($this->extend($request, $params));
-        } else {
-            $ids = $this->market_ids($symbolsNormalized);
-            $promises = array();
-            $queries = $this->ids_query_strings($ids, 4000); // the url is limited to about 8000 characters once the commas are percent-encoded
-            for ($i = 0; $i < count($queries); $i++) {
-                $idsQuery = $queries[$i];
-                $promises[] = $this->publicGetTicker($this->extend(array( 'markets' => $idsQuery ), $params));
-            }
-            $responses = $promises;
-            $tickers = $this->arrays_concat($responses);
+            return $this->parse_tickers($this->publicGetTickerAll($this->extend($request, $params)), $symbolsNormalized);
         }
+        $ids = $this->market_ids($symbolsNormalized);
+        $promises = array();
+        $queries = $this->ids_query_strings($ids); // the url is limited to about 8000 characters once the commas are percent-encoded
+        for ($i = 0; $i < count($queries); $i++) {
+            $promises[] = $this->publicGetTicker($this->extend(array(
+                'markets' => $this->safe_string($queries, $i, ''),
+            ), $params));
+        }
+        $responses = $promises;
+        $tickers = $this->arrays_concat($this->to_array($responses));
         //
         //     [ {                market: "BTC-ETH",
         //                    "trade_date": "20181122",
@@ -877,19 +993,15 @@ class upbit extends Exchange {
         return $this->parse_tickers($tickers, $symbolsNormalized);
     }
 
-    public function ids_query_strings(?array $ids, float $maxQueryLength): array {
-        if ($ids === null) {
-            return array();
-        }
+    public function ids_query_strings(array $ids): array {
         $idsString = '';
         $queries = array();
         for ($i = 0; $i < count($ids); $i++) {
-            $id = $ids[$i];
             if ($idsString !== '') {
                 $idsString = $idsString . ',';
             }
-            $idsString = $idsString . $id;
-            if (strlen($idsString) >= $maxQueryLength) {
+            $idsString = $idsString . $this->safe_string($ids, $i, '');
+            if (strlen($idsString) >= 4000) {
                 $queries[] = $idsString;
                 $idsString = '';
             }
@@ -902,16 +1014,15 @@ class upbit extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
+         * @see https://docs.upbit.com/kr/reference/list-tickers
+         * @see https://global-docs.upbit.com/reference/list-tickers
          *
-         * @see https://docs.upbit.com/kr/reference/list-$tickers
-         * @see https://global-docs.upbit.com/reference/list-$tickers
-         *
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the $ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        $tickers = $this->fetch_tickers(array( $symbol ), $params);
+        $tickers = $this->fetch_tickers(array($symbol), $params);
         $ticker = $this->safe_dict($tickers, $symbol);
         return $ticker;
     }
@@ -946,13 +1057,13 @@ class upbit extends Exchange {
         //         }
         //
         $id = $this->safe_string_2($trade, 'sequential_id', 'uuid');
-        $orderId = null;
         $timestamp = $this->safe_integer($trade, 'timestamp');
         if ($timestamp === null) {
             $timestamp = $this->parse8601($this->safe_string($trade, 'created_at'));
         }
         $side = null;
-        $askOrBid = $this->safe_string_lower_2($trade, 'ask_bid', 'side');
+        $tradeSide = $this->safe_string_2($trade, 'ask_bid', 'side', '');
+        $askOrBid = strtolower($tradeSide);
         if ($askOrBid === 'ask') {
             $side = 'sell';
         } elseif ($askOrBid === 'bid') {
@@ -974,7 +1085,7 @@ class upbit extends Exchange {
         return $this->safe_trade(array(
             'id' => $id,
             'info' => $trade,
-            'order' => $orderId,
+            'order' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $marketResolved['symbol'],
@@ -990,16 +1101,15 @@ class upbit extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/list-pair-trades
          * @see https://global-docs.upbit.com/reference/list-pair-trades
          *
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1038,14 +1148,13 @@ class upbit extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/available-order-information
          * @see https://global-docs.upbit.com/reference/available-order-information
          *
-         * fetch the trading fees for a $market
-         * @param {string} $symbol unified $market $symbol
+         * fetch the trading fees for a market
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1109,7 +1218,7 @@ class upbit extends Exchange {
         /**
          * fetch the trading fees for markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=trading-fee-structure trading fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=trading-fee-structure trading fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1117,14 +1226,15 @@ class upbit extends Exchange {
         $fetchMarketResponse = $this->fetch_markets($params);
         $response = array();
         for ($i = 0; $i < count($fetchMarketResponse); $i++) {
+            $item = $this->safe_dict($fetchMarketResponse, $i);
             $element = array();
-            $element['maker'] = $this->safe_number($fetchMarketResponse[$i], 'maker');
-            $element['taker'] = $this->safe_number($fetchMarketResponse[$i], 'taker');
-            $element['symbol'] = $this->safe_string($fetchMarketResponse[$i], 'symbol');
+            $element['maker'] = $this->safe_number($item, 'maker');
+            $element['taker'] = $this->safe_number($item, 'taker');
+            $element['symbol'] = $this->safe_string($item, 'symbol');
             $element['percentage'] = true;
             $element['tierBased'] = false;
-            $element['info'] = $fetchMarketResponse[$i];
-            $feeSymbol = $this->safe_string($fetchMarketResponse[$i], 'symbol');
+            $element['info'] = $item;
+            $feeSymbol = $this->safe_string($item, 'symbol');
             if ($feeSymbol !== null) {
                 $response[$feeSymbol] = $element;
             }
@@ -1154,18 +1264,17 @@ class upbit extends Exchange {
             $this->safe_number($ohlcv, 'high_price'),
             $this->safe_number($ohlcv, 'low_price'),
             $this->safe_number($ohlcv, 'trade_price'),
-            $this->safe_number($ohlcv, 'candle_acc_trade_volume'), // base volume
+            $this->safe_number($ohlcv, 'candle_acc_trade_volume'),
         );
     }
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/list-candles-minutes
          * @see https://global-docs.upbit.com/reference/list-candles-minutes
          *
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1186,15 +1295,9 @@ class upbit extends Exchange {
         );
         if ($since !== null) {
             // convert `since` to `to` value
-            $request['to'] = $this->iso8601($this->sum($since, $timeframePeriod * $limitResolved * 1000));
+            $request['to'] = $this->iso8601(($since + ($timeframePeriod * $limitResolved * 1000)));
         }
-        if ($timeframeValue === 'minutes') {
-            $numMinutes = (int) round($timeframePeriod / 60);
-            $request['unit'] = $numMinutes;
-            $response = $this->publicGetCandlesTimeframeUnit($this->extend($request, $params));
-        } else {
-            $response = $this->publicGetCandlesTimeframe($this->extend($request, $params));
-        }
+        $response = $this->request_candles_by_timeframe($timeframeValue, $timeframePeriod, $request, $params);
         //
         //     [
         //         {
@@ -1229,13 +1332,22 @@ class upbit extends Exchange {
         return $this->parse_ohlcvs($ohlcvs, $market, $timeframe, $since, $limitResolved);
     }
 
-    public function calc_order_price(string $symbol, ?float $amount, ?float $price = null, $params = array()): ?string {
+    public function request_candles_by_timeframe(string $timeframeValue, int $timeframePeriod, array $request, array $params): array {
+        if ($timeframeValue === 'minutes') {
+            $numMinutes = ((int) round($timeframePeriod / 60));
+            $request['unit'] = $numMinutes;
+            return $this->publicGetCandlesTimeframeUnit($this->extend($request, $params));
+        }
+        return $this->publicGetCandlesTimeframe($this->extend($request, $params));
+    }
+
+    public function calc_order_price(string $symbol, ?float $amount = null, ?float $price = null, $params = array()): ?string {
         $quoteAmount = null;
-        $createMarketBuyOrderRequiresPrice = $this->safe_bool($this->options, 'createMarketBuyOrderRequiresPrice');
+        $createMarketBuyOrderRequiresPrice = $this->safe_bool($this->options, 'createMarketBuyOrderRequiresPrice', false);
         $cost = $this->safe_string($params, 'cost');
         if ($cost !== null) {
             $quoteAmount = $this->cost_to_precision($symbol, $cost);
-        } elseif ($createMarketBuyOrderRequiresPrice === true) {
+        } elseif ($createMarketBuyOrderRequiresPrice) {
             if ($price === null || $amount === null) {
                 throw new InvalidOrder($this->id . ' createOrder() requires the price and amount argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
             }
@@ -1261,21 +1373,21 @@ class upbit extends Exchange {
          *
          * @see https://docs.upbit.com/kr/reference/new-order
          * @see https://global-docs.upbit.com/reference/new-order
-         * @see https://docs.upbit.com/kr/reference/order-$test
-         * @see https://global-docs.upbit.com/reference/order-$test
+         * @see https://docs.upbit.com/kr/reference/order-test
+         * @see https://global-docs.upbit.com/reference/order-test
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type supports 'market' and 'limit'. if $params->ordType is set to best, a best-$type order will be created regardless of the value of $type->
+         * @param {string} $symbol unified symbol of the market to create an order in
+         * @param {string} $type supports 'market' and 'limit'. if params.ordType is set to best, a best-type order will be created regardless of the value of type.
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] for $market buy and best buy orders, the quote quantity that can be used as an alternative for the $amount
-         * @param {string} [$params->ordType] this field can be used to place a ‘best’ $type order
-         * @param {string} [$params->timeInForce] 'IOC' or 'FOK' for limit or best $type orders, 'PO' for limit orders. this field is required when the order $type is 'best'.
-         * @param {string} [$params->selfTradePrevention] 'reduce', 'cancel_maker', 'cancel_taker' array(@link https://global-docs.upbit.com/docs/smp)
-         * @param {boolean} [$params->test] If $test is true, testOrder will be executed. It allows you to validate the $request without creating an actual order. Default is false.
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.cost] for market buy and best buy orders, the quote quantity that can be used as an alternative for the amount
+         * @param {string} [$params.ordType] this field can be used to place a ‘best’ type order
+         * @param {string} [$params.timeInForce] 'IOC' or 'FOK' for limit or best type orders, 'PO' for limit orders. this field is required when the order type is 'best'.
+         * @param {string} [$params.selfTradePrevention] 'reduce', 'cancel_maker', 'cancel_taker' {@link https://global-docs.upbit.com/docs/smp}
+         * @param {boolean} [$params.test] If test is true, testOrder will be executed. It allows you to validate the request without creating an actual order. Default is false.
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1301,7 +1413,6 @@ class upbit extends Exchange {
         $request = array(
             'market' => $market['id'],
             'side' => $orderSide,
-            // 'smp_type': selfTradePrevention,
         );
         if ($type === 'limit') {
             if ($price === null || $amount === null) {
@@ -1325,8 +1436,9 @@ class upbit extends Exchange {
         } else {
             throw new InvalidOrder($this->id . ' createOrder() supports only limit or market types in the type argument.');
         }
-        $paramsOrdType = ($customType === 'best') ? $this->omit($params, array( 'ordType', 'ord_type' )) : $params;
+        $paramsOrdType = $params;
         if ($customType === 'best') {
+            $paramsOrdType = $this->omit($paramsOrdType, array('ordType', 'ord_type'));
             $request['ord_type'] = 'best';
             if ($side === 'buy') {
                 $orderPrice = $this->calc_order_price($symbol, $amount, $price, $paramsOrdType);
@@ -1355,11 +1467,19 @@ class upbit extends Exchange {
         if ($this->safe_string($request, 'ord_type') === 'best' && $timeInForce === null) {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a timeInForce parameter for best type orders');
         }
-        $paramsRequest = $this->omit($paramsOrdType, array( 'timeInForce', 'time_in_force', 'postOnly', 'clientOrderId', 'cost', 'selfTradePrevention', 'smp_type', 'test' ));
-        if ($test === true) {
-            $response = $this->privatePostOrdersTest($this->extend($request, $paramsRequest));
-        } else {
-            $response = $this->privatePostOrders($this->extend($request, $paramsRequest));
+        $paramsRequest = $this->omit($paramsOrdType, array(
+            'timeInForce',
+            'time_in_force',
+            'postOnly',
+            'clientOrderId',
+            'cost',
+            'selfTradePrevention',
+            'smp_type',
+            'test',
+        ));
+        if ($test) {
+            $order = $this->privatePostOrdersTest($this->extend($request, $paramsRequest));
+            return $this->parse_order($order);
         }
         //
         //     {
@@ -1381,20 +1501,20 @@ class upbit extends Exchange {
         //         "trades_count": 0
         //     }
         //
+        $response = $this->privatePostOrders($this->extend($request, $paramsRequest));
         return $this->parse_order($response);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/cancel-order
          * @see https://global-docs.upbit.com/reference/cancel-order
          *
          * cancels an open order
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1427,25 +1547,24 @@ class upbit extends Exchange {
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/cancel-and-new-order
          * @see https://global-docs.upbit.com/reference/cancel-and-new-order
          *
-         * canceled existing order and create new order. It's only generated same $side and $symbol as the canceled order. it returns the data of the canceled order, except for `new_order_uuid` and `new_identifier`. to get the details of the new order, use `fetchOrder(new_order_uuid)`.
+         * canceled existing order and create new order. It's only generated same side and symbol as the canceled order. it returns the data of the canceled order, except for `new_order_uuid` and `new_identifier`. to get the details of the new order, use `fetchOrder(new_order_uuid)`.
          * @param {string} $id the uuid of the previous order you want to edit.
-         * @param {string} $symbol the $symbol of the new order. it must be the same as the $symbol of the previous order.
-         * @param {string} $type the $type of the new order. only limit or market is accepted. if $params->newOrdType is set to best, a best-$type order will be created regardless of the value of $type->
-         * @param {string} $side the $side of the new order. it must be the same as the $side of the previous order.
-         * @param {number} $amount the $amount of the asset you want to buy or sell. It could be overridden by specifying the new_volume parameter in $params->
-         * @param {number} $price the $price of the asset you want to buy or sell. It could be overridden by specifying the new_price parameter in $params->
+         * @param {string} $symbol the symbol of the new order. it must be the same as the symbol of the previous order.
+         * @param {string} $type the type of the new order. only limit or market is accepted. if params.newOrdType is set to best, a best-type order will be created regardless of the value of type.
+         * @param {string} $side the side of the new order. it must be the same as the side of the previous order.
+         * @param {number} $amount the amount of the asset you want to buy or sell. It could be overridden by specifying the new_volume parameter in params.
+         * @param {number} $price the price of the asset you want to buy or sell. It could be overridden by specifying the new_price parameter in params.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint.
-         * @param {string} [$params->clientOrderId] to identify the previous order, either the $id or this field is property_exists($this, required) method.
-         * @param {float} [$params->cost] for market buy and best buy orders, the quote quantity that can be used as an alternative for the $amount->
-         * @param {string} [$params->newTimeInForce] 'IOC' or 'FOK' for limit or best $type orders, 'PO' for limit orders. this field is required when the order $type is 'best'.
-         * @param {string} [$params->newClientOrderId] the order ID that the user can define.
-         * @param {string} [$params->newOrdType] this field only accepts limit, $price, market, or best. You can refer to the Upbit developer documentation for details on how to use this field.
-         * @param {string} [$params->selfTradePrevention] 'reduce', 'cancel_maker', 'cancel_taker' array(@link https://global-docs.upbit.com/docs/smp)
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] to identify the previous order, either the id or this field is required in this method.
+         * @param {float} [$params.cost] for market buy and best buy orders, the quote quantity that can be used as an alternative for the amount.
+         * @param {string} [$params.newTimeInForce] 'IOC' or 'FOK' for limit or best type orders, 'PO' for limit orders. this field is required when the order type is 'best'.
+         * @param {string} [$params.newClientOrderId] the order ID that the user can define.
+         * @param {string} [$params.newOrdType] this field only accepts limit, price, market, or best. You can refer to the Upbit developer documentation for details on how to use this field.
+         * @param {string} [$params.selfTradePrevention] 'reduce', 'cancel_maker', 'cancel_taker' {@link https://global-docs.upbit.com/docs/smp}
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1490,7 +1609,7 @@ class upbit extends Exchange {
         } else {
             throw new InvalidOrder($this->id . ' editOrder() supports only limit or market types in the type argument.');
         }
-        $paramsOrdType = ($customType === 'best') ? $this->omit($paramsOmitted, array( 'newOrdType', 'new_ord_type' )) : $paramsOmitted;
+        $paramsOrdType = ($customType === 'best') ? $this->omit($paramsOmitted, array('newOrdType', 'new_ord_type')) : $paramsOmitted;
         if ($customType === 'best') {
             $request['new_ord_type'] = 'best';
             if ($side === 'buy') {
@@ -1523,7 +1642,15 @@ class upbit extends Exchange {
         if ($this->safe_string($request, 'new_ord_type') === 'best' && $timeInForce === null) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires a timeInForce parameter for best type orders');
         }
-        $paramsRequest = $this->omit($paramsOrdType, array( 'newTimeInForce', 'new_time_in_force', 'postOnly', 'newClientOrderId', 'cost', 'selfTradePrevention', 'new_smp_type' ));
+        $paramsRequest = $this->omit($paramsOrdType, array(
+            'newTimeInForce',
+            'new_time_in_force',
+            'postOnly',
+            'newClientOrderId',
+            'cost',
+            'selfTradePrevention',
+            'new_smp_type',
+        ));
         // console.log ('check the each request paramsOmitted: ', request);
         $response = $this->privatePostOrdersCancelAndNew($this->extend($request, $paramsRequest));
         //   {
@@ -1556,24 +1683,20 @@ class upbit extends Exchange {
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/list-deposits
          * @see https://global-docs.upbit.com/reference/list-deposits
          *
          * fetch all deposits made to an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'page': 1,
-            // 'order_by': 'asc', // 'desc'
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -1609,11 +1732,11 @@ class upbit extends Exchange {
          * @see https://docs.upbit.com/kr/reference/get-deposit
          * @see https://global-docs.upbit.com/reference/get-deposit
          *
-         * @param {string} $id the unique $id for the deposit
-         * @param {string} [$code] unified $currency $code of the $currency deposited
+         * @param {string} $id the unique id for the deposit
+         * @param {string} [$code] unified currency code of the currency deposited
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->txid] withdrawal transaction $id, the $id argument is reserved for uuid
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transaction-structure transaction structure~
+         * @param {string} [$params.txid] withdrawal transaction id, the id argument is reserved for uuid
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1647,23 +1770,20 @@ class upbit extends Exchange {
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/list-withdrawals
          * @see https://global-docs.upbit.com/reference/list-withdrawals
          *
          * fetch all withdrawals made from an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'state': 'submitting', // 'submitted', 'almost_accepted', 'rejected', 'accepted', 'processing', 'done', 'canceled'
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -1695,16 +1815,16 @@ class upbit extends Exchange {
 
     public function fetch_withdrawal(string $id, ?string $code = null, $params = array()): array {
         /**
-         * fetch data on a $currency withdrawal via the withdrawal $id
+         * fetch data on a currency withdrawal via the withdrawal id
          *
          * @see https://docs.upbit.com/kr/reference/get-withdrawal
          * @see https://global-docs.upbit.com/reference/get-withdrawal
          *
-         * @param {string} $id the unique $id for the withdrawal
-         * @param {string} [$code] unified $currency $code of the $currency withdrawn
+         * @param {string} $id the unique id for the withdrawal
+         * @param {string} [$code] unified currency code of the currency withdrawn
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->txid] withdrawal transaction $id, the $id argument is reserved for uuid
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transaction-structure transaction structure~
+         * @param {string} [$params.txid] withdrawal transaction id, the id argument is reserved for uuid
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1736,16 +1856,16 @@ class upbit extends Exchange {
         return $this->parse_transaction($response, $currency);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
-            'submitting' => 'pending', // 처리 중
-            'submitted' => 'pending', // 처리 완료
-            'almost_accepted' => 'pending', // 출금대기중
-            'rejected' => 'failed', // 거부
-            'accepted' => 'ok', // 승인됨
-            'processing' => 'pending', // 처리 중
-            'done' => 'ok', // 완료
-            'canceled' => 'canceled', // 취소됨
+            'submitting' => 'pending',
+            'submitted' => 'pending',
+            'almost_accepted' => 'pending',
+            'rejected' => 'failed',
+            'accepted' => 'ok',
+            'processing' => 'pending',
+            'done' => 'ok',
+            'canceled' => 'canceled',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -1818,7 +1938,7 @@ class upbit extends Exchange {
         );
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'wait' => 'open',
             'done' => 'closed',
@@ -1928,15 +2048,15 @@ class upbit extends Exchange {
         $feeCost = $this->safe_string($order, 'paid_fee');
         $marketId = $this->safe_string($order, 'market');
         $marketResolved = $this->safe_market($marketId, $market);
-        $trades = $this->safe_list($order, 'trades', array());
-        $trades = $this->parse_trades($trades, $marketResolved, null, null, array(
+        $trades = $this->parse_trades($this->safe_list($order, 'trades', array()), $marketResolved, null, null, array(
             'order' => $id,
             'type' => $type,
         ));
         $numTrades = count($trades);
         if ($numTrades > 0) {
             // the timestamp in fetchOrder trades is missing
-            $lastTradeTimestamp = $trades[$numTrades - 1]['timestamp'];
+            $lastTrade = $this->safe_dict($trades, $numTrades - 1, array());
+            $lastTradeTimestamp = $this->safe_integer($lastTrade, 'timestamp');
             $getFeesFromTrades = false;
             if ($feeCost === null) {
                 $getFeesFromTrades = true;
@@ -1947,7 +2067,7 @@ class upbit extends Exchange {
                 $trade = $this->safe_dict($trades, $i);
                 $cost = Precise::string_add($cost, $this->safe_string($trade, 'cost'));
                 if ($getFeesFromTrades) {
-                    $tradeFee = $this->safe_dict($trades[$i], 'fee', array());
+                    $tradeFee = $this->safe_dict($trade, 'fee', array());
                     $tradeFeeCost = $this->safe_string($tradeFee, 'cost');
                     if ($tradeFeeCost !== null) {
                         $feeCost = Precise::string_add($feeCost, $tradeFeeCost);
@@ -1994,12 +2114,12 @@ class upbit extends Exchange {
          * @see https://docs.upbit.com/kr/reference/list-open-orders
          * @see https://global-docs.upbit.com/reference/list-open-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->state] default is 'wait', set to 'watch' for stop $limit orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.state] default is 'wait', set to 'watch' for stop limit orders
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2046,12 +2166,12 @@ class upbit extends Exchange {
          * @see https://docs.upbit.com/kr/reference/list-closed-orders
          * @see https://global-docs.upbit.com/reference/list-closed-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest order
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest order
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2105,12 +2225,12 @@ class upbit extends Exchange {
          * @see https://docs.upbit.com/kr/reference/list-closed-orders
          * @see https://global-docs.upbit.com/reference/list-closed-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
-         * @param {int} [$since] timestamp in ms of the earliest order, default is null
-         * @param {int} [$limit] max number of orders to return, default is null
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] timestamp in ms of the earliest order, default is undefined
+         * @param {int} [$limit] max number of orders to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest order
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest order
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2159,15 +2279,14 @@ class upbit extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/get-order
          * @see https://global-docs.upbit.com/reference/get-order
          *
          * fetches information on an order made by the user
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by upbit fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2224,14 +2343,13 @@ class upbit extends Exchange {
 
     public function fetch_deposit_addresses(?array $codes = null, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/list-deposit-addresses
          * @see https://global-docs.upbit.com/reference/list-deposit-addresses
          *
          * fetch deposit addresses for multiple currencies and chain types
-         * @param {string[]|null} $codes list of unified currency $codes, default is null
+         * @param {string[]|undefined} $codes list of unified currency codes, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=address-structure address structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=address-structure address structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2285,15 +2403,14 @@ class upbit extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/get-deposit-address
          * @see https://global-docs.upbit.com/reference/get-deposit-address
          *
-         * fetch the deposit address for a $currency associated with this account
-         * @param {string} $code unified $currency $code
+         * fetch the deposit address for a currency associated with this account
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->network deposit chain, can view all chains via $this->publicGetWalletAssets, default is eth, unless the $currency has a default chain within $this->options['networks']
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} $params.network deposit chain, can view all chains via this.publicGetWalletAssets, default is eth, unless the currency has a default chain within this.options['networks']
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2305,7 +2422,7 @@ class upbit extends Exchange {
         }
         $response = $this->privateGetDepositsCoinAddress($this->extend(array(
             'currency' => $currency['id'],
-            'net_type' => $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code')),
+            'net_type' => $this->network_code_to_id($networkCode, $currency['code']),
         ), $paramsNetworkCode));
         //
         //    {
@@ -2320,14 +2437,13 @@ class upbit extends Exchange {
 
     public function create_deposit_address(string $code, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/create-deposit-address
          * @see https://global-docs.upbit.com/reference/create-deposit-address
          *
-         * create a $currency deposit address
-         * @param {string} $code unified $currency $code of the $currency for the deposit address
+         * create a currency deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2362,17 +2478,16 @@ class upbit extends Exchange {
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
-         *
          * @see https://docs.upbit.com/kr/reference/withdraw
          * @see https://global-docs.upbit.com/reference/withdraw
          *
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagResolved, $paramsTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
@@ -2389,16 +2504,15 @@ class upbit extends Exchange {
             if ($network === null) {
                 throw new ArgumentsRequired($this->id . ' withdraw() requires a network argument');
             }
-            $paramsOmitted = $this->omit($paramsTag, array( 'network' ));
+            $paramsOmitted = $this->omit($paramsTag, array('network'));
             $request['net_type'] = $network;
             $request['currency'] = $currency['id'];
             $request['address'] = $address;
             if ($tagResolved !== null) {
                 $request['secondary_address'] = $tagResolved;
             }
-            $response = $this->privatePostWithdrawsCoin($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->privatePostWithdrawsKrw($this->extend($request, $paramsTag));
+            $withdrawal = $this->privatePostWithdrawsCoin($this->extend($request, $paramsOmitted));
+            return $this->parse_transaction($withdrawal);
         }
         //
         //     {
@@ -2414,14 +2528,15 @@ class upbit extends Exchange {
         //         "krw_amount": "80420.0"
         //     }
         //
+        $response = $this->privatePostWithdrawsKrw($this->extend($request, $paramsTag));
         return $this->parse_transaction($response);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($baseApiUrl === null) {
@@ -2432,8 +2547,9 @@ class upbit extends Exchange {
         ));
         $url .= '/' . $this->version . '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
+        $numQueryKeys = count($query);
         if ($method !== 'POST') {
-            if (count($query) > 0) {
+            if ($numQueryKeys > 0) {
                 $url .= '?' . $this->urlencode($query);
             }
         }
@@ -2442,21 +2558,19 @@ class upbit extends Exchange {
         if ($hasBody) {
             $requestBody = $this->json($params);
         }
-        $privateHeaders = null;
+        $headers = array();
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $privateHeaders = array();
             $nonce = $this->uuid();
             $request = array(
                 'access_key' => $this->apiKey,
                 'nonce' => $nonce,
             );
-            $hasQuery = count($query);
             $auth = null;
             if ($hasBody) {
-                $privateHeaders['Content-Type'] = 'application/json';
+                $headers['Content-Type'] = 'application/json';
             }
-            if ($hasQuery !== 0) {
+            if ($numQueryKeys !== 0) {
                 $auth = $this->rawencode($query);
             }
             if ($auth !== null) {
@@ -2465,13 +2579,18 @@ class upbit extends Exchange {
                 $request['query_hash_alg'] = 'SHA512';
             }
             $token = $this->jwt($request, $this->encode($this->secret), 'sha256');
-            $privateHeaders['Authorization'] = 'Bearer ' . $token;
+            $headers['Authorization'] = 'Bearer ' . $token;
         }
-        $requestHeaders = ($apiName === 'private') ? $privateHeaders : null;
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        $requestHeaders = ($apiName === 'private') ? $headers : null;
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

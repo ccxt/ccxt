@@ -1,10 +1,12 @@
 import deriveRest from '../derive.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Balances, Position, Dict, Bool } from '../base/types.js';
+import { ArrayCacheBySymbolById, ArrayCache } from '../base/ws/Cache.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Balances, Position, Dict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class derive extends deriveRest {
-    describe(): any;
-    requestId(url: string): number;
-    watchPublic(messageHash: string, message: Dict, subscription: Dict): Promise<any>;
+    describe(): Dict;
+    requestId(url: string): int;
+    watchPublic(messageHash: string, message: Dict, subscription: Dict): Promise<WsOrderBook | Ticker | ArrayCache>;
     /**
      * @method
      * @name derive#watchOrderBook
@@ -36,7 +38,7 @@ export default class derive extends deriveRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name derive#watchBidsAsks
@@ -57,7 +59,7 @@ export default class derive extends deriveRest {
      * @param {int} [params.limit] orderbook limit, default is undefined
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name derive#unWatchTrades
@@ -66,8 +68,8 @@ export default class derive extends deriveRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
-    unWatchPublic(messageHash: string, message: Dict, subscription: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
+    unWatchPublic(messageHash: string, message: Dict, subscription: Dict): Promise<unknown>;
     handleOrderBookUnSubscription(client: Client, topic: string): void;
     handleTradesUnSubscription(client: Client, topic: string): void;
     handleTickerUnSubscription(client: Client, topic: string): void;
@@ -87,8 +89,8 @@ export default class derive extends deriveRest {
      */
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     handleTrade(client: Client, message: Dict): void;
-    authenticate(params?: Dict): Promise<any>;
-    watchPrivate(messageHash: string, message: Dict, subscription: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
+    watchPrivate(messageHash: string, message: Dict, subscription: Dict): Promise<ArrayCacheBySymbolById | Balances | Position[]>;
     /**
      * @method
      * @name derive#watchOrders
@@ -113,7 +115,7 @@ export default class derive extends deriveRest {
      * @param {string} [params.subaccount_id] *required* the subaccount id
      * @returns {any} status of the unwatch request
      */
-    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name derive#watchMyTrades
@@ -138,7 +140,7 @@ export default class derive extends deriveRest {
      * @param {string} [params.subaccount_id] *required* the subaccount id
      * @returns {any} status of the unwatch request
      */
-    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name derive#watchBalance
@@ -166,7 +168,7 @@ export default class derive extends deriveRest {
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
     handlePositionDelta(subaccountIdKey: string, entry: Dict): Position;
     handleBalance(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     handleAuth(client: Client, message: Dict): void;
 }

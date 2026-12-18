@@ -9,13 +9,13 @@ use Exception; // a common import
 use ccxt\abstract\bitbank as Exchange;
 
 class bitbank extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitbank',
             'name' => 'bitbank',
-            'countries' => array( 'JP' ),
+            'countries' => array('JP'),
             'version' => 'v1',
-            'rateLimit' => 100,  // https://github.com/bitbankinc/bitbank-api-docs/blob/master/rest-api.md#rate-limit
+            'rateLimit' => 100,
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
@@ -137,45 +137,103 @@ class bitbank extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        '{pair}/ticker' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
-                        'tickers_jpy' => array( 'cost' => 1 ),
-                        '{pair}/depth' => array( 'cost' => 1 ),
-                        '{pair}/transactions' => array( 'cost' => 1 ),
-                        '{pair}/transactions/{yyyymmdd}' => array( 'cost' => 1 ),
-                        '{pair}/candlestick/{candletype}/{yyyymmdd}' => array( 'cost' => 1 ),
-                        '{pair}/circuit_break_info' => array( 'cost' => 1 ),
+                        '{pair}/ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers_jpy' => array(
+                            'cost' => 1,
+                        ),
+                        '{pair}/depth' => array(
+                            'cost' => 1,
+                        ),
+                        '{pair}/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        '{pair}/transactions/{yyyymmdd}' => array(
+                            'cost' => 1,
+                        ),
+                        '{pair}/candlestick/{candletype}/{yyyymmdd}' => array(
+                            'cost' => 1,
+                        ),
+                        '{pair}/circuit_break_info' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'user/assets' => array( 'cost' => 1 ),
-                        'user/spot/order' => array( 'cost' => 1 ),
-                        'user/spot/active_orders' => array( 'cost' => 1 ),
-                        'user/margin/status' => array( 'cost' => 1 ),
-                        'user/margin/positions' => array( 'cost' => 1 ),
-                        'user/spot/trade_history' => array( 'cost' => 1 ),
-                        'user/deposit_history' => array( 'cost' => 1 ),
-                        'user/unconfirmed_deposits' => array( 'cost' => 1 ),
-                        'user/deposit_originators' => array( 'cost' => 1 ),
-                        'user/withdrawal_account' => array( 'cost' => 1 ),
-                        'user/withdrawal_history' => array( 'cost' => 1 ),
-                        'spot/status' => array( 'cost' => 1 ),
-                        'spot/pairs' => array( 'cost' => 1 ),
+                        'user/assets' => array(
+                            'cost' => 1,
+                        ),
+                        'user/spot/order' => array(
+                            'cost' => 1,
+                        ),
+                        'user/spot/active_orders' => array(
+                            'cost' => 1,
+                        ),
+                        'user/margin/status' => array(
+                            'cost' => 1,
+                        ),
+                        'user/margin/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'user/spot/trade_history' => array(
+                            'cost' => 1,
+                        ),
+                        'user/deposit_history' => array(
+                            'cost' => 1,
+                        ),
+                        'user/unconfirmed_deposits' => array(
+                            'cost' => 1,
+                        ),
+                        'user/deposit_originators' => array(
+                            'cost' => 1,
+                        ),
+                        'user/withdrawal_account' => array(
+                            'cost' => 1,
+                        ),
+                        'user/withdrawal_history' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/status' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/pairs' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'user/spot/order' => array( 'cost' => 1.66 ),
-                        'user/spot/cancel_order' => array( 'cost' => 1.66 ),
-                        'user/spot/cancel_orders' => array( 'cost' => 1.66 ),
-                        'user/spot/orders_info' => array( 'cost' => 1.66 ),  // might be 10/s, based on docs at https://github.com/bitbankinc/bitbank-api-docs/blob/master/rest-api.md#rate-limit
-                        'user/confirm_deposits' => array( 'cost' => 1.66 ),  // might be 10/s, based on docs at https://github.com/bitbankinc/bitbank-api-docs/blob/master/rest-api.md#rate-limit
-                        'user/confirm_deposits_all' => array( 'cost' => 1.66 ),  // might be 10/s, based on docs at https://github.com/bitbankinc/bitbank-api-docs/blob/master/rest-api.md#rate-limit
-                        'user/request_withdrawal' => array( 'cost' => 1.66 ),
+                        'user/spot/order' => array(
+                            'cost' => 1.66,
+                        ),
+                        'user/spot/cancel_order' => array(
+                            'cost' => 1.66,
+                        ),
+                        'user/spot/cancel_orders' => array(
+                            'cost' => 1.66,
+                        ),
+                        'user/spot/orders_info' => array(
+                            'cost' => 1.66,
+                        ),
+                        'user/confirm_deposits' => array(
+                            'cost' => 1.66,
+                        ),
+                        'user/confirm_deposits_all' => array(
+                            'cost' => 1.66,
+                        ),
+                        'user/request_withdrawal' => array(
+                            'cost' => 1.66,
+                        ),
                     ),
                 ),
                 'markets' => array(
                     'get' => array(
-                        'spot/pairs' => array( 'cost' => 1 ),
+                        'spot/pairs' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -184,7 +242,7 @@ class bitbank extends Exchange {
                     'sandbox' => false,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true, // todo implement
+                        'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
                         'stopLossPrice' => false,
@@ -193,7 +251,7 @@ class bitbank extends Exchange {
                         'timeInForce' => array(
                             'IOC' => false,
                             'FOK' => false,
-                            'PO' => true, // todo: implement
+                            'PO' => true,
                             'GTD' => false,
                         ),
                         'hedged' => false,
@@ -265,12 +323,12 @@ class bitbank extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves $data on all markets for bitbank
+         * retrieves data on all markets for bitbank
          *
-         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-all-$pairs-info
+         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-all-pairs-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->marketsGetSpotPairs($params);
         //
@@ -305,7 +363,7 @@ class bitbank extends Exchange {
         return $this->parse_markets($pairs);
     }
 
-    public function parse_market(array $entry): array {
+    public function parse_market(array $entry): ?array {
         $id = $this->safe_string($entry, 'name');
         $baseId = $this->safe_string($entry, 'base_asset');
         $quoteId = $this->safe_string($entry, 'quote_asset');
@@ -397,13 +455,13 @@ class bitbank extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -423,10 +481,10 @@ class bitbank extends Exchange {
          *
          * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#depth
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -489,15 +547,15 @@ class bitbank extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#transactions
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -516,10 +574,10 @@ class bitbank extends Exchange {
         /**
          * fetch the trading fees for multiple markets
          *
-         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-all-$pairs-info
+         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-all-pairs-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by $market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -560,7 +618,7 @@ class bitbank extends Exchange {
             $pair = $pairs[$i];
             $marketId = $this->safe_string($pair, 'name');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $result[$symbol] = array(
                 'info' => $pair,
                 'symbol' => $symbol,
@@ -596,11 +654,11 @@ class bitbank extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical $candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#$candlestick
+         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#candlestick
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -611,7 +669,11 @@ class bitbank extends Exchange {
         $windowLimit = ($limit === null) ? 1000 : $limit;
         $limitResolved = ($since === null) ? $windowLimit : $limit;
         $duration = $this->parse_timeframe($timeframe);
-        $sinceResolved = ($since === null) ? $this->milliseconds() - $duration * 1000 * $windowLimit : $since;
+        $windowMs = $duration * 1000 * 1000;
+        if ($limit !== null) {
+            $windowMs = $duration * 1000 * $limit;
+        }
+        $sinceResolved = ($since === null) ? $this->milliseconds() - $windowMs : $since;
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -647,7 +709,7 @@ class bitbank extends Exchange {
         return $this->parse_ohlcvs($ohlcv, $market, $timeframe, $sinceResolved, $limitResolved);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $result = array(
             'info' => $response,
             'timestamp' => null,
@@ -677,7 +739,7 @@ class bitbank extends Exchange {
          * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#assets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -719,7 +781,7 @@ class bitbank extends Exchange {
         return $this->parse_balance($response);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'UNFILLED' => 'open',
             'PARTIALLY_FILLED' => 'open',
@@ -774,13 +836,13 @@ class bitbank extends Exchange {
          *
          * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#create-new-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -797,7 +859,7 @@ class bitbank extends Exchange {
         }
         $response = $this->privatePostUserSpotOrder($this->extend($request, $params));
         $data = $this->safe_dict($response, 'data');
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -806,10 +868,10 @@ class bitbank extends Exchange {
          *
          * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -853,10 +915,10 @@ class bitbank extends Exchange {
          *
          * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#fetch-order-information
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -890,20 +952,20 @@ class bitbank extends Exchange {
         //    }
         //
         $data = $this->safe_dict($response, 'data');
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all unfilled currently open $orders
+         * fetch all unfilled currently open orders
          *
-         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#fetch-active-$orders
+         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#fetch-active-orders
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of  open $orders structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -926,15 +988,15 @@ class bitbank extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#fetch-trade-history
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -959,13 +1021,13 @@ class bitbank extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit $address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
-         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-withdrawal-$accounts
+         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-withdrawal-accounts
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -993,20 +1055,20 @@ class bitbank extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#new-withdrawal-$request
+         * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#new-withdrawal-request
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $tagAndParams = $this->handle_param_string($params, 'tag');
         $tagWithdrawTag = $tagAndParams[0];
         $paramsWithdrawTag = $tagAndParams[1];
         $this->check_address($address, $code, $tagWithdrawTag);
-        if (!(is_array($paramsWithdrawTag) && array_key_exists('uuid' ?? '', $paramsWithdrawTag))) {
+        if (!(is_array($params) && array_key_exists('uuid', $params))) {
             throw new ExchangeError($this->id . ' uuid is required for withdrawal');
         }
         if ($this->markets === null) {
@@ -1082,13 +1144,13 @@ class bitbank extends Exchange {
         );
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
-        $query = $this->omit($params, $this->extract_params($path));
+        $query = $this->extend(array(), $this->omit($params, $this->extract_params($path)));
         $apiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
@@ -1109,23 +1171,24 @@ class bitbank extends Exchange {
             // since bitbank offers no server time endpoint to compensate against
             $authMethod = $this->safe_string($this->options, 'authMethod', 'timeWindow');
             $isTimeWindow = ($authMethod === 'timeWindow');
-            $requestTime = (string) $this->milliseconds();
+            $requestTime = ((string) $this->milliseconds());
             $timeWindow = $this->safe_string($this->options, 'timeWindow', '5000');
-            $nonce = (string) $this->incrementing_nonce();
+            $nonce = ((string) $this->incrementing_nonce());
             $auth = $nonce;
             if ($isTimeWindow) {
                 $auth = $requestTime . $timeWindow;
             }
             $url .= $this->version . '/' . $this->implode_params($path, $params);
             if ($method === 'POST') {
-                $requestBody = $this->json($query);
-                $auth .= $requestBody;
+                $jsonBody = $this->json($query);
+                $requestBody = $jsonBody;
+                $auth .= $jsonBody;
             } else {
                 $auth .= '/' . $this->version . '/' . $path;
                 if (count($query) > 0) {
-                    $query = $this->urlencode($query);
-                    $url .= '?' . $query;
-                    $auth .= '?' . $query;
+                    $queryString = $this->urlencode($query);
+                    $url .= '?' . $queryString;
+                    $auth .= '?' . $queryString;
                 }
             }
             $requestHeaders = array(
@@ -1134,18 +1197,27 @@ class bitbank extends Exchange {
                 'ACCESS-SIGNATURE' => $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256'),
             );
             if ($isTimeWindow) {
-                $requestHeaders['ACCESS-REQUEST-TIME'] = $requestTime;
-                $requestHeaders['ACCESS-TIME-WINDOW'] = $timeWindow;
+                $requestHeaders = $this->extend($requestHeaders, array(
+                    'ACCESS-REQUEST-TIME' => $requestTime,
+                    'ACCESS-TIME-WINDOW' => $timeWindow,
+                ));
             } else {
-                $requestHeaders['ACCESS-NONCE'] = $nonce;
+                $requestHeaders = $this->extend($requestHeaders, array(
+                    'ACCESS-NONCE' => $nonce,
+                ));
             }
         }
         $bodyResolved = $requestBody;
         $headersResolved = $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -1214,9 +1286,9 @@ class bitbank extends Exchange {
                 '70009' => 'We are currently temporarily restricting orders to be carried out. Please use the limit order.',
                 '70010' => 'We are temporarily raising the minimum order quantity as the system load is now rising.',
             );
-            $code = $this->safe_string($data, 'code');
-            $message = $this->safe_string($errorMessages, $code, 'Error');
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $message);
+            $codeError = $this->safe_string($data, 'code');
+            $message = $this->safe_string($errorMessages, $codeError, 'Error');
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $message);
             throw new ExchangeError($this->id . ' ' . $this->json($response));
         }
         return null;

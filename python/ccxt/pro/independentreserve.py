@@ -8,16 +8,14 @@ from ccxt.async_support.base.ws.cache import ArrayCache
 from ccxt.base.types import Int, Market, Num, OrderBook, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import NotSupported
 from ccxt.base.errors import ChecksumError
-from ccxt.base.decimal_to_precision import ROUND
-from ccxt.base.decimal_to_precision import DECIMAL_PLACES
-from ccxt.base.decimal_to_precision import PAD_WITH_ZERO
+from ccxt.base.errors import NotSupported
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES, PAD_WITH_ZERO, ROUND
 
 
 class independentreserve(ccxt.async_support.independentreserve):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(independentreserve, self).describe(), {
             'has': {
                 'ws': True,
@@ -38,13 +36,11 @@ class independentreserve(ccxt.async_support.independentreserve):
             },
             'options': {
                 'watchOrderBook': {
-                    'checksum': True,  # TODO: currently only working for snapshot
+                    'checksum': True,
                 },
             },
-            'streaming': {
-            },
-            'exceptions': {
-            },
+            'streaming': {},
+            'exceptions': {},
         })
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -60,10 +56,12 @@ class independentreserve(ccxt.async_support.independentreserve):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        wsUrl = self.urls['api']['ws']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchTrades() has no websocket url')
-        url = wsUrl + '?subscribe=ticker-' + market['base'] + '-' + market['quote']
+        baseId = market['base']
+        quoteId = market['quote']
+        url = wsUrl + '?subscribe=ticker-' + baseId + '-' + quoteId
         messageHash = 'trades:' + symbolValue
         trades = await self.watch(url, messageHash, None, messageHash)
         return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
@@ -91,15 +89,13 @@ class independentreserve(ccxt.async_support.independentreserve):
         marketId = self.safe_string(data, 'Pair')
         symbol = self.safe_symbol(marketId, None, '-')
         messageHash = 'trades:' + symbol
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         trade = self.parse_ws_trade(data)
         stored.append(trade)
-        self.trades[symbol] = stored
-        client.resolve(self.trades[symbol], messageHash)
+        client.resolve(stored, messageHash)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -134,7 +130,7 @@ class independentreserve(ccxt.async_support.independentreserve):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -146,10 +142,12 @@ class independentreserve(ccxt.async_support.independentreserve):
         symbolValue = market['symbol']
         limitResolved = 100 if (limit is None) else limit
         limitString = self.number_to_string(limitResolved)
-        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        wsUrl = self.urls['api']['ws']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchOrderBook() has no websocket url')
-        url = wsUrl + '/orderbook/' + limitString + '?subscribe=' + market['base'] + '-' + market['quote']
+        baseId = market['base']
+        quoteId = market['quote']
+        url = wsUrl + '/orderbook/' + limitString + '?subscribe=' + baseId + '-' + quoteId
         messageHash = 'orderbook:' + symbolValue + ':' + limitString
         subscription = {
             'receivedSnapshot': False,
@@ -185,7 +183,7 @@ class independentreserve(ccxt.async_support.independentreserve):
         if channel is None:
             return
         parts = channel.split('/')
-        depth = self.safe_string(parts, 1)
+        depth = self.safe_string(parts, 1, '')
         baseId = self.safe_string(parts, 2)
         quoteId = self.safe_string(parts, 3)
         base = self.safe_currency_code(baseId)
@@ -198,7 +196,6 @@ class independentreserve(ccxt.async_support.independentreserve):
         subscription = self.safe_dict(client.subscriptions, messageHash, {})
         receivedSnapshot = self.safe_bool(subscription, 'receivedSnapshot', False)
         timestamp = self.safe_integer(message, 'Time')
-        # let orderbook = this.safeValue (this.orderbooks, symbol);
         if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book({})
         orderbook = self.orderbooks[symbol]
@@ -218,18 +215,20 @@ class independentreserve(ccxt.async_support.independentreserve):
             orderbook['timestamp'] = timestamp
             orderbook['datetime'] = self.iso8601(timestamp)
         checksum = self.handle_option('watchOrderBook', 'checksum', True)
-        if (checksum is True) and (receivedSnapshot is True):
+        if (checksum is True) and (receivedSnapshot):
             storedAsks = orderbook['asks']
             storedBids = orderbook['bids']
             asksLength = len(storedAsks)
             bidsLength = len(storedBids)
             payload = ''
-            for i in range(0, 10):
-                if i < bidsLength:
-                    payload = payload + self.value_to_checksum(storedBids[i][0]) + self.value_to_checksum(storedBids[i][1])
-            for i in range(0, 10):
-                if i < asksLength:
-                    payload = payload + self.value_to_checksum(storedAsks[i][0]) + self.value_to_checksum(storedAsks[i][1])
+            for i in range(0, bidsLength):
+                if i >= 10:
+                    break
+                payload = payload + self.value_to_checksum(self.safe_number(storedBids[i], 0)) + self.value_to_checksum(self.safe_number(storedBids[i], 1))
+            for i in range(0, asksLength):
+                if i >= 10:
+                    break
+                payload = payload + self.value_to_checksum(self.safe_number(storedAsks[i], 0)) + self.value_to_checksum(self.safe_number(storedAsks[i], 1))
             calculatedChecksum = self.crc32(payload, False)
             responseChecksum = self.safe_integer(orderBook, 'Crc32')
             if calculatedChecksum != responseChecksum:
@@ -238,25 +237,26 @@ class independentreserve(ccxt.async_support.independentreserve):
                 del self.orderbooks[symbol]
                 client.reject(error, messageHash)
                 return
-        if receivedSnapshot is True:
+        if receivedSnapshot:
             client.resolve(orderbook, messageHash)
 
     def value_to_checksum(self, value: Num) -> str:
         # toFixed returns a zero-padded *string* in js but a *number* in
         # go/c#/java, dropping trailing zeros. decimalToPrecision with
         # PAD_WITH_ZERO is string-typed everywhere and emits the same digits.
-        result = self.decimal_to_precision(value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO)
-        result = result.replace('.', '')
+        padded = self.decimal_to_precision(value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO)
+        digits = padded.replace('.', '')
         # remove leading zeros
-        result = self.parse_number(result)
-        result = self.number_to_string(result)
+        result = self.number_to_string(self.parse_number(digits))
+        if result is None:
+            return ''
         return result
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: dict):
         bidAsk = self.parse_order_book_bid_ask(delta, 'Price', 'Volume')
         bookside.storeArray(bidAsk)
 
-    def handle_deltas(self, bookside: object, deltas: object):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -281,15 +281,13 @@ class independentreserve(ccxt.async_support.independentreserve):
 
     def handle_message(self, client: Client, message: dict):
         event = self.safe_string(message, 'Event')
-        handlers = {
-            'Subscriptions': self.handle_subscriptions,
-            'Heartbeat': self.handle_heartbeat,
-            'Trade': self.handle_trades,
-            'OrderBookSnapshot': self.handle_order_book,
-            'OrderBookChange': self.handle_order_book,
-        }
-        handler = None if (event is None) else self.safe_value(handlers, event)
-        if handler is not None:
-            handler(client, message)
-            return
-        raise NotSupported(self.id + ' received an unsupported message: ' + self.json(message))
+        if event == 'Subscriptions':
+            self.handle_subscriptions(client, message)
+        elif event == 'Heartbeat':
+            self.handle_heartbeat(client, message)
+        elif event == 'Trade':
+            self.handle_trades(client, message)
+        elif (event == 'OrderBookSnapshot') or (event == 'OrderBookChange'):
+            self.handle_order_book(client, message)
+        else:
+            raise NotSupported(self.id + ' received an unsupported message: ' + self.json(message))

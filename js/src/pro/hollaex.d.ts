@@ -1,8 +1,8 @@
 import hollaexRest from '../hollaex.js';
-import type { Int, Str, OrderBook, Order, Trade, Balances, Dict, Bool } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Balances, Dict } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class hollaex extends hollaexRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name hollaex#watchOrderBook
@@ -64,12 +64,12 @@ export default class hollaex extends hollaexRest {
      */
     watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
-    watchPublic(messageHash: string, params?: Dict): Promise<any>;
-    watchPrivate(messageHash: string, params?: Dict): Promise<any>;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    watchPublic(messageHash: string, params?: Dict): Promise<unknown>;
+    watchPrivate(messageHash: string, params?: Dict): Promise<unknown>;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     ping(client: Client): Dict;
     handlePong(client: Client, message: Dict): Dict;
-    onError(client: Client, error: any): void;
-    onClose(client: Client, error: any): void;
+    onError(client: Client, error: unknown): void;
+    onClose(client: Client, error: unknown): void;
 }

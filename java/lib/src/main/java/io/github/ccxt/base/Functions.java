@@ -22,7 +22,8 @@ public final class Functions {
     // reads size() then loops get(i); under concurrent mutation by the WsClient
     // messageExecutor those two reads disagree and throw IndexOutOfBoundsException.
     private static final ObjectMapper MAPPER = new ObjectMapper()
-            .registerModule(buildOrderBookSideModule());
+            .registerModule(buildOrderBookSideModule())
+            .registerModule(JsonHelper.jsNumberModule());
 
     private static com.fasterxml.jackson.databind.module.SimpleModule buildOrderBookSideModule() {
         com.fasterxml.jackson.databind.module.SimpleModule m =
@@ -161,10 +162,6 @@ public final class Functions {
         return out;
     }
 
-    public static Object omit(Map<String, Object> a, String key) {
-        return omitMap(a, Collections.singletonList(key));
-    }
-
     // Map input: a fresh map without the keys (a String or a List of keys); null map or keys -> null
     public static Map<String, Object> omitMap(Map<String, Object> a, Object k) {
         if (a == null || k == null) return null;
@@ -186,17 +183,18 @@ public final class Functions {
     // -------------------------------------------------
     // toArray
     // -------------------------------------------------
-    public static List<Object> toArray(Object a) {
+    @SuppressWarnings("unchecked")
+    public static <T> List<T> toArray(Object a) {
         if (a == null) return new ArrayList<>();
 
         // WS caches mutate from the message-executor thread. Take the snapshot
         // under the cache's own monitor so the copy can't observe a remove(0)
         // mid-flight (would surface as nulls / off-by-one IOOBE downstream).
         if (a instanceof io.github.ccxt.ws.ArrayCache cache) {
-            return cache.snapshot();
+            return (List<T>) cache.snapshot();
         }
         if (a instanceof List<?> l) {
-            return new ArrayList<>((List<Object>) l);
+            return new ArrayList<>((List<T>) l);
         }
         // Non-map scalars (Boolean/Number/String) must not cast to Map — callers
         // may pass failed safeList results or other non-collections after strict-null
@@ -207,23 +205,22 @@ public final class Functions {
 
         // treat as map -> return values as list (preserve insertion order if possible).
         // Take the map's intrinsic lock so this iteration can't observe a concurrent
-        // put/remove from a WS handler (paired with the synchronized block in
-        // Helpers.addElementToObject's Map branch). Symptom without this: binance
-        // watchTickers ConcurrentModificationException from HashMap$KeySpliterator.
+        // put/remove from a WS handler (paired with synchronized Map writes).
+        // Symptom without this: binance watchTickers ConcurrentModificationException.
         Map<String, Object> b = (Map<String, Object>) a;
         synchronized (b) {
             List<Object> out = new ArrayList<>(b.size());
             for (String key : b.keySet()) {
                 out.add(b.get(key));
             }
-            return out;
+            return (List<T>) out;
         }
     }
 
     // -------------------------------------------------
     // arrayConcat
     // -------------------------------------------------
-    public static Object arrayConcat(Object aa, Object bb) {
+    public static List<Object> arrayConcat(Object aa, Object bb) {
         if (aa instanceof List<?> && bb instanceof List<?>) {
             List<?> a = (List<?>) aa;
             List<?> b = (List<?>) bb;
@@ -241,7 +238,7 @@ public final class Functions {
                 List<CompletableFuture<Object>> out = new ArrayList<>();
                 for (Object e : a) out.add((CompletableFuture<Object>) e);
                 for (Object e : b) out.add((CompletableFuture<Object>) e);
-                return out;
+                return (List<Object>) (List<?>) out;
             }
 
             // empty lists: default to List<Object>

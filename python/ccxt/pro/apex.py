@@ -4,21 +4,19 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-import asyncio
 import hashlib
-import json
-from ccxt.base.types import Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
+from ccxt.base.types import Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NetworkError
 
 
 class apex(ccxt.async_support.apex):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(apex, self).describe(), {
             'has': {
                 'ws': True,
@@ -61,7 +59,7 @@ class apex(ccxt.async_support.apex):
             },
         })
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         watches information on multiple trades made in a market
 
@@ -73,7 +71,7 @@ class apex(ccxt.async_support.apex):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -99,8 +97,8 @@ class apex(ccxt.async_support.apex):
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            topic = 'recentlyTrade.H.' + self.safe_string(market, 'id2')
-            topics.append(topic)
+            marketId = self.safe_string(market, 'id2', '')
+            topics.append('recentlyTrade.H.' + marketId)
             messageHash = 'trade:' + symbol
             messageHashes.append(messageHash)
         trades = await self.watch_topics(url, messageHashes, topics, params)
@@ -132,22 +130,20 @@ class apex(ccxt.async_support.apex):
         #         ]
         #     }
         #
-        data = self.safe_list(message, 'data', [])
+        trades = self.safe_list(message, 'data', [])
         topic = self.safe_string(message, 'topic')
-        trades = data
-        parts = topic.split('.')
+        parts = (topic).split('.')
         marketId = self.safe_string(parts, 2)
         market = self.safe_market(marketId, None, None)
-        symbol = market['symbol']
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        symbol = self.safe_string(market, 'symbol', '')
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         length = len(trades)
         for j in range(0, length):
             index = length - j - 1
-            parsed = self.parse_ws_trade(trades[index], market)
+            parsed = self.parse_ws_trade(self.safe_dict(trades, index, {}), market)
             stored.append(parsed)
         messageHash = 'trade' + ':' + symbol
         client.resolve(stored, messageHash)
@@ -169,7 +165,7 @@ class apex(ccxt.async_support.apex):
         id = self.safe_string_n(trade, ['i', 'id', 'v'])
         marketId = self.safe_string_2(trade, 's', 'symbol')
         marketResolved = self.safe_market(marketId, market, None)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_n(trade, ['t', 'T', 'createdAt'])
         side = self.safe_string_lower_2(trade, 'S', 'side')
         price = self.safe_string_2(trade, 'p', 'price')
@@ -190,9 +186,9 @@ class apex(ccxt.async_support.apex):
             'fee': None,
         }, marketResolved)
 
-    def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
 
@@ -201,11 +197,11 @@ class apex(ccxt.async_support.apex):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        return self.watch_order_book_for_symbols([symbol], limit, params)
+        return await self.watch_order_book_for_symbols([symbol], limit, params)
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.pro.apex.exchange/#websocket-v3-for-omni-websocket-endpoint
 
@@ -216,10 +212,10 @@ class apex(ccxt.async_support.apex):
         """
         if self.markets is None:
             await self.load_markets()
-        symbolsLength = len(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        symbolsLength = len(symbolsNormalized)
         if symbolsLength == 0:
             raise ArgumentsRequired(self.id + ' watchOrderBookForSymbols() requires a non-empty array of symbols')
-        symbolsNormalized = self.market_symbols(symbols)
         url = self.get_ws_public_url()
         topics = []
         messageHashes = []
@@ -227,14 +223,14 @@ class apex(ccxt.async_support.apex):
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            topic = 'orderBook' + str(limitValue) + '.H.' + self.safe_string(market, 'id2')
-            topics.append(topic)
+            marketId = self.safe_string(market, 'id2', '')
+            topics.append('orderBook' + self.number_to_string(limitValue) + '.H.' + marketId)
             messageHash = 'orderbook:' + symbol
             messageHashes.append(messageHash)
         orderbook = await self.watch_topics(url, messageHashes, topics, params)
         return orderbook.limit()
 
-    async def watch_topics(self, url: str, messageHashes: list[str], topics: list[str], params: dict = {}):
+    async def watch_topics(self, url: str, messageHashes: list[str], topics: list[str], params: dict = {}) -> object:
         # apex's server rejects a subscribe whose args include any
         # already-subscribed topic ("topic:already subscribed ..."). Since the
         # connection is now reused across watch* calls, filter to only the
@@ -242,13 +238,13 @@ class apex(ccxt.async_support.apex):
         # are already subscribed, skip the subscribe entirely.
         client = self.client(url)
         newTopics = []
-        newTopicsCount = 0
         for i in range(0, len(topics)):
-            if not (messageHashes[i] in client.subscriptions):
+            messageHash = self.safe_string(messageHashes, i, '')
+            if not (messageHash in client.subscriptions):
                 newTopics.append(topics[i])
-                newTopicsCount = newTopicsCount + 1
+        newTopicsLength = len(newTopics)
         message = None
-        if newTopicsCount > 0:
+        if newTopicsLength > 0:
             request = {
                 'op': 'subscribe',
                 'args': newTopics,
@@ -264,16 +260,18 @@ class apex(ccxt.async_support.apex):
         url = self.safe_string(self.options, 'wsPublicUrl')
         if url is None:
             timeStamp = str(self.milliseconds())
-            url = self.safe_string(self.urls['api']['ws'], 'public') + '&timestamp=' + timeStamp
-            self.options['wsPublicUrl'] = url
+            wsEndpoint = self.urls['api']['ws']['public']
+            self.options['wsPublicUrl'] = wsEndpoint + '&timestamp=' + timeStamp
+            url = self.safe_string(self.options, 'wsPublicUrl', '')
         return url
 
     def get_ws_private_url(self) -> str:
         url = self.safe_string(self.options, 'wsPrivateUrl')
         if url is None:
             timeStamp = str(self.milliseconds())
-            url = self.safe_string(self.urls['api']['ws'], 'private') + '&timestamp=' + timeStamp
-            self.options['wsPrivateUrl'] = url
+            wsEndpoint = self.urls['api']['ws']['private']
+            self.options['wsPrivateUrl'] = wsEndpoint + '&timestamp=' + timeStamp
+            url = self.safe_string(self.options, 'wsPrivateUrl', '')
         return url
 
     def handle_order_book(self, client: Client, message: dict):
@@ -315,7 +313,7 @@ class apex(ccxt.async_support.apex):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 's')
         market = self.safe_market(marketId, None, None)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         timestamp = self.safe_integer_product(message, 'ts', 0.001)
         if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book()
@@ -331,14 +329,13 @@ class apex(ccxt.async_support.apex):
             orderbook['timestamp'] = timestamp
             orderbook['datetime'] = self.iso8601(timestamp)
         messageHash = 'orderbook' + ':' + symbol
-        self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         bidAsk = self.parse_order_book_bid_ask(delta, 0, 1)
         bookside.storeArray(bidAsk)
 
-    def handle_deltas(self, bookside: object, deltas: object):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -358,8 +355,8 @@ class apex(ccxt.async_support.apex):
         symbolValue = market['symbol']
         url = self.get_ws_public_url()
         messageHash = 'ticker:' + symbolValue
-        topic = 'instrumentInfo' + '.H.' + self.safe_string(market, 'id2')
-        topics = [topic]
+        marketId = self.safe_string(market, 'id2', '')
+        topics = ['instrumentInfo' + '.H.' + marketId]
         return await self.watch_topics(url, [messageHash], topics, params)
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -378,11 +375,11 @@ class apex(ccxt.async_support.apex):
         messageHashes = []
         url = self.get_ws_public_url()
         topics = []
-        for i in range(0, len((symbolsNormalized))):
-            symbol = (symbolsNormalized)[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            topic = 'instrumentInfo' + '.H.' + self.safe_string(market, 'id2')
-            topics.append(topic)
+            marketId = self.safe_string(market, 'id2', '')
+            topics.append('instrumentInfo' + '.H.' + marketId)
             messageHash = 'ticker:' + symbol
             messageHashes.append(messageHash)
         ticker = await self.watch_topics(url, messageHashes, topics, params)
@@ -419,11 +416,11 @@ class apex(ccxt.async_support.apex):
         topic = self.safe_string(message, 'topic', '')
         updateType = self.safe_string(message, 'type', '')
         data = self.safe_dict(message, 'data', {})
-        symbol = None
         parsed = self.parse_ticker(data)
+        symbol = parsed['symbol']
         if (updateType == 'snapshot'):
             parsed = self.parse_ticker(data)
-            symbol = self.safe_string(parsed, 'symbol')
+            symbol = parsed['symbol']
         elif updateType == 'delta':
             topicParts = topic.split('.')
             topicLength = len(topicParts)
@@ -434,12 +431,15 @@ class apex(ccxt.async_support.apex):
             rawTicker = self.safe_dict(ticker, 'info', {})
             merged = self.extend(rawTicker, data)
             parsed = self.parse_ticker(merged)
+        else:
+            symbol = None
         timestamp = self.safe_integer_product(message, 'ts', 0.001)
         parsed['timestamp'] = timestamp
         parsed['datetime'] = self.iso8601(timestamp)
-        self.tickers[symbol] = parsed
-        messageHash = 'ticker:' + symbol
-        client.resolve(self.tickers[symbol], messageHash)
+        if symbol is not None:
+            self.tickers[symbol] = parsed
+            messageHash = 'ticker:' + symbol
+            client.resolve(parsed, messageHash)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -455,10 +455,13 @@ class apex(ccxt.async_support.apex):
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         params['callerMethodName'] = 'watchOHLCV'
-        result = await self.watch_ohlcv_for_symbols([[symbol, timeframe]], since, limit, params)
-        return result[symbol][timeframe]
+        result = await self.watch_ohlcv_for_symbols([
+            [symbol, timeframe],
+        ], since, limit, params)
+        bySymbol = result[symbol]
+        return bySymbol[timeframe]
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -479,10 +482,10 @@ class apex(ccxt.async_support.apex):
             data = self.safe_list(symbolsAndTimeframes, i)
             symbolString = self.safe_string(data, 0)
             market = self.market(symbolString)
-            symbolString = market['id2']
+            marketId = self.safe_string(market, 'id2', '')
             unfiedTimeframe = self.safe_string(data, 1, '1')
             timeframeId = self.safe_string(self.timeframes, unfiedTimeframe, unfiedTimeframe)
-            rawHashes.append('candle.' + timeframeId + '.' + symbolString)
+            rawHashes.append('candle.' + timeframeId + '.' + marketId)
             messageHashes.append('ohlcv::' + market['symbol'] + '::' + unfiedTimeframe)
         symbol, timeframe, stored = await self.watch_topics(url, messageHashes, rawHashes, params)
         limitResolved = limit
@@ -516,22 +519,22 @@ class apex(ccxt.async_support.apex):
         #
         data = self.safe_list(message, 'data', [])
         topic = self.safe_string(message, 'topic')
-        topicParts = topic.split('.')
+        topicParts = (topic).split('.')
         topicLength = len(topicParts)
         timeframeId = self.safe_string(topicParts, 1)
         timeframe = self.find_timeframe(timeframeId)
+        if timeframe is None:
+            return
         marketId = self.safe_string(topicParts, topicLength - 1)
         isSpot = client.url.find('spot') > -1
         marketType = 'contract'
         if isSpot:
             marketType = 'spot'
         market = self.safe_market(marketId, None, None, marketType)
-        symbol = market['symbol']
-        if not (symbol in self.ohlcvs):
-            self.ohlcvs[symbol] = {}
+        symbol = self.safe_string(market, 'symbol', '')
+        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
         if not (timeframe in self.ohlcvs[symbol]):
-            limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(self.safe_integer(self.options, 'OHLCVLimit', 1000))
         stored = self.ohlcvs[symbol][timeframe]
         for i in range(0, len(data)):
             parsed = self.parse_ws_ohlcv(data[i])
@@ -540,7 +543,7 @@ class apex(ccxt.async_support.apex):
         resolveData = [symbol, timeframe, stored]
         client.resolve(resolveData, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "start": 1670363160000,
@@ -584,7 +587,7 @@ class apex(ccxt.async_support.apex):
         symbolResolved = None
         if symbol is not None:
             symbolResolved = self.symbol(symbol)
-            messageHash += ':' + symbolResolved
+            messageHash = 'myTrades' + ':' + symbolResolved
         url = self.get_ws_private_url()
         await self.authenticate(url)
         trades = await self.watch_topics(url, [messageHash], ['myTrades'], params)
@@ -595,7 +598,6 @@ class apex(ccxt.async_support.apex):
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://api-docs.pro.apex.exchange/#private-websocket
 
         watch all open positions
@@ -608,11 +610,7 @@ class apex(ccxt.async_support.apex):
         if self.markets is None:
             await self.load_markets()
         messageHash = ''
-        symbolsNormalized2 = None
-        if self.is_empty(symbols):
-            symbolsNormalized2 = symbols
-        else:
-            symbolsNormalized2 = self.market_symbols(symbols)
+        symbolsNormalized2 = self.market_symbols(symbols)
         if not self.is_empty(symbols):
             messageHash = '::' + ','.join((symbolsNormalized2))
         url = self.get_ws_private_url()
@@ -648,7 +646,7 @@ class apex(ccxt.async_support.apex):
         symbolResolved = None
         if symbol is not None:
             symbolResolved = self.symbol(symbol)
-            messageHash += ':' + symbolResolved
+            messageHash = 'orders' + ':' + symbolResolved
         url = self.get_ws_private_url()
         await self.authenticate(url)
         topics = ['orders']
@@ -658,7 +656,7 @@ class apex(ccxt.async_support.apex):
             limitResolved = orders.getLimit(symbolResolved, limit)
         return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
-    def handle_my_trades(self, client: Client, lists: list[object]):
+    def handle_my_trades(self, client: Client, lists: list[dict]):
         # [
         #     {
         #         "symbol":"ETH-USDT",
@@ -682,20 +680,20 @@ class apex(ccxt.async_support.apex):
         trades = self.myTrades
         symbols = {}
         for i in range(0, len(lists)):
-            rawTrade = lists[i]
-            parsed = self.parse_ws_trade(rawTrade)
+            parsed = self.parse_ws_trade(self.safe_dict(lists, i, {}))
             symbol = parsed['symbol']
             symbols[symbol] = True
             trades.append(parsed)
         keys = list(symbols.keys())
         for i in range(0, len(keys)):
-            currentMessageHash = 'myTrades:' + keys[i]
+            key = keys[i]
+            currentMessageHash = 'myTrades:' + key
             client.resolve(trades, currentMessageHash)
         # non-symbol specific
         messageHash = 'myTrades'
         client.resolve(trades, messageHash)
 
-    def handle_order(self, client: Client, lists: list[object]):
+    def handle_order(self, client: Client, lists: list[dict]):
         # [
         #     {
         #         "symbol":"ETH-USDT",
@@ -731,13 +729,14 @@ class apex(ccxt.async_support.apex):
         orders = self.orders
         symbols = {}
         for i in range(0, len(lists)):
-            parsed = self.parse_order(lists[i])
+            parsed = self.parse_order(self.safe_dict(lists, i, {}))
             symbol = parsed['symbol']
             symbols[symbol] = True
             orders.append(parsed)
         symbolsArray = list(symbols.keys())
         for i in range(0, len(symbolsArray)):
-            currentMessageHash = 'orders:' + symbolsArray[i]
+            orderKey = symbolsArray[i]
+            currentMessageHash = 'orders:' + orderKey
             client.resolve(orders, currentMessageHash)
         messageHash = 'orders'
         client.resolve(orders, messageHash)
@@ -752,24 +751,18 @@ class apex(ccxt.async_support.apex):
 
     async def load_positions_snapshot(self, client: Client, messageHash: str):
         # as only one ws channel gives positions for all types, for snapshot must load all positions
-        fetchFunctions = [
-            self.fetch_positions(),
-        ]
-        promises = await asyncio.gather(*fetchFunctions)
+        positions = await self.fetch_positions()
         self.positions = ArrayCacheBySymbolBySide()
         cache = self.positions
-        for i in range(0, len(promises)):
-            positions = promises[i]
-            for ii in range(0, len(positions)):
-                position = positions[ii]
-                cache.append(position)
+        for i in range(0, len(positions)):
+            cache.append(positions[i])
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
             future = client.futures[messageHash]
             future.resolve(cache)
             client.resolve(cache, 'positions')
 
-    def handle_positions(self, client: Client, lists: list[object]):
+    def handle_positions(self, client: Client, lists: list[dict]):
         #
         # [
         #     {
@@ -797,8 +790,7 @@ class apex(ccxt.async_support.apex):
         cache = self.positions
         newPositions = []
         for i in range(0, len(lists)):
-            rawPosition = lists[i]
-            position = self.parse_position(rawPosition)
+            position = self.parse_position(self.safe_dict(lists, i, {}))
             side = self.safe_string(position, 'side')
             # hacky solution to handle closing positions
             # without crashing, we should handle this properly later
@@ -818,14 +810,14 @@ class apex(ccxt.async_support.apex):
         for i in range(0, len(messageHashes)):
             messageHash = messageHashes[i]
             parts = messageHash.split('::')
-            symbolsString = parts[1]
+            symbolsString = self.safe_string(parts, 1, '')
             symbols = symbolsString.split(',')
             positions = self.filter_by_array(newPositions, 'symbol', symbols, False)
             if not self.is_empty(positions):
                 client.resolve(positions, messageHash)
         client.resolve(newPositions, 'positions')
 
-    async def authenticate(self, url: str, params: dict = {}):
+    async def authenticate(self, url: str, params: dict = {}) -> bool:
         self.check_required_credentials()
         timestamp = str(self.milliseconds())
         request_path = '/ws/accounts'
@@ -835,27 +827,27 @@ class apex(ccxt.async_support.apex):
         messageHash = 'authenticated'
         client = self.client(url)
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
-        if authenticated is None:
+        if self.safe_bool(client.subscriptions, messageHash) is None:
             # auth sign
-            request = {
-                'type': 'login',
-                'topics': ['ws_zk_accounts_v3'],
-                'httpMethod': http_method,
-                'requestPath': request_path,
-                'apiKey': self.apiKey,
-                'passphrase': self.password,
-                'timestamp': timestamp,
-                'signature': signature,
-            }
             message = {
                 'op': 'login',
-                'args': [json.dumps(request)],
+                'args': [
+                    self.json({
+                        'type': 'login',
+                        'topics': ['ws_zk_accounts_v3'],
+                        'httpMethod': http_method,
+                        'requestPath': request_path,
+                        'apiKey': self.apiKey,
+                        'passphrase': self.password,
+                        'timestamp': timestamp,
+                        'signature': signature,
+                    }),
+                ],
             }
             self.watch(url, messageHash, message, messageHash)
         return await future
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #   {
         #       "success": false,
@@ -908,8 +900,8 @@ class apex(ccxt.async_support.apex):
                 self.throw_broadly_matched_exception(self.exceptions['broad'], msg, feedback)
                 raise ExchangeError(feedback)
             success = self.safe_bool(message, 'success')
-            if (success is not None) and (success is not True):
-                ret_msg = self.safe_string(message, 'ret_msg')
+            if (success is not None) and (not success):
+                ret_msg = self.safe_string(message, 'ret_msg', '')
                 request = self.safe_dict(message, 'request', {})
                 op = self.safe_string(request, 'op')
                 # Benign re-subscribe notice (same shape as bitmart 90008 /
@@ -929,14 +921,14 @@ class apex(ccxt.async_support.apex):
             if isinstance(error, AuthenticationError):
                 messageHash = 'authenticated'
                 client.reject(error, messageHash)
-                if messageHash in client.subscriptions:
+                if self.safe_bool(client.subscriptions, messageHash) is not None:
                     del client.subscriptions[messageHash]
             else:
                 messageHash = self.safe_string(message, 'reqId')
                 client.reject(error, messageHash)
             return True
 
-    def handle_message(self, client: Client, message: object):
+    def handle_message(self, client: Client, message: dict):
         if self.handle_error_message(client, message) is True:
             return
         ret_msg = self.safe_string(message, 'ret_msg')
@@ -959,9 +951,9 @@ class apex(ccxt.async_support.apex):
             'auth': self.handle_authenticate,
             'ping': self.handle_ping,
         }
-        exacMethod = self.safe_value(methods, topic)
-        if exacMethod is not None:
-            exacMethod(client, message)
+        if topic in methods:
+            exactMethod = methods[topic]
+            exactMethod(client, message)
             return
         keys = list(methods.keys())
         for i in range(0, len(keys)):
@@ -975,7 +967,7 @@ class apex(ccxt.async_support.apex):
         if type == 'AUTH_RESP':
             self.handle_authenticate(client, message)
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> dict:
         timeStamp = self.milliseconds()
         client.lastPong = timeStamp
         return {
@@ -989,7 +981,10 @@ class apex(ccxt.async_support.apex):
         #
         timeStamp = self.milliseconds()
         try:
-            await client.send({'args': [str(timeStamp)], 'op': 'pong'})
+            await client.send({
+                'args': [str(timeStamp)],
+                'op': 'pong',
+            })
         except Exception as e:
             error = NetworkError(self.id + ' handlePing failed with error ' + self.exception_message(e))
             client.reset(error)
@@ -1033,16 +1028,16 @@ class apex(ccxt.async_support.apex):
         #        "conn_id": "ce3dpomvha7dha97tvp0-2xh"
         #    }
         #
-        success = self.safe_bool(message, 'success')
+        success = self.safe_bool(message, 'success', False)
         code = self.safe_integer(message, 'retCode')
         messageHash = 'authenticated'
-        if (success is True) or (code == 0):
-            future = self.safe_value(client.futures, messageHash)
-            future.resolve(True)
+        if success or (code == 0):
+            if messageHash in client.futures:
+                client.reusableFuture(messageHash).resolve(True)
         else:
             error = AuthenticationError(self.id + ' ' + self.json(message))
             client.reject(error, messageHash)
-            if messageHash in client.subscriptions:
+            if self.safe_bool(client.subscriptions, messageHash) is not None:
                 del client.subscriptions[messageHash]
         return message
 

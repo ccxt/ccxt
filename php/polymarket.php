@@ -9,11 +9,11 @@ use Exception; // a common import
 use ccxt\abstract\polymarket as Exchange;
 
 class polymarket extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'polymarket',
             'name' => 'Polymarket',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             'version' => 'v1',
             // 1000 weighted tokens per minute per IP -> 60ms per weight unit
             'rateLimit' => 60,
@@ -109,63 +109,153 @@ class polymarket extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'info/ping' => array( 'cost' => 1 ),
-                        'info/time' => array( 'cost' => 1 ),
-                        'info/exchange' => array( 'cost' => 2 ),
-                        'info/assets' => array( 'cost' => 2 ),
-                        'info/instruments' => array( 'cost' => 2 ),
-                        'info/tickers' => array( 'cost' => 2 ),
-                        'info/statistics' => array( 'cost' => 2 ),
-                        'info/klines' => array( 'cost' => 5 ),
-                        'info/mark-history' => array( 'cost' => 5 ),
-                        'info/bbo' => array( 'cost' => 2 ),
-                        'info/book' => array( 'cost' => 5 ),
-                        'info/index' => array( 'cost' => 2 ),
-                        'info/trades' => array( 'cost' => 10 ),
-                        'info/portfolio' => array( 'cost' => 5 ),
-                        'info/position-fills' => array( 'cost' => 10 ),
-                        'info/funding' => array( 'cost' => 10 ),
-                        'info/fees' => array( 'cost' => 2 ),
-                        'info/limit-tiers' => array( 'cost' => 2 ),
-                        'info/invite' => array( 'cost' => 1 ),
+                        'info/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'info/time' => array(
+                            'cost' => 1,
+                        ),
+                        'info/exchange' => array(
+                            'cost' => 2,
+                        ),
+                        'info/assets' => array(
+                            'cost' => 2,
+                        ),
+                        'info/instruments' => array(
+                            'cost' => 2,
+                        ),
+                        'info/tickers' => array(
+                            'cost' => 2,
+                        ),
+                        'info/statistics' => array(
+                            'cost' => 2,
+                        ),
+                        'info/klines' => array(
+                            'cost' => 5,
+                        ),
+                        'info/mark-history' => array(
+                            'cost' => 5,
+                        ),
+                        'info/bbo' => array(
+                            'cost' => 2,
+                        ),
+                        'info/book' => array(
+                            'cost' => 5,
+                        ),
+                        'info/index' => array(
+                            'cost' => 2,
+                        ),
+                        'info/trades' => array(
+                            'cost' => 10,
+                        ),
+                        'info/portfolio' => array(
+                            'cost' => 5,
+                        ),
+                        'info/position-fills' => array(
+                            'cost' => 10,
+                        ),
+                        'info/funding' => array(
+                            'cost' => 10,
+                        ),
+                        'info/fees' => array(
+                            'cost' => 2,
+                        ),
+                        'info/limit-tiers' => array(
+                            'cost' => 2,
+                        ),
+                        'info/invite' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'account/credentials' => array( 'cost' => 2 ),
-                        'account/orders' => array( 'cost' => 10 ),
-                        'account/open-orders' => array( 'cost' => 20 ),
-                        'account/balances' => array( 'cost' => 2 ),
-                        'account/portfolio' => array( 'cost' => 2 ),
-                        'account/fills' => array( 'cost' => 10 ),
-                        'account/equity' => array( 'cost' => 10 ),
-                        'account/pnl' => array( 'cost' => 10 ),
-                        'account/funding' => array( 'cost' => 10 ),
-                        'account/deposits' => array( 'cost' => 10 ),
-                        'account/withdrawals' => array( 'cost' => 10 ),
-                        'account/config' => array( 'cost' => 2 ),
-                        'account/limits' => array( 'cost' => 1 ),
-                        'account/auto-cancel' => array( 'cost' => 1 ),
+                        'account/credentials' => array(
+                            'cost' => 2,
+                        ),
+                        'account/orders' => array(
+                            'cost' => 10,
+                        ),
+                        'account/open-orders' => array(
+                            'cost' => 20,
+                        ),
+                        'account/balances' => array(
+                            'cost' => 2,
+                        ),
+                        'account/portfolio' => array(
+                            'cost' => 2,
+                        ),
+                        'account/fills' => array(
+                            'cost' => 10,
+                        ),
+                        'account/equity' => array(
+                            'cost' => 10,
+                        ),
+                        'account/pnl' => array(
+                            'cost' => 10,
+                        ),
+                        'account/funding' => array(
+                            'cost' => 10,
+                        ),
+                        'account/deposits' => array(
+                            'cost' => 10,
+                        ),
+                        'account/withdrawals' => array(
+                            'cost' => 10,
+                        ),
+                        'account/config' => array(
+                            'cost' => 2,
+                        ),
+                        'account/limits' => array(
+                            'cost' => 1,
+                        ),
+                        'account/auto-cancel' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'trade' => array(
                     'post' => array(
-                        'trade/orders' => array( 'cost' => 1 ),
-                        'account/proxy' => array( 'cost' => 1 ),
-                        'account/withdraw' => array( 'cost' => 1 ),
+                        'trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'account/proxy' => array(
+                            'cost' => 1,
+                        ),
+                        'account/withdraw' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'patch' => array(
-                        'trade/orders' => array( 'cost' => 1 ),
-                        'trade/orders-coid' => array( 'cost' => 1 ),
-                        'trade/leverage' => array( 'cost' => 1 ),
-                        'trade/margin' => array( 'cost' => 1 ),
-                        'trade/auto-cancel' => array( 'cost' => 1 ),
+                        'trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/orders-coid' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/margin' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/auto-cancel' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'trade/orders' => array( 'cost' => 1 ),
-                        'trade/orders-coid' => array( 'cost' => 1 ),
-                        'trade/orders/all' => array( 'cost' => 1 ),
-                        'account/proxy' => array( 'cost' => 1 ),
+                        'trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/orders-coid' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/orders/all' => array(
+                            'cost' => 1,
+                        ),
+                        'account/proxy' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -364,7 +454,7 @@ class polymarket extends Exchange {
          * @see https://docs.polymarket.com/perps/market-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=exchange-status-structure status structure}
          */
         $response = $this->publicGetInfoExchange($params);
         //
@@ -378,8 +468,9 @@ class polymarket extends Exchange {
         //     }
         //
         $cancelOnly = $this->safe_bool($response, 'cancel_only', false);
+        $status = ($cancelOnly) ? 'maintenance' : 'ok';
         return array(
-            'status' => ($cancelOnly === true) ? 'maintenance' : 'ok',
+            'status' => $status,
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -389,20 +480,17 @@ class polymarket extends Exchange {
 
     public function fetch_currencies($params = array()): array {
         /**
-         * fetches all available currencies on an exchange - every $instrument base, the usd quote and the collateral $asset
+         * fetches all available currencies on an exchange - every instrument base, the usd quote and the collateral asset
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an associative dictionary of currencies
          */
-        $promises = array(
-            $this->publicGetInfoInstruments($params),
-            $this->publicGetInfoAssets($params),
-        );
+        $promises = array($this->publicGetInfoInstruments($params), $this->publicGetInfoAssets($params));
         $responses = $promises;
-        $instruments = $responses[0];
-        $assets = $responses[1];
+        $instruments = $this->safe_list($responses, 0, array());
+        $assets = $this->safe_list($responses, 1, array());
         $result = array();
         for ($i = 0; $i < count($instruments); $i++) {
             $instrument = $instruments[$i];
@@ -411,7 +499,7 @@ class polymarket extends Exchange {
                 continue;
             }
             $code = $this->safe_currency_code($baseId);
-            if (!(is_array($result) && array_key_exists($code ?? '', $result))) {
+            if (!(is_array($result) && array_key_exists(($code) ?? '', $result))) {
                 // the venue tags each underlying with a category - only the
                 // crypto ones are unified as crypto, equities, commodities and
                 // indices map onto the other currency type
@@ -508,17 +596,20 @@ class polymarket extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $numericId = $this->safe_string($market, 'instrument_id');
         $venueSymbol = $this->safe_string($market, 'symbol');
         $baseId = $this->safe_string($market, 'base_asset');
         // prices are denominated using USD while pUSD is the 1:1 collateral and settlement token
         $settleId = $this->safe_string($market, 'quote_asset');
-        $parts = explode('-', $venueSymbol);
+        $parts = explode('-', ($venueSymbol));
         $quoteId = $this->safe_string($parts, 1, 'USD');
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
         $settle = $this->safe_currency_code($settleId);
+        if (($base === null) || ($quote === null) || ($settle === null)) {
+            return null;
+        }
         $crossAllowed = !($this->safe_bool($market, 'isolated_only', false));
         return $this->safe_market_structure(array(
             'id' => $numericId,
@@ -582,13 +673,13 @@ class polymarket extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market, merging the $ticker, statistics and best bid and ask endpoints
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market, merging the ticker, statistics and best bid and ask endpoints
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=ticker-structure ticker structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -596,7 +687,7 @@ class polymarket extends Exchange {
         // the tickers and statistics endpoints ignore the documented
         // instrument_id filter and always answer with every instrument, so
         // the single-market call reuses the bulk fetch and selects one row
-        $tickers = $this->fetch_tickers(array( $symbolResolved ), $params);
+        $tickers = $this->fetch_tickers(array($symbolResolved), $params);
         $ticker = $this->safe_dict($tickers, $symbolResolved);
         if ($ticker === null) {
             throw new BadSymbol($this->id . ' fetchTicker() could not find a ticker for ' . $symbolResolved);
@@ -606,13 +697,13 @@ class polymarket extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market, merging the ticker, $statistics and best bid and ask endpoints
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market, merging the ticker, statistics and best bid and ask endpoints
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures}
          */
         $this->load_markets();
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -666,14 +757,14 @@ class polymarket extends Exchange {
         //     ]
         //
         $merged = array();
-        $statistics = $responses[1];
+        $statistics = $this->safe_list($responses, 1, array());
         for ($i = 0; $i < count($statistics); $i++) {
             $entry = $statistics[$i];
             $instrumentId = $this->safe_string($entry, 'instrument_id');
             // the 24 hourly kline rows are dropped from the merged payload to keep tickers light, candles are served by fetchOHLCV
             $merged[$instrumentId] = $this->omit($entry, 'klines');
         }
-        $bbos = $responses[2];
+        $bbos = $this->safe_list($responses, 2, array());
         for ($i = 0; $i < count($bbos); $i++) {
             $entry = $bbos[$i];
             $instrumentId = $this->safe_string($entry, 'instrument_id');
@@ -681,7 +772,7 @@ class polymarket extends Exchange {
             // the tickers endpoint timestamp wins the merge below because most unified fields come from it - bbo rows carry a slightly newer sampling time
             $merged[$instrumentId] = $this->extend($previous, $entry);
         }
-        $tickers = $responses[0];
+        $tickers = $this->safe_list($responses, 0, array());
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
             $entry = $tickers[$i];
@@ -751,9 +842,9 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures}
          */
         $this->load_markets();
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -779,10 +870,10 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return, must be one of 10, 100, 500 or 1000, the default is 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/#/?id=order-book-structure order book structures~ indexed by $market symbols
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/#/?id=order-book-structure order book structures} indexed by market symbols
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -810,16 +901,16 @@ class polymarket extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of the most recent trades for a particular $symbol
+         * get the list of the most recent trades for a particular symbol
          *
-         * @see https://docs.polymarket.com/perps/market-$data
+         * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum number of trades to fetch, the venue serves at most 100 per $request
+         * @param {int} [$limit] the maximum number of trades to fetch, the venue serves at most 100 per request
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade to fetch
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=public-trades trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/#/?id=public-trades trade structures}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -880,7 +971,7 @@ class polymarket extends Exchange {
         $isTaker = $this->safe_bool($trade, 'taker');
         $takerOrMaker = null;
         if ($isTaker !== null) {
-            $takerOrMaker = ($isTaker === true) ? 'taker' : 'maker';
+            $takerOrMaker = ($isTaker) ? 'taker' : 'maker';
         }
         $feeCost = $this->safe_string($trade, 'fee');
         $fee = null;
@@ -910,23 +1001,23 @@ class polymarket extends Exchange {
 
     public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://docs.polymarket.com/perps/market-$data
+         * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of candles to fetch, the venue serves at most 1000 per $request
+         * @param {int} [$limit] the maximum amount of candles to fetch, the venue serves at most 1000 per request
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling the endpoint multiple times
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling the endpoint multiple times
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $this->load_markets();
-        $paginate = false;
         $paramsOmitted = $params;
-        list($paginate, $paramsOmitted) = $this->handle_option_and_params($paramsOmitted, 'fetchOHLCV', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsOmitted, 'fetchOHLCV', 'paginate', false);
+        $paramsOmitted = $paramsPaginate;
         if ($paginate) {
             return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsOmitted, 1000);
         }
@@ -986,9 +1077,9 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=funding-rate-structure funding rate structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -996,7 +1087,7 @@ class polymarket extends Exchange {
         // the tickers endpoint ignores the documented instrument_id filter
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
-        $fundingRates = $this->fetch_funding_rates(array( $symbolResolved ), $params);
+        $fundingRates = $this->fetch_funding_rates(array($symbolResolved), $params);
         $fundingRate = $this->safe_dict($fundingRates, $symbolResolved);
         if ($fundingRate === null) {
             throw new BadSymbol($this->id . ' fetchFundingRate() could not find the funding rate for ' . $symbolResolved);
@@ -1010,18 +1101,18 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string[]} [$symbols] unified market $symbols
+         * @param {string[]} [$symbols] unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=funding-rate-structure funding rate structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/#/?id=funding-rate-structure funding rate structures}
          */
         $this->load_markets();
         $symbolsNormalized = $this->market_symbols($symbols);
         $response = $this->publicGetInfoTickers($params);
         $result = $this->parse_funding_rates($response);
-        return $this->filter_by_array($result, 'symbol', $symbolsNormalized);
+        return $this->index_by($this->filter_by_array($result, 'symbol', $symbolsNormalized, false), 'symbol');
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "instrument_id": 1,
@@ -1067,23 +1158,23 @@ class polymarket extends Exchange {
         /**
          * fetches historical funding rate prices
          *
-         * @see https://docs.polymarket.com/perps/market-$data
+         * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of funding rate structures to fetch, the venue serves at most 100 per $request
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of funding rate structures to fetch, the venue serves at most 100 per request
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding rate to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling the endpoint multiple times
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling the endpoint multiple times
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
         $this->load_markets();
-        $paginate = false;
         $paramsOmitted = $params;
-        list($paginate, $paramsOmitted) = $this->handle_option_and_params($paramsOmitted, 'fetchFundingRateHistory', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsOmitted, 'fetchFundingRateHistory', 'paginate', false);
+        $paramsOmitted = $paramsPaginate;
         if ($paginate) {
             return $this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '1h', $paramsOmitted, 100);
         }
@@ -1131,9 +1222,9 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/#/?id=open-interest-structure open interest structure~
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=open-interest-structure open interest structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -1141,7 +1232,7 @@ class polymarket extends Exchange {
         // the tickers endpoint ignores the documented instrument_id filter
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
-        $openInterests = $this->fetch_open_interests(array( $symbolResolved ), $params);
+        $openInterests = $this->fetch_open_interests(array($symbolResolved), $params);
         $openInterest = $this->safe_dict($openInterests, $symbolResolved);
         if ($openInterest === null) {
             throw new BadSymbol($this->id . ' fetchOpenInterest() could not find the open interest for ' . $symbolResolved);
@@ -1155,18 +1246,18 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/market-data
          *
-         * @param {string[]} [$symbols] unified market $symbols, all markets are returned if not assigned
+         * @param {string[]} [$symbols] unified market symbols, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=open-interest-structure open interest structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/#/?id=open-interest-structure open interest structures}
          */
         $this->load_markets();
         $symbolsNormalized = $this->market_symbols($symbols);
         $response = $this->publicGetInfoTickers($params);
         $result = $this->parse_open_interests($response);
-        return $this->filter_by_array($result, 'symbol', $symbolsNormalized);
+        return $this->index_by($this->filter_by_array($result, 'symbol', $symbolsNormalized, false), 'symbol');
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null) {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     {
         //         "instrument_id": 1,
@@ -1201,7 +1292,7 @@ class polymarket extends Exchange {
          * @see https://docs.polymarket.com/perps/learn-about-trading/fees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=fee-structure fee structures~ indexed by $market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/#/?id=fee-structure fee structures} indexed by market symbols
          */
         $this->load_markets();
         $response = $this->publicGetInfoFees($params);
@@ -1228,7 +1319,7 @@ class polymarket extends Exchange {
         $fallback = $this->safe_dict($schedule, 0, array());
         $result = array();
         for ($i = 0; $i < count($this->symbols); $i++) {
-            $symbol = $this->symbols[$i];
+            $symbol = $this->safe_string($this->symbols, $i, '');
             $market = $this->market($symbol);
             $category = $this->safe_string($market['info'], 'category');
             $entry = $this->safe_dict($byCategory, $category, $fallback);
@@ -1244,21 +1335,28 @@ class polymarket extends Exchange {
         return $result;
     }
 
-    public function create_order_request(array $market, string $type, string $side, mixed $amount, mixed $price = null, $params = array()): array {
+    public function create_order_request(array $market, string $type, string $side, ?string $amount, ?string $price = null, $params = array()): array {
         /**
          * @ignore
-         * builds one order for the createOrders operation, returning the compact $signable $row next to the structured body $entry
-         * @param {array} $market the $market the order targets
+         * builds one order for the createOrders operation, returning the compact signable row next to the structured body entry
+         * @param {array} $market the market the order targets
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price to fulfill the order at, a $market order can carry one to act like a protective bound
+         * @param {float} [$price] the price to fulfill the order at, a market order can carry one to act like a protective bound
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dict with the $signable $row and the body $entry
+         * @return {array} a dict with the signable row and the body entry
          */
-        $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount' ));
-        $attached = $this->safe_value_n($params, array( 'stopLoss', 'takeProfit' ));
-        if (($triggerPrice !== null) || ($attached !== null)) {
+        $triggerPrice = $this->safe_string_n($params, array(
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingPercent',
+            'trailingAmount',
+        ));
+        $attached = $this->safe_dict_2($params, 'stopLoss', 'takeProfit');
+        if (($triggerPrice !== null) || ($attached !== null) || ($this->safe_string_2($params, 'stopLoss', 'takeProfit') !== null)) {
             throw new NotSupported($this->id . ' createOrder() does not support trigger or attached stop orders yet');
         }
         $symbol = $this->safe_symbol(null, $market);
@@ -1286,20 +1384,30 @@ class polymarket extends Exchange {
         $tif = strtolower($timeInForce);
         $reduceOnly = $this->safe_bool($paramsOmitted, 'reduceOnly', false);
         $clientOrderId = $this->safe_string_2($paramsOmitted, 'clientOrderId', 'c');
-        $paramsOmitted = $this->omit($paramsOmitted, array( 'timeInForce', 'reduceOnly', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($paramsOmitted, array('timeInForce', 'reduceOnly', 'clientOrderId'));
         $instrumentId = $this->parse_to_int($market['id']);
         $isBuy = ($side === 'buy');
         $quantity = $this->amount_to_precision($symbol, $amount);
-        $priceString = null;
-        if ($price !== null) {
-            $priceString = $this->price_to_precision($symbol, $price);
-        }
-        $reduceOnlyValue = ($reduceOnly === true) ? true : null;
+        $priceString = $this->price_to_precision($symbol, $price);
+        $reduceOnlyValue = ($reduceOnly) ? true : null;
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        $row = array( $instrumentId, $isBuy, $priceString, $quantity, $tif, $postOnly, $reduceOnlyValue, $clientOrderId );
-        $signable = $this->compact_signable($row);
+        $signable = array($instrumentId, $isBuy);
+        if ($priceString !== null) {
+            $signable[] = $priceString;
+        }
+        if ($quantity !== null) {
+            $signable[] = $quantity;
+        }
+        $signable[] = $tif;
+        $signable[] = $postOnly;
+        if ($reduceOnlyValue !== null) {
+            $signable[] = $reduceOnlyValue;
+        }
+        if ($clientOrderId !== null) {
+            $signable[] = $clientOrderId;
+        }
         $entry = array(
             'iid' => $instrumentId,
             'buy' => $isBuy,
@@ -1325,22 +1433,22 @@ class polymarket extends Exchange {
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $symbol unified $symbol of the market to create an $order in
-         * @param {string} $type 'market' or 'limit', a market $order executes like an immediate-or-cancel $order without a $price
+         * @param {string} $symbol unified symbol of the market to create an order in
+         * @param {string} $type 'market' or 'limit', a market order executes like an immediate-or-cancel order without a price
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price to fulfill the $order at, a market $order accepts one to act like a protective bound
+         * @param {float} [$price] the price to fulfill the order at, a market order accepts one to act like a protective bound
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', 'FOK' or 'PO'
-         * @param {bool} [$params->postOnly] true to place a maker only $order
-         * @param {bool} [$params->reduceOnly] true to reduce an open position only
-         * @param {string} [$params->clientOrderId] a client $order id, exactly 32 lowercase hex characters
-         * @param {int} [$params->exp] expiry timestamp of the signed command in ms, bounds how long the gateway may hold the request
-         * @return {array} an ~@link https://docs.ccxt.com/#/?id=$order-structure $order structure~
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', 'FOK' or 'PO'
+         * @param {bool} [$params.postOnly] true to place a maker only order
+         * @param {bool} [$params.reduceOnly] true to reduce an open position only
+         * @param {string} [$params.clientOrderId] a client order id, exactly 32 lowercase hex characters
+         * @param {int} [$params.exp] expiry timestamp of the signed command in ms, bounds how long the gateway may hold the request
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
         $this->load_markets();
         $order = array(
@@ -1351,11 +1459,13 @@ class polymarket extends Exchange {
             'price' => $price,
             'params' => $params,
         );
-        $orders = $this->create_orders(array( $order ), $params);
-        $first = $orders[0];
-        if ($first['status'] === 'rejected') {
-            $errorId = $this->safe_string($first['info'], 'error');
-            $feedback = $this->id . ' createOrder() rejected => ' . $this->json($first['info']);
+        $orders = $this->create_orders(array($order), $params);
+        $first = $this->safe_dict($orders, 0, array());
+        $firstStatus = $this->safe_string($first, 'status');
+        if ($firstStatus === 'rejected') {
+            $firstInfo = $this->safe_dict($first, 'info', array());
+            $errorId = $this->safe_string($firstInfo, 'error');
+            $feedback = $this->id . ' createOrder() rejected: ' . $this->json($firstInfo);
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorId, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorId, $feedback);
             throw new InvalidOrder($feedback);
@@ -1366,14 +1476,14 @@ class polymarket extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders in one $signed batch
+         * create a list of trade orders in one signed batch
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->exp] expiry timestamp of the $signed command in ms, bounds how long the gateway may hold the $request
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @param {int} [$params.exp] expiry timestamp of the signed command in ms, bounds how long the gateway may hold the request
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
         $this->load_markets();
         $rows = array();
@@ -1382,8 +1492,7 @@ class polymarket extends Exchange {
         $ordersEntries = array();
         for ($i = 0; $i < count($orders); $i++) {
             $rawOrder = $orders[$i];
-            $symbol = $this->safe_string($rawOrder, 'symbol');
-            $market = $this->market($symbol);
+            $market = $this->market($this->safe_string($rawOrder, 'symbol'));
             $type = $this->safe_string_lower($rawOrder, 'type');
             $side = $this->safe_string_lower($rawOrder, 'side');
             $amount = $this->safe_string($rawOrder, 'amount');
@@ -1395,7 +1504,7 @@ class polymarket extends Exchange {
             $ordersMarkets[] = $market;
             $ordersEntries[] = $request['entry'];
         }
-        $signable = array( 'createOrders', $rows );
+        $signable = array('createOrders', $rows);
         $bodyOp = array(
             'type' => 'createOrders',
             'args' => $entries,
@@ -1409,9 +1518,9 @@ class polymarket extends Exchange {
         //
         $results = array();
         for ($i = 0; $i < count($response); $i++) {
-            $ack = $response[$i];
-            $marketInner = $ordersMarkets[$i];
-            $echo = $ordersEntries[$i];
+            $ack = $this->safe_dict($response, $i, array());
+            $marketInner = $this->safe_dict($ordersMarkets, $i);
+            $echo = $this->safe_dict($ordersEntries, $i, array());
             $status = $this->safe_string($ack, 'status');
             $merged = $this->extend($echo, array(
                 'oid' => $this->safe_integer($ack, 'oid'),
@@ -1435,62 +1544,59 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} [$symbol] not used by polymarket cancelOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] cancel by the client order $id instead of the exchange order $id
-         * @return {array} an ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] cancel by the client order id instead of the exchange order id
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
-        $orders = $this->cancel_orders(array( $id ), $symbol, $params);
+        $orders = $this->cancel_orders(array($id), $symbol, $params);
         $canceled = $this->safe_dict($orders, 0);
         return $canceled;
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
-         * cancel multiple orders in one $signed batch
+         * cancel multiple orders in one signed batch
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string[]} $ids order $ids
+         * @param {string[]} $ids order ids
          * @param {string} [$symbol] not used by polymarket cancelOrders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->clientOrderIds] cancel by client order $ids instead of the exchange order $ids
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @param {string[]} [$params.clientOrderIds] cancel by client order ids instead of the exchange order ids
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
         $this->load_markets();
         $clientOrderIds = $this->safe_list_2($params, 'clientOrderIds', 'clientOrderId');
         if ($clientOrderIds === null) {
             $clientOrderId = $this->safe_string($params, 'clientOrderId');
             if ($clientOrderId !== null) {
-                $clientOrderIds = array( $clientOrderId );
+                $clientOrderIds = array($clientOrderId);
             }
         }
-        $paramsOmitted = $this->omit($params, array( 'clientOrderIds', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderIds', 'clientOrderId'));
         $signable = null;
         $bodyOp = null;
-        $response = null;
         if ($clientOrderIds !== null) {
-            $signable = array( 'cancelOrdersCOID', $clientOrderIds );
+            $signable = array('cancelOrdersCOID', $clientOrderIds);
             $bodyOp = array(
                 'type' => 'cancelOrdersCOID',
                 'args' => $clientOrderIds,
             );
-            $signed = $this->sign_perps_op($signable, $bodyOp, $paramsOmitted);
-            $response = $this->tradeDeleteTradeOrdersCoid($signed);
         } else {
             $numericIds = array();
             for ($i = 0; $i < count($ids); $i++) {
-                $numericIds[] = $this->parse_to_int($ids[$i]);
+                $numericIds[] = $this->parse_to_int($this->safe_string($ids, $i));
             }
-            $signable = array( 'cancelOrders', $numericIds );
+            $signable = array('cancelOrders', $numericIds);
             $bodyOp = array(
                 'type' => 'cancelOrders',
                 'args' => $numericIds,
             );
-            $signed = $this->sign_perps_op($signable, $bodyOp, $paramsOmitted);
-            $response = $this->tradeDeleteTradeOrders($signed);
         }
+        $signed = $this->sign_perps_op($signable, $bodyOp, $paramsOmitted);
+        $response = ($clientOrderIds !== null) ? $this->tradeDeleteTradeOrdersCoid($signed) : $this->tradeDeleteTradeOrders($signed);
         //
         //     [
         //         { "status": "ok", "oid": 1234567890, "ts": 1788546565789 }
@@ -1498,7 +1604,7 @@ class polymarket extends Exchange {
         //
         $results = array();
         for ($i = 0; $i < count($response); $i++) {
-            $ack = $response[$i];
+            $ack = $this->safe_dict($response, $i, array());
             $status = $this->safe_string($ack, 'status');
             $unified = ($status === 'err') ? 'rejected' : 'canceled';
             $merged = array(
@@ -1516,11 +1622,11 @@ class polymarket extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open orders, optionally scoped to a single $market
+         * cancel all open orders, optionally scoped to a single market
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} [$symbol] unified $market $symbol, cancels the orders of every $market when omitted
+         * @param {string} [$symbol] unified market symbol, cancels the orders of every market when omitted
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list with the raw acknowledgement of the venue
          */
@@ -1531,9 +1637,9 @@ class polymarket extends Exchange {
             $market = $this->market($symbol);
             $instrumentId = $this->parse_to_int($market['id']);
             $args['iid'] = $instrumentId;
-            $signableArgs = array( $instrumentId );
+            $signableArgs = array($instrumentId);
         }
-        $signable = array( 'cancelAll', $signableArgs );
+        $signable = array('cancelAll', $signableArgs);
         $bodyOp = array(
             'type' => 'cancelAll',
             'args' => $args,
@@ -1543,12 +1649,16 @@ class polymarket extends Exchange {
         //
         //     { "status": "ok" }
         //
-        return array( $this->safe_order(array( 'info' => $response )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $response,
+            )),
+        );
     }
 
-    public function cancel_all_orders_after(?int $timeout, $params = array()): mixed {
+    public function cancel_all_orders_after(?int $timeout, $params = array()): array {
         /**
-         * arms or clears a dead man's switch that cancels every open order once the $deadline passes
+         * arms or clears a dead man's switch that cancels every open order once the deadline passes
          *
          * @see https://docs.polymarket.com/perps/trading
          *
@@ -1559,9 +1669,12 @@ class polymarket extends Exchange {
         $this->load_markets();
         $deadline = 0;
         if (($timeout !== null) && ($timeout > 0)) {
-            $deadline = $this->sum($this->milliseconds(), $timeout);
+            $deadline = ($this->milliseconds() + $timeout);
         }
-        $signable = array( 'autoCancel', array( $deadline ) );
+        $signable = array(
+            'autoCancel',
+            array($deadline),
+        );
         $bodyOp = array(
             'type' => 'autoCancel',
             'args' => array(
@@ -1578,28 +1691,34 @@ class polymarket extends Exchange {
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         /**
-         * edit a resting standalone gtc limit $order, only the $price and the total $quantity can change
+         * edit a resting standalone gtc limit order, only the price and the total quantity can change
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {string} $type not used by polymarket editOrder
          * @param {string} $side not used by polymarket editOrder
-         * @param {float} $amount the new total $order $quantity, it must exceed the already filled $quantity
-         * @param {float} $price the new $order $price
+         * @param {float} $amount the new total order quantity, it must exceed the already filled quantity
+         * @param {float} $price the new order price
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/#/?$id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
+        $precisionSymbol = $market['symbol'];
         if (($amount === null) || ($price === null)) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires both the amount and the price arguments');
         }
         $orderId = $this->parse_to_int($id);
-        $priceString = $this->price_to_precision($market['symbol'], $price);
-        $quantity = $this->amount_to_precision($market['symbol'], $amount);
-        $signable = array( 'modifyOrders', array( array( $orderId, $priceString, $quantity ) ) );
+        $priceString = $this->price_to_precision($precisionSymbol, $price);
+        $quantity = $this->amount_to_precision($precisionSymbol, $amount);
+        $signable = array(
+            'modifyOrders',
+            array(
+                array($orderId, $priceString, $quantity),
+            ),
+        );
         $bodyOp = array(
             'type' => 'modifyOrders',
             'args' => array(
@@ -1713,7 +1832,7 @@ class polymarket extends Exchange {
         $isBuy = $this->safe_bool($order, 'buy');
         $side = null;
         if ($isBuy !== null) {
-            $side = ($isBuy === true) ? 'buy' : 'sell';
+            $side = ($isBuy) ? 'buy' : 'sell';
         }
         $price = $this->omit_zero($this->safe_string_2($order, 'price', 'p'));
         $type = null;
@@ -1764,12 +1883,12 @@ class polymarket extends Exchange {
 
     public function fetch_balance($params = array()): array {
         /**
-         * query for the $account equity, the free order $margin and the used initial $margin
+         * query for the account equity, the free order margin and the used initial margin
          *
          * @see https://docs.polymarket.com/perps/trading
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=balance-structure balance structure}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -1807,13 +1926,13 @@ class polymarket extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=position-structure position structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=position-structure position structures}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -1824,7 +1943,9 @@ class polymarket extends Exchange {
         $positions = array();
         for ($i = 0; $i < count($rows); $i++) {
             // the wrapper timestamp flows into the parser through the merged input
-            $extended = $this->extend($rows[$i], array( 'timestamp' => $timestamp ));
+            $extended = $this->extend($rows[$i], array(
+                'timestamp' => $timestamp,
+            ));
             $positions[] = $this->parse_position($extended);
         }
         return $this->filter_by_array_positions($positions, 'symbol', $symbolsNormalized);
@@ -1832,15 +1953,15 @@ class polymarket extends Exchange {
 
     public function fetch_position(string $symbol, $params = array()): array {
         /**
-         * fetch data on a single open contract trade $position
+         * fetch data on a single open contract trade position
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $symbol unified market $symbol of the market the $position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=$position-structure $position structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=position-structure position structure}
          */
-        $positions = $this->fetch_positions(array( $symbol ), $params);
+        $positions = $this->fetch_positions(array($symbol), $params);
         $position = $this->safe_dict($positions, 0);
         return $position;
     }
@@ -1875,7 +1996,7 @@ class polymarket extends Exchange {
         $isCross = $this->safe_bool($position, 'cross');
         $marginMode = null;
         if ($isCross !== null) {
-            $marginMode = ($isCross === true) ? 'cross' : 'isolated';
+            $marginMode = ($isCross) ? 'cross' : 'isolated';
         }
         $timestamp = $this->safe_integer($position, 'timestamp');
         $roe = $this->safe_string($position, 'return_on_equity');
@@ -1921,11 +2042,11 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] not sent to the venue, applied client-side
          * @param {int} [$limit] the maximum number of open order structures to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -1945,13 +2066,13 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] timestamp in ms of the earliest order
          * @param {int} [$limit] not sent to the venue, applied client-side
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest order
-         * @param {string} [$params->clientOrderId] fetch the order with this client order id only
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest order
+         * @param {string} [$params.clientOrderId] fetch the order with this client order id only
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -1985,10 +2106,10 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $id the order $id
+         * @param {string} $id the order id
          * @param {string} [$symbol] not used by polymarket fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -2003,7 +2124,7 @@ class polymarket extends Exchange {
         // select the requested row explicitly in case the documented
         // order_id filter is ever ignored the way the tickers one is
         for ($i = 0; $i < count($response); $i++) {
-            $row = $response[$i];
+            $row = $this->safe_dict($response, $i, array());
             $rowId = $this->safe_string($row, 'order_id');
             if ($rowId === $id) {
                 return $this->parse_order($row, $market);
@@ -2018,13 +2139,13 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} [$symbol] unified $market $symbol, the venue serves fills of every $market, filtered client-side
+         * @param {string} [$symbol] unified market symbol, the venue serves fills of every market, filtered client-side
          * @param {int} [$since] timestamp in ms of the earliest trade
          * @param {int} [$limit] the maximum number of trade structures to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade
-         * @param {string} [$params->cursor] opaque pagination cursor returned by the previous page
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade
+         * @param {string} [$params.cursor] opaque pagination cursor returned by the previous page
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/#/?id=trade-structure trade structures}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -2079,20 +2200,21 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} [$symbol] unified $market $symbol
-         * @param {int} [$since] $timestamp in ms of the earliest funding payment
+         * @param {string} [$symbol] unified market symbol
+         * @param {int} [$since] timestamp in ms of the earliest funding payment
          * @param {int} [$limit] the maximum number of funding payment structures to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding payment
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=funding-history-structure funding history structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding payment
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=funding-history-structure funding history structures}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
         $market = null;
         $request = array();
         if ($symbol !== null) {
-            $market = $this->market($symbol);
-            $request['instrument_id'] = $market['id'];
+            $symbolMarket = $this->market($symbol);
+            $market = $symbolMarket;
+            $request['instrument_id'] = $symbolMarket['id'];
         }
         if ($since !== null) {
             $request['start_timestamp'] = $since;
@@ -2227,12 +2349,12 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/fund-your-account
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest deposit
          * @param {int} [$limit] the maximum number of transaction structures to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest deposit
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] timestamp in ms of the latest deposit
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -2261,12 +2383,12 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/fund-your-account
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest withdrawal
          * @param {int} [$limit] the maximum number of transaction structures to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest withdrawal
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] timestamp in ms of the latest withdrawal
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -2291,15 +2413,15 @@ class polymarket extends Exchange {
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
-         * withdraw the $collateral asset to the polymarket wallet of the account, the $request is signed by the wallet key with the withdraw struct of the deposit $contract
+         * withdraw the collateral asset to the polymarket wallet of the account, the request is signed by the wallet key with the withdraw struct of the deposit contract
          *
          * @see https://docs.polymarket.com/perps/fund-your-account
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=$transaction-structure $transaction structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structure}
          */
         $this->check_required_credentials();
         $this->load_markets();
@@ -2324,13 +2446,34 @@ class polymarket extends Exchange {
         );
         $messageTypes = array(
             'Withdraw' => array(
-                array( 'name' => 'account', 'type' => 'address' ),
-                array( 'name' => 'token', 'type' => 'address' ),
-                array( 'name' => 'amount', 'type' => 'uint256' ),
-                array( 'name' => 'fee', 'type' => 'uint256' ),
-                array( 'name' => 'to', 'type' => 'address' ),
-                array( 'name' => 'salt', 'type' => 'uint64' ),
-                array( 'name' => 'ts', 'type' => 'uint64' ),
+                array(
+                    'name' => 'account',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'token',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'amount',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'fee',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'to',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'salt',
+                    'type' => 'uint64',
+                ),
+                array(
+                    'name' => 'ts',
+                    'type' => 'uint64',
+                ),
             ),
         );
         $message = array(
@@ -2372,13 +2515,13 @@ class polymarket extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the leverage and the margin mode configured for a $market
+         * fetch the leverage and the margin mode configured for a market
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=leverage-structure leverage structure}
          */
         $this->load_markets();
         $this->load_proxy_credentials();
@@ -2393,7 +2536,7 @@ class polymarket extends Exchange {
         // select the requested row explicitly in case the documented
         // instrument_id filter is ever ignored the way the tickers one is
         for ($i = 0; $i < count($response); $i++) {
-            $row = $response[$i];
+            $row = $this->safe_dict($response, $i, array());
             $rowId = $this->safe_string($row, 'instrument_id');
             if ($rowId === $market['id']) {
                 return $this->parse_leverage($row, $market);
@@ -2408,7 +2551,7 @@ class polymarket extends Exchange {
         $isCross = $this->safe_bool($leverage, 'cross');
         $marginMode = null;
         if ($isCross !== null) {
-            $marginMode = ($isCross === true) ? 'cross' : 'isolated';
+            $marginMode = ($isCross) ? 'cross' : 'isolated';
         }
         $value = $this->safe_integer($leverage, 'leverage');
         return array(
@@ -2426,28 +2569,28 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=margin-mode-structure margin mode structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=margin-mode-structure margin mode structure}
          */
         $leverage = $this->fetch_leverage($symbol, $params);
         return array(
-            'info' => $leverage['info'],
-            'symbol' => $leverage['symbol'],
-            'marginMode' => $leverage['marginMode'],
+            'info' => $this->safe_dict($leverage, 'info'),
+            'symbol' => $this->safe_string($leverage, 'symbol'),
+            'marginMode' => $this->safe_string($leverage, 'marginMode'),
         );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): mixed {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market, optionally switching the margin mode at the same time
+         * set the level of leverage for a market, optionally switching the margin mode at the same time
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', the venue keeps the current mode when omitted is not supported - the default is cross
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', the venue keeps the current mode when omitted is not supported - the default is cross
          * @return {array} the raw acknowledgement of the venue
          */
         if ($symbol === null) {
@@ -2461,7 +2604,10 @@ class polymarket extends Exchange {
         $isCross = ($marginMode !== 'isolated');
         $instrumentId = $this->parse_to_int($market['id']);
         $leverageInt = $this->parse_to_int($leverage);
-        $signable = array( 'updateLeverage', array( $instrumentId, $leverageInt, $isCross ) );
+        $signable = array(
+            'updateLeverage',
+            array($instrumentId, $leverageInt, $isCross),
+        );
         $bodyOp = array(
             'type' => 'updateLeverage',
             'args' => array(
@@ -2478,16 +2624,16 @@ class polymarket extends Exchange {
         return $response;
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): mixed {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): array {
         /**
-         * set the margin mode of a market, the venue updates the mode and the $leverage together
+         * set the margin mode of a market, the venue updates the mode and the leverage together
          *
          * @see https://docs.polymarket.com/perps/trading
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} $params->leverage the rate of $leverage to set together with the mode
+         * @param {float} $params.leverage the rate of leverage to set together with the mode
          * @return {array} the raw acknowledgement of the venue
          */
         if ($symbol === null) {
@@ -2505,15 +2651,15 @@ class polymarket extends Exchange {
         return $this->set_leverage($leverageInt, $symbol, $this->extend($request, $paramsOmitted));
     }
 
-    public function modify_margin_helper(string $symbol, mixed $amount, string $type, $params = array()): array {
+    public function modify_margin_helper(string $symbol, float $amount, string $type, $params = array()): array {
         /**
          * @ignore
-         * adds margin to an isolated position or removes some, the $amount is a $signed decimal in the $collateral asset
-         * @param {string} $symbol unified $market $symbol
-         * @param {float} $amount the $amount of margin to move
+         * adds margin to an isolated position or removes some, the amount is a signed decimal in the collateral asset
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to move
          * @param {string} $type 'add' or 'reduce'
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=add-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=add-margin-structure margin structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -2525,7 +2671,10 @@ class polymarket extends Exchange {
         if ($type === 'reduce') {
             $amountString = '-' . $amountString;
         }
-        $signable = array( 'updateMargin', array( $instrumentId, $amountString ) );
+        $signable = array(
+            'updateMargin',
+            array($instrumentId, $amountString),
+        );
         $bodyOp = array(
             'type' => 'updateMargin',
             'args' => array(
@@ -2558,10 +2707,10 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=add-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=add-margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, $amount, 'add', $params);
     }
@@ -2572,51 +2721,51 @@ class polymarket extends Exchange {
          *
          * @see https://docs.polymarket.com/perps/trading
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=reduce-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=reduce-margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, $amount, 'reduce', $params);
     }
 
-    public function hash_message(mixed $message) {
+    public function hash_message(mixed $message): string {
         return '0x' . $this->hash($message, 'keccak', 'hex');
     }
 
-    public function sign_hash(mixed $hash, mixed $privateKey) {
+    public function sign_hash(string $hash, string $privateKey): string {
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-        $r = $signature['r'];
-        $sVal = $signature['s'];
-        $v = $this->int_to_base16($this->sum(27, $signature['v']));
+        $r = $this->safe_string($signature, 'r', '');
+        $sVal = $this->safe_string($signature, 's', '');
+        $v = $this->int_to_base16(array_sum(array_filter(array(27, $signature['v']), 'is_numeric')));
         return '0x' . str_pad($r, 64, '0', STR_PAD_LEFT) . str_pad($sVal, 64, '0', STR_PAD_LEFT) . $v;
     }
 
-    public function sign_message(mixed $message, mixed $privateKey) {
+    public function sign_message(mixed $message, string $privateKey): string {
         return $this->sign_hash($this->hash_message($message), $privateKey);
     }
 
     public function create_proxy_credentials($params = array()): array {
         /**
-         * provisions fresh trading session $credentials - generates a proxy keypair, registers it with an EIP-712 CreateProxy $message signed by the wallet key and caches the returned secret, the venue keeps the session valid for the requested $lifetime
+         * provisions fresh trading session credentials - generates a proxy keypair, registers it with an EIP-712 CreateProxy message signed by the wallet key and caches the returned secret, the venue keeps the session valid for the requested lifetime
          *
          * @see https://docs.polymarket.com/perps/authenticated-sessions
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the session $credentials, holding the proxy address, the proxy private key, the secret and the $expiry timestamp
+         * @return {array} the session credentials, holding the proxy address, the proxy private key, the secret and the expiry timestamp
          */
         $this->check_required_credentials();
         // the session key derives from an ecdsa signature under the wallet
         // key over a timestamped nonce - unpredictable without the wallet
         // secret and unique per provisioning, the paradex stark-key idiom
-        $nonceMessage = 'polymarket-perps-proxy:' . (string) $this->milliseconds() . ':' . (string) $this->rand_number(9);
+        $nonceMessage = 'polymarket-perps-proxy:' . ((string) $this->milliseconds()) . ':' . ((string) $this->rand_number(9));
         $seedSignature = $this->sign_message($nonceMessage, $this->privateKey);
         $proxyPrivateKey = $this->hash($this->encode($seedSignature), 'keccak', 'hex');
         $proxyAddress = $this->eth_get_address_from_private_key($proxyPrivateKey);
         $owner = $this->eth_get_address_from_private_key($this->privateKey);
         $ts = $this->milliseconds();
         $lifetime = $this->safe_integer($this->options, 'proxyExpiry', 604800000);
-        $expiry = $this->sum($ts, $lifetime);
+        $expiry = ($ts + $lifetime);
         $salt = $this->rand_number(9);
         $chainId = $this->safe_integer($this->options, 'chainId', 137);
         $domain = array(
@@ -2626,10 +2775,22 @@ class polymarket extends Exchange {
         );
         $messageTypes = array(
             'CreateProxy' => array(
-                array( 'name' => 'addr', 'type' => 'address' ),
-                array( 'name' => 'exp', 'type' => 'uint64' ),
-                array( 'name' => 'salt', 'type' => 'uint64' ),
-                array( 'name' => 'ts', 'type' => 'uint64' ),
+                array(
+                    'name' => 'addr',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'exp',
+                    'type' => 'uint64',
+                ),
+                array(
+                    'name' => 'salt',
+                    'type' => 'uint64',
+                ),
+                array(
+                    'name' => 'ts',
+                    'type' => 'uint64',
+                ),
             ),
         );
         $message = array(
@@ -2670,9 +2831,9 @@ class polymarket extends Exchange {
     public function load_proxy_credentials($params = array()): array {
         /**
          * @ignore
-         * returns the cached trading session $credentials, provisioning fresh ones when none are cached or the cached session is close to its expiry
+         * returns the cached trading session credentials, provisioning fresh ones when none are cached or the cached session is close to its expiry
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the session $credentials, holding the proxy address, the proxy private key, the secret and the expiry timestamp
+         * @return {array} the session credentials, holding the proxy address, the proxy private key, the secret and the expiry timestamp
          */
         $credentials = $this->safe_dict($this->options, 'proxyCredentials');
         if ($credentials !== null) {
@@ -2681,7 +2842,7 @@ class polymarket extends Exchange {
             if ($expires === null) {
                 return $credentials;
             }
-            $refreshAfter = $expires - $margin;
+            $refreshAfter = $this->parse_to_int($expires - $margin);
             if ($this->milliseconds() < $refreshAfter) {
                 return $credentials;
             }
@@ -2689,13 +2850,13 @@ class polymarket extends Exchange {
         return $this->create_proxy_credentials($params);
     }
 
-    public function sign_perps_op(mixed $signable, mixed $bodyOp, $params = array()): array {
+    public function sign_perps_op(array $signable, array $bodyOp, $params = array()): array {
         /**
          * @ignore
-         * signs a trading operation with the session proxy key - the compact $signable array is msgpack-$encoded and keccak-hashed, the hash is signed inside an EIP-712 Op struct and the structured operation travels next to the $signature
-         * @param {any[]} $signable the compact positional operation array, null entries already removed
+         * signs a trading operation with the session proxy key - the compact signable array is msgpack-encoded and keccak-hashed, the hash is signed inside an EIP-712 Op struct and the structured operation travels next to the signature
+         * @param {any[]} $signable the compact positional operation array, undefined entries already removed
          * @param {array} $bodyOp the structured operation object transmitted to the venue
-         * @return {array} the signed request body with the op, sig, $salt and $ts fields
+         * @return {array} the signed request body with the op, sig, salt and ts fields
          */
         $credentials = $this->load_proxy_credentials();
         $packed = $this->packb($signable);
@@ -2710,9 +2871,18 @@ class polymarket extends Exchange {
         );
         $messageTypes = array(
             'Op' => array(
-                array( 'name' => 'data', 'type' => 'bytes32' ),
-                array( 'name' => 'salt', 'type' => 'uint64' ),
-                array( 'name' => 'ts', 'type' => 'uint64' ),
+                array(
+                    'name' => 'data',
+                    'type' => 'bytes32',
+                ),
+                array(
+                    'name' => 'salt',
+                    'type' => 'uint64',
+                ),
+                array(
+                    'name' => 'ts',
+                    'type' => 'uint64',
+                ),
             ),
         );
         $message = array(
@@ -2721,7 +2891,7 @@ class polymarket extends Exchange {
             'ts' => $ts,
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $message);
-        $proxyPrivateKey = $this->safe_string($credentials, 'privateKey');
+        $proxyPrivateKey = $this->safe_string($credentials, 'privateKey', '');
         $signature = $this->sign_message($encoded, $proxyPrivateKey);
         $envelope = array(
             'op' => $bodyOp,
@@ -2738,64 +2908,59 @@ class polymarket extends Exchange {
         return $envelope;
     }
 
-    public function compact_signable(array $row) {
-        /**
-         * @ignore
-         * removes null entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-         * @param {any[]} $row the positional array to compact
-         * @return {any[]} the compacted array
-         */
-        $result = array();
-        for ($i = 0; $i < count($row); $i++) {
-            if ($row[$i] !== null) {
-                $result[] = $row[$i];
-            }
-        }
-        return $result;
-    }
-
     public function price_to_precision(?string $symbol, mixed $price): ?string {
-        if ($price === null) {
+        $priceString = $this->number_to_string($price);
+        if ($priceString === null) {
             return null;
         }
         // the venue caps prices at five significant figures on top of the
         // per-instrument decimals, deliberately for any magnitude - a six
         // digit integer price coarsens to an effective step of ten
         $market = $this->market($symbol);
-        $significant = $this->decimal_to_precision($price, ROUND, 5, SIGNIFICANT_DIGITS);
-        $result = $this->decimal_to_precision($significant, ROUND, $market['precision']['price'], TICK_SIZE);
+        $precision = $this->safe_dict($market, 'precision', array());
+        $significant = $this->decimal_to_precision($priceString, ROUND, 5, SIGNIFICANT_DIGITS);
+        $result = $this->decimal_to_precision($significant, ROUND, $precision['price'], TICK_SIZE);
         if ($result === '0') {
-            throw new InvalidOrder($this->id . ' price of ' . $market['symbol'] . ' must be greater than minimum price precision of ' . $this->number_to_string($market['precision']['price']));
+            $minPrecision = $this->safe_string($precision, 'price', '');
+            throw new InvalidOrder($this->id . ' price of ' . $market['symbol'] . ' must be greater than minimum price precision of ' . $minPrecision);
         }
         return $result;
     }
 
     public function amount_to_precision(?string $symbol, mixed $amount): ?string {
-        if ($amount === null) {
+        $amountString = $this->number_to_string($amount);
+        if ($amountString === null) {
             return null;
         }
         // quantities carry the same five significant figures cap
         $market = $this->market($symbol);
-        $significant = $this->decimal_to_precision($amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
-        $result = $this->decimal_to_precision($significant, TRUNCATE, $market['precision']['amount'], TICK_SIZE);
+        $precision = $this->safe_dict($market, 'precision', array());
+        $significant = $this->decimal_to_precision($amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS);
+        $result = $this->decimal_to_precision($significant, TRUNCATE, $precision['amount'], TICK_SIZE);
         if ($result === '0') {
-            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $this->number_to_string($market['precision']['amount']));
+            $minPrecision = $this->safe_string($precision, 'amount', '');
+            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $minPrecision);
         }
         return $result;
     }
 
-    public function calculate_rate_limiter_cost(array $api, mixed $method, mixed $path, mixed $params, $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()): ?float {
         if ($path === 'account/orders') {
-            return (is_array($params) && array_key_exists('order_id' ?? '', $params)) ? 1 : 10;
+            if ($this->safe_string($params, 'order_id') !== null) {
+                return 1;
+            }
+            return 10;
         }
         if ($path === 'account/open-orders') {
-            return (is_array($params) && array_key_exists('instrument_id' ?? '', $params)) ? 1 : 20;
+            if ($this->safe_string($params, 'instrument_id') !== null) {
+                return 1;
+            }
+            return 20;
         }
         if (($path === 'trade/orders') || ($path === 'trade/orders-coid')) {
             $op = $this->safe_dict($params, 'op', array());
             $args = $this->safe_list($op, 'args', array());
-            $argsLength = count($args);
-            return $this->sum(1, $this->parse_to_int($argsLength / 20));
+            return (1 + $this->parse_to_int(count($args) / 20));
         }
         if ($path === 'info/book') {
             $depth = $this->safe_integer($params, 'depth', 100);
@@ -2808,12 +2973,14 @@ class polymarket extends Exchange {
             }
             return 20;
         }
-        return $this->safe_value($config, 'cost', 1);
+        return $this->safe_number($config, 'cost', 1);
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiType = $api[0];
-        $url = $this->urls['api'][$apiType] . '/' . $this->implode_params($path, $params);
+        $baseUrl = $this->safe_string($this->urls['api'], $apiType, '');
+        $implodedPath = $this->implode_params($path, $params);
+        $url = $baseUrl . '/' . $implodedPath;
         $query = $this->omit($params, $this->extract_params($path));
         $headersResolved = array(
             'Accept' => 'application/json',
@@ -2826,10 +2993,11 @@ class polymarket extends Exchange {
             $headersResolved['Content-Type'] = 'application/json';
         } else {
             if ($method === 'GET') {
-                $keys = is_array($query) ? array_keys($query) : array();
+                $queryCopy = $this->extend(array(), $query);
+                $keys = (is_array($queryCopy) ? array_keys($queryCopy) : array());
                 $keysLength = count($keys);
                 if ($keysLength > 0) {
-                    $url .= '?' . $this->urlencode($query);
+                    $url = $baseUrl . '/' . $implodedPath . '?' . $this->urlencode($query);
                 }
             }
             if ($apiType === 'private') {
@@ -2838,10 +3006,15 @@ class polymarket extends Exchange {
                 $headersResolved['POLYMARKET-SECRET'] = $this->safe_string($credentials, 'secret');
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -2855,7 +3028,7 @@ class polymarket extends Exchange {
         //     }
         //
         $source = $response;
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response))) && ($code >= 400)) {
+        if ((gettype($response) === 'array' && array_is_list($response)) && ($code >= 400)) {
             // request-level failures of the batch trade endpoints arrive
             // wrapped into a single-element array of the same error shape
             $source = $this->safe_dict($response, 0, array());
@@ -2874,7 +3047,7 @@ class polymarket extends Exchange {
             // an unmapped error on a 4xx or 5xx response falls through so the
             // http status fallback can apply a retryable classification, while
             // covering statuses the base table does not know
-            $codeAsString = (string) $code;
+            $codeAsString = ((string) $code);
             if (($code < 400) || !(is_array($this->httpExceptions) && array_key_exists($codeAsString ?? '', $this->httpExceptions))) {
                 throw new ExchangeError($feedback);
             }

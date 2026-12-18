@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\kucoinfutures as kucoin;
 
 class kucoinfutures extends kucoin {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'kucoinfutures',
             'name' => 'KuCoin Futures',
@@ -31,7 +31,7 @@ class kucoinfutures extends kucoin {
             ),
             'options' => array(
                 'fetchMarkets' => array(
-                    'types' => array( 'swap', 'future', 'contract' ),
+                    'types' => array('swap', 'future', 'contract'),
                     'fetchTickersFees' => false,
                 ),
                 'defaultType' => 'swap',
@@ -43,9 +43,9 @@ class kucoinfutures extends kucoin {
     public function fetch_bids_asks(?array $symbols = null, $params = array()): array {
         /**
          * fetches the bid and ask price and volume for multiple markets
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         $request = array(
             'method' => 'futuresPublicGetAllTickers',
@@ -56,13 +56,13 @@ class kucoinfutures extends kucoin {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * transfer $currency internally between wallets on the same account
-         * @param {string} $code unified $currency $code
+         * transfer currency internally between wallets on the same account
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from
          * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -74,47 +74,16 @@ class kucoinfutures extends kucoin {
             'amount' => $amountToPrecision,
         );
         $toAccountString = $this->parse_transfer_type($toAccount);
-        if ($toAccountString === 'TRADE' || $toAccountString === 'MAIN') {
+        $transferOut = ($toAccountString === 'TRADE') || ($toAccountString === 'MAIN');
+        if ($transferOut) {
             $request['recAccountType'] = $toAccountString;
-            $response = $this->futuresPrivatePostTransferOut($this->extend($request, $params));
-            //
-            //     {
-            //         "code": "200000",
-            //         "data": {
-            //             "applyId": "6738754373ceee00011ec3f8",
-            //             "bizNo": "6738754373ceee00011ec3f7",
-            //             "payAccountType": "CONTRACT",
-            //             "payTag": "DEFAULT",
-            //             "remark": "",
-            //             "recAccountType": "MAIN",
-            //             "recTag": "DEFAULT",
-            //             "recRemark": "",
-            //             "recSystem": "KUCOIN",
-            //             "status": "PROCESSING",
-            //             "currency": "USDT",
-            //             "amount": "5",
-            //             "fee": "0",
-            //             "sn": 1519769124846692,
-            //             "reason": "",
-            //             "createdAt": 1731753283000,
-            //             "updatedAt": 1731753283000
-            //         }
-            //     }
-            //
         } elseif ($toAccount === 'future' || $toAccount === 'swap' || $toAccount === 'contract') {
             $request['payAccountType'] = $this->parse_transfer_type($fromAccount);
-            $response = $this->futuresPrivatePostTransferIn($this->extend($request, $params));
-            //
-            //    {
-            //        "code": "200000",
-            //        "data": {
-            //            "applyId": "5bffb63303aa675e8bbe18f9" // Transfer-out request ID
-            //        }
-            //    }
-            //
         } else {
             throw new BadRequest($this->id . ' transfer() only supports transfers between future/swap, spot and funding accounts');
         }
+        $query = $this->extend($request, $params);
+        $response = $transferOut ? $this->futuresPrivatePostTransferOut($query) : $this->futuresPrivatePostTransferIn($query);
         $data = $this->safe_dict($response, 'data', array());
         return $this->extend($this->parse_transfer($data, $currency), array(
             'amount' => $this->parse_number($amountToPrecision),

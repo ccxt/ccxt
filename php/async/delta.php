@@ -7,10 +7,10 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\delta as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
 use ccxt\BadSymbol;
+use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -18,11 +18,11 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class delta extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'delta',
             'name' => 'Delta Exchange',
-            'countries' => array( 'VC' ), // Saint Vincent and the Grenadines
+            'countries' => array('VC'),
             'rateLimit' => 300,
             'version' => 'v2',
             // new metainfo interface
@@ -57,7 +57,7 @@ class delta extends Exchange {
                 'fetchIndexOHLCV' => true,
                 'fetchLedger' => true,
                 'fetchLeverage' => true,
-                'fetchLeverageTiers' => false, // An infinite number of tiers, see examples/js/delta-maintenance-margin-rate-max-leverage.js
+                'fetchLeverageTiers' => false,
                 'fetchMarginMode' => true,
                 'fetchMarginModes' => false,
                 'fetchMarketLeverageTiers' => false,
@@ -125,78 +125,182 @@ class delta extends Exchange {
                     'private' => 'https://api.delta.exchange',
                 ),
                 'www' => 'https://www.delta.exchange',
-                'doc' => array(
-                    'https://docs.delta.exchange',
-                ),
+                'doc' => array('https://docs.delta.exchange'),
                 'fees' => 'https://www.delta.exchange/fees',
                 'referral' => 'https://www.delta.exchange/app/signup/?code=IULYNB',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'assets' => array( 'cost' => 1 ),
-                        'indices' => array( 'cost' => 1 ),
-                        'products' => array( 'cost' => 1 ),
-                        'products/{symbol}' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
-                        'tickers/{symbol}' => array( 'cost' => 1 ),
-                        'l2orderbook/{symbol}' => array( 'cost' => 1 ),
-                        'trades/{symbol}' => array( 'cost' => 1 ),
-                        'stats' => array( 'cost' => 1 ),
-                        'history/candles' => array( 'cost' => 1 ),
-                        'history/sparklines' => array( 'cost' => 1 ),
-                        'settings' => array( 'cost' => 1 ),
+                        'assets' => array(
+                            'cost' => 1,
+                        ),
+                        'indices' => array(
+                            'cost' => 1,
+                        ),
+                        'products' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'l2orderbook/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'stats' => array(
+                            'cost' => 1,
+                        ),
+                        'history/candles' => array(
+                            'cost' => 1,
+                        ),
+                        'history/sparklines' => array(
+                            'cost' => 1,
+                        ),
+                        'settings' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/{order_id}' => array( 'cost' => 1 ),
-                        'orders/client_order_id/{client_oid}' => array( 'cost' => 1 ),
-                        'products/{product_id}/orders/leverage' => array( 'cost' => 1 ),
-                        'positions/margined' => array( 'cost' => 1 ),
-                        'positions' => array( 'cost' => 1 ),
-                        'orders/history' => array( 'cost' => 1 ),
-                        'fills' => array( 'cost' => 1 ),
-                        'fills/history/download/csv' => array( 'cost' => 1 ),
-                        'wallet/balances' => array( 'cost' => 1 ),
-                        'wallet/transactions' => array( 'cost' => 1 ),
-                        'wallet/transactions/download' => array( 'cost' => 1 ),
-                        'wallets/sub_accounts_transfer_history' => array( 'cost' => 1 ),
-                        'users/trading_preferences' => array( 'cost' => 1 ),
-                        'sub_accounts' => array( 'cost' => 1 ),
-                        'profile' => array( 'cost' => 1 ),
-                        'rate_limits/quota' => array( 'cost' => 1 ),
-                        'heartbeat' => array( 'cost' => 1 ),
-                        'deposits/address' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{order_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/client_order_id/{client_oid}' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{product_id}/orders/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/margined' => array(
+                            'cost' => 1,
+                        ),
+                        'positions' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/history' => array(
+                            'cost' => 1,
+                        ),
+                        'fills' => array(
+                            'cost' => 1,
+                        ),
+                        'fills/history/download/csv' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet/balances' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet/transactions/download' => array(
+                            'cost' => 1,
+                        ),
+                        'wallets/sub_accounts_transfer_history' => array(
+                            'cost' => 1,
+                        ),
+                        'users/trading_preferences' => array(
+                            'cost' => 1,
+                        ),
+                        'sub_accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'profile' => array(
+                            'cost' => 1,
+                        ),
+                        'rate_limits/quota' => array(
+                            'cost' => 1,
+                        ),
+                        'heartbeat' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits/address' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/bracket' => array( 'cost' => 1 ),
-                        'orders/batch' => array( 'cost' => 1 ),
-                        'products/{product_id}/orders/leverage' => array( 'cost' => 1 ),
-                        'positions/change_margin' => array( 'cost' => 1 ),
-                        'positions/close_all' => array( 'cost' => 1 ),
-                        'wallets/sub_account_balance_transfer' => array( 'cost' => 1 ),
-                        'heartbeat/create' => array( 'cost' => 1 ),
-                        'heartbeat' => array( 'cost' => 1 ),
-                        'orders/cancel_after' => array( 'cost' => 1 ),
-                        'orders/leverage' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/bracket' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{product_id}/orders/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/change_margin' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/close_all' => array(
+                            'cost' => 1,
+                        ),
+                        'wallets/sub_account_balance_transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'heartbeat/create' => array(
+                            'cost' => 1,
+                        ),
+                        'heartbeat' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/cancel_after' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/leverage' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/bracket' => array( 'cost' => 1 ),
-                        'orders/batch' => array( 'cost' => 1 ),
-                        'positions/auto_topup' => array( 'cost' => 1 ),
-                        'users/update_mmp' => array( 'cost' => 1 ),
-                        'users/reset_mmp' => array( 'cost' => 1 ),
-                        'users/margin_mode' => array( 'cost' => 1 ),
-                        'users/trading_preferences' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/bracket' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/auto_topup' => array(
+                            'cost' => 1,
+                        ),
+                        'users/update_mmp' => array(
+                            'cost' => 1,
+                        ),
+                        'users/reset_mmp' => array(
+                            'cost' => 1,
+                        ),
+                        'users/margin_mode' => array(
+                            'cost' => 1,
+                        ),
+                        'users/trading_preferences' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/all' => array( 'cost' => 1 ),
-                        'orders/batch' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/all' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -208,27 +312,27 @@ class delta extends Exchange {
                     'maker' => $this->parse_number('0.0010'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('100'), $this->parse_number('0.0013') ),
-                            array( $this->parse_number('250'), $this->parse_number('0.0013') ),
-                            array( $this->parse_number('1000'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('5000'), $this->parse_number('0.0009') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.00075') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.00065') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0015')),
+                            array($this->parse_number('100'), $this->parse_number('0.0013')),
+                            array($this->parse_number('250'), $this->parse_number('0.0013')),
+                            array($this->parse_number('1000'), $this->parse_number('0.001')),
+                            array($this->parse_number('5000'), $this->parse_number('0.0009')),
+                            array($this->parse_number('10000'), $this->parse_number('0.00075')),
+                            array($this->parse_number('20000'), $this->parse_number('0.00065')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('100'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('250'), $this->parse_number('0.0009') ),
-                            array( $this->parse_number('1000'), $this->parse_number('0.00075') ),
-                            array( $this->parse_number('5000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.0005') ),
+                            array($this->parse_number('0'), $this->parse_number('0.001')),
+                            array($this->parse_number('100'), $this->parse_number('0.001')),
+                            array($this->parse_number('250'), $this->parse_number('0.0009')),
+                            array($this->parse_number('1000'), $this->parse_number('0.00075')),
+                            array($this->parse_number('5000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('10000'), $this->parse_number('0.0005')),
+                            array($this->parse_number('20000'), $this->parse_number('0.0005')),
                         ),
                     ),
                 ),
             ),
-            'userAgent' => $this->userAgents['chrome39'], // needed for C#
+            'userAgent' => $this->userAgents['chrome39'],
             'options' => array(
                 'networks' => array(
                     'TRC20' => 'TRC20(TRON)',
@@ -240,39 +344,30 @@ class delta extends Exchange {
                     'sandbox' => true,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true, // todo implement
-                        // todo implement
-                        'triggerPriceType' => array(
-                            'last' => true,
-                            'mark' => true,
-                            'index' => true,
-                        ),
+                        'triggerPrice' => false,
+                        'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
-                        'attachedStopLossTakeProfit' => array(
-                            'triggerPriceType' => null,
-                            'price' => true,
-                        ),
-                        // todo implementation
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
+                        'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
-                            'IOC' => true,
-                            'FOK' => true,
-                            'PO' => true,
+                            'IOC' => false,
+                            'FOK' => false,
+                            'PO' => false,
                             'GTD' => false,
                         ),
                         'hedged' => false,
                         'selfTradePrevention' => false,
-                        'trailing' => false, // todo: implement
+                        'trailing' => false,
                         'iceberg' => false,
                         'leverage' => false,
                         'marketBuyByCost' => false,
                         'marketBuyRequiresPrice' => false,
                     ),
-                    'createOrders' => null, // todo: implement
+                    'createOrders' => null,
                     'fetchMyTrades' => array(
                         'marginMode' => false,
-                        'limit' => 100, // todo: revise
+                        'limit' => 100,
                         'daysBack' => 100000,
                         'untilDays' => 100000,
                         'symbolRequired' => false,
@@ -280,7 +375,7 @@ class delta extends Exchange {
                     'fetchOrder' => null,
                     'fetchOpenOrders' => array(
                         'marginMode' => false,
-                        'limit' => 100, // todo: revise
+                        'limit' => 100,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -297,7 +392,7 @@ class delta extends Exchange {
                         'symbolRequired' => false,
                     ),
                     'fetchOHLCV' => array(
-                        'limit' => 2000, // todo: recheck
+                        'limit' => 2000,
                     ),
                 ),
                 'spot' => array(
@@ -328,22 +423,21 @@ class delta extends Exchange {
             'exceptions' => array(
                 'exact' => array(
                     // Margin required to place order with selected leverage and quantity is insufficient.
-                    'insufficient_margin' => '\\ccxt\\InsufficientFunds', // {"error":{"code":"insufficient_margin","context":{"available_balance":"0.000000000000000000","required_additional_balance":"1.618626000000000000000000000"}},"success":false}
-                    'order_size_exceed_available' => '\\ccxt\\InvalidOrder', // The order book doesn't have sufficient liquidity, hence the order couldnt be filled, for example, ioc orders
-                    'risk_limits_breached' => '\\ccxt\\BadRequest', // orders couldn't be placed as it will breach allowed risk limits.
-                    'invalid_contract' => '\\ccxt\\BadSymbol', // The contract/product is either doesn't exist or has already expired.
-                    'immediate_liquidation' => '\\ccxt\\InvalidOrder', // Order will cause immediate liquidation.
-                    'out_of_bankruptcy' => '\\ccxt\\InvalidOrder', // Order prices are out of position bankruptcy limits.
-                    'self_matching_disrupted_post_only' => '\\ccxt\\InvalidOrder', // Self matching is not allowed during auction.
-                    'immediate_execution_post_only' => '\\ccxt\\InvalidOrder', // orders couldn't be placed as it includes post only orders which will be immediately executed
-                    'bad_schema' => '\\ccxt\\BadRequest', // {"error":{"code":"bad_schema","context":{"schema_errors":[{"code":"validation_error","message":"id is required","param":""}]}},"success":false}
-                    'invalid_api_key' => '\\ccxt\\AuthenticationError', // {"success":false,"error":{"code":"invalid_api_key"}}
-                    'invalid_signature' => '\\ccxt\\AuthenticationError', // {"success":false,"error":{"code":"invalid_signature"}}
-                    'open_order_not_found' => '\\ccxt\\OrderNotFound', // {"error":{"code":"open_order_not_found"},"success":false}
-                    'unavailable' => '\\ccxt\\ExchangeNotAvailable', // {"error":{"code":"unavailable"},"success":false}
+                    'insufficient_margin' => '\\ccxt\\InsufficientFunds',
+                    'order_size_exceed_available' => '\\ccxt\\InvalidOrder',
+                    'risk_limits_breached' => '\\ccxt\\BadRequest',
+                    'invalid_contract' => '\\ccxt\\BadSymbol',
+                    'immediate_liquidation' => '\\ccxt\\InvalidOrder',
+                    'out_of_bankruptcy' => '\\ccxt\\InvalidOrder',
+                    'self_matching_disrupted_post_only' => '\\ccxt\\InvalidOrder',
+                    'immediate_execution_post_only' => '\\ccxt\\InvalidOrder',
+                    'bad_schema' => '\\ccxt\\BadRequest',
+                    'invalid_api_key' => '\\ccxt\\AuthenticationError',
+                    'invalid_signature' => '\\ccxt\\AuthenticationError',
+                    'open_order_not_found' => '\\ccxt\\OrderNotFound',
+                    'unavailable' => '\\ccxt\\ExchangeNotAvailable',
                 ),
-                'broad' => array(
-                ),
+                'broad' => array(),
             ),
         ));
     }
@@ -353,23 +447,21 @@ class delta extends Exchange {
         $quote = 'USDT';
         $optionParts = explode('-', $symbol);
         $symbolBase = explode('/', $symbol);
-        $base = null;
-        $expiry = null;
-        $optionType = null;
-        if (mb_strpos($symbol, '/') > -1) {
-            $base = $this->safe_string($symbolBase, 0);
-            $expiry = $this->safe_string($optionParts, 1);
-            $optionType = $this->safe_string($optionParts, 3);
-        } else {
-            $base = $this->safe_string($optionParts, 1);
-            $expiry = $this->safe_string($optionParts, 3);
-            $optionType = $this->safe_string($optionParts, 0);
+        $hasSlash = mb_strpos($symbol, '/') !== false;
+        $base = $this->safe_string($optionParts, 1, '');
+        if ($hasSlash) {
+            $base = $this->safe_string($symbolBase, 0, '');
         }
-        if ($expiry !== null) {
-            $expiry = mb_substr($expiry, 4) . mb_substr($expiry, 2, 4 - 2) . mb_substr($expiry, 0, 2 - 0);
-        }
+        $optionTypeIndex = $hasSlash ? 3 : 0;
+        $optionType = $this->safe_string($optionParts, $optionTypeIndex, '');
+        $expiryIndex = $hasSlash ? 1 : 3;
+        $rawExpiry = $this->safe_string($optionParts, $expiryIndex, '');
+        $expiryYear = mb_substr($rawExpiry, 4);
+        $expiryMonth = mb_substr($rawExpiry, 2, 4 - 2);
+        $expiryDay = mb_substr($rawExpiry, 0, 2);
+        $expiry = $expiryYear . $expiryMonth . $expiryDay;
         $settle = $quote;
-        $strike = $this->safe_string($optionParts, 2);
+        $strike = $this->safe_string($optionParts, 2, '');
         $datetime = $this->convert_expire_date($expiry);
         $timestamp = $this->parse8601($datetime);
         $optionTypeUnified = 'put';
@@ -424,7 +516,7 @@ class delta extends Exchange {
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
         $isOption = ($marketId !== null) && ((str_ends_with($marketId, '-C')) || (str_ends_with($marketId, '-P')) || (str_starts_with($marketId, 'C-')) || (str_starts_with($marketId, 'P-')));
-        if ($isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
+        if (($marketId !== null) && $isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
             // handle expired option contracts
             return $this->create_expired_option_market($marketId);
         }
@@ -455,7 +547,7 @@ class delta extends Exchange {
         /**
          * the latest known information on the availability of the exchange API
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->publicGetSettings($params));
         //
@@ -533,12 +625,12 @@ class delta extends Exchange {
 
     private function do_fetch_currencies($params = array()) {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          *
          * @see https://docs.delta.exchange/#get-list-of-all-assets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         $response = Async\await($this->publicGetAssets($params));
         //
@@ -631,14 +723,17 @@ class delta extends Exchange {
             'numericId' => $numericId,
             'code' => $code,
             'name' => $this->safe_string($rawCurrency, 'name'),
-            'info' => $rawCurrency, // the original payload
+            'info' => $rawCurrency,
             'active' => null,
             'deposit' => $this->safe_string($rawCurrency, 'deposit_status') === 'enabled',
             'withdraw' => $this->safe_string($rawCurrency, 'withdrawal_status') === 'enabled',
             'fee' => $this->safe_number($rawCurrency, 'base_withdrawal_fee'),
             'precision' => $this->parse_number($this->parse_precision($this->safe_string($rawCurrency, 'precision'))),
             'limits' => array(
-                'amount' => array( 'min' => null, 'max' => null ),
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
                 'withdraw' => array(
                     'min' => $this->safe_number($rawCurrency, 'min_withdrawal_amount'),
                     'max' => null,
@@ -649,11 +744,12 @@ class delta extends Exchange {
         ));
     }
 
-    public function load_markets($reload = false, $params = array()) {
+    // A literal union keeps the PHP override compatible with the untyped base $reload parameter.
+    public function load_markets(mixed $reload = false, $params = array()): PromiseInterface {
         return Async\async(self::do_load_markets(...))($reload, $params);
     }
 
-    private function do_load_markets($reload = false, $params = array()) {
+    private function do_load_markets(mixed $reload = false, $params = array()) {
         $markets = Async\await(parent::load_markets($reload, $params));
         $currenciesByNumericId = $this->safe_dict($this->options, 'currenciesByNumericId');
         if (($currenciesByNumericId === null) || $reload) {
@@ -666,15 +762,15 @@ class delta extends Exchange {
         return $markets;
     }
 
-    public function index_by_stringified_numeric_id(?array $input) {
+    public function index_by_stringified_numeric_id(?array $input): ?array {
         $result = array();
         if ($input === null) {
             return null;
         }
-        $keys = is_array($input) ? array_keys($input) : array();
+        $keys = (is_array($input) ? array_keys($input) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $item = $input[$key];
+            $item = $this->safe_dict($input, $key, array());
             $numericIdString = $this->safe_string($item, 'numericId');
             if ($numericIdString === null) {
                 continue;
@@ -690,12 +786,12 @@ class delta extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for delta
+         * retrieves data on all markets for delta
          *
          * @see https://docs.delta.exchange/#get-list-of-products
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->publicGetProducts($params));
         //
@@ -924,9 +1020,11 @@ class delta extends Exchange {
             $optionType = null;
             $symbol = $base . '/' . $quote;
             if ($swap || $future || $option) {
-                $symbol = $symbol . ':' . $settle;
+                $settleCode = $this->safe_currency_code($settleId);
+                $symbol = $symbol . ':' . $settleCode;
                 if ($future || $option) {
-                    $symbol = $symbol . '-' . $this->yymmdd($expiry);
+                    $expiryCode = $this->yymmdd($expiry);
+                    $symbol = $symbol . '-' . $expiryCode;
                     if ($option) {
                         $type = 'option';
                         $letter = 'C';
@@ -938,7 +1036,8 @@ class delta extends Exchange {
                             $letter = 'M';
                             $optionType = 'move';
                         }
-                        $symbol = $symbol . '-' . $strike . '-' . $letter;
+                        $strikeString = $this->safe_string($market, 'strike_price', '');
+                        $symbol = $symbol . '-' . $strikeString . '-' . $letter;
                     } else {
                         $type = 'future';
                     }
@@ -947,7 +1046,7 @@ class delta extends Exchange {
                 }
             }
             $state = $this->safe_string($market, 'state');
-            $result[] = $this->safe_market_structure(array(
+            $marketStructure = array(
                 'id' => $id,
                 'numericId' => $numericId,
                 'symbol' => $symbol,
@@ -965,13 +1064,13 @@ class delta extends Exchange {
                 'option' => $option,
                 'active' => ($state === 'live'),
                 'contract' => !$spot,
-                'linear' => $spot ? null : $linear,
-                'inverse' => $spot ? null : !$linear,
+                'linear' => null,
+                'inverse' => null,
                 'taker' => $this->safe_number($market, 'taker_commission_rate'),
                 'maker' => $this->safe_number($market, 'maker_commission_rate'),
-                'contractSize' => $spot ? null : $contractSize,
+                'contractSize' => null,
                 'expiry' => $expiry,
-                'expiryDatetime' => $this->iso8601($expiry), // do not use raw expiry string
+                'expiryDatetime' => $this->iso8601($expiry),
                 'strike' => $this->parse_number($strike),
                 'optionType' => $optionType,
                 'precision' => array(
@@ -998,7 +1097,13 @@ class delta extends Exchange {
                 ),
                 'created' => $this->parse8601($this->safe_string($market, 'launch_time')),
                 'info' => $market,
-            ));
+            );
+            if (!$spot) {
+                $marketStructure['linear'] = $linear;
+                $marketStructure['inverse'] = !$linear;
+                $marketStructure['contractSize'] = $contractSize;
+            }
+            $result[] = $this->safe_market_structure($marketStructure);
         }
         return $result;
     }
@@ -1122,7 +1227,7 @@ class delta extends Exchange {
         $timestamp = $this->safe_integer_product($ticker, 'timestamp', 0.001);
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $last = $this->safe_string($ticker, 'close');
         $quotes = $this->safe_dict($ticker, 'quotes', array());
         // turnover_symbol names the currency turnover is denominated in, and on
@@ -1163,13 +1268,13 @@ class delta extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-$symbol
+         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -1311,13 +1416,13 @@ class delta extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://docs.delta.exchange/#get-$tickers-for-products
+         * @see https://docs.delta.exchange/#get-tickers-for-products
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -1455,13 +1560,12 @@ class delta extends Exchange {
         $tickers = $this->safe_list($response, 'result', array());
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
-            $rawTicker = $tickers[$i];
-            $contractType = $this->safe_string($rawTicker, 'contract_type');
+            $contractType = $this->safe_string($tickers[$i], 'contract_type');
             if (($contractType === 'options_combos') || ($contractType === 'binary_call_options') || ($contractType === 'binary_put_options')) {
                 // these instruments are excluded from the unified markets, see fetchMarkets
                 continue;
             }
-            $ticker = $this->parse_ticker($rawTicker);
+            $ticker = $this->parse_ticker($this->safe_dict($tickers, $i, array()));
             $symbol = $ticker['symbol'];
             if ($symbol !== null) {
                 $result[$symbol] = $ticker;
@@ -1480,10 +1584,10 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-l2-orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -1622,15 +1726,15 @@ class delta extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.delta.exchange/#get-public-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -1684,16 +1788,16 @@ class delta extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close $price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.delta.exchange/#delta-exchange-api-v2-historical-ohlc-candles-sparklines
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {string} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         Async\await($this->load_markets());
@@ -1703,35 +1807,36 @@ class delta extends Exchange {
         );
         $duration = $this->parse_timeframe($timeframe);
         $limitValue = 2000;
+        $windowSeconds = 2000 * $duration;
         if ($limit !== null && $limit !== null && $limit !== 0) {
             $limitValue = $limit; // max 2000
+            $windowSeconds = $limit * $duration;
         }
         $until = $this->safe_integer_product($params, 'until', 0.001);
-        $untilIsDefined = ($until !== null);
-        if ($untilIsDefined) {
-            $until = $this->parse_to_int($until);
-        }
         if ($since === null) {
-            $end = $untilIsDefined ? $until : $this->seconds();
-            $request['end'] = $end;
-            if ($end === null) {
-                throw new ExchangeError($this->id . ' fetchOHLCV() missing end');
+            $end = $this->seconds();
+            if ($until !== null) {
+                $end = $this->parse_to_int($until);
             }
-            $request['start'] = $end - $limitValue * $duration;
+            $request['end'] = $end;
+            $request['start'] = $end - $windowSeconds;
         } else {
             $start = $this->parse_to_int($since / 1000);
             $request['start'] = $start;
-            $request['end'] = $untilIsDefined ? $until : $this->sum($start, $limitValue * $duration);
+            $request['end'] = ($until !== null) ? $until : ($start + $windowSeconds);
         }
         $price = $this->safe_string($params, 'price');
+        $marketId = $this->safe_string($market, 'id', '');
         if ($price === 'mark') {
-            $request['symbol'] = 'MARK:' . $market['id'];
+            $request['symbol'] = 'MARK:' . $marketId;
         } elseif ($price === 'index') {
-            $request['symbol'] = $market['info']['spot_index']['symbol'];
+            $marketInfo = $this->safe_dict($market, 'info');
+            $spotIndex = $this->safe_dict($marketInfo, 'spot_index');
+            $request['symbol'] = $this->safe_string($spotIndex, 'symbol');
         } else {
-            $request['symbol'] = $market['id'];
+            $request['symbol'] = $marketId;
         }
-        $paramsOmitted = $this->omit($params, array( 'price', 'until' ));
+        $paramsOmitted = $this->omit($params, array('price', 'until'));
         $response = Async\await($this->publicGetHistoryCandles($this->extend($request, $paramsOmitted)));
         //
         //     {
@@ -1747,19 +1852,26 @@ class delta extends Exchange {
         return $this->parse_ohlcvs($result, $market, $timeframe, $since, $limitValue);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_list($response, 'result', array());
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $currenciesByNumericId = $this->safe_dict($this->options, 'currenciesByNumericId', array());
         for ($i = 0; $i < count($balances); $i++) {
             $balance = $this->safe_dict($balances, $i);
             $currencyId = $this->safe_string($balance, 'asset_id');
             $currency = $this->safe_dict($currenciesByNumericId, $currencyId);
-            $code = ($currency === null) ? $currencyId : $currency['code'];
+            $code = $currencyId;
+            if ($currency !== null) {
+                $code = $this->safe_string($currency, 'code');
+            }
             $account = $this->account();
             $account['total'] = $this->safe_string($balance, 'balance');
             $account['free'] = $this->safe_string($balance, 'available_balance');
-            $result[$code] = $account;
+            if ($code !== null) {
+                $result[$code] = $account;
+            }
         }
         return $this->safe_balance($result);
     }
@@ -1775,7 +1887,7 @@ class delta extends Exchange {
          * @see https://docs.delta.exchange/#get-wallet-balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         Async\await($this->load_markets());
         $response = Async\await($this->privateGetWalletBalances($params));
@@ -1813,9 +1925,9 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-position
          *
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in, default is null
+         * @param {string} $symbol unified market symbol of the market the position is held in, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -1847,9 +1959,9 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-margined-positions
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         Async\await($this->load_markets());
         $response = Async\await($this->privateGetPositionsMargined($params));
@@ -1908,7 +2020,7 @@ class delta extends Exchange {
         //
         $marketId = $this->safe_string($position, 'product_symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer_product($position, 'timestamp', 0.001);
         $sizeString = $this->safe_string($position, 'size');
         $side = null;
@@ -1927,7 +2039,7 @@ class delta extends Exchange {
             'marginMode' => $this->safe_string($position, 'margin_mode'),
             'liquidationPrice' => $this->safe_number($position, 'liquidation_price'),
             'entryPrice' => $this->safe_number($position, 'entry_price'),
-            'unrealizedPnl' => null, // todo - realized_pnl ?
+            'unrealizedPnl' => null,
             'percentage' => null,
             'contracts' => $this->parse_number($sizeString),
             'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
@@ -1949,7 +2061,7 @@ class delta extends Exchange {
         ));
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'open' => 'open',
             'pending' => 'open',
@@ -2030,12 +2142,12 @@ class delta extends Exchange {
         }
         $marketId = $this->safe_string($order, 'product_id');
         $marketsByNumericId = $this->safe_dict($this->options, 'marketsByNumericId', array());
-        $marketValue = $this->safe_value($marketsByNumericId, $marketId, $market);
+        $marketValue = $this->safe_dict($marketsByNumericId, $marketId, $market);
         $symbol = null;
         if ($marketValue === null) {
             $symbol = $marketId;
         } else {
-            $symbol = $marketValue['symbol'];
+            $symbol = $this->safe_string($marketValue, 'symbol');
         }
         $status = $this->parse_order_status($this->safe_string($order, 'state'));
         $side = $this->safe_string($order, 'side');
@@ -2052,7 +2164,8 @@ class delta extends Exchange {
         if ($feeCostString !== null) {
             $feeCurrencyCode = null;
             if ($marketValue !== null) {
-                $settlingAsset = $this->safe_dict($marketValue['info'], 'settling_asset', array());
+                $marketInfo = $this->safe_dict($marketValue, 'info');
+                $settlingAsset = $this->safe_dict($marketInfo, 'settling_asset', array());
                 $feeCurrencyId = $this->safe_string($settlingAsset, 'symbol');
                 $feeCurrencyCode = $this->safe_currency_code($feeCurrencyId);
             }
@@ -2093,34 +2206,31 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#place-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->reduceOnly] *contract only* indicates if this order is to reduce the size of a position
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {bool} [$params.reduceOnly] *contract only* indicates if this order is to reduce the size of a position
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $orderType = $type . '_order';
         $market = $this->market($symbol);
+        $precisionSymbol = $market['symbol'];
         $request = array(
             'product_id' => $market['numericId'],
             // 'limit_price': this.priceToPrecision (market['symbol'], price),
-            'size' => $this->amount_to_precision($market['symbol'], $amount),
+            'size' => $this->amount_to_precision($precisionSymbol, $amount),
             'side' => $side,
             'order_type' => $orderType,
-            // 'client_order_id': 'string',
-            // 'time_in_force': 'gtc', // gtc, ioc, fok
-            // 'post_only': 'false', // 'true',
-            // 'reduce_only': 'false', // 'true',
         );
         if ($type === 'limit') {
-            $request['limit_price'] = $this->price_to_precision($market['symbol'], $price);
+            $request['limit_price'] = $this->price_to_precision($precisionSymbol, $price);
         }
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_order_id');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'client_order_id' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'client_order_id'));
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
         }
@@ -2180,29 +2290,27 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#edit-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
         $request = array(
-            'id' => intval($id),
+            'id' => $this->parse_to_int($id),
             'product_id' => $market['numericId'],
-            // "limit_price": this.priceToPrecision (symbol, price),
-            // "size": this.amountToPrecision (symbol, amount),
         );
         if ($amount !== null) {
             $sizeString = $this->amount_to_precision($symbol, $amount);
             if ($sizeString === null) {
                 $sizeString = '0';
             }
-            $request['size'] = intval($sizeString);
+            $request['size'] = $this->parse_to_int($sizeString);
         }
         if ($price !== null) {
             $request['limit_price'] = $this->price_to_precision($symbol, $price);
@@ -2239,10 +2347,10 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -2250,7 +2358,7 @@ class delta extends Exchange {
         Async\await($this->load_markets());
         $market = $this->market($symbol);
         $request = array(
-            'id' => intval($id),
+            'id' => $this->parse_to_int($id),
             'product_id' => $market['numericId'],
         );
         $response = Async\await($this->privateDeleteOrders($this->extend($request, $params)));
@@ -2300,13 +2408,13 @@ class delta extends Exchange {
 
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://docs.delta.exchange/#cancel-all-open-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {string} $symbol unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
@@ -2315,8 +2423,6 @@ class delta extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'product_id' => $market['numericId'],
-            // 'cancel_limit_orders': 'true',
-            // 'cancel_stop_orders': 'true',
         );
         $response = $this->privateDeleteOrdersAll($this->extend($request, $params));
         //
@@ -2340,31 +2446,30 @@ class delta extends Exchange {
         /**
          * fetches information on an order made by the user
          *
-         * @see https://docs.delta.exchange/#get-order-by-$id
+         * @see https://docs.delta.exchange/#get-order-by-id
          * @see https://docs.delta.exchange/#get-order-by-client-oid
          *
-         * @param {string} $id the order $id
-         * @param {string} [$symbol] unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client order $id of the order
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] client order id of the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $clientOrderId = $this->safe_string_n($params, array( 'clientOrderId', 'client_oid', 'clientOid' ));
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'client_oid', 'clientOid' ));
+        $clientOrderId = $this->safe_string_n($params, array('clientOrderId', 'client_oid', 'clientOid'));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'client_oid', 'clientOid'));
         $request = array();
-        $response = null;
         if ($clientOrderId !== null) {
             $request['client_oid'] = $clientOrderId;
-            $response = Async\await($this->privateGetOrdersClientOrderIdClientOid($this->extend($request, $paramsOmitted)));
         } else {
             $request['order_id'] = $id;
-            $response = Async\await($this->privateGetOrdersOrderId($this->extend($request, $paramsOmitted)));
         }
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($clientOrderId !== null) ? Async\await($this->privateGetOrdersClientOrderIdClientOid($requestParams)) : Async\await($this->privateGetOrdersOrderId($requestParams));
         //
         //     {
         //         "success": true,
@@ -2403,11 +2508,11 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-active-orders
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_with_method('privateGetOrders', $symbol, $since, $limit, $params));
     }
@@ -2422,11 +2527,11 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-order-history-cancelled-and-closed
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_with_method('privateGetOrdersHistory', $symbol, $since, $limit, $params));
     }
@@ -2437,33 +2542,23 @@ class delta extends Exchange {
 
     private function do_fetch_orders_with_method(string $method, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         Async\await($this->load_markets());
-        $request = array(
-            // 'product_ids': market['id'], // comma-separated
-            // 'contract_types': types, // comma-separated, futures, perpetual_futures, call_options, put_options, interest_rate_swaps, move_options, spreads
-            // 'order_types': types, // comma-separated, market, limit, stop_market, stop_limit, all_stop
-            // 'start_time': since * 1000,
-            // 'end_time': this.microseconds (),
-            // 'after', // after cursor for pagination
-            // 'before', // before cursor for pagination
-            // 'page_size': limit, // number of records per page
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['product_ids'] = $market['numericId']; // accepts a comma-separated list of ids
         }
         if ($since !== null) {
-            $request['start_time'] = (string) $since . '000';
+            $request['start_time'] = $this->number_to_string($since * 1000);
         }
         if ($limit !== null) {
             $request['page_size'] = $limit;
         }
-        $response = null;
-        if ($method === 'privateGetOrders') {
-            $response = Async\await($this->privateGetOrders($this->extend($request, $params)));
-        } elseif ($method === 'privateGetOrdersHistory') {
-            $response = Async\await($this->privateGetOrdersHistory($this->extend($request, $params)));
+        if (($method !== 'privateGetOrders') && ($method !== 'privateGetOrdersHistory')) {
+            return $this->parse_orders(array(), $market, $since, $limit);
         }
+        $requestParams = $this->extend($request, $params);
+        $response = ($method === 'privateGetOrders') ? Async\await($this->privateGetOrders($requestParams)) : Async\await($this->privateGetOrdersHistory($requestParams));
         //
         //     {
         //         "success": true,
@@ -2501,29 +2596,21 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-user-fills-by-filters
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         Async\await($this->load_markets());
-        $request = array(
-            // 'product_ids': market['id'], // comma-separated
-            // 'contract_types': types, // comma-separated, futures, perpetual_futures, call_options, put_options, interest_rate_swaps, move_options, spreads
-            // 'start_time': since * 1000,
-            // 'end_time': this.microseconds (),
-            // 'after', // after cursor for pagination
-            // 'before', // before cursor for pagination
-            // 'page_size': limit, // number of records per page
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['product_ids'] = $market['numericId']; // accepts a comma-separated list of ids
         }
         if ($since !== null) {
-            $request['start_time'] = (string) $since . '000';
+            $request['start_time'] = $this->number_to_string($since * 1000);
         }
         if ($limit !== null) {
             $request['page_size'] = $limit;
@@ -2588,20 +2675,14 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-wallet-transactions
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         Async\await($this->load_markets());
-        $request = array(
-            // 'asset_id': currency['numericId'],
-            // 'end_time': this.seconds (),
-            // 'after': 'string', // after cursor for pagination
-            // 'before': 'string', // before cursor for pagination
-            // 'page_size': limit,
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2636,7 +2717,7 @@ class delta extends Exchange {
         return $this->parse_ledger($result, $currency, $since, $limit);
     }
 
-    public function parse_ledger_entry_type(?string $type) {
+    public function parse_ledger_entry_type(?string $type): ?string {
         $types = array(
             'pnl' => 'pnl',
             'deposit' => 'transaction',
@@ -2647,9 +2728,8 @@ class delta extends Exchange {
             // 'withdrawal_cancellation': 'withdrawal_cancellation',
             'referral_bonus' => 'referral',
             'commission_rebate' => 'rebate',
-            // 'promo_credit': 'promo_credit',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2670,10 +2750,8 @@ class delta extends Exchange {
         //
         $id = $this->safe_string($item, 'uuid');
         $direction = null;
-        $account = null;
         $metaData = $this->safe_dict($item, 'meta_data', array());
         $referenceId = $this->safe_string($metaData, 'transaction_id');
-        $referenceAccount = null;
         $type = $this->safe_string($item, 'transaction_type');
         if (($type === 'deposit') || ($type === 'commission_rebate') || ($type === 'referral_bonus') || ($type === 'pnl') || ($type === 'withdrawal_cancellation') || ($type === 'promo_credit')) {
             $direction = 'in';
@@ -2683,8 +2761,8 @@ class delta extends Exchange {
         $type = $this->parse_ledger_entry_type($type);
         $currencyId = $this->safe_string($item, 'asset_id');
         $currenciesByNumericId = $this->safe_dict($this->options, 'currenciesByNumericId');
-        $currencyValue = $this->safe_value($currenciesByNumericId, $currencyId, $currency);
-        $code = ($currencyValue === null) ? null : $currencyValue['code'];
+        $currencyValue = $this->safe_dict($currenciesByNumericId, $currencyId, $currency);
+        $code = $this->safe_string($currencyValue, 'code');
         $amount = $this->safe_string($item, 'amount');
         $timestamp = $this->parse8601($this->safe_string($item, 'created_at'));
         $after = $this->safe_string($item, 'balance');
@@ -2694,9 +2772,9 @@ class delta extends Exchange {
             'info' => $item,
             'id' => $id,
             'direction' => $direction,
-            'account' => $account,
+            'account' => null,
             'referenceId' => $referenceId,
-            'referenceAccount' => $referenceAccount,
+            'referenceAccount' => null,
             'type' => $type,
             'currency' => $code,
             'amount' => $this->parse_number($amount),
@@ -2715,11 +2793,11 @@ class delta extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit address for a $currency associated with this account
-         * @param {string} $code unified $currency $code
+         * fetch the deposit address for a currency associated with this account
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] unified network $code
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network] unified network code
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         Async\await($this->load_markets());
         $currency = $this->currency($code);
@@ -2790,15 +2868,15 @@ class delta extends Exchange {
         /**
          * fetch the current funding rate
          *
-         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-$symbol
+         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
@@ -2864,9 +2942,9 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-tickers-for-products
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-$rates-structure funding rate structures~, indexed by market $symbols
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures}, indexed by market symbols
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -2925,7 +3003,7 @@ class delta extends Exchange {
         return $this->parse_funding_rates($rates, $symbolsNormalized);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "close": 30600.5,
@@ -3004,10 +3082,10 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#add-remove-position-margin
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return Async\await($this->modify_margin_helper($symbol, $amount, 'add', $params));
     }
@@ -3022,22 +3100,22 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#add-remove-position-margin
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return Async\await($this->modify_margin_helper($symbol, $amount, 'reduce', $params));
     }
 
-    public function modify_margin_helper(string $symbol, mixed $amount, string $type, $params = array()): PromiseInterface {
+    public function modify_margin_helper(string $symbol, float $amount, string $type, $params = array()): PromiseInterface {
         return Async\async(self::do_modify_margin_helper(...))($symbol, $amount, $type, $params);
     }
 
-    private function do_modify_margin_helper(string $symbol, mixed $amount, string $type, $params = array()) {
+    private function do_modify_margin_helper(string $symbol, float $amount, string $type, $params = array()) {
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $amountString = (string) $amount;
+        $amountString = $this->number_to_string($amount);
         $deltaMargin = ($type === 'reduce') ? Precise::string_mul($amountString, '-1') : $amountString;
         $request = array(
             'product_id' => $market['numericId'],
@@ -3114,17 +3192,17 @@ class delta extends Exchange {
 
     private function do_fetch_open_interest(string $symbol, $params = array()) {
         /**
-         * retrieves the open interest of a derivative $market
+         * retrieves the open interest of a derivative market
          *
-         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-$symbol
+         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchOpenInterest() supports contract markets only');
         }
         $request = array(
@@ -3187,7 +3265,7 @@ class delta extends Exchange {
         return $this->parse_open_interest($result, $market);
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     {
         //         "close": 894.0,
@@ -3257,13 +3335,13 @@ class delta extends Exchange {
 
     private function do_fetch_leverage(string $symbol, $params = array()) {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://docs.delta.exchange/#get-order-leverage
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -3306,12 +3384,12 @@ class delta extends Exchange {
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://docs.delta.exchange/#change-order-$leverage
+         * @see https://docs.delta.exchange/#change-order-leverage
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -3348,11 +3426,11 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-product-settlement-prices
          *
-         * @param {string} $symbol unified $market $symbol of the settlement history
+         * @param {string} $symbol unified market symbol of the settlement history
          * @param {int} [$since] timestamp in ms
          * @param {int} [$limit] number of records
-         * @param {array} [$params] exchange specific $params
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=settlement-history-structure settlement history objects~
+         * @param {array} [$params] exchange specific params
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=settlement-history-structure settlement history objects}
          */
         Async\await($this->load_markets());
         $market = null;
@@ -3430,7 +3508,7 @@ class delta extends Exchange {
         return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
     }
 
-    public function parse_settlement(array $settlement, array $market): array {
+    public function parse_settlement(array $settlement, ?array $market): array {
         //
         //     {
         //         "contract_value": "0.001",
@@ -3495,10 +3573,11 @@ class delta extends Exchange {
         );
     }
 
-    public function parse_settlements(array $settlements, array $market): array {
+    public function parse_settlements(array $settlements, ?array $market): array {
         $result = array();
         for ($i = 0; $i < count($settlements); $i++) {
-            $result[] = $this->parse_settlement($settlements[$i], $market);
+            $settlementRow = $this->extend(array(), $settlements[$i]);
+            $result[] = $this->parse_settlement($settlementRow, $market);
         }
         return $result;
     }
@@ -3511,11 +3590,11 @@ class delta extends Exchange {
         /**
          * fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
          *
-         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-$symbol
+         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch greeks for
+         * @param {string} $symbol unified symbol of the market to fetch greeks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=greeks-structure greeks structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=greeks-structure greeks structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -3668,21 +3747,21 @@ class delta extends Exchange {
          * @see https://docs.delta.exchange/#close-all-positions
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->user_id] the users id
-         * @return {array[]} A list of ~@link https://docs.ccxt.com/?id=$position-structure $position structures~
+         * @param {int} [$params.user_id] the users id
+         * @return {array[]} A list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         Async\await($this->load_markets());
         $request = array(
             'close_all_portfolio' => true,
             'close_all_isolated' => true,
-            // 'user_id': 12345,
         );
         $response = Async\await($this->privatePostPositionsCloseAll($this->extend($request, $params)));
         //
         // {"result":{},"success":true}
         //
-        $position = $this->parse_position($this->safe_dict($response, 'result', array()));
-        return array( $position );
+        $positionRow = $this->safe_dict($response, 'result', array());
+        $position = $this->parse_position($positionRow);
+        return array($position);
     }
 
     public function fetch_margin_mode(string $symbol, $params = array()): PromiseInterface {
@@ -3695,9 +3774,9 @@ class delta extends Exchange {
          *
          * @see https://docs.delta.exchange/#get-user
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the margin mode for
+         * @param {string} $symbol unified symbol of the market to fetch the margin mode for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure}
          */
         Async\await($this->load_markets());
         $market = null;
@@ -3775,7 +3854,7 @@ class delta extends Exchange {
     public function parse_margin_mode(array $marginMode, ?array $market = null): array {
         $symbol = null;
         if ($market !== null) {
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol');
         }
         return array(
             'info' => $marginMode,
@@ -3797,10 +3876,10 @@ class delta extends Exchange {
          * @param {string} $marginMode 'isolated' or 'portfolio'
          * @param {string} [$symbol] not used by delta.setMarginMode
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->subaccount_user_id the user id of the subaccount
+         * @param {string} $params.subaccount_user_id the user id of the subaccount
          * @return {array} response from the exchange
          */
-        $this->check_required_argument('setMarginMode', $marginMode, 'marginMode', array( 'isolated', 'portfolio' ));
+        $this->check_required_argument('setMarginMode', $marginMode, 'marginMode', array('isolated', 'portfolio'));
         $subaccountUserId = $this->safe_string($params, 'subaccount_user_id');
         $this->check_required_argument('setMarginMode', $subaccountUserId, 'params["subaccount_user_id"]');
         $request = array(
@@ -3817,11 +3896,11 @@ class delta extends Exchange {
         /**
          * fetches option data that is commonly found in an option chain
          *
-         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-$symbol
+         * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=option-chain-structure option chain structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=option-chain-structure option chain structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -3966,13 +4045,13 @@ class delta extends Exchange {
 
     private function do_fetch_positions_adl_rank(?array $symbols = null, $params = array()) {
         /**
-         * fetches the auto deleveraging rank and risk percentage for a list of $symbols
+         * fetches the auto deleveraging rank and risk percentage for a list of symbols
          *
          * @see https://docs.delta.exchange/#get-margined-positions
          *
-         * @param {string[]} [$symbols] a list of unified market $symbols
+         * @param {string[]} [$symbols] a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures~
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
@@ -4331,7 +4410,7 @@ class delta extends Exchange {
         );
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $requestPath = '/' . $this->version . '/' . $this->implode_params($path, $params);
         $apiUrl = $this->safe_string($this->urls['api'], $apiName);
@@ -4343,37 +4422,43 @@ class delta extends Exchange {
         $requestBody = null;
         $requestHeaders = null;
         if ($apiName === 'public') {
-            if (count($query) > 0) {
+            if (!$this->is_empty($query)) {
                 $url .= '?' . $this->urlencode($query);
             }
         } elseif ($apiName === 'private') {
             $this->check_required_credentials();
-            $timestamp = (string) $this->seconds();
-            $requestHeaders = array(
+            $timestamp = ((string) $this->seconds());
+            $privateHeaders = array(
                 'api-key' => $this->apiKey,
                 'timestamp' => $timestamp,
             );
             $auth = $method . $timestamp . $requestPath;
             if ($method === 'GET') {
-                if (count($query) > 0) {
+                if (!$this->is_empty($query)) {
                     $queryString = '?' . $this->urlencode($query);
-                    $auth .= $queryString;
+                    $auth = $method . $timestamp . $requestPath . $queryString;
                     $url .= $queryString;
                 }
             } else {
                 $requestBody = $this->json($query);
-                $auth .= $requestBody;
-                $requestHeaders['Content-Type'] = 'application/json';
+                $auth = $method . $timestamp . $requestPath . $requestBody;
+                $privateHeaders['Content-Type'] = 'application/json';
             }
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
-            $requestHeaders['signature'] = $signature;
+            $privateHeaders['signature'] = $signature;
+            $requestHeaders = $privateHeaders;
         }
         $bodyResult = $requestBody;
         $headersResult = $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersResult,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

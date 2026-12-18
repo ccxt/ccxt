@@ -7,27 +7,27 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\bitfinex as Exchange;
+use ccxt\NotSupported;
 use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
 use ccxt\InvalidOrder;
 use ccxt\OrderNotFound;
-use ccxt\NotSupported;
 use ccxt\RateLimitExceeded;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 
-use const ccxt\ROUND;
-use const ccxt\TRUNCATE;
 use const ccxt\DECIMAL_PLACES;
+use const ccxt\ROUND;
 use const ccxt\SIGNIFICANT_DIGITS;
+use const ccxt\TRUNCATE;
 
 class bitfinex extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitfinex',
             'name' => 'Bitfinex',
-            'countries' => array( 'VG' ),
+            'countries' => array('VG'),
             'version' => 'v2',
             'certified' => false,
             'pro' => true,
@@ -77,13 +77,14 @@ class bitfinex extends Exchange {
                 'fetchDepositAddressesByNetwork' => false,
                 'fetchDepositsWithdrawals' => true,
                 'fetchFundingHistory' => false,
-                'fetchFundingRate' => 'emulated', // emulated in exchange
+                'fetchFundingRate' => 'emulated',
                 'fetchFundingRateHistory' => true,
                 'fetchFundingRates' => true,
                 'fetchGreeks' => false,
                 'fetchIndexOHLCV' => false,
                 'fetchIsolatedBorrowRate' => false,
                 'fetchIsolatedBorrowRates' => false,
+                'fetchL3OrderBook' => true,
                 'fetchLedger' => true,
                 'fetchLeverage' => false,
                 'fetchLeverageTiers' => false,
@@ -155,167 +156,452 @@ class bitfinex extends Exchange {
                     'private' => 'https://api.bitfinex.com',
                 ),
                 'www' => 'https://www.bitfinex.com',
-                'doc' => array(
-                    'https://docs.bitfinex.com/v2/docs/',
-                    'https://github.com/bitfinexcom/bitfinex-api-node',
-                ),
+                'doc' => array('https://docs.bitfinex.com/v2/docs/', 'https://github.com/bitfinexcom/bitfinex-api-node'),
                 'fees' => 'https://www.bitfinex.com/fees',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'conf/{config}' => array( 'cost' => 2.7 ), // 90 requests a minute, 90/60 = 1.5, 1000 / (250 * 2.66) = 1.503, use 2.7 instead of 2.66 to ensure rateLimitExceeded is not triggered
-                        'conf/pub:{action}:{object}' => array( 'cost' => 2.7 ),
-                        'conf/pub:{action}:{object}:{detail}' => array( 'cost' => 2.7 ),
-                        'conf/pub:map:{object}' => array( 'cost' => 2.7 ),
-                        'conf/pub:map:{object}:{detail}' => array( 'cost' => 2.7 ),
-                        'conf/pub:map:currency:{detail}' => array( 'cost' => 2.7 ),
-                        'conf/pub:map:currency:sym' => array( 'cost' => 2.7 ), // maps symbols to their API symbols, BAB > BCH
-                        'conf/pub:map:currency:label' => array( 'cost' => 2.7 ), // verbose friendly names, BNT > Bancor
-                        'conf/pub:map:currency:unit' => array( 'cost' => 2.7 ), // maps symbols to unit of measure where applicable
-                        'conf/pub:map:currency:undl' => array( 'cost' => 2.7 ), // maps derivatives symbols to their underlying currency
-                        'conf/pub:map:currency:pool' => array( 'cost' => 2.7 ), // maps symbols to underlying network/protocol they operate on
-                        'conf/pub:map:currency:explorer' => array( 'cost' => 2.7 ), // maps symbols to their recognised block explorer URLs
-                        'conf/pub:map:currency:tx:fee' => array( 'cost' => 2.7 ), // maps currencies to their withdrawal fees https://github.com/ccxt/ccxt/issues/7745
-                        'conf/pub:map:tx:method' => array( 'cost' => 2.7 ),
-                        'conf/pub:list:{object}' => array( 'cost' => 2.7 ),
-                        'conf/pub:list:{object}:{detail}' => array( 'cost' => 2.7 ),
-                        'conf/pub:list:currency' => array( 'cost' => 2.7 ),
-                        'conf/pub:list:pair:exchange' => array( 'cost' => 2.7 ),
-                        'conf/pub:list:pair:margin' => array( 'cost' => 2.7 ),
-                        'conf/pub:list:pair:futures' => array( 'cost' => 2.7 ),
-                        'conf/pub:list:competitions' => array( 'cost' => 2.7 ),
-                        'conf/pub:info:{object}' => array( 'cost' => 2.7 ),
-                        'conf/pub:info:{object}:{detail}' => array( 'cost' => 2.7 ),
-                        'conf/pub:info:pair' => array( 'cost' => 2.7 ),
-                        'conf/pub:info:pair:futures' => array( 'cost' => 2.7 ),
-                        'conf/pub:info:tx:status' => array( 'cost' => 2.7 ), // [ deposit, withdrawal ] statuses 1 = active, 0 = maintenance
-                        'conf/pub:fees' => array( 'cost' => 2.7 ),
-                        'platform/status' => array( 'cost' => 8 ), // 30 requests per minute = 0.5 requests per second => ( 1000ms / rateLimit ) / 0.5 = 8
-                        'tickers' => array( 'cost' => 2.7 ), // 90 requests a minute = 1.5 requests per second => ( 1000 / rateLimit ) / 1.5 = 2.666666666
-                        'ticker/{symbol}' => array( 'cost' => 2.7 ),
-                        'tickers/hist' => array( 'cost' => 2.7 ),
-                        'trades/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'book/{symbol}/{precision}' => array( 'cost' => 1 ), // 240 requests a minute
-                        'book/{symbol}/P0' => array( 'cost' => 1 ),
-                        'book/{symbol}/P1' => array( 'cost' => 1 ),
-                        'book/{symbol}/P2' => array( 'cost' => 1 ),
-                        'book/{symbol}/P3' => array( 'cost' => 1 ),
-                        'book/{symbol}/R0' => array( 'cost' => 1 ),
-                        'stats1/{key}:{size}:{symbol}:{side}/{section}' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}:{side}/last' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}:{side}/hist' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}/{section}' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}/last' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}:long/last' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}:long/hist' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}:short/last' => array( 'cost' => 2.7 ),
-                        'stats1/{key}:{size}:{symbol}:short/hist' => array( 'cost' => 2.7 ),
-                        'candles/trade:{timeframe}:{symbol}:{period}/{section}' => array( 'cost' => 2.7 ),
-                        'candles/trade:{timeframe}:{symbol}/{section}' => array( 'cost' => 2.7 ),
-                        'candles/trade:{timeframe}:{symbol}/last' => array( 'cost' => 2.7 ),
-                        'candles/trade:{timeframe}:{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'status/{type}' => array( 'cost' => 2.7 ),
-                        'status/deriv' => array( 'cost' => 2.7 ),
-                        'status/deriv/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'liquidations/hist' => array( 'cost' => 80 ), // 3 requests a minute = 0.05 requests a second => ( 1000ms / rateLimit ) / 0.05 = 80
-                        'rankings/{key}:{timeframe}:{symbol}/{section}' => array( 'cost' => 2.7 ),
-                        'rankings/{key}:{timeframe}:{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'pulse/hist' => array( 'cost' => 2.7 ),
-                        'pulse/profile/{nickname}' => array( 'cost' => 2.7 ),
-                        'funding/stats/{symbol}/hist' => array( 'cost' => 10 ), // ratelimit not in docs
-                        'ext/vasps' => array( 'cost' => 1 ),
+                        'conf/{config}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:{action}:{object}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:{action}:{object}:{detail}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:{object}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:{object}:{detail}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:currency:{detail}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:currency:sym' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:currency:label' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:currency:unit' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:currency:undl' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:currency:pool' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:currency:explorer' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:currency:tx:fee' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:map:tx:method' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:list:{object}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:list:{object}:{detail}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:list:currency' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:list:pair:exchange' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:list:pair:margin' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:list:pair:futures' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:list:competitions' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:info:{object}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:info:{object}:{detail}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:info:pair' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:info:pair:futures' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:info:tx:status' => array(
+                            'cost' => 2.7,
+                        ),
+                        'conf/pub:fees' => array(
+                            'cost' => 2.7,
+                        ),
+                        'platform/status' => array(
+                            'cost' => 8,
+                        ),
+                        'tickers' => array(
+                            'cost' => 2.7,
+                        ),
+                        'ticker/{symbol}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'tickers/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'trades/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'book/{symbol}/{precision}' => array(
+                            'cost' => 1,
+                        ),
+                        'book/{symbol}/P0' => array(
+                            'cost' => 1,
+                        ),
+                        'book/{symbol}/P1' => array(
+                            'cost' => 1,
+                        ),
+                        'book/{symbol}/P2' => array(
+                            'cost' => 1,
+                        ),
+                        'book/{symbol}/P3' => array(
+                            'cost' => 1,
+                        ),
+                        'book/{symbol}/R0' => array(
+                            'cost' => 1,
+                        ),
+                        'stats1/{key}:{size}:{symbol}:{side}/{section}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}:{side}/last' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}:{side}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}/{section}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}/last' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}:long/last' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}:long/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}:short/last' => array(
+                            'cost' => 2.7,
+                        ),
+                        'stats1/{key}:{size}:{symbol}:short/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'candles/trade:{timeframe}:{symbol}:{period}/{section}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'candles/trade:{timeframe}:{symbol}/{section}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'candles/trade:{timeframe}:{symbol}/last' => array(
+                            'cost' => 2.7,
+                        ),
+                        'candles/trade:{timeframe}:{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'status/{type}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'status/deriv' => array(
+                            'cost' => 2.7,
+                        ),
+                        'status/deriv/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'liquidations/hist' => array(
+                            'cost' => 80,
+                        ),
+                        'rankings/{key}:{timeframe}:{symbol}/{section}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'rankings/{key}:{timeframe}:{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'pulse/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'pulse/profile/{nickname}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'funding/stats/{symbol}/hist' => array(
+                            'cost' => 10,
+                        ),
+                        'ext/vasps' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'calc/trade/avg' => array( 'cost' => 2.7 ),
-                        'calc/fx' => array( 'cost' => 2.7 ),
+                        'calc/trade/avg' => array(
+                            'cost' => 2.7,
+                        ),
+                        'calc/fx' => array(
+                            'cost' => 2.7,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
                         // 'auth/r/orders/{symbol}/new', // outdated
                         // 'auth/r/stats/perf:{timeframe}/hist', // outdated
-                        'auth/r/wallets' => array( 'cost' => 2.7 ),
-                        'auth/r/wallets/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/orders' => array( 'cost' => 2.7 ),
-                        'auth/r/orders/{symbol}' => array( 'cost' => 2.7 ),
-                        'auth/w/order/submit' => array( 'cost' => 2.7 ),
-                        'auth/w/order/update' => array( 'cost' => 2.7 ),
-                        'auth/w/order/cancel' => array( 'cost' => 2.7 ),
-                        'auth/w/order/multi' => array( 'cost' => 2.7 ),
-                        'auth/w/order/cancel/multi' => array( 'cost' => 2.7 ),
-                        'auth/r/orders/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/orders/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/orders/otc/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/order/{symbol}:{id}/trades' => array( 'cost' => 2.7 ),
-                        'auth/r/trades/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/trades/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/ledgers/{currency}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/ledgers/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/info/margin/{key}' => array( 'cost' => 2.7 ),
-                        'auth/r/info/margin/base' => array( 'cost' => 2.7 ),
-                        'auth/r/info/margin/sym_all' => array( 'cost' => 2.7 ),
-                        'auth/r/positions' => array( 'cost' => 2.7 ),
-                        'auth/w/position/claim' => array( 'cost' => 2.7 ),
-                        'auth/w/position/increase:' => array( 'cost' => 2.7 ),
-                        'auth/r/position/increase/info' => array( 'cost' => 2.7 ),
-                        'auth/r/positions/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/positions/audit' => array( 'cost' => 2.7 ),
-                        'auth/r/positions/snap' => array( 'cost' => 2.7 ),
-                        'auth/w/position/update/funding/type' => array( 'cost' => 2.7 ),
-                        'auth/w/deriv/collateral/set' => array( 'cost' => 2.7 ),
-                        'auth/w/deriv/collateral/limits' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/offers' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/offers/{symbol}' => array( 'cost' => 2.7 ),
-                        'auth/w/funding/offer/submit' => array( 'cost' => 2.7 ),
-                        'auth/w/funding/offer/cancel' => array( 'cost' => 2.7 ),
-                        'auth/w/funding/offer/cancel/all' => array( 'cost' => 2.7 ),
-                        'auth/w/funding/close' => array( 'cost' => 2.7 ),
-                        'auth/w/funding/auto' => array( 'cost' => 2.7 ),
-                        'auth/w/funding/keep' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/offers/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/offers/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/loans' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/loans/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/loans/{symbol}' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/loans/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/credits' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/credits/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/credits/{symbol}' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/credits/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/trades/{symbol}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/funding/trades/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/info/funding/{key}' => array( 'cost' => 2.7 ),
-                        'auth/r/info/user' => array( 'cost' => 2.7 ),
-                        'auth/r/summary' => array( 'cost' => 2.7 ),
-                        'auth/r/logins/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/permissions' => array( 'cost' => 2.7 ),
-                        'auth/w/token' => array( 'cost' => 2.7 ),
-                        'auth/r/audit/hist' => array( 'cost' => 2.7 ),
-                        'auth/w/transfer' => array( 'cost' => 2.7 ), // ratelimit not in docs...
-                        'auth/w/deposit/address' => array( 'cost' => 24 ), // 10 requests a minute = 0.166 requests per second => ( 1000ms / rateLimit ) / 0.166 = 24
-                        'auth/r/deposit/address/all' => array( 'cost' => 24 ), // 10 requests a minute = 0.166 requests per second => ( 1000ms / rateLimit ) / 0.166 = 24
-                        'auth/w/deposit/invoice' => array( 'cost' => 24 ), // ratelimit not in docs
-                        'auth/r/ext/invoice/payments' => array( 'cost' => 2.7 ),
-                        'auth/w/withdraw' => array( 'cost' => 24 ), // ratelimit not in docs
-                        'auth/r/movements/{currency}/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/movements/hist' => array( 'cost' => 2.7 ),
-                        'auth/r/movements/info' => array( 'cost' => 2.7 ),
-                        'auth/r/alerts' => array( 'cost' => 5.34 ), // 45 requests a minute = 0.75 requests per second => ( 1000ms / rateLimit ) / 0.749 => 5.34
-                        'auth/w/alert/set' => array( 'cost' => 2.7 ),
-                        'auth/w/alert/price:{symbol}:{price}/del' => array( 'cost' => 2.7 ),
-                        'auth/w/alert/{type}:{symbol}:{price}/del' => array( 'cost' => 2.7 ),
-                        'auth/calc/order/avail' => array( 'cost' => 2.7 ),
-                        'auth/w/settings/set' => array( 'cost' => 2.7 ),
-                        'auth/r/settings' => array( 'cost' => 2.7 ),
-                        'auth/w/settings/del' => array( 'cost' => 2.7 ),
-                        'auth/r/pulse/hist' => array( 'cost' => 2.7 ),
-                        'auth/w/pulse/add' => array( 'cost' => 16 ), // 15 requests a minute = 0.25 requests per second => ( 1000ms / rateLimit ) / 0.25 => 16
-                        'auth/w/pulse/del' => array( 'cost' => 2.7 ),
-                        'auth/w/ext/wallets/deposits/request' => array( 'cost' => 2.7 ),
-                        'auth/w/ext/wallets/withdrawals/request' => array( 'cost' => 2.7 ),
-                        'auth/r/ext/wallets/transfers/free/count' => array( 'cost' => 2.7 ),
+                        'auth/r/wallets' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/wallets/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/orders' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/orders/{symbol}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/order/submit' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/order/update' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/order/cancel' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/order/multi' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/order/cancel/multi' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/orders/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/orders/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/orders/otc/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/order/{symbol}:{id}/trades' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/trades/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/trades/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/ledgers/{currency}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/ledgers/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/info/margin/{key}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/info/margin/base' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/info/margin/sym_all' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/positions' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/position/claim' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/position/increase:' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/position/increase/info' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/positions/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/positions/audit' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/positions/snap' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/position/update/funding/type' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/deriv/collateral/set' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/deriv/collateral/limits' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/offers' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/offers/{symbol}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/funding/offer/submit' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/funding/offer/cancel' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/funding/offer/cancel/all' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/funding/close' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/funding/auto' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/funding/keep' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/offers/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/offers/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/loans' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/loans/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/loans/{symbol}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/loans/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/credits' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/credits/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/credits/{symbol}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/credits/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/trades/{symbol}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/funding/trades/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/info/funding/{key}' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/info/user' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/summary' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/logins/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/permissions' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/token' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/audit/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/transfer' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/deposit/address' => array(
+                            'cost' => 24,
+                        ),
+                        'auth/r/deposit/address/all' => array(
+                            'cost' => 24,
+                        ),
+                        'auth/w/deposit/invoice' => array(
+                            'cost' => 24,
+                        ),
+                        'auth/r/ext/invoice/payments' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/withdraw' => array(
+                            'cost' => 24,
+                        ),
+                        'auth/r/movements/{currency}/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/movements/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/movements/info' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/alerts' => array(
+                            'cost' => 5.34,
+                        ),
+                        'auth/w/alert/set' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/alert/price:{symbol}:{price}/del' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/alert/{type}:{symbol}:{price}/del' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/calc/order/avail' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/settings/set' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/settings' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/settings/del' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/pulse/hist' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/pulse/add' => array(
+                            'cost' => 16,
+                        ),
+                        'auth/w/pulse/del' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/ext/wallets/deposits/request' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/w/ext/wallets/withdrawals/request' => array(
+                            'cost' => 2.7,
+                        ),
+                        'auth/r/ext/wallets/transfers/free/count' => array(
+                            'cost' => 2.7,
+                        ),
                     ),
                 ),
             ),
@@ -323,37 +609,9 @@ class bitfinex extends Exchange {
                 'trading' => array(
                     'feeSide' => 'get',
                     'percentage' => true,
-                    'tierBased' => true,
-                    'maker' => $this->parse_number('0.001'),
-                    'taker' => $this->parse_number('0.002'),
-                    'tiers' => array(
-                        'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('7500000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('15000000'), $this->parse_number('0.0016') ),
-                            array( $this->parse_number('20000000'), $this->parse_number('0.0014') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('30000000'), $this->parse_number('0.001') ),
-                        ),
-                        'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.0004') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0002') ),
-                            array( $this->parse_number('7500000'), $this->parse_number('0') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('15000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('20000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('30000000'), $this->parse_number('0') ),
-                        ),
-                    ),
+                    'tierBased' => false,
+                    'maker' => $this->parse_number('0'),
+                    'taker' => $this->parse_number('0'),
                 ),
                 'funding' => array(
                     'withdraw' => array(),
@@ -362,10 +620,10 @@ class bitfinex extends Exchange {
             'precisionMode' => SIGNIFICANT_DIGITS,
             'options' => array(
                 'fetchOrderBook' => array(
-                    'precision' => 'R0', // P0, P1, P2, P3, P4, R0
+                    'precision' => 'P0',
                 ),
                 'fetchCurrencies' => array(
-                    'defaultPrecision' => 8, // default currency precision
+                    'defaultPrecision' => 8,
                 ),
                 // convert 'EXCHANGE MARKET' to lowercase 'market'
                 // convert 'EXCHANGE LIMIT' to lowercase 'limit'
@@ -452,8 +710,8 @@ class bitfinex extends Exchange {
                             'GTD' => false,
                         ),
                         'hedged' => false,
-                        'trailing' => true, // todo: implement
-                        'leverage' => true, // todo: implement
+                        'trailing' => true,
+                        'leverage' => true,
                         'marketBuyRequiresPrice' => false,
                         'marketBuyByCost' => true,
                         'selfTradePrevention' => false,
@@ -466,7 +724,7 @@ class bitfinex extends Exchange {
                         'marginMode' => false,
                         'limit' => 2500,
                         'daysBack' => null,
-                        'untilDays' => 100000, // todo: implement
+                        'untilDays' => 100000,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -514,7 +772,7 @@ class bitfinex extends Exchange {
             'exceptions' => array(
                 'exact' => array(
                     '11010' => '\\ccxt\\RateLimitExceeded',
-                    '10001' => '\\ccxt\\PermissionDenied', // api_key: permission invalid (#10001)
+                    '10001' => '\\ccxt\\PermissionDenied',
                     '10020' => '\\ccxt\\BadRequest',
                     '10100' => '\\ccxt\\AuthenticationError',
                     '10114' => '\\ccxt\\InvalidNonce',
@@ -526,16 +784,17 @@ class bitfinex extends Exchange {
                     'available balance is only' => '\\ccxt\\InsufficientFunds',
                     'not enough exchange balance' => '\\ccxt\\InsufficientFunds',
                     'Order not found' => '\\ccxt\\OrderNotFound',
-                    'symbol => invalid' => '\\ccxt\\BadSymbol',
+                    'symbol: invalid' => '\\ccxt\\BadSymbol',
+                    'Min price step' => '\\ccxt\\InvalidOrder',
                 ),
             ),
             'commonCurrencies' => array(
                 'UST' => 'USDT',
                 'EUTF0' => 'EURT',
                 'USTF0' => 'USDT',
-                'ALG' => 'ALGO', // https://github.com/ccxt/ccxt/issues/6034
+                'ALG' => 'ALGO',
                 'AMP' => 'AMPL',
-                'ATO' => 'ATOM', // https://github.com/ccxt/ccxt/issues/5118
+                'ATO' => 'ATOM',
                 'BCHABC' => 'XEC',
                 'BCHN' => 'BCH',
                 'DAT' => 'DATA',
@@ -551,7 +810,7 @@ class bitfinex extends Exchange {
                 'LUNA' => 'LUNC',
                 'LUNA2' => 'LUNA',
                 'MNA' => 'MANA',
-                'ORS' => 'ORS Group', // conflict with Origin Sport #3230
+                'ORS' => 'ORS Group',
                 'PAS' => 'PASS',
                 'QSH' => 'QASH',
                 'QTM' => 'QTUM',
@@ -560,7 +819,7 @@ class bitfinex extends Exchange {
                 'STJ' => 'STORJ',
                 'TERRAUST' => 'USTC',
                 'TSD' => 'TUSD',
-                'YGG' => 'YEED', // conflict with Yield Guild Games
+                'YGG' => 'YEED',
                 'YYW' => 'YOYOW',
                 'UDC' => 'USDC',
                 'VSY' => 'VSYS',
@@ -571,14 +830,16 @@ class bitfinex extends Exchange {
         ));
     }
 
-    public function is_fiat(mixed $code): bool {
-        return (is_array($this->options['fiat']) && array_key_exists($code ?? '', $this->options['fiat']));
+    public function is_fiat(string $code): bool {
+        $fiat = $this->options['fiat'];
+        return $this->safe_string($fiat, $code) !== null;
     }
 
-    public function get_currency_name(string $code) {
+    public function get_currency_name(string $code): string {
         // temporary fix for transpiler recognition, even though this is in parent class
-        if (is_array($this->options['currencyNames']) && array_key_exists($code ?? '', $this->options['currencyNames'])) {
-            return $this->options['currencyNames'][$code];
+        $name = $this->safe_string($this->options['currencyNames'], $code);
+        if ($name !== null) {
+            return $name;
         }
         throw new NotSupported($this->id . ' ' . $code . ' not supported for withdrawal');
     }
@@ -589,13 +850,13 @@ class bitfinex extends Exchange {
         // Anything exceeding this will be rounded to the 8th decimal.
         $symbolValue = $this->safe_symbol($symbol);
         $market = $this->market($symbolValue);
-        return $this->decimal_to_precision($amount, TRUNCATE, $market['precision']['amount'], DECIMAL_PLACES);
+        return $this->decimal_to_precision($amount, TRUNCATE, $this->safe_integer($market['precision'], 'amount'), DECIMAL_PLACES);
     }
 
     public function price_to_precision(?string $symbol, mixed $price): string {
         $symbolValue = $this->safe_symbol($symbol);
         $market = $this->market($symbolValue);
-        $priceValue = $this->decimal_to_precision($price, ROUND, $market['precision']['price'], $this->precisionMode);
+        $priceValue = $this->decimal_to_precision($price, ROUND, $this->safe_integer($market['precision'], 'price'), $this->precisionMode);
         // https://docs.bitfinex.com/docs/introduction#price-precision
         // The precision level of all trading prices is based on significant figures.
         // All pairs on Bitfinex use up to 5 significant digits and up to 8 decimals (e.g. 1.2345, 123.45, 1234.5, 0.00012345).
@@ -614,7 +875,7 @@ class bitfinex extends Exchange {
          * @see https://docs.bitfinex.com/reference/rest-public-platform-status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         //
         //    [1] // operative
@@ -623,7 +884,10 @@ class bitfinex extends Exchange {
         $response = Async\await($this->publicGetPlatformStatus($params));
         $statusRaw = $this->safe_string($response, 0);
         return array(
-            'status' => $this->safe_string(array( '0' => 'maintenance', '1' => 'ok' ), $statusRaw, $statusRaw),
+            'status' => $this->safe_string(array(
+                '0' => 'maintenance',
+                '1' => 'ok',
+            ), $statusRaw, $statusRaw),
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -637,12 +901,12 @@ class bitfinex extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for bitfinex
+         * retrieves data on all markets for bitfinex
          *
          * @see https://docs.bitfinex.com/reference/rest-public-conf
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $labels = array(
             'pub:info:pair',
@@ -652,7 +916,6 @@ class bitfinex extends Exchange {
             'pub:list:pair:securities',
             // sample: "ALT2612:USD","ALT2612:UST","BMN2:BTC","BMN2:USD","TITAN1:GBP","TITAN1:USD","TITAN2:GBP","TITAN2:USD","USTBL:USD","USTBL:UST"
             'pub:list:pair:margin',
-            // sample: 'ADABTC', 'AVAX:BTC', ... // delimiter inconsistency
         );
         $config = implode(',', $labels);
         $request = array(
@@ -662,103 +925,115 @@ class bitfinex extends Exchange {
         $spotMarketsInfo = $this->safe_list($response, 0, array());
         $futuresMarketsInfo = $this->safe_list($response, 1, array());
         $marginIds = $this->safe_list($response, 3, array());
-        $markets = $this->array_concat($spotMarketsInfo, $futuresMarketsInfo);
-        $result = array();
-        for ($i = 0; $i < count($markets); $i++) {
-            $pairObj = $this->safe_list($markets, $i);
-            $id = $this->safe_string_upper($pairObj, 0);
-            $market = $this->safe_value($pairObj, 1, array());
-            $spot = true;
-            $type = null;
-            if (mb_strpos($id, 'F0') !== false) {
-                $spot = false;
-                $type = 'swap';
-            } else {
-                $type = 'spot';
-            }
-            $swap = $type === 'swap';
-            $baseId = null;
-            $quoteId = null;
-            if (mb_strpos($id, ':') !== false) {
-                $parts = explode(':', $id);
-                $baseId = $parts[0];
-                $quoteId = $parts[1];
-            } else {
-                $baseId = mb_substr($id, 0, 3 - 0);
-                $quoteId = mb_substr($id, 3, 6 - 3);
-            }
-            $base = $this->safe_currency_code($baseId);
-            $quote = $this->safe_currency_code($quoteId);
-            $splitBase = explode('F0', $base);
-            $splitQuote = explode('F0', $quote);
-            $base = $this->safe_string($splitBase, 0);
-            $quote = $this->safe_string($splitQuote, 0);
-            if (($base === null) || ($quote === null)) {
-                continue;
-            }
-            $symbol = $base . '/' . $quote;
-            // baseId = 'f' + baseId;
-            // quoteId = 'f' + quoteId;
-            $settle = null;
-            $settleId = null;
-            if ($swap) {
-                $settle = $quote;
-                $settleId = $quote;
-                $symbol = $symbol . ':' . $settle;
-            }
-            $minOrderSizeString = $this->safe_string($market, 3);
-            $maxOrderSizeString = $this->safe_string($market, 4);
-            $result[] = array(
-                'id' => 't' . $id,
-                'symbol' => $symbol,
-                'base' => $base,
-                'quote' => $quote,
-                'settle' => $settle,
-                'baseId' => $baseId,
-                'quoteId' => $quoteId,
-                'settleId' => $settleId,
-                'type' => $type,
-                'spot' => $spot,
-                'margin' => ($spot && $this->in_array($id, $marginIds)),
-                'swap' => $swap,
-                'future' => false,
-                'option' => false,
-                'active' => true,
-                'contract' => !$spot,
-                'linear' => $swap ? true : null,
-                'inverse' => $swap ? false : null,
-                'contractSize' => $swap ? $this->parse_number('1') : null,
-                'expiry' => null,
-                'expiryDatetime' => null,
-                'strike' => null,
-                'optionType' => null,
-                'precision' => array(
-                    'amount' => intval('8'), // https://github.com/ccxt/ccxt/issues/7310
-                    'price' => intval('5'),
-                ),
-                'limits' => array(
-                    'leverage' => array(
-                        'min' => null,
-                        'max' => null,
-                    ),
-                    'amount' => array(
-                        'min' => $this->parse_number($minOrderSizeString),
-                        'max' => $this->parse_number($maxOrderSizeString),
-                    ),
-                    'price' => array(
-                        'min' => $this->parse_number('1e-8'),
-                        'max' => null,
-                    ),
-                    'cost' => array(
-                        'min' => null,
-                        'max' => null,
-                    ),
-                ),
-                'created' => null, // todo: the api needs revision for extra params & endpoints for possibility of returning a timestamp for this
-                'info' => $market,
-            );
+        $markets = array_merge($spotMarketsInfo, $futuresMarketsInfo);
+        $this->options['marginIds'] = $marginIds;
+        return $this->parse_markets($markets);
+    }
+
+    public function parse_market(array $pairObj): ?array {
+        //
+        //     [ 'AAVE:USD', [ null, null, null, "0.02", "5000.0", null, null, null, null, null, null, null ] ]
+        //
+        $marginIds = $this->safe_list($this->options, 'marginIds', array());
+        $id = $this->safe_string_upper($pairObj, 0, '');
+        $market = $this->safe_list($pairObj, 1, array());
+        $spot = true;
+        $type = null;
+        if (mb_strpos(($id), 'F0') !== false) {
+            $spot = false;
+            $type = 'swap';
+        } else {
+            $type = 'spot';
         }
-        return $result;
+        $swap = $type === 'swap';
+        $baseId = null;
+        $quoteId = null;
+        if (mb_strpos(($id), ':') !== false) {
+            $parts = explode(':', ($id));
+            $baseId = $this->safe_string($parts, 0);
+            $quoteId = $this->safe_string($parts, 1);
+        } else {
+            $baseId = mb_substr(($id), 0, 3);
+            $quoteId = mb_substr(($id), 3, 6 - 3);
+        }
+        $base = $this->safe_currency_code($baseId);
+        $quote = $this->safe_currency_code($quoteId);
+        $splitBase = explode('F0', ($base));
+        $splitQuote = explode('F0', ($quote));
+        $base = $this->safe_string($splitBase, 0);
+        $quote = $this->safe_string($splitQuote, 0);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
+        $symbol = $base . '/' . $quote;
+        // baseId = 'f' + baseId;
+        // quoteId = 'f' + quoteId;
+        $settle = null;
+        $settleId = null;
+        if ($swap) {
+            $settle = $quote;
+            $settleId = $quote;
+            $symbol = $symbol . ':' . $settle;
+        }
+        $minOrderSizeString = $this->safe_string($market, 3);
+        $maxOrderSizeString = $this->safe_string($market, 4);
+        $margin = $spot && in_array($id, $marginIds, true);
+        $linear = $swap ? true : null;
+        $inverse = $swap ? false : null;
+        $maker = $this->fees['trading']['maker'];
+        $taker = $this->fees['trading']['taker'];
+        $contractSize = $swap ? $this->parse_number('1') : null;
+        return array(
+            'id' => 't' . $id,
+            'symbol' => $symbol,
+            'base' => $base,
+            'quote' => $quote,
+            'settle' => $settle,
+            'baseId' => $baseId,
+            'quoteId' => $quoteId,
+            'settleId' => $settleId,
+            'type' => $type,
+            'spot' => $spot,
+            'margin' => $margin,
+            'swap' => $swap,
+            'future' => false,
+            'option' => false,
+            'active' => true,
+            'contract' => !$spot,
+            'linear' => $linear,
+            'inverse' => $inverse,
+            'maker' => $maker,
+            'taker' => $taker,
+            'contractSize' => $contractSize,
+            'expiry' => null,
+            'expiryDatetime' => null,
+            'strike' => null,
+            'optionType' => null,
+            'precision' => array(
+                'amount' => intval('8'),
+                'price' => intval('5'),
+            ),
+            'limits' => array(
+                'leverage' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'amount' => array(
+                    'min' => $this->parse_number($minOrderSizeString),
+                    'max' => $this->parse_number($maxOrderSizeString),
+                ),
+                'price' => array(
+                    'min' => $this->parse_number('1e-8'),
+                    'max' => null,
+                ),
+                'cost' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+            ),
+            'created' => null,
+            'info' => $market,
+        );
     }
 
     public function fetch_currencies($params = array()): PromiseInterface {
@@ -776,16 +1051,16 @@ class bitfinex extends Exchange {
          */
         $labels = array(
             'pub:list:currency',
-            'pub:map:currency:sym', // maps symbols to their API symbols, BAB > BCH
-            'pub:map:currency:label', // verbose friendly names, BNT > Bancor
-            'pub:map:currency:unit', // maps symbols to unit of measure where applicable
-            'pub:map:currency:undl', // maps derivatives symbols to their underlying currency
-            'pub:map:currency:pool', // maps symbols to underlying network/protocol they operate on
-            'pub:map:currency:explorer', // maps symbols to their recognised block explorer URLs
-            'pub:map:currency:tx:fee', // maps currencies to their withdrawal fees https://github.com/ccxt/ccxt/issues/7745,
-            'pub:map:tx:method', // maps withdrawal/deposit methods to their API symbols
-            'pub:info:tx:status', // maps withdrawal/deposit statuses, coins: 1 = enabled, 0 = maintenance
-            'pub:list:currency:margin', // margin enabled currencies
+            'pub:map:currency:sym',
+            'pub:map:currency:label',
+            'pub:map:currency:unit',
+            'pub:map:currency:undl',
+            'pub:map:currency:pool',
+            'pub:map:currency:explorer',
+            'pub:map:currency:tx:fee',
+            'pub:map:tx:method',
+            'pub:info:tx:status',
+            'pub:list:currency:margin',
         );
         $config = implode(',', $labels);
         $request = array(
@@ -875,6 +1150,7 @@ class bitfinex extends Exchange {
         //         ]
         //     ]
         //
+        $networks = $this->safe_list($response, 8, array());
         $indexed = array(
             'sym' => $this->index_by($this->safe_list($response, 1, array()), 0),
             'label' => $this->index_by($this->safe_list($response, 2, array()), 0),
@@ -883,52 +1159,48 @@ class bitfinex extends Exchange {
             'pool' => $this->index_by($this->safe_list($response, 5, array()), 0),
             'explorer' => $this->index_by($this->safe_list($response, 6, array()), 0),
             'fees' => $this->index_by($this->safe_list($response, 7, array()), 0),
-            'networks' => $this->safe_list($response, 8, array()),
+            'networks' => $networks,
             'statuses' => $this->index_by($this->safe_list($response, 9, array()), 0),
             'marginables' => $this->safe_list($response, 10, array()),
         );
         $indexedNetworks = array();
-        for ($i = 0; $i < count($indexed['networks']); $i++) {
-            $networkObj = $this->safe_list($indexed['networks'], $i);
+        for ($i = 0; $i < count($networks); $i++) {
+            $networkObj = $this->safe_list($networks, $i);
             $networkId = $this->safe_string($networkObj, 0);
             $valuesList = $this->safe_list($networkObj, 1);
             $networkName = $this->safe_string($valuesList, 0);
             // for GOlang transpiler, do with "safe" method
             $networksList = $this->safe_list($indexedNetworks, $networkName, array());
             $networksList[] = $networkId;
-            $indexedNetworks[$networkName] = $networksList;
+            $indexedNetworks[($networkName)] = $networksList;
         }
         $ids = $this->safe_list($response, 0, array());
         return $this->parse_currencies_custom($ids, $indexed, $indexedNetworks);
     }
 
     public function parse_currencies_custom(array $ids, array $indexed, array $indexedNetworks): array {
-        $allowedIds = array();
+        $result = array();
         for ($i = 0; $i < count($ids); $i++) {
-            $id = $ids[$i];
+            $id = $this->safe_string($ids, $i, '');
             if (str_ends_with($id, 'F0')) {
                 // we get a lot of F0 currencies, skip those
                 continue;
             }
-            $allowedIds[] = $id;
-        }
-        $result = array();
-        $arr = $this->to_array($allowedIds);
-        for ($i = 0; $i < count($arr); $i++) {
-            $parsed = $this->parse_currency_custom($arr[$i], $indexed, $indexedNetworks);
-            $code = $parsed['code'];
+            $parsed = $this->parse_currency_custom($id, $indexed, $indexedNetworks);
+            $code = $this->safe_string($parsed, 'code', '');
             $result[$code] = $parsed;
         }
         return $result;
     }
 
-    public function parse_currency_custom(mixed $id, array $indexed, array $indexedNetworks): array {
+    public function parse_currency_custom(string $id, array $indexed, array $indexedNetworks): ?array {
         $code = $this->safe_currency_code($id);
         $label = $this->safe_list($indexed['label'], $id, array());
         $name = $this->safe_string($label, 1);
         $pool = $this->safe_list($indexed['pool'], $id, array());
         $rawType = $this->safe_string($pool, 1);
-        $isCryptoCoin = ($rawType !== null) || (is_array($indexed['explorer']) && array_key_exists($id ?? '', $indexed['explorer'])); // "hacky" solution
+        $explorer = $this->safe_dict($indexed, 'explorer', array());
+        $isCryptoCoin = ($rawType !== null) || (is_array($explorer) && array_key_exists($id ?? '', $explorer)); // "hacky" solution
         $type = $isCryptoCoin ? 'crypto' : null;
         $feeValues = $this->safe_list($indexed['fees'], $id, array());
         $fees = $this->safe_list($feeValues, 1, array());
@@ -973,7 +1245,7 @@ class bitfinex extends Exchange {
         return $this->safe_currency_structure(array(
             'id' => $id,
             'code' => $code,
-            'info' => array( $id, $label, $pool, $feeValues, $undl ),
+            'info' => array($id, $label, $pool, $feeValues, $undl),
             'type' => $type,
             'name' => $name,
             'active' => true,
@@ -992,7 +1264,7 @@ class bitfinex extends Exchange {
                 ),
             ),
             'networks' => $networks,
-            'margin' => $this->in_array($id, $indexed['marginables']),
+            'margin' => in_array($id, $indexed['marginables'], true),
         ));
     }
 
@@ -1002,30 +1274,32 @@ class bitfinex extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * $query for $balance and get the amount of funds available for trading or funds locked in orders
+         * query for balance and get the amount of funds available for trading or funds locked in orders
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-wallets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         // this api call does not return the 'used' amount - use the v1 version instead (which also returns zero balances)
         // there is a difference between this and the v1 api, namely trading wallet is called margin in v2
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $accountsByType = $this->safe_dict($this->options, 'v2AccountsByType', array());
+        $accountsByType = $this->options['v2AccountsByType'];
         $requestedType = $this->safe_string($params, 'type', 'exchange');
         $accountType = $this->safe_string($accountsByType, $requestedType, $requestedType);
         if ($accountType === null) {
-            $keys = is_array($accountsByType) ? array_keys($accountsByType) : array();
+            $keys = (is_array($accountsByType) ? array_keys($accountsByType) : array());
             throw new ExchangeError($this->id . ' fetchBalance() type parameter must be one of ' . implode(', ', $keys));
         }
         $isDerivative = $requestedType === 'derivatives';
         $query = $this->omit($params, 'type');
         $response = Async\await($this->privatePostAuthRWallets($query));
         $balances = $this->to_array($response);
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($balances); $i++) {
             $balance = $this->safe_list($balances, $i);
             $account = $this->account();
@@ -1035,8 +1309,7 @@ class bitfinex extends Exchange {
             }
             $type = $this->safe_string($balance, 0);
             $currencyId = $this->safe_string_lower($balance, 1, '');
-            $start = strlen($currencyId) - 2;
-            $isDerivativeCode = mb_substr($currencyId, $start) === 'f0';
+            $isDerivativeCode = ($currencyId !== null) && (str_ends_with($currencyId, 'f0') === true);
             // this will only filter the derivative codes if the requestedType is 'derivatives'
             $derivativeCondition = (!$isDerivative || $isDerivativeCode);
             if (($accountType === $type) && $derivativeCondition) {
@@ -1057,31 +1330,31 @@ class bitfinex extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-transfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from
          * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         // transferring between derivatives wallet and regular wallet is not documented in their API
         // however we support it in CCXT (from just looking at web inspector)
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $accountsByType = $this->safe_dict($this->options, 'v2AccountsByType', array());
+        $accountsByType = $this->options['v2AccountsByType'];
         $fromId = $this->safe_string($accountsByType, $fromAccount);
         if ($fromId === null) {
-            $keys = is_array($accountsByType) ? array_keys($accountsByType) : array();
+            $keys = (is_array($accountsByType) ? array_keys($accountsByType) : array());
             throw new ArgumentsRequired($this->id . ' transfer() fromAccount must be one of ' . implode(', ', $keys));
         }
         $toId = $this->safe_string($accountsByType, $toAccount);
         if ($toId === null) {
-            $keys = is_array($accountsByType) ? array_keys($accountsByType) : array();
+            $keys = (is_array($accountsByType) ? array_keys($accountsByType) : array());
             throw new ArgumentsRequired($this->id . ' transfer() toAccount must be one of ' . implode(', ', $keys));
         }
         $currency = $this->currency($code);
@@ -1125,7 +1398,9 @@ class bitfinex extends Exchange {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $this->id . ' ' . $message);
             throw new ExchangeError($this->id . ' ' . $message);
         }
-        return $this->parse_transfer(array( 'result' => $response ), $currency);
+        return $this->parse_transfer(array(
+            'result' => $response,
+        ), $currency);
     }
 
     public function parse_transfer(array $transfer, ?array $currency = null): array {
@@ -1181,7 +1456,7 @@ class bitfinex extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function convert_derivatives_id(array $currency, string $type): ?string {
+    public function convert_derivatives_id(?array $currency, string $type): ?string {
         // there is a difference between this and the v1 api, namely trading wallet is called margin in v2
         // {
         //   "id": "fUSTF0",
@@ -1190,20 +1465,35 @@ class bitfinex extends Exchange {
         $info = $this->safe_list($currency, 'info');
         $transferId = $this->safe_string($info, 0);
         $underlying = $this->safe_list($info, 4, array());
-        $currencyId = null;
         if ($type === 'derivatives') {
-            $currencyId = $this->safe_string($underlying, 0, $transferId);
-            $start = strlen($currencyId) - 2;
-            $isDerivativeCode = mb_substr($currencyId, $start) === 'F0';
-            if (!$isDerivativeCode) {
-                $currencyId = $currencyId . 'F0';
+            $derivativesId = $this->safe_string($underlying, 0, $this->safe_string($info, 0, ''));
+            if (!str_ends_with($derivativesId, 'F0')) {
+                return $derivativesId . 'F0';
             }
+            return $derivativesId;
         } elseif ($type !== 'margin') {
-            $currencyId = $this->safe_string($underlying, 1, $transferId);
-        } else {
-            $currencyId = $transferId;
+            return $this->safe_string($underlying, 1, $transferId);
         }
-        return $currencyId;
+        return $transferId;
+    }
+
+    public function fetch_l3_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_l3_order_book(...))($symbol, $limit, $params);
+    }
+
+    private function do_fetch_l3_order_book(string $symbol, ?int $limit = null, $params = array()) {
+        /**
+         * fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         *
+         * @see https://docs.bitfinex.com/reference/rest-public-book
+         *
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$limit] max number of orders to return, default is undefined
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
+         */
+        $orderbook = Async\await($this->fetch_order_book_helper('R0', $symbol, $limit, $this->omit($params, 'precision')));
+        return $orderbook;
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1212,57 +1502,67 @@ class bitfinex extends Exchange {
 
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on open $orders with bid (buy) and ask (sell) prices, volumes and other data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://docs.bitfinex.com/reference/rest-public-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $order book for
-         * @param {int} [$limit] the maximum $amount of $order book entries to return, bitfinex only allows 1, 25, or 100
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
+         * @param {int} [$limit] the maximum amount of order book entries to return, bitfinex only allows 1, 25, or 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-book-structure $order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
+        list($precision, $paramsWithoutPrecision) = $this->handle_option_and_params($params, 'fetchOrderBook', 'precision', 'P0');
+        $orderbook = Async\await($this->fetch_order_book_helper($precision, $symbol, $limit, $paramsWithoutPrecision));
+        return $orderbook;
+    }
+
+    public function fetch_order_book_helper(string $precision, string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_order_book_helper(...))($precision, $symbol, $limit, $params);
+    }
+
+    private function do_fetch_order_book_helper(string $precision, string $symbol, ?int $limit = null, $params = array()) {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $precision = $this->handle_option('fetchOrderBook', 'precision', 'R0');
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
             'precision' => $precision,
         );
+        $isL3 = ($this->safe_string($request, 'precision') === 'R0'); // go transpiler fix
         if ($limit !== null) {
             $request['len'] = $limit;
         }
         $fullRequest = $this->extend($request, $params);
         $orderbook = Async\await($this->publicGetBookSymbolPrecision($fullRequest));
-        $timestamp = $this->milliseconds();
+        $bids = array();
+        $asks = array();
         $result = array(
             'symbol' => $market['symbol'],
-            'bids' => array(),
-            'asks' => array(),
-            'timestamp' => $timestamp,
-            'datetime' => $this->iso8601($timestamp),
+            'timestamp' => null,
+            'datetime' => null,
             'nonce' => null,
         );
-        $priceIndex = ($fullRequest['precision'] === 'R0') ? 1 : 0;
+        $priceIndex = $isL3 ? 1 : 0;
         $orders = $this->to_array($orderbook);
         for ($i = 0; $i < count($orders); $i++) {
             $order = $orders[$i];
             $price = $this->safe_number($order, $priceIndex);
             $signedAmount = $this->safe_string($order, 2);
             $amount = Precise::string_abs($signedAmount);
-            $side = 'asks';
+            $line = $isL3 ? array($price, $this->parse_number($amount), $this->safe_string($order, 0)) : array($price, $this->parse_number($amount));
             if (Precise::string_gt($signedAmount, '0')) {
-                $side = 'bids';
+                $bids[] = $line;
+            } else {
+                $asks[] = $line;
             }
-            $result[$side][] = array( $price, $this->parse_number($amount) );
         }
-        $result['bids'] = $this->sort_by($result['bids'], 0, true);
-        $result['asks'] = $this->sort_by($result['asks'], 0);
+        $result['bids'] = $this->sort_by($bids, 0, true);
+        $result['asks'] = $this->sort_by($asks, 0);
         return $result;
     }
 
-    public function parse_ticker(array $ticker, ?array $market = null): array {
+    public function parse_ticker_list(array $ticker, ?array $market = null): array {
         //
         // on trading pairs (ex. tBTCUSD)
         //
@@ -1385,13 +1685,13 @@ class bitfinex extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://docs.bitfinex.com/reference/rest-public-$tickers
+         * @see https://docs.bitfinex.com/reference/rest-public-tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1444,7 +1744,11 @@ class bitfinex extends Exchange {
         //         ...
         //     ]
         //
-        return $this->parse_tickers($tickers, $symbolsNormalized);
+        $results = array();
+        for ($i = 0; $i < count($tickers); $i++) {
+            $results[] = $this->parse_ticker_list($this->safe_list($tickers, $i, array()));
+        }
+        return $this->filter_by_array_tickers($results, 'symbol', $symbolsNormalized);
     }
 
     public function fetch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -1453,13 +1757,13 @@ class bitfinex extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://docs.bitfinex.com/reference/rest-public-$ticker
+         * @see https://docs.bitfinex.com/reference/rest-public-ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1469,7 +1773,7 @@ class bitfinex extends Exchange {
             'symbol' => $market['id'],
         );
         $ticker = Async\await($this->publicGetTickerSymbol($this->extend($request, $params)));
-        return $this->parse_ticker($ticker, $market);
+        return $this->parse_ticker_list($ticker, $market);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -1509,7 +1813,7 @@ class bitfinex extends Exchange {
         $amountString = $this->safe_string($tradeList, $amountIndex);
         $priceIndex = $isPrivate ? 5 : 3;
         $priceString = $this->safe_string($tradeList, $priceIndex);
-        if ($amountString[0] === '-') {
+        if (str_starts_with(($amountString), '-')) {
             $side = 'sell';
             $amountString = Precise::string_abs($amountString);
         } else {
@@ -1562,17 +1866,17 @@ class bitfinex extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://docs.bitfinex.com/reference/rest-public-$trades
+         * @see https://docs.bitfinex.com/reference/rest-public-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch, default 120, max 10000
+         * @param {int} [$limit] the maximum amount of trades to fetch, default 120, max 10000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1610,7 +1914,9 @@ class bitfinex extends Exchange {
         $trades = $this->sort_by($rawTrades, 1);
         $tradesList = array();
         for ($i = 0; $i < count($trades); $i++) {
-            $tradesList[] = array( 'result' => $trades[$i] ); // convert to array of dicts to match parseOrder signature
+            $tradesList[] = array(
+                'result' => $this->safe_list($trades, $i),
+            ); // convert to array of dicts to match parseOrder signature
         }
         return $this->parse_trades($tradesList, $market, null, $limit);
     }
@@ -1621,18 +1927,18 @@ class bitfinex extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = 100, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.bitfinex.com/reference/rest-public-candles
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch, default 100 max 10000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1685,7 +1991,7 @@ class bitfinex extends Exchange {
         );
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         if ($status === null) {
             return null;
         }
@@ -1706,26 +2012,22 @@ class bitfinex extends Exchange {
         return $this->safe_string($statuses, $state, $status);
     }
 
-    public function parse_order_flags(?string $flags) {
+    public function parse_order_flags(?string $flags): array {
         // flags can be added to each other...
         $flagValues = array(
-            '1024' => array( 'reduceOnly' ),
-            '4096' => array( 'postOnly' ),
-            '5120' => array( 'reduceOnly', 'postOnly' ),
-            // '64': 'hidden', // The hidden order option ensures an order does not appear in the order book
-            // '512': 'close', // Close position if position present.
-            // '16384': 'OCO', // The one cancels other order option allows you to place a pair of orders stipulating that if one order is executed fully or partially, then the other is automatically canceled.
-            // '524288': 'No Var Rates' // Excludes variable rate funding offers from matching against this order, if on margin
+            '1024' => array('reduceOnly'),
+            '4096' => array('postOnly'),
+            '5120' => array('reduceOnly', 'postOnly'),
         );
-        return $this->safe_list($flagValues, $flags, null);
+        return $this->safe_list($flagValues, $flags, array());
     }
 
     public function parse_time_in_force(?string $orderType): string {
         $orderTypes = array(
             'EXCHANGE IOC' => 'IOC',
             'EXCHANGE FOK' => 'FOK',
-            'IOC' => 'IOC', // Margin
-            'FOK' => 'FOK', // Margin
+            'IOC' => 'IOC',
+            'FOK' => 'FOK',
         );
         return $this->safe_string($orderTypes, $orderType, 'GTC');
     }
@@ -1733,8 +2035,7 @@ class bitfinex extends Exchange {
     public function parse_order(array $order, ?array $market = null): array {
         $orderList = $this->safe_list($order, 'result');
         $id = $this->safe_string($orderList, 0);
-        $marketId = $this->safe_string($orderList, 3);
-        $symbol = $this->safe_symbol($marketId);
+        $symbol = $this->safe_symbol($this->safe_string($orderList, 3));
         // https://github.com/ccxt/ccxt/issues/6686
         // const timestamp = this.safeTimestamp (orderObject, 5);
         $timestamp = $this->safe_integer($orderList, 5);
@@ -1746,16 +2047,13 @@ class bitfinex extends Exchange {
             $side = 'sell';
         }
         $orderType = $this->safe_string($orderList, 8);
-        $type = $this->safe_string($this->safe_dict($this->options, 'exchangeTypes'), $orderType);
+        $type = $this->safe_string($this->options['exchangeTypes'], $orderType);
         $timeInForce = $this->parse_time_in_force($orderType);
-        $rawFlags = $this->safe_string($orderList, 12);
-        $flags = $this->parse_order_flags($rawFlags);
+        $flags = $this->parse_order_flags($this->safe_string($orderList, 12));
         $postOnly = false;
-        if ($flags !== null) {
-            for ($i = 0; $i < count($flags); $i++) {
-                if ($flags[$i] === 'postOnly') {
-                    $postOnly = true;
-                }
+        for ($i = 0; $i < count($flags); $i++) {
+            if ($this->safe_string($flags, $i) === 'postOnly') {
+                $postOnly = true;
             }
         }
         $price = $this->safe_string($orderList, 16);
@@ -1808,28 +2106,32 @@ class bitfinex extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
+         * @method
          * @ignore
-         * helper function to build an order $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price of the order, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {string} [$params->timeInForce] "GTC", "IOC", "FOK", or "PO"
-         * @param {bool} [$params->postOnly]
-         * @param {bool} [$params->reduceOnly] Ensures that the executed order does not flip the opened position.
-         * @param {int} [$params->flags] additional order parameters => 4096 (Post Only), 1024 (Reduce Only), 16384 (OCO), 64 (Hidden), 512 (Close), 524288 (No Var Rates)
-         * @param {int} [$params->lev] leverage for a derivative order, supported by derivative $symbol orders only. The value should be between 1 and 100 inclusive.
-         * @param {string} [$params->price_traling] The trailing $price for a trailing stop order
-         * @param {string} [$params->price_aux_limit] Order $price for stop limit orders
-         * @param {string} [$params->price_oco_stop] OCO stop $price
-         * @return {array} an {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structure}
+         * @name bitfinex#createOrderRequest
+         * @description helper function to build an order request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency
+         * @param {float} [price] the price of the order, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {string} [params.timeInForce] "GTC", "IOC", "FOK", or "PO"
+         * @param {bool} [params.postOnly]
+         * @param {bool} [params.reduceOnly] Ensures that the executed order does not flip the opened position.
+         * @param {int} [params.flags] additional order parameters: 4096 (Post Only), 1024 (Reduce Only), 16384 (OCO), 64 (Hidden), 512 (Close), 524288 (No Var Rates)
+         * @param {int} [params.lev] leverage for a derivative order, supported by derivative symbol orders only. The value should be between 1 and 100 inclusive.
+         * @param {string} [params.price_traling] The trailing price for a trailing stop order
+         * @param {string} [params.price_aux_limit] Order price for stop limit orders
+         * @param {string} [params.price_oco_stop] OCO stop price
+         * @returns {object} an [order structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
          */
         $market = $this->market($symbol);
         $amountString = $this->amount_to_precision($symbol, $amount);
-        $amountString = ($side === 'buy') ? $amountString : (Precise::string_neg($amountString));
+        if ($side !== 'buy') {
+            $amountString = Precise::string_neg($amountString);
+        }
         $request = array(
             'symbol' => $market['id'],
             'amount' => $amountString,
@@ -1839,7 +2141,7 @@ class bitfinex extends Exchange {
         $timeInForce = $this->safe_string($params, 'timeInForce');
         $postOnlyParam = $this->safe_bool($params, 'postOnly', false);
         $reduceOnly = $this->safe_bool($params, 'reduceOnly', false);
-        $clientOrderId = $this->safe_value_2($params, 'cid', 'clientOrderId');
+        $clientOrderId = $this->safe_integer_2($params, 'cid', 'clientOrderId');
         $orderType = strtoupper($type);
         if ($trailingAmount !== null) {
             $orderType = 'TRAILING STOP';
@@ -1856,7 +2158,7 @@ class bitfinex extends Exchange {
         }
         $ioc = ($timeInForce === 'IOC');
         $fok = ($timeInForce === 'FOK');
-        $postOnly = (($postOnlyParam === true) || ($timeInForce === 'PO'));
+        $postOnly = (($postOnlyParam) || ($timeInForce === 'PO'));
         if (($ioc || $fok) && ($price === null)) {
             throw new InvalidOrder($this->id . ' createOrder() requires a price argument with IOC and FOK orders');
         }
@@ -1872,18 +2174,19 @@ class bitfinex extends Exchange {
             $orderType = 'FOK';
         }
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('createOrder', $params);
-        if (($market['spot'] === true) && ($marginMode === null)) {
+        if (($market['spot']) && ($marginMode === null)) {
             // The EXCHANGE prefix is only required for non margin spot markets
             $orderType = 'EXCHANGE ' . $orderType;
         }
         $request['type'] = $orderType;
         // flag values may be summed to combine flags
         $flags = 0;
-        if ($postOnly) {
-            $flags = $this->sum($flags, 4096);
-        }
-        if ($reduceOnly === true) {
-            $flags = $this->sum($flags, 1024);
+        if ($postOnly && $reduceOnly) {
+            $flags = 5120;
+        } elseif ($postOnly) {
+            $flags = 4096;
+        } elseif ($reduceOnly) {
+            $flags = 1024;
         }
         if ($flags !== 0) {
             $request['flags'] = $flags;
@@ -1891,7 +2194,15 @@ class bitfinex extends Exchange {
         if ($clientOrderId !== null) {
             $request['cid'] = $clientOrderId;
         }
-        $paramsOmitted = $this->omit($paramsMarginMode, array( 'triggerPrice', 'stopPrice', 'timeInForce', 'postOnly', 'reduceOnly', 'trailingAmount', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($paramsMarginMode, array(
+            'triggerPrice',
+            'stopPrice',
+            'timeInForce',
+            'postOnly',
+            'reduceOnly',
+            'trailingAmount',
+            'clientOrderId',
+        ));
         return $this->extend($request, $paramsOmitted);
     }
 
@@ -1901,26 +2212,26 @@ class bitfinex extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create an $order on the exchange
+         * create an order on the exchange
          *
-         * @see https://docs.bitfinex.com/reference/rest-auth-submit-$order
+         * @see https://docs.bitfinex.com/reference/rest-auth-submit-order
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount the $amount of currency to trade
-         * @param {float} [$price] $price of the $order
+         * @param {float} $amount the amount of currency to trade
+         * @param {float} [$price] price of the order
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price that triggers a trigger $order
-         * @param {string} [$params->timeInForce] "GTC", "IOC", "FOK", or "PO"
-         * @param {boolean} [$params->postOnly] set to true if you want to make a post only $order
-         * @param {boolean} [$params->reduceOnly] indicates that the $order is to reduce the size of a position
-         * @param {int} [$params->flags] additional $order parameters => 4096 (Post Only), 1024 (Reduce Only), 16384 (OCO), 64 (Hidden), 512 (Close), 524288 (No Var Rates)
-         * @param {int} [$params->lev] leverage for a derivative $order, supported by derivative $symbol $orders only. The value should be between 1 and 100 inclusive.
-         * @param {string} [$params->price_aux_limit] $order $price for stop limit $orders
-         * @param {string} [$params->price_oco_stop] OCO stop $price
-         * @param {string} [$params->trailingAmount] *swap only* the quote $amount to trail away from the current $market $price
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {float} [$params.triggerPrice] the price that triggers a trigger order
+         * @param {string} [$params.timeInForce] "GTC", "IOC", "FOK", or "PO"
+         * @param {boolean} [$params.postOnly] set to true if you want to make a post only order
+         * @param {boolean} [$params.reduceOnly] indicates that the order is to reduce the size of a position
+         * @param {int} [$params.flags] additional order parameters: 4096 (Post Only), 1024 (Reduce Only), 16384 (OCO), 64 (Hidden), 512 (Close), 524288 (No Var Rates)
+         * @param {int} [$params.lev] leverage for a derivative order, supported by derivative symbol orders only. The value should be between 1 and 100 inclusive.
+         * @param {string} [$params.price_aux_limit] order price for stop limit orders
+         * @param {string} [$params.price_oco_stop] OCO stop price
+         * @param {string} [$params.trailingAmount] *swap only* the quote amount to trail away from the current market price
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1975,15 +2286,17 @@ class bitfinex extends Exchange {
         //          "Submitting 1 orders."      // Message
         //       ]
         //
-        $status = $this->safe_string($response, 6);
+        $status = $this->safe_string($response, 6, '');
         if ($status !== 'SUCCESS') {
-            $errorCode = $this->safe_string($response, 5);
-            $errorText = $this->safe_string($response, 7);
-            throw new ExchangeError($this->id . ' ' . $status . ' => ' . $errorText . ' (#' . $errorCode . ')');
+            $errorCode = $this->safe_string($response, 5, '');
+            $errorText = $this->safe_string($response, 7, '');
+            throw new ExchangeError($this->id . ' ' . $status . ': ' . $errorText . ' (#' . $errorCode . ')');
         }
         $orders = $this->safe_list($response, 4, array());
         $order = $this->safe_list($orders, 0);
-        $newOrder = array( 'result' => $order );
+        $newOrder = array(
+            'result' => $order,
+        );
         return $this->parse_order($newOrder, $market);
     }
 
@@ -1993,13 +2306,13 @@ class bitfinex extends Exchange {
 
     private function do_create_orders(array $orders, $params = array()) {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-order-multi
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2014,7 +2327,7 @@ class bitfinex extends Exchange {
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $orderParams);
-            $ordersRequests[] = array( 'on', $orderRequest );
+            $ordersRequests[] = array('on', $orderRequest);
         }
         $request = array(
             'ops' => $ordersRequests,
@@ -2048,9 +2361,9 @@ class bitfinex extends Exchange {
         $results = array();
         $data = $this->safe_list($response, 4, array());
         for ($i = 0; $i < count($data); $i++) {
-            $entry = $data[$i];
-            $individualOrder = $entry[4];
-            $results[] = array( 'result' => $individualOrder[0] );
+            $results[] = array(
+                'result' => $this->safe_list($this->safe_list($this->safe_list($data, $i), 4), 0),
+            );
         }
         return $this->parse_orders($results);
     }
@@ -2061,13 +2374,13 @@ class bitfinex extends Exchange {
 
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
-         * cancel all open $orders
+         * cancel all open orders
          *
-         * @see https://docs.bitfinex.com/reference/rest-auth-cancel-$orders-multiple
+         * @see https://docs.bitfinex.com/reference/rest-auth-cancel-orders-multiple
          *
-         * @param {string} [$symbol] unified market $symbol, only $orders in the market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2079,7 +2392,9 @@ class bitfinex extends Exchange {
         $orders = $this->safe_list($response, 4, array());
         $ordersList = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $ordersList[] = array( 'result' => $orders[$i] );
+            $ordersList[] = array(
+                'result' => $this->safe_list($orders, $i),
+            );
         }
         return $this->parse_orders($ordersList);
     }
@@ -2090,27 +2405,28 @@ class bitfinex extends Exchange {
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * cancels an open $order
+         * cancels an open order
          *
-         * @see https://docs.bitfinex.com/reference/rest-auth-cancel-$order
+         * @see https://docs.bitfinex.com/reference/rest-auth-cancel-order
          *
-         * @param {string} $id $order $id
+         * @param {string} $id order id
          * @param {string} $symbol Not used by bitfinex cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $cid = $this->safe_value_2($params, 'cid', 'clientOrderId'); // client order id
+        $cid = $this->safe_integer_2($params, 'cid', 'clientOrderId'); // client order id
+        $request = null;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
         if ($cid !== null) {
-            $cidDate = $this->safe_value($params, 'cidDate'); // client order id date
+            $cidDate = $this->safe_string($params, 'cidDate'); // client order id date
             if ($cidDate === null) {
-                throw new InvalidOrder($this->id . " canceling an order by clientOrderId ('cid') requires both 'cid' and 'cid_date' ('YYYY-MM-DD')");
+                throw new InvalidOrder($this->id . ' canceling an order by clientOrderId (\'cid\') requires both \'cid\' and \'cid_date\' (\'YYYY-MM-DD\')');
             }
             $request = array(
                 'cid' => $cid,
@@ -2118,13 +2434,20 @@ class bitfinex extends Exchange {
             );
         } else {
             $request = array(
-                'id' => intval($id),
+                'id' => $this->parse_to_int($id),
             );
         }
-        $paramsOmitted = ($cid !== null) ? $this->omit($params, array( 'cid', 'clientOrderId' )) : $params;
+        $paramsOmitted = array();
+        if ($cid !== null) {
+            $paramsOmitted = $this->omit($params, array('cid', 'clientOrderId'));
+        } else {
+            $paramsOmitted = $params;
+        }
         $response = Async\await($this->privatePostAuthWOrderCancel($this->extend($request, $paramsOmitted)));
-        $order = $this->safe_value($response, 4);
-        $newOrder = array( 'result' => $order );
+        $order = $this->safe_list($response, 4);
+        $newOrder = array(
+            'result' => $order,
+        );
         return $this->parse_order($newOrder, $market);
     }
 
@@ -2134,14 +2457,14 @@ class bitfinex extends Exchange {
 
     private function do_cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
         /**
-         * cancel multiple $orders at the same time
+         * cancel multiple orders at the same time
          *
-         * @see https://docs.bitfinex.com/reference/rest-auth-cancel-$orders-multiple
+         * @see https://docs.bitfinex.com/reference/rest-auth-cancel-orders-multiple
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol, default is null
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2149,7 +2472,7 @@ class bitfinex extends Exchange {
         $numericIds = array();
         for ($i = 0; $i < count($ids); $i++) {
             // numericIds[i] = this.parseToNumeric (ids[i]);
-            $numericIds[] = $this->parse_to_numeric($ids[$i]);
+            $numericIds[] = $this->parse_to_numeric($this->safe_string($ids, $i));
         }
         $request = array(
             'id' => $numericIds,
@@ -2212,7 +2535,9 @@ class bitfinex extends Exchange {
         $orders = $this->safe_list($response, 4, array());
         $ordersList = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $ordersList[] = array( 'result' => $orders[$i] );
+            $ordersList[] = array(
+                'result' => $this->safe_list($orders, $i),
+            );
         }
         return $this->parse_orders($ordersList, $market);
     }
@@ -2223,21 +2548,21 @@ class bitfinex extends Exchange {
 
     private function do_fetch_open_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetch an open $order by it's $id
+         * fetch an open order by it's id
          *
-         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-$orders
-         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-$orders-by-$symbol
+         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders
+         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders-by-symbol
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified market $symbol, default is null
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
-            'id' => array( intval($id) ),
+            'id' => array($this->parse_to_int($id)),
         );
         $orders = Async\await($this->fetch_open_orders($symbol, null, null, $this->extend($request, $params)));
-        $order = $this->safe_value($orders, 0);
+        $order = $this->safe_dict($orders, 0);
         if ($order === null) {
             throw new OrderNotFound($this->id . ' order ' . $id . ' not found');
         }
@@ -2250,21 +2575,21 @@ class bitfinex extends Exchange {
 
     private function do_fetch_closed_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetch an open $order by it's $id
+         * fetch an open order by it's id
          *
-         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-$orders
-         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-$orders-by-$symbol
+         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders
+         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders-by-symbol
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified market $symbol, default is null
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
-            'id' => array( intval($id) ),
+            'id' => array($this->parse_to_int($id)),
         );
         $orders = Async\await($this->fetch_closed_orders($symbol, null, null, $this->extend($request, $params)));
-        $order = $this->safe_value($orders, 0);
+        $order = $this->safe_dict($orders, 0);
         if ($order === null) {
             throw new OrderNotFound($this->id . ' order ' . $id . ' not found');
         }
@@ -2280,26 +2605,25 @@ class bitfinex extends Exchange {
          * fetch all unfilled currently open orders
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders
-         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders-by-$symbol
+         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders-by-symbol
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $request = array();
         $market = null;
-        if ($symbol === null) {
-            $response = Async\await($this->privatePostAuthROrders($this->extend($request, $params)));
-        } else {
+        if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->privatePostAuthROrdersSymbol($this->extend($request, $params)));
         }
+        $query = $this->extend($request, $params);
+        $response = ($symbol === null) ? Async\await($this->privatePostAuthROrders($query)) : Async\await($this->privatePostAuthROrdersSymbol($query));
         //
         //      [
         //          [
@@ -2340,7 +2664,9 @@ class bitfinex extends Exchange {
         //
         $ordersList = array();
         for ($i = 0; $i < count($response); $i++) {
-            $ordersList[] = array( 'result' => $response[$i] );
+            $ordersList[] = array(
+                'result' => $this->safe_list($response, $i),
+            );
         }
         return $this->parse_orders($ordersList, $market, $since, $limit);
     }
@@ -2354,15 +2680,15 @@ class bitfinex extends Exchange {
          * fetches information on multiple closed orders made by the user
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders
-         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders-by-$symbol
+         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders-by-symbol
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         // returns the most recent closed or canceled orders up to circa two weeks ago
         if ($this->markets === null) {
@@ -2381,13 +2707,12 @@ class bitfinex extends Exchange {
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $paramsPaginate);
         $market = null;
-        if ($symbol === null) {
-            $response = Async\await($this->privatePostAuthROrdersHist($this->extend($requestUntil, $paramsUntil)));
-        } else {
+        if ($symbol !== null) {
             $market = $this->market($symbol);
             $requestUntil['symbol'] = $market['id'];
-            $response = Async\await($this->privatePostAuthROrdersSymbolHist($this->extend($requestUntil, $paramsUntil)));
         }
+        $query = $this->extend($requestUntil, $paramsUntil);
+        $response = ($symbol === null) ? Async\await($this->privatePostAuthROrdersHist($query)) : Async\await($this->privatePostAuthROrdersSymbolHist($query));
         //
         //      [
         //          [
@@ -2428,7 +2753,9 @@ class bitfinex extends Exchange {
         //
         $ordersList = array();
         for ($i = 0; $i < count($response); $i++) {
-            $ordersList[] = array( 'result' => $response[$i] );
+            $ordersList[] = array(
+                'result' => $this->safe_list($response, $i),
+            );
         }
         return $this->parse_orders($ordersList, $market, $since, $limit);
     }
@@ -2443,12 +2770,12 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-order-trades
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrderTrades() requires a symbol argument');
@@ -2457,7 +2784,7 @@ class bitfinex extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $orderId = intval($id);
+        $orderId = $this->parse_to_int($id);
         $request = array(
             'id' => $orderId,
             'symbol' => $market['id'],
@@ -2467,7 +2794,9 @@ class bitfinex extends Exchange {
         $rawTrades = $this->to_array($response);
         $tradesList = array();
         for ($i = 0; $i < count($rawTrades); $i++) {
-            $tradesList[] = array( 'result' => $rawTrades[$i] ); // convert to array of dicts to match parseOrder signature
+            $tradesList[] = array(
+                'result' => $this->safe_list($rawTrades, $i),
+            ); // convert to array of dicts to match parseOrder signature
         }
         return $this->parse_trades($tradesList, $market, $since, $limit);
     }
@@ -2481,13 +2810,13 @@ class bitfinex extends Exchange {
          * fetch all trades made by the user
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-trades
-         * @see https://docs.bitfinex.com/reference/rest-auth-trades-by-$symbol
+         * @see https://docs.bitfinex.com/reference/rest-auth-trades-by-symbol
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2505,13 +2834,14 @@ class bitfinex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->privatePostAuthRTradesSymbolHist($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->privatePostAuthRTradesHist($this->extend($request, $params)));
         }
+        $query = $this->extend($request, $params);
+        $response = ($symbol !== null) ? Async\await($this->privatePostAuthRTradesSymbolHist($query)) : Async\await($this->privatePostAuthRTradesHist($query));
         $tradesList = array();
         for ($i = 0; $i < count($response); $i++) {
-            $tradesList[] = array( 'result' => $response[$i] ); // convert to array of dicts to match parseOrder signature
+            $tradesList[] = array(
+                'result' => $this->safe_list($response, $i),
+            ); // convert to array of dicts to match parseOrder signature
         }
         return $this->parse_trades($tradesList, $market, $since, $limit);
     }
@@ -2526,9 +2856,9 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-deposit-address
          *
-         * @param {string} $code unified currency $code of the currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2545,13 +2875,13 @@ class bitfinex extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit $address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
-         * @see https://docs.bitfinex.com/reference/rest-auth-deposit-$address
+         * @see https://docs.bitfinex.com/reference/rest-auth-deposit-address
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2564,14 +2894,14 @@ class bitfinex extends Exchange {
         $currencyNetwork = $this->safe_dict($currencyNetworks, $network);
         $networkId = $this->safe_string($currencyNetwork, 'id');
         if ($networkId === null) {
-            throw new ArgumentsRequired($this->id . " fetchDepositAddress() could not find a network for '" . $code . "'. You can specify it by providing the 'network' value inside params");
+            throw new ArgumentsRequired($this->id . ' fetchDepositAddress() could not find a network for \'' . $code . '\'. You can specify it by providing the \'network\' value inside params');
         }
-        $wallet = $this->safe_string($params, 'wallet', 'exchange');  // 'exchange', 'margin', 'funding' and also old labels 'exchange', 'trading', 'deposit', respectively
+        $wallet = $this->safe_string($params, 'wallet', 'exchange'); // 'exchange', 'margin', 'funding' and also old labels 'exchange', 'trading', 'deposit', respectively
         $paramsOmitted = $this->omit($params, 'network', 'wallet');
         $request = array(
             'method' => $networkId,
             'wallet' => $wallet,
-            'op_renew' => 0, // a value of 1 will generate a new address
+            'op_renew' => 0,
         );
         $response = Async\await($this->privatePostAuthWDepositAddress($this->extend($request, $paramsOmitted)));
         //
@@ -2607,7 +2937,7 @@ class bitfinex extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'SUCCESS' => 'ok',
             'COMPLETED' => 'ok',
@@ -2624,7 +2954,7 @@ class bitfinex extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_transaction(array $transaction, ?array $currency = null): array {
+    public function parse_transaction_row(array $transaction, ?array $currency = null): array {
         //
         // withdraw
         //
@@ -2701,16 +3031,17 @@ class bitfinex extends Exchange {
                 $feeCost = Precise::string_abs($feeCost);
             }
             $amount = $this->safe_number($data, 5);
-            $id = $this->safe_integer($data, 0);
+            $withdrawId = $this->safe_integer($data, 0);
+            $id = $withdrawId;
             $status = 'ok';
-            if ($id === 0) {
+            if ($withdrawId === 0) {
                 $id = null;
                 $status = 'failed';
             }
             $tag = $this->safe_string($data, 3);
             $type = 'withdrawal';
             $networkId = $this->safe_string($data, 2);
-            $network = $this->network_id_to_code(strtoupper($networkId), $code); // withdraw returns in lowercase
+            $network = $this->network_id_to_code(strtoupper(($networkId)), $code); // withdraw returns in lowercase
         } elseif ($transactionLength === 22) {
             $id = $this->safe_string($transaction, 0);
             $currencyId = $this->safe_string($transaction, 1);
@@ -2748,10 +3079,10 @@ class bitfinex extends Exchange {
             'status' => $status,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'address' => $addressTo, // this is actually the tag for XRP transfers (the address is missing)
+            'address' => $addressTo,
             'addressFrom' => null,
             'addressTo' => $addressTo,
-            'tag' => $tag, // refix it properly for the tag from description
+            'tag' => $tag,
             'tagFrom' => null,
             'tagTo' => $tag,
             'updated' => $updated,
@@ -2776,7 +3107,7 @@ class bitfinex extends Exchange {
          * @see https://docs.bitfinex.com/reference/rest-auth-summary
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by $market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2850,7 +3181,7 @@ class bitfinex extends Exchange {
         //     ]
         //
         $result = array();
-        $fiat = $this->safe_dict($this->options, 'fiat', array());
+        $fiat = $this->options['fiat'];
         $feeData = $this->safe_list($response, 4, array());
         $makerData = $this->safe_list($feeData, 0, array());
         $takerData = $this->safe_list($feeData, 1, array());
@@ -2861,7 +3192,7 @@ class bitfinex extends Exchange {
         $takerFeeFiat = $this->safe_number($takerData, 2);
         $takerFeeDeriv = $this->safe_number($takerData, 5);
         for ($i = 0; $i < count($this->symbols); $i++) {
-            $symbol = $this->symbols[$i];
+            $symbol = $this->safe_string($this->symbols, $i, '');
             $market = $this->market($symbol);
             $fee = array(
                 'info' => $response,
@@ -2869,13 +3200,14 @@ class bitfinex extends Exchange {
                 'percentage' => true,
                 'tierBased' => true,
             );
-            if (is_array($fiat) && array_key_exists($market['quote'] ?? '', $fiat)) {
+            $fiatQuote = $this->safe_string($fiat, $market['quote']);
+            if ($fiatQuote !== null) {
                 $fee['maker'] = $makerFeeFiat;
                 $fee['taker'] = $takerFeeFiat;
-            } elseif ($market['contract'] === true) {
+            } elseif ($market['contract']) {
                 $fee['maker'] = $makerFeeDeriv;
                 $fee['taker'] = $takerFeeDeriv;
-            } else { // TODO check if stable coin
+            } else {
                 $fee['maker'] = $makerFee;
                 $fee['taker'] = $takerFee;
             }
@@ -2893,13 +3225,13 @@ class bitfinex extends Exchange {
          * fetch history of deposits and withdrawals
          *
          * @see https://docs.bitfinex.com/reference/movement-info
-         * @see https://docs.bitfinex.com/reference/rest-auth-$movements
+         * @see https://docs.bitfinex.com/reference/rest-auth-movements
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2912,6 +3244,7 @@ class bitfinex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // max 1000
         }
+        $response = null;
         if ($code !== null) {
             $currency = $this->currency($code);
             $request['currency'] = $currency['id'];
@@ -2949,7 +3282,13 @@ class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        return $this->parse_transactions($response, $currency, $since, $limit);
+        $result = array();
+        for ($i = 0; $i < count($response); $i++) {
+            $row = $this->safe_list($response, $i, array());
+            $result[] = $this->parse_transaction_row($row, $currency);
+        }
+        $sorted = $this->sort_by($result, 'timestamp');
+        return $this->filter_by_currency_since_limit($sorted, $this->safe_string($currency, 'code'), $since, $limit);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
@@ -2962,12 +3301,12 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-withdraw
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination $tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address);
@@ -2983,9 +3322,9 @@ class bitfinex extends Exchange {
         $currencyNetwork = $this->safe_dict($currencyNetworks, $network);
         $networkId = $this->safe_string($currencyNetwork, 'id');
         if ($networkId === null) {
-            throw new ArgumentsRequired($this->id . " withdraw() could not find a network for '" . $code . "'. You can specify it by providing the 'network' value inside params");
+            throw new ArgumentsRequired($this->id . ' withdraw() could not find a network for \'' . $code . '\'. You can specify it by providing the \'network\' value inside params');
         }
-        $wallet = $this->safe_string($paramsOmitted, 'wallet', 'exchange');  // 'exchange', 'margin', 'funding' and also old labels 'exchange', 'trading', 'deposit', respectively
+        $wallet = $this->safe_string($paramsOmitted, 'wallet', 'exchange'); // 'exchange', 'margin', 'funding' and also old labels 'exchange', 'trading', 'deposit', respectively
         $paramsOmitted2 = $this->omit($paramsOmitted, 'network', 'wallet');
         $request = array(
             'method' => $networkId,
@@ -2996,9 +3335,9 @@ class bitfinex extends Exchange {
         if ($tag !== null) {
             $request['payment_id'] = $tag;
         }
-        $withdrawOptions = $this->safe_dict($this->options, 'withdraw', array());
+        $withdrawOptions = $this->options['withdraw'];
         $includeFee = $this->safe_bool($withdrawOptions, 'includeFee', false);
-        if ($includeFee === true) {
+        if ($includeFee) {
             $request['fee_deduct'] = 1;
         }
         $response = Async\await($this->privatePostAuthWWithdraw($this->extend($request, $paramsOmitted2)));
@@ -3034,7 +3373,7 @@ class bitfinex extends Exchange {
         //
         $statusMessage = $this->safe_string($response, 0);
         if ($statusMessage === 'error') {
-            $feedback = $this->id . ' ' . $response;
+            $feedback = $this->id . ' ' . $this->json($response);
             $message = $this->safe_string($response, 2, '');
             // same message as in v1
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
@@ -3045,7 +3384,7 @@ class bitfinex extends Exchange {
         if ($text !== 'success') {
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $text, $text);
         }
-        return $this->parse_transaction($response, $currency);
+        return $this->parse_transaction_row($response, $currency);
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): PromiseInterface {
@@ -3058,9 +3397,9 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-positions
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3104,7 +3443,9 @@ class bitfinex extends Exchange {
         $rawPositions = $this->to_array($response);
         $positionsList = array();
         for ($i = 0; $i < count($rawPositions); $i++) {
-            $positionsList[] = array( 'result' => $rawPositions[$i] );
+            $positionsList[] = array(
+                'result' => $this->safe_list($rawPositions, $i),
+            );
         }
         return $this->parse_positions($positionsList, $symbolsNormalized);
     }
@@ -3149,21 +3490,29 @@ class bitfinex extends Exchange {
         $meta = $this->safe_string($positionList, 19);
         $tradePrice = $this->safe_string($meta, 'trade_price');
         $tradeAmount = $this->safe_string($meta, 'trade_amount');
+        $positionId = $this->safe_string($positionList, 11);
+        $symbol = $this->safe_symbol($marketId, $market);
+        $notional = $this->parse_number($amount);
+        $liquidationPrice = $this->safe_number($positionList, 8);
+        $entryPrice = $this->safe_number($positionList, 3);
+        $unrealizedPnl = $this->safe_number($positionList, 6);
+        $percentage = $this->safe_number($positionList, 7);
+        $side = Precise::string_gt($amount, '0') ? 'long' : 'short';
         return $this->safe_position(array(
             'info' => $positionList,
-            'id' => $this->safe_string($positionList, 11),
-            'symbol' => $this->safe_symbol($marketId, $market),
-            'notional' => $this->parse_number($amount),
-            'marginMode' => 'isolated',  // derivatives use isolated, margin uses cross, https://support.bitfinex.com/hc/en-us/articles/360035475374-Derivatives-Trading-on-Bitfinex
-            'liquidationPrice' => $this->safe_number($positionList, 8),
-            'entryPrice' => $this->safe_number($positionList, 3),
-            'unrealizedPnl' => $this->safe_number($positionList, 6),
-            'percentage' => $this->safe_number($positionList, 7),
+            'id' => $positionId,
+            'symbol' => $symbol,
+            'notional' => $notional,
+            'marginMode' => 'isolated',
+            'liquidationPrice' => $liquidationPrice,
+            'entryPrice' => $entryPrice,
+            'unrealizedPnl' => $unrealizedPnl,
+            'percentage' => $percentage,
             'contracts' => null,
             'contractSize' => null,
             'markPrice' => null,
             'lastPrice' => null,
-            'side' => Precise::string_gt($amount, '0') ? 'long' : 'short',
+            'side' => $side,
             'hedged' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
@@ -3180,16 +3529,16 @@ class bitfinex extends Exchange {
         ));
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $request = '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
         if ($apiName === 'v1') {
-            $request = $apiName . $request;
+            $request = 'v1' . $request;
         } else {
             $request = $this->version . $request;
         }
@@ -3208,7 +3557,7 @@ class bitfinex extends Exchange {
         if ($apiName === 'private') {
             $this->check_required_credentials();
             // bitfinex rejects a nonce that is not greater than the previous one for the key (error 10114)
-            $nonce = (string) $this->incrementing_nonce();
+            $nonce = ((string) $this->incrementing_nonce());
             $requestBody = $this->json($query);
             $auth = '/api/' . $request . $nonce . $requestBody;
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha384');
@@ -3221,26 +3570,29 @@ class bitfinex extends Exchange {
         }
         $bodyResolved = $requestBody;
         $headersResolved = $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
-    public function handle_errors(int $statusCode, string $statusText, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // ["error", 11010, "ratelimit: error"]
         if ($response !== null) {
-            if ((gettype($response) !== 'array' || array_keys($response) !== array_keys(array_keys($response)))) {
+            if (!(gettype($response) === 'array' && array_is_list($response))) {
                 $message = $this->safe_string_2($response, 'message', 'error');
                 $feedback = $this->id . ' ' . $body;
                 $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
                 throw new ExchangeError($this->id . ' ' . $body);
             }
-        } elseif ($response === '') {
-            throw new ExchangeError($this->id . ' returned empty response');
         }
-        if ($statusCode === 429) {
+        if ($code === 429) {
             throw new RateLimitExceeded($this->id . ' ' . $body);
         }
-        if ($statusCode === 500) {
+        if ($code === 500) {
             // See https://docs.bitfinex.com/docs/abbreviations-glossary#section-errorinfo-codes
             $errorCode = $this->safe_string($response, 1, '');
             $errorText = $this->safe_string($response, 2, '');
@@ -3250,10 +3602,13 @@ class bitfinex extends Exchange {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorText, $feedback);
             throw new ExchangeError($this->id . ' ' . $errorText . ' (#' . $errorCode . ')');
         }
-        return $response;
+        if ($response === null) {
+            return null;
+        }
+        return true;
     }
 
-    public function parse_ledger_entry_type(?string $type) {
+    public function parse_ledger_entry_type(?string $type): ?string {
         if ($type === null) {
             return null;
         } elseif (mb_strpos($type, 'fee') !== false || mb_strpos($type, 'charged') !== false) {
@@ -3333,13 +3688,13 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-ledgers
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null, max is 2500
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined, max is 2500
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest ledger entry
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {int} [$params.until] timestamp in ms of the latest ledger entry
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3360,10 +3715,9 @@ class bitfinex extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
             $requestUntil['currency'] = $currency['id'];
-            $response = Async\await($this->privatePostAuthRLedgersCurrencyHist($this->extend($requestUntil, $paramsUntil)));
-        } else {
-            $response = Async\await($this->privatePostAuthRLedgersHist($this->extend($requestUntil, $paramsUntil)));
         }
+        $query = $this->extend($requestUntil, $paramsUntil);
+        $response = ($code !== null) ? Async\await($this->privatePostAuthRLedgersCurrencyHist($query)) : Async\await($this->privatePostAuthRLedgersHist($query));
         //
         //     [
         //         [
@@ -3381,8 +3735,9 @@ class bitfinex extends Exchange {
         //
         $ledgerObjects = array();
         for ($i = 0; $i < count($response); $i++) {
-            $item = $response[$i];
-            $ledgerObjects[] = array( 'result' => $item );
+            $ledgerObjects[] = array(
+                'result' => $this->safe_list($response, $i),
+            );
         }
         return $this->parse_ledger($ledgerObjects, $currency, $since, $limit);
     }
@@ -3393,13 +3748,13 @@ class bitfinex extends Exchange {
 
     private function do_fetch_funding_rates(?array $symbols = null, $params = array()) {
         /**
-         * fetch the current funding rate for multiple $symbols
+         * fetch the current funding rate for multiple symbols
          *
          * @see https://docs.bitfinex.com/reference/rest-public-derivatives-status
          *
-         * @param {string[]} $symbols list of unified market $symbols
+         * @param {string[]} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRates() requires a symbols argument');
@@ -3442,7 +3797,15 @@ class bitfinex extends Exchange {
         //       ]
         //   ]
         //
-        return $this->parse_funding_rates($response, $symbols);
+        $fundingRates = array();
+        $fundingRows = $this->to_array($response);
+        for ($i = 0; $i < count($fundingRows); $i++) {
+            $rateSymbol = $this->safe_symbol($this->safe_string($this->safe_list($fundingRows, $i, array()), 0));
+            if ($rateSymbol !== null) {
+                $fundingRates[$rateSymbol] = $this->parse_funding_rate_row($this->safe_list($fundingRows, $i, array()));
+            }
+        }
+        return $this->index_by($this->filter_by_array($fundingRates, 'symbol', $symbols, false), 'symbol');
     }
 
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3451,17 +3814,17 @@ class bitfinex extends Exchange {
 
     private function do_fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical funding $rate prices
+         * fetches historical funding rate prices
          *
          * @see https://docs.bitfinex.com/reference/rest-public-derivatives-status-history
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] timestamp in ms of the earliest funding $rate entry
-         * @param {int} [$limit] max number of funding $rate entrys to return
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] timestamp in ms of the earliest funding rate entry
+         * @param {int} [$limit] max number of funding rate entrys to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding $rate
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-$rate-structure funding $rate structure~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -3516,21 +3879,20 @@ class bitfinex extends Exchange {
         $rates = array();
         for ($i = 0; $i < count($rawRatesData); $i++) {
             $fr = $rawRatesData[$i];
-            $rate = $this->parse_funding_rate_history($fr, $market);
-            $rates[] = $rate;
+            $rates[] = $this->parse_funding_rate_history_row($fr, $market);
         }
         $reversedArray = array();
         $rawRates = $this->filter_by_symbol_since_limit($rates, $symbol, $since, $limit);
         $ratesLength = count($rawRates);
         for ($i = 0; $i < $ratesLength; $i++) {
             $index = $ratesLength - $i - 1;
-            $valueAtIndex = $rawRates[$index];
+            $valueAtIndex = $this->safe_dict($rawRates, $index);
             $reversedArray[] = $valueAtIndex;
         }
         return $reversedArray;
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_row(array $contract, ?array $market = null): array {
         //
         //       [
         //          "tBTCF0:USTF0",
@@ -3563,7 +3925,6 @@ class bitfinex extends Exchange {
         $timestamp = $this->safe_integer($contract, 1);
         $nextFundingTimestamp = $this->safe_integer($contract, 8);
         return array(
-            'info' => $contract,
             'symbol' => $this->safe_symbol($marketId, $market),
             'markPrice' => $this->safe_number($contract, 15),
             'indexPrice' => $this->safe_number($contract, 3),
@@ -3581,10 +3942,11 @@ class bitfinex extends Exchange {
             'previousFundingTimestamp' => null,
             'previousFundingDatetime' => null,
             'interval' => null,
+            'info' => $contract,
         );
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history_row(array $contract, ?array $market = null): array {
         //
         // [
         //     1691165494000,
@@ -3628,19 +3990,19 @@ class bitfinex extends Exchange {
 
     private function do_fetch_open_interests(?array $symbols = null, $params = array()) {
         /**
-         * Retrieves the open interest for a list of $symbols
+         * Retrieves the open interest for a list of symbols
          *
          * @see https://docs.bitfinex.com/reference/rest-public-derivatives-status
          *
-         * @param {string[]} [$symbols] a list of unified CCXT market $symbols
+         * @param {string[]} [$symbols] a list of unified CCXT market symbols
          * @param {array} [$params] exchange specific parameters
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=open-interest-structure open interest structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $marketIds = array( 'ALL' );
+        $marketIds = array('ALL');
         if ($symbolsNormalized !== null) {
             $marketIds = $this->market_ids($symbolsNormalized);
         }
@@ -3678,7 +4040,16 @@ class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        return $this->parse_open_interests($response, $symbolsNormalized);
+        $openInterests = array();
+        $interestRows = $this->to_array($response);
+        for ($i = 0; $i < count($interestRows); $i++) {
+            $interestSymbol = $this->safe_symbol($this->safe_string($this->safe_list($interestRows, $i, array()), 0), null, null, 'swap');
+            if ($interestSymbol !== null) {
+                $interestRow = $this->safe_list($interestRows, $i, array());
+                $openInterests[$interestSymbol] = $this->parse_open_interest_row($interestRow);
+            }
+        }
+        return $this->index_by($this->filter_by_array($openInterests, 'symbol', $symbolsNormalized, false), 'symbol');
     }
 
     public function fetch_open_interest(string $symbol, $params = array()): PromiseInterface {
@@ -3691,9 +4062,9 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-public-derivatives-status
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=open-interest-structure open interest structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3733,11 +4104,11 @@ class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        $oi = $this->safe_list($response, 0);
-        return $this->parse_open_interest($oi, $market);
+        $oi = $this->safe_list($response, 0, array());
+        return $this->parse_open_interest_row($oi, $market);
     }
 
-    public function fetch_open_interest_history(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
+    public function fetch_open_interest_history(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_open_interest_history(...))($symbol, $timeframe, $since, $limit, $params);
     }
 
@@ -3747,14 +4118,14 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-public-derivatives-status-history
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {string} $timeframe the time period of each row of data, not used by bitfinex
          * @param {int} [$since] the time in ms of the earliest record to retrieve as a unix timestamp
-         * @param {int} [$limit] the number of records in the $response
+         * @param {int} [$limit] the number of records in the response
          * @param {array} [$params] exchange specific parameters
-         * @param {int} [$params->until] the time in ms of the latest record to retrieve as a unix timestamp
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return An array of ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structures~
+         * @param {int} [$params.until] the time in ms of the latest record to retrieve as a unix timestamp
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return An array of {@link https://docs.ccxt.com/?id=open-interest-structure open interest structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3804,10 +4175,17 @@ class bitfinex extends Exchange {
         //         ],
         //     ]
         //
-        return $this->parse_open_interests_history($response, $market, $since, $limit);
+        $interests = array();
+        $historyRows = $this->to_array($response);
+        for ($i = 0; $i < count($historyRows); $i++) {
+            $historyRow = $this->safe_list($historyRows, $i, array());
+            $interests[] = $this->parse_open_interest_row($historyRow, $market);
+        }
+        $sortedInterests = $this->sort_by($interests, 'timestamp');
+        return $this->filter_by_symbol_since_limit($sortedInterests, $market['symbol'], $since, $limit);
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest_row(array $interest, ?array $market = null): array {
         //
         // fetchOpenInterest:
         //
@@ -3890,13 +4268,13 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-public-liquidations
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters
-         * @param {int} [$params->until] timestamp in ms of the latest liquidation
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @param {int} [$params.until] timestamp in ms of the latest liquidation
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3935,10 +4313,16 @@ class bitfinex extends Exchange {
         //         ],
         //     ]
         //
-        return $this->parse_liquidations($this->to_array($response), $market, $since, $limit);
+        $liquidationsParsed = array();
+        $liquidationRows = $this->to_array($response);
+        for ($i = 0; $i < count($liquidationRows); $i++) {
+            $liquidationsParsed[] = $this->parse_liquidation_row($this->safe_list($liquidationRows, $i, array()), $market);
+        }
+        $sortedLiquidations = $this->sort_by($liquidationsParsed, 'timestamp');
+        return $this->filter_by_symbol_since_limit($sortedLiquidations, $market['symbol'], $since, $limit);
     }
 
-    public function parse_liquidation(mixed $liquidation, ?array $market = null): array {
+    public function parse_liquidation_row(array $liquidation, ?array $market = null): array {
         //
         //     [
         //         [
@@ -3993,8 +4377,8 @@ class bitfinex extends Exchange {
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-deriv-pos-collateral-set
          *
-         * @param {string} $symbol unified $market $symbol of the $market to set margin in
-         * @param {float} $amount the $amount to set the margin to
+         * @param {string} $symbol unified market symbol of the market to set margin in
+         * @param {float} $amount the amount to set the margin to
          * @param {array} [$params] parameters specific to the exchange API endpoint
          * @return {array} A {@link https://github.com/ccxt/ccxt/wiki/Manual#add-margin-structure margin structure}
          */
@@ -4002,7 +4386,7 @@ class bitfinex extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' setMargin() only support swap markets');
         }
         $request = array(
@@ -4017,11 +4401,11 @@ class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        $data = $this->safe_value($response, 0);
-        return $this->parse_margin_modification($data, $market);
+        $data = $this->safe_list($response, 0);
+        return $this->parse_margin_modification_row($data, $market);
     }
 
-    public function parse_margin_modification(array $data, ?array $market = null): array {
+    public function parse_margin_modification_row(array $data, ?array $market = null): array {
         //
         // setMargin
         //
@@ -4031,7 +4415,7 @@ class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        $marginStatusRaw = $data[0];
+        $marginStatusRaw = $this->safe_integer($data, 0);
         $marginStatus = 'failed';
         if ($marginStatusRaw === 1) {
             $marginStatus = 'ok';
@@ -4056,30 +4440,29 @@ class bitfinex extends Exchange {
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
          * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders
-         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders-by-$symbol
+         * @see https://docs.bitfinex.com/reference/rest-auth-retrieve-orders-by-symbol
          *
-         * @param {string} $id the $order $id
-         * @param {string} [$symbol] unified $symbol of the $market the $order was made in
+         * @param {string} $id the order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $request = array(
-            'id' => array( $this->parse_to_numeric($id) ),
+            'id' => array($this->parse_to_numeric($id)),
         );
         $market = null;
-        if ($symbol === null) {
-            $response = Async\await($this->privatePostAuthROrders($this->extend($request, $params)));
-        } else {
+        if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->privatePostAuthROrdersSymbol($this->extend($request, $params)));
         }
+        $query = $this->extend($request, $params);
+        $response = ($symbol === null) ? Async\await($this->privatePostAuthROrders($query)) : Async\await($this->privatePostAuthROrdersSymbol($query));
         //
         //     [
         //         [
@@ -4119,7 +4502,9 @@ class bitfinex extends Exchange {
         //     ]
         //
         $order = $this->safe_list($response, 0);
-        $newOrder = array( 'result' => $order );
+        $newOrder = array(
+            'result' => $order,
+        );
         return $this->parse_order($newOrder, $market);
     }
 
@@ -4129,25 +4514,25 @@ class bitfinex extends Exchange {
 
     private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * edit a trade $order
+         * edit a trade order
          *
-         * @see https://docs.bitfinex.com/reference/rest-auth-update-$order
+         * @see https://docs.bitfinex.com/reference/rest-auth-update-order
          *
-         * @param {string} $id edit $order $id
-         * @param {string} $symbol unified $symbol of the $market to edit an $order in
+         * @param {string} $id edit order id
+         * @param {string} $symbol unified symbol of the market to edit an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price that triggers a trigger $order
-         * @param {boolean} [$params->postOnly] set to true if you want to make a post only $order
-         * @param {boolean} [$params->reduceOnly] indicates that the $order is to reduce the size of a position
-         * @param {int} [$params->flags] additional $order parameters => 4096 (Post Only), 1024 (Reduce Only), 16384 (OCO), 64 (Hidden), 512 (Close), 524288 (No Var Rates)
-         * @param {int} [$params->leverage] $leverage for a derivative $order, supported by derivative $symbol orders only, the value should be between 1 and 100 inclusive
-         * @param {int} [$params->clientOrderId] a unique client $order $id for the $order
-         * @param {float} [$params->trailingAmount] *swap only* the quote $amount to trail away from the current $market $price
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {float} [$params.triggerPrice] the price that triggers a trigger order
+         * @param {boolean} [$params.postOnly] set to true if you want to make a post only order
+         * @param {boolean} [$params.reduceOnly] indicates that the order is to reduce the size of a position
+         * @param {int} [$params.flags] additional order parameters: 4096 (Post Only), 1024 (Reduce Only), 16384 (OCO), 64 (Hidden), 512 (Close), 524288 (No Var Rates)
+         * @param {int} [$params.leverage] leverage for a derivative order, supported by derivative symbol orders only, the value should be between 1 and 100 inclusive
+         * @param {int} [$params.clientOrderId] a unique client order id for the order
+         * @param {float} [$params.trailingAmount] *swap only* the quote amount to trail away from the current market price
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4158,7 +4543,9 @@ class bitfinex extends Exchange {
         );
         if ($amount !== null) {
             $amountString = $this->amount_to_precision($symbol, $amount);
-            $amountString = ($side === 'buy') ? $amountString : (Precise::string_neg($amountString));
+            if ($side !== 'buy') {
+                $amountString = Precise::string_neg($amountString);
+            }
             $request['amount'] = $amountString;
         }
         $triggerPrice = $this->safe_string_2($params, 'stopPrice', 'triggerPrice');
@@ -4176,17 +4563,18 @@ class bitfinex extends Exchange {
                 $request['price_aux_limit'] = $this->price_to_precision($symbol, $price);
             }
         }
-        $postOnly = (($postOnlyParam === true) || ($timeInForce === 'PO'));
+        $postOnly = (($postOnlyParam) || ($timeInForce === 'PO'));
         if (($type !== 'market') && ($triggerPrice === null)) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
         // flag values may be summed to combine flags
         $flags = 0;
-        if ($postOnly) {
-            $flags = $this->sum($flags, 4096);
-        }
-        if ($reduceOnly === true) {
-            $flags = $this->sum($flags, 1024);
+        if ($postOnly && $reduceOnly) {
+            $flags = 5120;
+        } elseif ($postOnly) {
+            $flags = 4096;
+        } elseif ($reduceOnly) {
+            $flags = 1024;
         }
         if ($flags !== 0) {
             $request['flags'] = $flags;
@@ -4198,7 +4586,16 @@ class bitfinex extends Exchange {
         if ($leverage !== null) {
             $request['lev'] = $leverage;
         }
-        $paramsOmitted = $this->omit($params, array( 'triggerPrice', 'stopPrice', 'timeInForce', 'postOnly', 'reduceOnly', 'trailingAmount', 'clientOrderId', 'leverage' ));
+        $paramsOmitted = $this->omit($params, array(
+            'triggerPrice',
+            'stopPrice',
+            'timeInForce',
+            'postOnly',
+            'reduceOnly',
+            'trailingAmount',
+            'clientOrderId',
+            'leverage',
+        ));
         $response = Async\await($this->privatePostAuthWOrderUpdate($this->extend($request, $paramsOmitted)));
         //
         //     [
@@ -4245,14 +4642,16 @@ class bitfinex extends Exchange {
         //         "Submitting update to exchange limit buy order for 0.0002 BTC."
         //     ]
         //
-        $status = $this->safe_string($response, 6);
+        $status = $this->safe_string($response, 6, '');
         if ($status !== 'SUCCESS') {
-            $errorCode = $this->safe_string($response, 5);
-            $errorText = $this->safe_string($response, 7);
-            throw new ExchangeError($this->id . ' ' . $status . ' => ' . $errorText . ' (#' . $errorCode . ')');
+            $errorCode = $this->safe_string($response, 5, '');
+            $errorText = $this->safe_string($response, 7, '');
+            throw new ExchangeError($this->id . ' ' . $status . ': ' . $errorText . ' (#' . $errorCode . ')');
         }
         $order = $this->safe_list($response, 4, array());
-        $newOrder = array( 'result' => $order );
+        $newOrder = array(
+            'result' => $order,
+        );
         return $this->parse_order($newOrder, $market);
     }
 }

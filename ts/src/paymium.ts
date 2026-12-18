@@ -6,7 +6,7 @@ import Exchange from './abstract/paymium.js';
 import { ExchangeError } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Balances, Currency, Int, Market, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Num, Dict, Strings, int, DepositAddress, Endpoint, List, Order } from './base/types.js';
+import type { TransferEntry, BalanceAccount, Balances, Currency, Int, Market, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Num, Dict, Strings, int, DepositAddress, Endpoint, List, Order, NullableDict, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type { TransferEntry, Balances, Currency, Int, Market, OrderBook, OrderSi
  * @augments Exchange
  */
 export default class paymium extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'paymium',
             'name': 'Paymium',
@@ -159,19 +159,18 @@ export default class paymium extends Exchange {
         });
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
         const currencies = Object.keys (this.currencies);
         for (let i = 0; i < currencies.length; i++) {
             const code = currencies[i];
             const currency = this.currency (code);
             const currencyId = currency['id'];
-            const free = 'balance_' + currencyId;
-            if (free in response) {
-                const account = this.account ();
-                const used = 'locked_' + currencyId;
-                account['free'] = this.safeString (response, free);
-                account['used'] = this.safeString (response, used);
+            const freeAmount = this.safeString (response, 'balance_' + currencyId);
+            if (freeAmount !== undefined) {
+                const account: BalanceAccount = this.account ();
+                account['free'] = freeAmount;
+                account['used'] = this.safeString (response, 'locked_' + currencyId);
                 result[code] = account;
             }
         }
@@ -310,7 +309,8 @@ export default class paymium extends Exchange {
         const marketResolved: Market = this.safeMarket (undefined, market);
         const side = this.safeString (trade, 'side');
         const price = this.safeString (trade, 'price');
-        const amountField = 'traded_' + marketResolved['base'].toLowerCase ();
+        const baseId = this.safeString (marketResolved, 'base', '');
+        const amountField = 'traded_' + baseId.toLowerCase ();
         const amount = this.safeString (trade, amountField);
         return this.safeTrade ({
             'info': trade,
@@ -631,21 +631,22 @@ export default class paymium extends Exchange {
         return this.safeString (statuses, status, status);
     }
 
-    override nonce (): number {
+    override nonce (): int {
         // the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
         return this.milliseconds ();
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}): Dict {
-        const baseApiUrl = this.safeString (this.urls['api'], 'rest');
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        const baseApiUrl: Str = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
         const baseUrl: string = baseApiUrl;
         let url = baseUrl + '/' + this.version + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
+        const hasQuery = Object.keys (query).length > 0;
         if (api[0] === 'public') {
-            if (Object.keys (query).length > 0) {
+            if (hasQuery) {
                 url += '?' + this.urlencode (query);
             }
         } else {
@@ -657,8 +658,7 @@ export default class paymium extends Exchange {
                 'Api-Key': this.apiKey,
                 'Api-Nonce': nonce,
             };
-            const hasQuery = Object.keys (query).length > 0;
-            let signedBody: Str = undefined;
+            let signedBody: string = '';
             if (method === 'POST' && hasQuery) {
                 signedBody = this.json (query);
             }
@@ -670,7 +670,7 @@ export default class paymium extends Exchange {
             } else {
                 if (hasQuery) {
                     const queryString = this.urlencode (query);
-                    auth += queryString;
+                    auth = nonce + url + queryString;
                     url += '?' + queryString;
                 }
             }
@@ -680,12 +680,11 @@ export default class paymium extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
-        const errors = this.safeValue (response, 'errors');
-        if (errors !== undefined) {
+        if ((this.safeList (response, 'errors') !== undefined) || (this.safeDict (response, 'errors') !== undefined) || (this.safeString (response, 'errors') !== undefined)) {
             throw new ExchangeError (this.id + ' ' + this.json (response));
         }
         return undefined;

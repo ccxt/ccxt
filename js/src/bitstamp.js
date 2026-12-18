@@ -176,6 +176,7 @@ export default class bitstamp extends Exchange {
                         'funding_rate_history/{pair}/': { 'cost': 1 },
                         'derivatives/market_hours/': { 'cost': 1 },
                         'derivatives/market_hours/{market_symbol}/': { 'cost': 1 },
+                        'margin_tiers/': { 'cost': 1 }, // served without authentication
                     },
                 },
                 'private': {
@@ -185,11 +186,25 @@ export default class bitstamp extends Exchange {
                         'travel_rule/utxo/xpub_registrations/': { 'cost': 1 },
                         'travel_rule/utxo/xpub_registrations/{registration_id}/': { 'cost': 1 },
                         'travel_rule/address_verification/': { 'cost': 1 },
+                        'travel_rule/contacts/{contact_uuid}/': { 'cost': 1 },
+                        'travel_rule/satoshi_test/': { 'cost': 1 },
+                        'travel_rule/satoshi_test/{satoshi_test_uid}/': { 'cost': 1 },
                         'crypto-transactions/deposits/': { 'cost': 1 },
                         'earn/subscriptions/': { 'cost': 1 },
                         'earn/transactions/': { 'cost': 1 },
                         'trade_history/': { 'cost': 1 },
-                        'trade_history/{pair}': { 'cost': 1 },
+                        'trade_history/{pair}/': { 'cost': 1 },
+                        'my_markets/': { 'cost': 1 },
+                        'open_positions/': { 'cost': 1 },
+                        'open_positions/{market_symbol}/': { 'cost': 1 },
+                        'position_status/{position_id}/': { 'cost': 1 },
+                        'position_history/': { 'cost': 1 },
+                        'position_history/{market_symbol}/': { 'cost': 1 },
+                        'position_settlement_transactions/': { 'cost': 1 },
+                        'position_settlement_transactions/{transaction_id}/': { 'cost': 1 },
+                        'margin_info/': { 'cost': 1 },
+                        'leverage_settings/': { 'cost': 1 },
+                        'collateral_currencies/': { 'cost': 1 },
                     },
                     'post': {
                         'account_balances/': { 'cost': 1 },
@@ -201,8 +216,10 @@ export default class bitstamp extends Exchange {
                         'user_transactions/': { 'cost': 1 },
                         'user_transactions/{pair}/': { 'cost': 1 },
                         'crypto-transactions/': { 'cost': 1 },
+                        'crypto-transactions/deposits/{deposit_id}/': { 'cost': 1 }, // 204 with an empty payload, so the leaf stays permissive
                         'crypto-transactions/deposits/{deposit_id}/reject/': { 'cost': 1 },
                         'open_order': { 'cost': 1 },
+                        'open_orders/': { 'cost': 1 },
                         'open_orders/all/': { 'cost': 1 },
                         'open_orders/{pair}/': { 'cost': 1 },
                         'replace_order/': { 'cost': 1 },
@@ -220,7 +237,7 @@ export default class bitstamp extends Exchange {
                         'transfer-from-main/': { 'cost': 1 },
                         'my_trading_pairs/': { 'cost': 1 },
                         'fees/trading/': { 'cost': 1 },
-                        'fees/trading/{market_symbol}': { 'cost': 1 },
+                        'fees/trading/{market_symbol}/': { 'cost': 1 },
                         'fees/withdrawal/': { 'cost': 1 },
                         'fees/withdrawal/{currency}/': { 'cost': 1 },
                         'withdrawal-requests/': { 'cost': 1 },
@@ -229,12 +246,23 @@ export default class bitstamp extends Exchange {
                         'withdrawal/cancel/': { 'cost': 1 },
                         'liquidation_address/new/': { 'cost': 1 },
                         'liquidation_address/info/': { 'cost': 1 },
+                        'instant_convert_address/new/': { 'cost': 1 },
+                        'instant_convert_address/info/': { 'cost': 1 },
+                        'close_position/': { 'cost': 1 },
+                        'close_positions/': { 'cost': 1 },
+                        'adjust_position_collateral/': { 'cost': 1 }, // 204 with an empty payload, so the leaf stays permissive
+                        'collateral_change_impact/': { 'cost': 1 },
+                        'estimated_order_impact/': { 'cost': 1 },
+                        'leverage_settings/': { 'cost': 1 },
                         'btc_unconfirmed/': { 'cost': 1 },
                         'websockets_token/': { 'cost': 1 },
                         'revoke_all_api_keys/': { 'cost': 1 },
                         'get_max_order_amount/': { 'cost': 1 },
                         'order_data/': { 'cost': 1 },
                         'account_order_data/': { 'cost': 1 },
+                        // the documented generic routes, they cover every listed currency
+                        '{currency}_withdrawal/': { 'cost': 1 },
+                        '{currency}_address/': { 'cost': 1 },
                         // individual coins
                         'btc_withdrawal/': { 'cost': 1 },
                         'btc_address/': { 'cost': 1 },
@@ -399,11 +427,13 @@ export default class bitstamp extends Exchange {
                         'ldo_withdrawal/': { 'cost': 1 },
                         'ldo_address/': { 'cost': 1 },
                         'travel_rule/contacts/': { 'cost': 1 },
+                        'travel_rule/addresses/': { 'cost': 1 },
+                        'travel_rule/satoshi_test/': { 'cost': 1 },
                         'travel_rule/utxo/xpub_registrations/': { 'cost': 1 },
                         'travel_rule/utxo/xpub_registrations/{registration_id}/revoke/': { 'cost': 1 },
                         'earn/subscribe/': { 'cost': 1 },
                         'earn/subscriptions/setting/': { 'cost': 1 },
-                        'earn/unsubscribe': { 'cost': 1 },
+                        'earn/unsubscribe/': { 'cost': 1 },
                         'wecan_withdrawal/': { 'cost': 1 },
                         'wecan_address/': { 'cost': 1 },
                         'trac_withdrawal/': { 'cost': 1 },
@@ -672,8 +702,9 @@ export default class bitstamp extends Exchange {
         //
         const result = [];
         for (let i = 0; i < response.length; i++) {
-            const market = response[i];
-            const [baseId, quoteId] = [this.safeString(market, 'base_currency'), this.safeString(market, 'counter_currency')];
+            const market = this.safeDict(response, i);
+            const baseId = this.safeString(market, 'base_currency');
+            const quoteId = this.safeString(market, 'counter_currency');
             const base = this.safeCurrencyCode(baseId);
             const quote = this.safeCurrencyCode(quoteId);
             if ((base === undefined) || (quote === undefined)) {
@@ -690,7 +721,7 @@ export default class bitstamp extends Exchange {
             else if (marketTypeRaw === 'PERPETUAL') {
                 type = 'swap';
                 settleId = quoteId;
-                symbol = base + '/' + quote + ':' + settleId;
+                symbol = base + '/' + quote + ':' + this.safeString(market, 'counter_currency', '');
                 const payoffType = this.safeString(market, 'payoff_type');
                 if (payoffType === 'Linear') {
                     subType = 'linear';
@@ -701,6 +732,8 @@ export default class bitstamp extends Exchange {
             }
             const isSpot = (type === 'spot');
             const settle = (settleId !== undefined && settleId !== '') ? this.safeCurrencyCode(settleId) : undefined;
+            const linear = isSpot ? undefined : true;
+            const inverse = isSpot ? undefined : false;
             result.push({
                 'id': this.safeString(market, 'market_symbol'),
                 'symbol': symbol,
@@ -719,8 +752,8 @@ export default class bitstamp extends Exchange {
                 'option': false,
                 'active': (this.safeString(market, 'trading') === 'Enabled'),
                 'contract': !isSpot,
-                'linear': isSpot ? undefined : true,
-                'inverse': isSpot ? undefined : false,
+                'linear': linear,
+                'inverse': inverse,
                 'contractSize': undefined,
                 'expiry': undefined,
                 'expiryDatetime': undefined,
@@ -757,6 +790,9 @@ export default class bitstamp extends Exchange {
     constructCurrencyObject(id, code, name, precision, minCost, originalPayload) {
         let currencyType = 'crypto';
         const description = this.describe();
+        const fees = this.safeDict(description, 'fees', {});
+        const fundingFees = this.safeDict(fees, 'funding', {});
+        const withdrawFee = this.safeNumber(fundingFees, 'withdraw');
         if (this.isFiat(code)) {
             currencyType = 'fiat';
         }
@@ -770,7 +806,7 @@ export default class bitstamp extends Exchange {
             'active': true,
             'deposit': undefined,
             'withdraw': undefined,
-            'fee': this.safeNumber(description['fees']['funding']['withdraw'], code),
+            'fee': withdrawFee,
             'precision': tickSize,
             'limits': {
                 'amount': {
@@ -800,7 +836,7 @@ export default class bitstamp extends Exchange {
         const timestamp = this.safeInteger(options, 'timestamp');
         const expires = this.safeInteger(options, 'expires', 1000);
         const now = this.milliseconds();
-        if ((timestamp === undefined) || ((now - timestamp) > expires)) {
+        if ((timestamp === undefined) || ((expires !== undefined) && ((now - timestamp) > expires))) {
             const response = await this.publicGetMarkets(params);
             //
             //    [
@@ -824,7 +860,9 @@ export default class bitstamp extends Exchange {
                 'timestamp': now,
             });
         }
-        return this.safeValue(this.options['fetchMarkets'], 'response');
+        const cache = this.safeDict(this.options, 'fetchMarkets', {});
+        const markets = this.safeList(cache, 'response', []);
+        return markets;
     }
     /**
      * @method
@@ -860,21 +898,24 @@ export default class bitstamp extends Exchange {
         const result = {};
         const arr = this.toArray(rawCurrencies);
         for (let i = 0; i < arr.length; i++) {
-            const market = arr[i];
-            const [baseId, quoteId] = [this.safeString(market, 'base_currency'), this.safeString(market, 'counter_currency')];
+            const market = this.safeDict(arr, i, {});
+            const baseId = this.safeString(market, 'base_currency');
+            const quoteId = this.safeString(market, 'counter_currency');
             const base = this.safeCurrencyCode(baseId);
             const quote = this.safeCurrencyCode(quoteId);
             const description = this.safeString(market, 'description');
             if (description === undefined) {
                 throw new ExchangeError(this.id + ' parseCurrencies() missing description');
             }
-            const [baseDescription, quoteDescription] = description.split(' / ');
+            const descriptionParts = description.split(' / ');
+            const baseDescription = this.safeString(descriptionParts, 0);
+            const quoteDescription = this.safeString(descriptionParts, 1);
             const minimumOrder = this.safeString(market, 'minimum_order_value');
             if (minimumOrder === undefined) {
                 throw new ExchangeError(this.id + ' parseCurrencies() missing minimumOrder');
             }
             const parts = minimumOrder.split(' ');
-            const cost = parts[0];
+            const cost = this.safeString(parts, 0);
             if ((base !== undefined) && !(base in result)) {
                 const baseDecimals = this.safeInteger(market, 'base_decimals');
                 result[base] = this.constructCurrencyObject(baseId, base, baseDescription, baseDecimals, undefined, market);
@@ -1083,7 +1124,7 @@ export default class bitstamp extends Exchange {
         return undefined;
     }
     getMarketFromTrade(trade) {
-        const tradeOmitted = this.omit(trade, [
+        const tradeOmitted = this.extend({}, this.omit(trade, [
             'fee',
             'price',
             'datetime',
@@ -1091,18 +1132,20 @@ export default class bitstamp extends Exchange {
             'type',
             'order_id',
             'side',
-        ]);
+        ]));
         const currencyIds = Object.keys(tradeOmitted);
         const numCurrencyIds = currencyIds.length;
         if (numCurrencyIds > 2) {
             throw new ExchangeError(this.id + ' getMarketFromTrade() too many keys: ' + this.json(currencyIds) + ' in the trade: ' + this.json(tradeOmitted));
         }
         if (numCurrencyIds === 2) {
-            let marketId = currencyIds[0] + currencyIds[1];
+            const firstCurrencyId = this.safeString(currencyIds, 0, '');
+            const secondCurrencyId = this.safeString(currencyIds, 1, '');
+            let marketId = firstCurrencyId + secondCurrencyId;
             if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
                 return this.safeMarket(marketId);
             }
-            marketId = currencyIds[1] + currencyIds[0];
+            marketId = secondCurrencyId + firstCurrencyId;
             if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
                 return this.safeMarket(marketId);
             }
@@ -1154,14 +1197,13 @@ export default class bitstamp extends Exchange {
         let side = undefined;
         let priceString = this.safeString(trade, 'price');
         let amountString = this.safeString(trade, 'amount');
-        const orderId = this.safeString(trade, 'order_id');
-        const type = undefined;
         let costString = this.safeString(trade, 'cost');
         let rawMarketId = undefined;
         // resolved in the key scan below, falling back to the passed market
         let marketResolved = market;
         if (market === undefined) {
-            const keys = Object.keys(trade);
+            const tradeCopy = this.extend({}, trade);
+            const keys = Object.keys(tradeCopy);
             for (let i = 0; i < keys.length; i++) {
                 const currentKey = keys[i];
                 if (currentKey !== 'order_id' && currentKey.indexOf('_') >= 0) {
@@ -1172,7 +1214,7 @@ export default class bitstamp extends Exchange {
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if (marketResolved === undefined) {
+        if (this.safeString(marketResolved, 'symbol') === undefined) {
             marketResolved = this.getMarketFromTrade(trade);
         }
         const feeCostString = this.safeString(trade, 'fee');
@@ -1188,8 +1230,8 @@ export default class bitstamp extends Exchange {
         amountString = this.safeString(trade, this.safeString(marketResolved, 'baseId'), amountString);
         costString = this.safeString(trade, this.safeString(marketResolved, 'quoteId'), costString);
         // this endpoint is not aligned with "markets" endpoint
-        const baseIdLower = this.safeStringLower(marketResolved, 'baseId');
-        const quoteIdLower = this.safeStringLower(marketResolved, 'quoteId');
+        const baseIdLower = this.safeStringLower(marketResolved, 'baseId', '');
+        const quoteIdLower = this.safeStringLower(marketResolved, 'quoteId', '');
         const dashedIdLower = baseIdLower + '_' + quoteIdLower;
         if (priceString === undefined) {
             priceString = this.safeString(trade, dashedIdLower);
@@ -1210,12 +1252,13 @@ export default class bitstamp extends Exchange {
             }
             else {
                 // string unix epoch in seconds
-                timestamp = parseInt(datetimeString);
-                timestamp = timestamp * 1000;
+                const seconds = this.parseToInt(datetimeString);
+                timestamp = seconds * 1000;
             }
         }
         // if it is a private trade
-        if ('id' in trade) {
+        const tradeId = this.safeString(trade, 'id');
+        if (tradeId !== undefined) {
             if (amountString !== undefined) {
                 const isAmountNeg = Precise.stringLt(amountString, '0');
                 if (isAmountNeg) {
@@ -1228,11 +1271,11 @@ export default class bitstamp extends Exchange {
             }
         }
         else {
-            side = this.safeString(trade, 'type');
-            if (side === '1') {
+            const sideRaw = this.safeString(trade, 'type');
+            if (sideRaw === '1') {
                 side = 'sell';
             }
-            else if (side === '0') {
+            else if (sideRaw === '0') {
                 side = 'buy';
             }
             else {
@@ -1255,8 +1298,8 @@ export default class bitstamp extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'symbol': symbol,
-            'order': orderId,
-            'type': type,
+            'order': this.safeString(trade, 'order_id'),
+            'type': undefined,
             'side': side,
             'takerOrMaker': undefined,
             'price': priceString,
@@ -1352,43 +1395,46 @@ export default class bitstamp extends Exchange {
         const until = this.safeInteger(params, 'until');
         const untilIsDefined = (until !== undefined);
         const limitResolved = (limit === undefined) ? 1000 : limit;
-        if (limit === undefined) {
-            if (since === undefined) {
-                request['limit'] = limitResolved;
+        if (limit !== undefined) {
+            if (since !== undefined) {
+                const start = this.parseToInt(since / 1000);
+                request['start'] = start;
                 if (untilIsDefined) {
-                    const end = this.parseToInt(until / 1000);
-                    request['start'] = end - (duration * limitResolved) - 1;
-                    request['end'] = end;
+                    // Math.min (start + duration * limit - 1, untilSeconds) on integers
+                    const untilSeconds = this.parseToInt(until / 1000);
+                    request['end'] = ((untilSeconds - start) < duration * limit - 1) ? untilSeconds : this.sum(start, duration * limit - 1);
+                }
+                else {
+                    request['end'] = this.sum(start, duration * limit - 1);
+                }
+            }
+            else if (untilIsDefined) {
+                const untilEnd = this.parseToInt(until / 1000);
+                request['end'] = untilEnd;
+                request['start'] = untilEnd - (duration * limit) - 1;
+            }
+            request['limit'] = Math.min(limit, 1000); // min 1, max 1000
+        }
+        else {
+            if (since === undefined) {
+                request['limit'] = 1000;
+                if (untilIsDefined) {
+                    const untilEndDefault = this.parseToInt(until / 1000);
+                    request['start'] = untilEndDefault - (duration * 1000) - 1;
+                    request['end'] = untilEndDefault;
                 }
             }
             else {
-                const start = this.parseToInt(since / 1000);
-                request['start'] = start;
+                const startDefault = this.parseToInt(since / 1000);
+                request['start'] = startDefault;
                 if (untilIsDefined) {
                     request['end'] = this.parseToInt(until / 1000);
                 }
                 else {
-                    request['end'] = this.sum(start, duration * limitResolved - 1);
+                    request['end'] = this.sum(startDefault, duration * 1000 - 1);
                 }
-                request['limit'] = limitResolved;
+                request['limit'] = 1000;
             }
-        }
-        else {
-            if (since !== undefined) {
-                const start = this.parseToInt(since / 1000);
-                request['start'] = start;
-                let end = this.sum(start, duration * limitResolved - 1);
-                if (untilIsDefined) {
-                    end = Math.min(end, this.parseToInt(until / 1000));
-                }
-                request['end'] = end;
-            }
-            else if (untilIsDefined) {
-                const end = this.parseToInt(until / 1000);
-                request['end'] = end;
-                request['start'] = end - (duration * limitResolved) - 1;
-            }
-            request['limit'] = Math.min(limitResolved, 1000); // min 1, max 1000
         }
         const paramsOmitted = this.omit(params, 'until');
         const response = await this.publicGetOhlcPair(this.extend(request, paramsOmitted));
@@ -1408,19 +1454,16 @@ export default class bitstamp extends Exchange {
         const ohlc = this.safeList(data, 'ohlc', []);
         return this.parseOHLCVs(ohlc, market, timeframe, since, limitResolved);
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const finalResponse = response; // java req
         const result = {
             'info': finalResponse,
             'timestamp': undefined,
             'datetime': undefined,
         };
-        let responseList = response;
-        if (response === undefined) {
-            responseList = [];
-        }
-        for (let i = 0; i < responseList.length; i++) {
-            const currencyBalance = this.safeDict(responseList, i);
+        const responseEntries = this.toArray(response);
+        for (let i = 0; i < responseEntries.length; i++) {
+            const currencyBalance = this.safeDict(responseEntries, i);
             const currencyId = this.safeString(currencyBalance, 'currency');
             const currencyCode = this.safeCurrencyCode(currencyId);
             const account = this.account();
@@ -1457,7 +1500,7 @@ export default class bitstamp extends Exchange {
         //         ...
         //     ]
         //
-        return this.parseBalance(response);
+        return this.parseBalanceList(response);
     }
     /**
      * @method
@@ -1512,9 +1555,11 @@ export default class bitstamp extends Exchange {
     }
     parseTradingFees(fees) {
         const result = { 'info': fees };
-        for (let i = 0; i < fees.length; i++) {
-            const fee = this.parseTradingFee(fees[i]);
-            const symbol = fee['symbol'];
+        const feesList = this.toArray(fees);
+        for (let i = 0; i < feesList.length; i++) {
+            const feeRow = this.safeDict(feesList, i, {});
+            const fee = this.parseTradingFee(feeRow);
+            const symbol = this.safeString(fee, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = fee;
             }
@@ -1623,34 +1668,46 @@ export default class bitstamp extends Exchange {
         //     ]
         //
         const responseByCurrencyId = this.groupBy(response, 'currency');
-        return this.parseDepositWithdrawFees(responseByCurrencyId, codes);
-    }
-    parseDepositWithdrawFee(fee, currency = undefined) {
-        const result = this.depositWithdrawFee(fee);
-        const code = this.safeString(currency, 'code');
-        for (let j = 0; j < fee.length; j++) {
-            const networkEntry = this.safeDict(fee, j);
-            const networkId = this.safeString(networkEntry, 'network');
-            const networkCode = this.networkIdToCode(networkId, code);
-            const withdrawFee = this.safeNumber(networkEntry, 'fee');
-            result['withdraw'] = {
-                'fee': withdrawFee,
-                'percentage': undefined,
-            };
-            if (networkCode !== undefined) {
-                result['networks'][networkCode] = {
-                    'withdraw': {
+        const keys = Object.keys(responseByCurrencyId);
+        const depositWithdrawFees = {};
+        for (let i = 0; i < keys.length; i++) {
+            const currencyId = keys[i];
+            const currency = this.safeCurrency(currencyId);
+            const code = this.safeString(currency, 'code');
+            if ((codes === undefined) || (this.inArray(code, codes))) {
+                const feeEntries = this.safeList(responseByCurrencyId, currencyId, []);
+                const feeEntriesLength = feeEntries.length;
+                const networks = {};
+                let withdrawFee = undefined;
+                for (let j = 0; j < feeEntriesLength; j++) {
+                    const networkEntry = this.safeDict(feeEntries, j);
+                    const networkCode = this.networkIdToCode(this.safeString(networkEntry, 'network'), code);
+                    withdrawFee = this.safeNumber(networkEntry, 'fee');
+                    if (networkCode !== undefined) {
+                        networks[networkCode] = {
+                            'withdraw': {
+                                'fee': withdrawFee,
+                                'percentage': undefined,
+                            },
+                            'deposit': {
+                                'fee': undefined,
+                                'percentage': undefined,
+                            },
+                        };
+                    }
+                }
+                const result = this.depositWithdrawFee(feeEntries);
+                if (feeEntriesLength > 0) {
+                    result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': undefined,
-                    },
-                    'deposit': {
-                        'fee': undefined,
-                        'percentage': undefined,
-                    },
-                };
+                    };
+                }
+                result['networks'] = networks;
+                depositWithdrawFees[code] = result;
             }
         }
-        return result;
+        return depositWithdrawFees;
     }
     /**
      * @method
@@ -1684,37 +1741,32 @@ export default class bitstamp extends Exchange {
             request['client_order_id'] = clientOrderId;
         }
         const paramsOmitted = (clientOrderId !== undefined) ? this.omit(params, ['clientOrderId']) : params;
-        let response = undefined;
-        const capitalizedSide = this.capitalize(side);
-        if (type === 'market') {
-            if (capitalizedSide === 'Buy') {
-                response = await this.privatePostBuyMarketPair(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privatePostSellMarketPair(this.extend(request, paramsOmitted));
-            }
-        }
-        else if (type === 'instant') {
-            if (capitalizedSide === 'Buy') {
-                response = await this.privatePostBuyInstantPair(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privatePostSellInstantPair(this.extend(request, paramsOmitted));
-            }
-        }
-        else {
+        if ((type !== 'market') && (type !== 'instant')) {
             request['price'] = this.priceToPrecision(symbol, price);
-            if (capitalizedSide === 'Buy') {
-                response = await this.privatePostBuyPair(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privatePostSellPair(this.extend(request, paramsOmitted));
-            }
         }
+        const response = await this.submitOrder(type, this.capitalize(side), this.extend(request, paramsOmitted));
         const orderResponse = (response === undefined) ? {} : response;
         const order = this.parseOrder(orderResponse, market);
         order['type'] = type;
         return order;
+    }
+    async submitOrder(type, capitalizedSide, request) {
+        if (type === 'market') {
+            if (capitalizedSide === 'Buy') {
+                return await this.privatePostBuyMarketPair(request);
+            }
+            return await this.privatePostSellMarketPair(request);
+        }
+        else if (type === 'instant') {
+            if (capitalizedSide === 'Buy') {
+                return await this.privatePostBuyInstantPair(request);
+            }
+            return await this.privatePostSellInstantPair(request);
+        }
+        if (capitalizedSide === 'Buy') {
+            return await this.privatePostBuyPair(request);
+        }
+        return await this.privatePostSellPair(request);
     }
     /**
      * @method
@@ -1800,15 +1852,12 @@ export default class bitstamp extends Exchange {
         }
         let market = undefined;
         const request = {};
-        let response = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['pair'] = market['id'];
-            response = await this.privatePostCancelAllOrdersPair(this.extend(request, params));
         }
-        else {
-            response = await this.privatePostCancelAllOrders(this.extend(request, params));
-        }
+        const requestParams = this.extend(request, params);
+        const response = (symbol !== undefined) ? await this.privatePostCancelAllOrdersPair(requestParams) : await this.privatePostCancelAllOrders(requestParams);
         //
         //    {
         //        "canceled": [
@@ -1841,7 +1890,7 @@ export default class bitstamp extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const clientOrderId = this.safeValue2(params, 'client_order_id', 'clientOrderId');
+        const clientOrderId = this.safeString2(params, 'client_order_id', 'clientOrderId');
         const request = {};
         if (clientOrderId !== undefined) {
             request['client_order_id'] = clientOrderId;
@@ -1871,7 +1920,7 @@ export default class bitstamp extends Exchange {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const clientOrderId = this.safeValue2(params, 'client_order_id', 'clientOrderId');
+        const clientOrderId = this.safeString2(params, 'client_order_id', 'clientOrderId');
         const request = {};
         if (clientOrderId !== undefined) {
             request['client_order_id'] = clientOrderId;
@@ -1926,13 +1975,8 @@ export default class bitstamp extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
-        if (symbol !== undefined) {
-            response = await this.privatePostUserTransactionsPair(this.extend(request, params));
-        }
-        else {
-            response = await this.privatePostUserTransactions(this.extend(request, params));
-        }
+        const requestParams = this.extend(request, params);
+        const response = (symbol !== undefined) ? await this.privatePostUserTransactionsPair(requestParams) : await this.privatePostUserTransactions(requestParams);
         const result = this.filterBy(response, 'type', '2');
         return this.parseTrades(result, market, since, limit);
     }
@@ -1993,10 +2037,10 @@ export default class bitstamp extends Exchange {
         //         "timestamp": "1644406050"
         //     }
         //
-        const timestamp = this.safeIntegerProduct(contract, 'timestamp', 0.001);
+        const timestamp = this.safeIntegerProduct(contract, 'timestamp', 1000);
         return {
             'info': contract,
-            'symbol': undefined,
+            'symbol': this.safeSymbol(undefined, market),
             'fundingRate': this.safeNumber(contract, 'funding_rate'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
@@ -2150,15 +2194,16 @@ export default class bitstamp extends Exchange {
         const feeCost = this.safeString(transaction, 'fee');
         let feeCurrency = undefined;
         let amount = undefined;
-        if ('amount' in transaction) {
-            amount = this.safeString(transaction, 'amount');
+        const transactionAmount = this.safeString(transaction, 'amount');
+        if (transactionAmount !== undefined) {
+            amount = transactionAmount;
         }
         else if (currency !== undefined) {
-            amount = this.safeString(transaction, currency['id'], amount);
-            feeCurrency = currency['code'];
+            amount = this.safeString(transaction, currency['id']);
+            feeCurrency = this.safeString(currency, 'code');
         }
         else if ((code !== undefined) && (currencyId !== undefined)) {
-            amount = this.safeString(transaction, currencyId, amount);
+            amount = this.safeString(transaction, currencyId);
             feeCurrency = code;
         }
         if (amount !== undefined) {
@@ -2166,13 +2211,14 @@ export default class bitstamp extends Exchange {
             amount = Precise.stringAbs(amount);
         }
         let status = 'ok';
-        if ('status' in transaction) {
-            status = this.parseTransactionStatus(this.safeString(transaction, 'status'));
+        const rawStatus = this.safeString(transaction, 'status');
+        if (rawStatus !== undefined) {
+            status = this.parseTransactionStatus(rawStatus);
         }
         let type = undefined;
-        if ('type' in transaction) {
+        const rawType = this.safeString(transaction, 'type');
+        if (rawType !== undefined) {
             // from fetchDepositsWithdrawals
-            const rawType = this.safeString(transaction, 'type');
             if (rawType === '0') {
                 type = 'deposit';
             }
@@ -2185,14 +2231,15 @@ export default class bitstamp extends Exchange {
             type = 'withdrawal';
         }
         let tag = undefined;
-        let address = this.safeString(transaction, 'address');
-        if (address !== undefined) {
+        let address = undefined;
+        const addressRaw = this.safeString(transaction, 'address');
+        if (addressRaw !== undefined) {
             // dt (destination tag) is embedded into the address field
-            const addressParts = address.split('?dt=');
-            const numParts = addressParts.length;
-            if (numParts > 1) {
-                address = addressParts[0];
-                tag = addressParts[1];
+            const addressParts = addressRaw.split('?dt=');
+            address = this.safeString(addressParts, 0);
+            const addressPartsLength = addressParts.length;
+            if (addressPartsLength > 1) {
+                tag = this.safeString(addressParts, 1);
             }
         }
         let fee = {
@@ -2386,19 +2433,21 @@ export default class bitstamp extends Exchange {
         if (type === 'trade') {
             const parsedTrade = this.parseTrade(item);
             let market = undefined;
-            const keys = Object.keys(item);
+            const itemDict = this.extend({}, item);
+            const keys = Object.keys(itemDict);
             for (let i = 0; i < keys.length; i++) {
-                if (keys[i].indexOf('_') >= 0) {
-                    const marketId = keys[i].replace('_', '');
+                const currentKey = keys[i];
+                if (currentKey.indexOf('_') >= 0) {
+                    const marketId = currentKey.replace('_', '');
                     market = this.safeMarket(marketId, market);
                 }
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if (market === undefined) {
+            if (this.safeString(market, 'symbol') === undefined) {
                 market = this.getMarketFromTrade(item);
             }
-            const direction = (parsedTrade['side'] === 'buy') ? 'in' : 'out';
+            const direction = (this.safeString(parsedTrade, 'side') === 'buy') ? 'in' : 'out';
             return this.safeLedgerEntry({
                 'info': item,
                 'id': parsedTrade['id'],
@@ -2420,16 +2469,17 @@ export default class bitstamp extends Exchange {
         else {
             const parsedTransaction = this.parseTransaction(item, currency);
             let direction = undefined;
-            const hasTransactionCurrency = !('amount' in item) && ('currency' in parsedTransaction) && (parsedTransaction['currency'] !== undefined);
+            const transactionCurrency = this.safeString(parsedTransaction, 'currency');
+            const itemAmount = this.safeString(item, 'amount');
+            const hasTransactionCurrency = (itemAmount === undefined) && (transactionCurrency !== undefined);
             let currencyResolved = currency;
             if (hasTransactionCurrency) {
                 currencyResolved = this.currency(this.safeString(parsedTransaction, 'currency'));
             }
-            if ('amount' in item) {
-                const amount = this.safeString(item, 'amount');
-                direction = Precise.stringGt(amount, '0') ? 'in' : 'out';
+            if (itemAmount !== undefined) {
+                direction = Precise.stringGt(itemAmount, '0') ? 'in' : 'out';
             }
-            else if (('currency' in parsedTransaction) && parsedTransaction['currency'] !== undefined) {
+            else if (transactionCurrency !== undefined) {
                 const amount = this.safeString(item, this.safeString(currencyResolved, 'id'));
                 direction = Precise.stringGt(amount, '0') ? 'in' : 'out';
             }
@@ -2605,10 +2655,9 @@ export default class bitstamp extends Exchange {
         if (this.isFiat(code)) {
             throw new NotSupported(this.id + ' fiat fetchDepositAddress() for ' + code + ' is not supported!');
         }
-        const name = this.getCurrencyName(code);
         // the per-currency implicit methods (privatePostBtcAddress etc.) all route
         // through request(), called here directly to avoid dynamic dispatch
-        const response = await this.request(name + '_address/', ['private'], 'POST', params);
+        const response = await this.request(this.getCurrencyName(code) + '_address/', ['private'], 'POST', params);
         const address = this.safeString(response, 'address');
         const tag = this.safeString2(response, 'memo_id', 'destination_tag');
         this.checkAddress(address);
@@ -2644,10 +2693,7 @@ export default class bitstamp extends Exchange {
         const request = {
             'amount': amount,
         };
-        let currency = undefined;
-        let response = undefined;
         if (!this.isFiat(code)) {
-            const name = this.getCurrencyName(code);
             if (code === 'XRP') {
                 if (tagWithdrawTag !== undefined) {
                     request['destination_tag'] = tagWithdrawTag;
@@ -2661,15 +2707,16 @@ export default class bitstamp extends Exchange {
             request['address'] = address;
             // the per-currency implicit methods (privatePostBtcWithdrawal etc.) all
             // route through request(), called here directly to avoid dynamic dispatch
-            response = await this.request(name + '_withdrawal/', ['private'], 'POST', this.extend(request, paramsWithdrawTag));
+            const response = await this.request(this.getCurrencyName(code) + '_withdrawal/', ['private'], 'POST', this.extend(request, paramsWithdrawTag));
+            return this.parseTransaction(this.extend({}, response));
         }
         else {
-            currency = this.currency(code);
+            const currency = this.currency(code);
             request['iban'] = address;
             request['account_currency'] = currency['id'];
-            response = await this.privatePostWithdrawalOpen(this.extend(request, paramsWithdrawTag));
+            const response = await this.privatePostWithdrawalOpen(this.extend(request, paramsWithdrawTag));
+            return this.parseTransaction(this.extend({}, response), currency);
         }
-        return this.parseTransaction(response, currency);
     }
     /**
      * @method
@@ -2691,20 +2738,19 @@ export default class bitstamp extends Exchange {
         const currency = this.currency(code);
         const request = {
             'amount': this.parseToNumeric(this.currencyToPrecision(code, amount)),
-            'currency': currency['id'].toUpperCase(),
+            'currency': this.safeStringUpper(currency, 'id'),
         };
-        let response = undefined;
         if (fromAccount === 'main') {
             request['subAccount'] = toAccount;
-            response = await this.privatePostTransferFromMain(this.extend(request, params));
         }
         else if (toAccount === 'main') {
             request['subAccount'] = fromAccount;
-            response = await this.privatePostTransferToMain(this.extend(request, params));
         }
         else {
             throw new BadRequest(this.id + ' transfer() only supports from or to main');
         }
+        const requestParams = this.extend(request, params);
+        const response = (fromAccount === 'main') ? await this.privatePostTransferFromMain(requestParams) : await this.privatePostTransferToMain(requestParams);
         //
         //    { status: 'ok' }
         //
@@ -2758,19 +2804,19 @@ export default class bitstamp extends Exchange {
         const isPrivatePost = (apiName !== 'public') && (method === 'POST');
         // an empty POST triggers an API0020 error, so empty requests send a dummy object
         // https://github.com/ccxt/ccxt/issues/6846
-        const emptyPostBody = this.urlencode({ 'foo': 'bar' });
-        let postBody = emptyPostBody;
-        if (Object.keys(query).length > 0) {
-            postBody = this.urlencode(query);
+        const queryString = this.urlencode(query);
+        let postBody = this.urlencode({ 'foo': 'bar' });
+        if (queryString !== '') {
+            postBody = queryString;
         }
         let requestBody = undefined;
         if (isPrivatePost) {
             requestBody = postBody;
         }
-        let privateHeaders = undefined;
+        let privateHeaders = {};
         if (apiName === 'public') {
-            if (Object.keys(query).length > 0) {
-                url += '?' + this.urlencode(query);
+            if (queryString !== '') {
+                url += '?' + queryString;
             }
         }
         else {
@@ -2791,8 +2837,8 @@ export default class bitstamp extends Exchange {
                 privateHeaders['Content-Type'] = contentType;
             }
             let authBody = '';
-            if (requestBody !== undefined && requestBody !== '') {
-                authBody = requestBody;
+            if (isPrivatePost && postBody !== '') {
+                authBody = postBody;
             }
             const auth = xAuth + method + url.replace('https://', '') + contentType + xAuthNonce + xAuthTimestamp + xAuthVersion + authBody;
             const signature = this.hmac(this.encode(auth), this.encode(this.secret), sha256);
@@ -2801,7 +2847,7 @@ export default class bitstamp extends Exchange {
         const requestHeaders = (apiName === 'public') ? undefined : privateHeaders;
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined;
         }
@@ -2811,47 +2857,72 @@ export default class bitstamp extends Exchange {
         //     reuse of a nonce gives: { status: 'error', reason: 'Invalid nonce', code: 'API0004' }
         //
         const status = this.safeString(response, 'status');
-        const error = this.safeValue(response, 'error');
-        if ((status === 'error') || (error !== undefined)) {
-            let errors = [];
-            if (typeof error === 'string') {
-                errors.push(error);
-            }
-            else if (error !== undefined) {
-                const keys = Object.keys(error);
-                for (let i = 0; i < keys.length; i++) {
-                    const key = keys[i];
-                    const value = this.safeValue(error, key);
-                    if (Array.isArray(value)) {
-                        errors = this.arrayConcat(errors, value);
-                    }
-                    else {
-                        errors.push(value);
-                    }
+        const errorDict = this.safeDict(response, 'error');
+        const errorMessage = this.safeString(response, 'error');
+        if ((status === 'error') || (errorDict !== undefined) || (errorMessage !== undefined)) {
+            const reasonDict = this.safeDict(response, 'reason');
+            const reasonMessage = this.safeString(response, 'reason');
+            const errors = [];
+            if (errorDict !== undefined) {
+                const messages = this.parseErrorMessages(errorDict, {});
+                for (let i = 0; i < messages.length; i++) {
+                    errors.push(messages[i]);
                 }
             }
-            const reasonInner = this.safeValue(response, 'reason', {});
-            if (typeof reasonInner === 'string') {
-                errors.push(reasonInner);
+            else if (errorMessage !== undefined) {
+                errors.push(errorMessage);
             }
-            else {
-                const all = this.safeList(reasonInner, '__all__', []);
-                for (let i = 0; i < all.length; i++) {
-                    errors.push(all[i]);
+            if (reasonDict !== undefined) {
+                const reasons = this.safeList(reasonDict, '__all__', []);
+                for (let i = 0; i < reasons.length; i++) {
+                    errors.push(reasons[i]);
                 }
             }
-            const code = this.safeString(response, 'code');
-            if (code === 'API0005') {
+            else if (reasonMessage !== undefined) {
+                errors.push(reasonMessage);
+            }
+            const codeError = this.safeString(response, 'code');
+            if (codeError === 'API0005') {
                 throw new AuthenticationError(this.id + ' invalid signature, use the uid for the main account if you have subaccounts');
             }
             const feedback = this.id + ' ' + body;
             for (let i = 0; i < errors.length; i++) {
-                const value = errors[i];
+                const value = this.safeString(errors, i);
                 this.throwExactlyMatchedException(this.exceptions['exact'], value, feedback);
                 this.throwBroadlyMatchedException(this.exceptions['broad'], value, feedback);
             }
             throw new ExchangeError(feedback);
         }
         return undefined;
+    }
+    parseErrorMessages(error, reasonInner) {
+        let errors = [];
+        if (typeof error === 'string') {
+            errors.push(error);
+        }
+        else if (error !== undefined) {
+            const errorDict = this.extend({}, error);
+            const keys = Object.keys(errorDict);
+            for (let i = 0; i < keys.length; i++) {
+                const key = keys[i];
+                const values = this.safeList(errorDict, key);
+                if (values !== undefined) {
+                    errors = this.arrayConcat(errors, values);
+                }
+                else {
+                    errors.push(errorDict[key]);
+                }
+            }
+        }
+        if (typeof reasonInner === 'string') {
+            errors.push(reasonInner);
+        }
+        else {
+            const all = this.safeList(reasonInner, '__all__', []);
+            for (let i = 0; i < all.length; i++) {
+                errors.push(all[i]);
+            }
+        }
+        return errors;
     }
 }

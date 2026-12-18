@@ -6,28 +6,29 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.woofipro import ImplicitAPI
 import asyncio
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LedgerEntry, Leverage, MarginMode, MarginModes, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFees, Transaction, FundingRateHistory
+from typing import Optional
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, MarginMode, MarginModes, MarginModification, Market, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import NetworkError
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import NetworkError
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import BadSymbol
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class woofipro(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(woofipro, self).describe(), {
             'id': 'woofipro',
             'name': 'WOOFI PRO',
-            'countries': ['KY'],  # Cayman Islands
+            'countries': ['KY'],
             'rateLimit': 100,
             'version': 'v1',
             'certified': True,
@@ -142,7 +143,7 @@ class woofipro(Exchange, ImplicitAPI):
                 'setMarginMode': True,
                 'setPositionMode': False,
                 'transfer': False,
-                'withdraw': True,  # exchange have that endpoint disabled atm, but was once implemented in ccxt per old docs: https://kronosresearch.github.io/wootrade-documents/#token-withdraw
+                'withdraw': True,
             },
             'timeframes': {
                 '1m': '1m',
@@ -168,12 +169,8 @@ class woofipro(Exchange, ImplicitAPI):
                     'private': 'https://testnet-api-evm.orderly.org',
                 },
                 'www': 'https://dex.woo.org',
-                'doc': [
-                    'https://orderly.network/docs/build-on-omnichain/building-on-omnichain',
-                ],
-                'fees': [
-                    'https://dex.woo.org/en/orderly',
-                ],
+                'doc': ['https://orderly.network/docs/build-on-omnichain/building-on-omnichain'],
+                'fees': ['https://dex.woo.org/en/orderly'],
                 'referral': {
                     'url': 'https://dex.woo.org/en/trade?ref=CCXT',
                     'discount': 0.05,
@@ -183,173 +180,471 @@ class woofipro(Exchange, ImplicitAPI):
                 'v1': {
                     'public': {
                         'get': {
-                            'public/volume/stats': {'cost': 1},
-                            'public/broker/name': {'cost': 1},
-                            'public/chain_info/{broker_id}': {'cost': 1},
-                            'public/system_info': {'cost': 1},
-                            'public/vault_balance': {'cost': 1},
-                            'public/insurancefund': {'cost': 1},
-                            'public/chain_info': {'cost': 1},
-                            'faucet/usdc': {'cost': 1},
-                            'public/account': {'cost': 1},
-                            'get_account': {'cost': 1},
-                            'registration_nonce': {'cost': 1},
-                            'get_orderly_key': {'cost': 1},
-                            'public/liquidation': {'cost': 1},
-                            'public/liquidated_positions': {'cost': 1},
-                            'public/config': {'cost': 1},
-                            'public/campaign/ranking': {'cost': 10},
-                            'public/campaign/stats': {'cost': 10},
-                            'public/campaign/user': {'cost': 10},
-                            'public/campaign/stats/details': {'cost': 10},
-                            'public/campaigns': {'cost': 10},
-                            'public/points/leaderboard': {'cost': 1},
-                            'client/points': {'cost': 1},
-                            'public/points/epoch': {'cost': 1},
-                            'public/points/epoch_dates': {'cost': 1},
-                            'public/points/rankings': {'cost': 1},
-                            'public/points/stages': {'cost': 1},
-                            'public/referral/check_ref_code': {'cost': 1},
-                            'public/referral/verify_ref_code': {'cost': 1},
-                            'referral/admin_info': {'cost': 1},
-                            'referral/info': {'cost': 1},
-                            'referral/referee_info': {'cost': 1},
-                            'referral/referee_rebate_summary': {'cost': 1},
-                            'referral/referee_history': {'cost': 1},
-                            'referral/referral_history': {'cost': 1},
-                            'referral/rebate_summary': {'cost': 1},
-                            'client/distribution_history': {'cost': 1},
-                            'tv/config': {'cost': 1},
-                            'tv/history': {'cost': 1},
-                            'tv/symbol_info': {'cost': 1},
-                            'tv/kline_history': {'cost': 1},
-                            'public/funding_rate_history': {'cost': 1},
-                            'public/funding_rate/{symbol}': {'cost': 0.33},
-                            'public/funding_rates': {'cost': 1},
-                            'public/info': {'cost': 1},
-                            'public/info/{symbol}': {'cost': 1},
-                            'public/market_trades': {'cost': 1},
-                            'public/token': {'cost': 1},
-                            'public/futures': {'cost': 1},
-                            'public/futures/{symbol}': {'cost': 1},
-                            'staking/valor2/batch_info': {'cost': 1},
-                            'staking/valor2/pool_info': {'cost': 1},
-                            'staking/valor2/revenue_buyback': {'cost': 1},
+                            'public/volume/stats': {
+                                'cost': 1,
+                            },
+                            'public/broker/name': {
+                                'cost': 1,
+                            },
+                            'public/chain_info/{broker_id}': {
+                                'cost': 1,
+                            },
+                            'public/system_info': {
+                                'cost': 1,
+                            },
+                            'public/vault_balance': {
+                                'cost': 1,
+                            },
+                            'public/insurancefund': {
+                                'cost': 1,
+                            },
+                            'public/chain_info': {
+                                'cost': 1,
+                            },
+                            'faucet/usdc': {
+                                'cost': 1,
+                            },
+                            'public/account': {
+                                'cost': 1,
+                            },
+                            'get_account': {
+                                'cost': 1,
+                            },
+                            'registration_nonce': {
+                                'cost': 1,
+                            },
+                            'get_orderly_key': {
+                                'cost': 1,
+                            },
+                            'public/liquidation': {
+                                'cost': 1,
+                            },
+                            'public/liquidated_positions': {
+                                'cost': 1,
+                            },
+                            'public/config': {
+                                'cost': 1,
+                            },
+                            'public/campaign/ranking': {
+                                'cost': 10,
+                            },
+                            'public/campaign/stats': {
+                                'cost': 10,
+                            },
+                            'public/campaign/user': {
+                                'cost': 10,
+                            },
+                            'public/campaign/stats/details': {
+                                'cost': 10,
+                            },
+                            'public/campaigns': {
+                                'cost': 10,
+                            },
+                            'public/points/leaderboard': {
+                                'cost': 1,
+                            },
+                            'client/points': {
+                                'cost': 1,
+                            },
+                            'public/points/epoch': {
+                                'cost': 1,
+                            },
+                            'public/points/epoch_dates': {
+                                'cost': 1,
+                            },
+                            'public/points/rankings': {
+                                'cost': 1,
+                            },
+                            'public/points/stages': {
+                                'cost': 1,
+                            },
+                            'public/referral/check_ref_code': {
+                                'cost': 1,
+                            },
+                            'public/referral/verify_ref_code': {
+                                'cost': 1,
+                            },
+                            'referral/admin_info': {
+                                'cost': 1,
+                            },
+                            'referral/info': {
+                                'cost': 1,
+                            },
+                            'referral/referee_info': {
+                                'cost': 1,
+                            },
+                            'referral/referee_rebate_summary': {
+                                'cost': 1,
+                            },
+                            'referral/referee_history': {
+                                'cost': 1,
+                            },
+                            'referral/referral_history': {
+                                'cost': 1,
+                            },
+                            'referral/rebate_summary': {
+                                'cost': 1,
+                            },
+                            'client/distribution_history': {
+                                'cost': 1,
+                            },
+                            'tv/config': {
+                                'cost': 1,
+                            },
+                            'tv/history': {
+                                'cost': 1,
+                            },
+                            'tv/symbol_info': {
+                                'cost': 1,
+                            },
+                            'tv/kline_history': {
+                                'cost': 1,
+                            },
+                            'public/funding_rate_history': {
+                                'cost': 1,
+                            },
+                            'public/funding_rate/{symbol}': {
+                                'cost': 0.33,
+                            },
+                            'public/funding_rates': {
+                                'cost': 1,
+                            },
+                            'public/info': {
+                                'cost': 1,
+                            },
+                            'public/info/{symbol}': {
+                                'cost': 1,
+                            },
+                            'public/market_trades': {
+                                'cost': 1,
+                            },
+                            'public/token': {
+                                'cost': 1,
+                            },
+                            'public/futures': {
+                                'cost': 1,
+                            },
+                            'public/futures/{symbol}': {
+                                'cost': 1,
+                            },
+                            'staking/valor2/batch_info': {
+                                'cost': 1,
+                            },
+                            'staking/valor2/pool_info': {
+                                'cost': 1,
+                            },
+                            'staking/valor2/revenue_buyback': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'register_account': {'cost': 1},
+                            'register_account': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'client/key_info': {'cost': 6},
-                            'client/orderly_key_ip_restriction': {'cost': 6},
-                            'order/{oid}': {'cost': 1},
-                            'client/order/{client_order_id}': {'cost': 1},
-                            'algo/order/{oid}': {'cost': 1},
-                            'algo/client/order/{client_order_id}': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'algo/orders': {'cost': 1},
-                            'trade/{tid}': {'cost': 1},
-                            'trades': {'cost': 1},
-                            'order/{oid}/trades': {'cost': 1},
-                            'client/liquidator_liquidations': {'cost': 1},
-                            'liquidations': {'cost': 1},
-                            'asset/history': {'cost': 60},
-                            'client/holding': {'cost': 1},
-                            'withdraw_nonce': {'cost': 1},
-                            'settle_nonce': {'cost': 1},
-                            'transfer_nonce': {'cost': 1},
-                            'pnl_settlement/history': {'cost': 1},
-                            'volume/user/daily': {'cost': 60},
-                            'volume/user/stats': {'cost': 60},
-                            'client/statistics': {'cost': 60},
-                            'client/info': {'cost': 60},
-                            'client/statistics/daily': {'cost': 60},
-                            'positions': {'cost': 3.33},
-                            'position/{symbol}': {'cost': 3.33},
-                            'funding_fee/history': {'cost': 30},
-                            'notification/inbox/notifications': {'cost': 60},
-                            'notification/inbox/unread': {'cost': 60},
-                            'volume/broker/daily': {'cost': 60},
-                            'broker/fee_rate/default': {'cost': 10},
-                            'broker/user_info': {'cost': 10},
-                            'broker/daily_fee_revenue': {'cost': 10},
-                            'orderbook/{symbol}': {'cost': 1},
-                            'kline': {'cost': 1},
-                            'client/margin_modes': {'cost': 1},
-                            'client/leverages': {'cost': 1},
-                            'client/points/user_statistics': {'cost': 1},
-                            'staking/valor2/redeem': {'cost': 1},
-                            'referral/multi_level/admin': {'cost': 1},
-                            'referral/multi_level/admin/info': {'cost': 1},
-                            'referral/multi_level/admin/referee_list': {'cost': 1},
-                            'referral/multi_level/admin/summary': {'cost': 1},
-                            'referral/multi_level/max_rebate_rate': {'cost': 1},
-                            'referral/multi_level/rebate_info': {'cost': 1},
-                            'referral/multi_level/referee_list': {'cost': 1},
-                            'referral/multi_level/statistics': {'cost': 1},
-                            'referral/multi_level/volume_prerequisite': {'cost': 1},
+                            'client/key_info': {
+                                'cost': 6,
+                            },
+                            'client/orderly_key_ip_restriction': {
+                                'cost': 6,
+                            },
+                            'order/{oid}': {
+                                'cost': 1,
+                            },
+                            'client/order/{client_order_id}': {
+                                'cost': 1,
+                            },
+                            'algo/order/{oid}': {
+                                'cost': 1,
+                            },
+                            'algo/client/order/{client_order_id}': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'algo/orders': {
+                                'cost': 1,
+                            },
+                            'trade/{tid}': {
+                                'cost': 1,
+                            },
+                            'trades': {
+                                'cost': 1,
+                            },
+                            'order/{oid}/trades': {
+                                'cost': 1,
+                            },
+                            'client/liquidator_liquidations': {
+                                'cost': 1,
+                            },
+                            'liquidations': {
+                                'cost': 1,
+                            },
+                            'asset/history': {
+                                'cost': 60,
+                            },
+                            'client/holding': {
+                                'cost': 1,
+                            },
+                            'withdraw_nonce': {
+                                'cost': 1,
+                            },
+                            'settle_nonce': {
+                                'cost': 1,
+                            },
+                            'transfer_nonce': {
+                                'cost': 1,
+                            },
+                            'pnl_settlement/history': {
+                                'cost': 1,
+                            },
+                            'volume/user/daily': {
+                                'cost': 60,
+                            },
+                            'volume/user/stats': {
+                                'cost': 60,
+                            },
+                            'client/statistics': {
+                                'cost': 60,
+                            },
+                            'client/info': {
+                                'cost': 60,
+                            },
+                            'client/statistics/daily': {
+                                'cost': 60,
+                            },
+                            'positions': {
+                                'cost': 3.33,
+                            },
+                            'position/{symbol}': {
+                                'cost': 3.33,
+                            },
+                            'funding_fee/history': {
+                                'cost': 30,
+                            },
+                            'notification/inbox/notifications': {
+                                'cost': 60,
+                            },
+                            'notification/inbox/unread': {
+                                'cost': 60,
+                            },
+                            'volume/broker/daily': {
+                                'cost': 60,
+                            },
+                            'broker/fee_rate/default': {
+                                'cost': 10,
+                            },
+                            'broker/user_info': {
+                                'cost': 10,
+                            },
+                            'broker/daily_fee_revenue': {
+                                'cost': 10,
+                            },
+                            'orderbook/{symbol}': {
+                                'cost': 1,
+                            },
+                            'kline': {
+                                'cost': 1,
+                            },
+                            'client/margin_modes': {
+                                'cost': 1,
+                            },
+                            'client/leverages': {
+                                'cost': 1,
+                            },
+                            'client/points/user_statistics': {
+                                'cost': 1,
+                            },
+                            'staking/valor2/redeem': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin/info': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin/referee_list': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin/summary': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/max_rebate_rate': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/rebate_info': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/referee_list': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/statistics': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/volume_prerequisite': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'orderly_key': {'cost': 1},
-                            'client/set_orderly_key_ip_restriction': {'cost': 6},
-                            'client/reset_orderly_key_ip_restriction': {'cost': 6},
-                            'order': {'cost': 1},
-                            'batch-order': {'cost': 10},
-                            'algo/order': {'cost': 1},
-                            'liquidation': {'cost': 1},
-                            'claim_insurance_fund': {'cost': 1},
-                            'withdraw_request': {'cost': 1},
-                            'settle_pnl': {'cost': 1},
-                            'notification/inbox/mark_read': {'cost': 60},
-                            'notification/inbox/mark_read_all': {'cost': 60},
-                            'client/leverage': {'cost': 120},
-                            'client/leverages': {'cost': 120},
-                            'client/margin_mode': {'cost': 1},
-                            'position_margin': {'cost': 1},
-                            'client/maintenance_config': {'cost': 60},
-                            'delegate_signer': {'cost': 10},
-                            'delegate_orderly_key': {'cost': 10},
-                            'delegate_settle_pnl': {'cost': 10},
-                            'delegate_withdraw_request': {'cost': 10},
-                            'broker/fee_rate/set': {'cost': 10},
-                            'broker/fee_rate/set_default': {'cost': 10},
-                            'broker/fee_rate/default': {'cost': 10},
-                            'referral/create': {'cost': 10},
-                            'referral/update': {'cost': 10},
-                            'referral/bind': {'cost': 10},
-                            'referral/edit_split': {'cost': 10},
-                            'referral/edit_referee_description': {'cost': 10},
-                            'referral/multi_level/admin': {'cost': 10},
-                            'referral/multi_level/admin/create/affiliate': {'cost': 10},
-                            'referral/multi_level/admin/reset/affiliate': {'cost': 10},
-                            'referral/multi_level/admin/update': {'cost': 10},
-                            'referral/multi_level/admin/update/affiliate': {'cost': 10},
-                            'referral/multi_level/claim_code': {'cost': 10},
-                            'referral/multi_level/rebate_rate/set_default': {'cost': 10},
-                            'referral/multi_level/rebate_rate/update': {'cost': 10},
+                            'orderly_key': {
+                                'cost': 1,
+                            },
+                            'client/set_orderly_key_ip_restriction': {
+                                'cost': 6,
+                            },
+                            'client/reset_orderly_key_ip_restriction': {
+                                'cost': 6,
+                            },
+                            'order': {
+                                'cost': 1,
+                            },
+                            'batch-order': {
+                                'cost': 10,
+                            },
+                            'algo/order': {
+                                'cost': 1,
+                            },
+                            'liquidation': {
+                                'cost': 1,
+                            },
+                            'claim_insurance_fund': {
+                                'cost': 1,
+                            },
+                            'withdraw_request': {
+                                'cost': 1,
+                            },
+                            'settle_pnl': {
+                                'cost': 1,
+                            },
+                            'notification/inbox/mark_read': {
+                                'cost': 60,
+                            },
+                            'notification/inbox/mark_read_all': {
+                                'cost': 60,
+                            },
+                            'client/leverage': {
+                                'cost': 120,
+                            },
+                            'client/leverages': {
+                                'cost': 120,
+                            },
+                            'client/margin_mode': {
+                                'cost': 1,
+                            },
+                            'position_margin': {
+                                'cost': 1,
+                            },
+                            'client/maintenance_config': {
+                                'cost': 60,
+                            },
+                            'delegate_signer': {
+                                'cost': 10,
+                            },
+                            'delegate_orderly_key': {
+                                'cost': 10,
+                            },
+                            'delegate_settle_pnl': {
+                                'cost': 10,
+                            },
+                            'delegate_withdraw_request': {
+                                'cost': 10,
+                            },
+                            'broker/fee_rate/set': {
+                                'cost': 10,
+                            },
+                            'broker/fee_rate/set_default': {
+                                'cost': 10,
+                            },
+                            'broker/fee_rate/default': {
+                                'cost': 10,
+                            },
+                            'referral/create': {
+                                'cost': 10,
+                            },
+                            'referral/update': {
+                                'cost': 10,
+                            },
+                            'referral/bind': {
+                                'cost': 10,
+                            },
+                            'referral/edit_split': {
+                                'cost': 10,
+                            },
+                            'referral/edit_referee_description': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin/create/affiliate': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin/reset/affiliate': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin/update': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin/update/affiliate': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/claim_code': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/rebate_rate/set_default': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/rebate_rate/update': {
+                                'cost': 10,
+                            },
                         },
                         'put': {
-                            'order': {'cost': 1},
-                            'algo/order': {'cost': 1},
+                            'order': {
+                                'cost': 1,
+                            },
+                            'algo/order': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'order': {'cost': 1},
-                            'algo/order': {'cost': 1},
-                            'client/order': {'cost': 1},
-                            'algo/client/order': {'cost': 1},
-                            'algo/orders': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'batch-order': {'cost': 1},
-                            'client/batch-order': {'cost': 1},
+                            'order': {
+                                'cost': 1,
+                            },
+                            'algo/order': {
+                                'cost': 1,
+                            },
+                            'client/order': {
+                                'cost': 1,
+                            },
+                            'algo/client/order': {
+                                'cost': 1,
+                            },
+                            'algo/orders': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'batch-order': {
+                                'cost': 1,
+                            },
+                            'client/batch-order': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'v2': {
                     'private': {
                         'post': {
-                            'internal_transfer': {'cost': 1},
+                            'internal_transfer': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -381,8 +676,8 @@ class woofipro(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo by triggerPrice
-                        'takeProfitPrice': False,  # todo by triggerPrice
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -392,11 +687,11 @@ class woofipro(Exchange, ImplicitAPI):
                         },
                         'hedged': False,
                         'trailing': True,
-                        'leverage': True,  # todo implement
+                        'leverage': True,
                         'marketBuyByCost': False,
                         'marketBuyRequiresPrice': False,
                         'selfTradePrevention': False,
-                        'iceberg': True,  # todo implement
+                        'iceberg': True,
                     },
                     'createOrders': {
                         'max': 10,
@@ -465,33 +760,32 @@ class woofipro(Exchange, ImplicitAPI):
             'commonCurrencies': {},
             'exceptions': {
                 'exact': {
-                    '-1000': ExchangeError,  # UNKNOWN The data does not exist
-                    '-1001': AuthenticationError,  # INVALID_SIGNATURE The api key or secret is in wrong format.
-                    '-1002': AuthenticationError,  # UNAUTHORIZED API key or secret is invalid, it may because key have insufficient permission or the key is expired/revoked.
-                    '-1003': RateLimitExceeded,  # TOO_MANY_REQUEST Rate limit exceed.
-                    '-1004': BadRequest,  # UNKNOWN_PARAM An unknown parameter was sent.
-                    '-1005': BadRequest,  # INVALID_PARAM Some parameters are in wrong format for api.
-                    '-1006': InvalidOrder,  # RESOURCE_NOT_FOUND The data is not found in server. For example, when client try canceling a CANCELLED order, will raise this error.
-                    '-1007': BadRequest,  # DUPLICATE_REQUEST The data is already exists or your request is duplicated.
-                    '-1008': InvalidOrder,  # QUANTITY_TOO_HIGH The quantity of settlement is too high than you can request.
-                    '-1009': InsufficientFunds,  # CAN_NOT_WITHDRAWAL Can not request withdrawal settlement, you need to deposit other arrears first.
-                    '-1011': NetworkError,  # RPC_NOT_CONNECT Can not place/cancel orders, it may because internal network error. Please try again in a few seconds.
-                    '-1012': BadRequest,  # RPC_REJECT The place/cancel order request is rejected by internal module, it may because the account is in liquidation or other internal errors. Please try again in a few seconds.
-                    '-1101': InsufficientFunds,  # RISK_TOO_HIGH The risk exposure for client is too high, it may cause by sending too big order or the leverage is too low. please refer to client info to check the current exposure.
-                    '-1102': InvalidOrder,  # MIN_NOTIONAL The order value (price * size) is too small.
-                    '-1103': InvalidOrder,  # PRICE_FILTER The order price is not following the tick size rule for the symbol.
-                    '-1104': InvalidOrder,  # SIZE_FILTER The order quantity is not following the step size rule for the symbol.
-                    '-1105': InvalidOrder,  # PERCENTAGE_FILTER Price is X% too high or X% too low from the mid price.
-                    '-1201': BadRequest,  # LIQUIDATION_REQUEST_RATIO_TOO_SMALL total notional < 10000, least req ratio should = 1
-                    '-1202': BadRequest,  # LIQUIDATION_STATUS_ERROR No need to liquidation because user margin is enough.
-                    '29': BadRequest,  # {"success":false,"code":29,"message":"Verify contract is invalid"}
-                    '9': AuthenticationError,  # {"success":false,"code":9,"message":"Address and signature do not match"}
-                    '3': AuthenticationError,  # {"success":false,"code":3,"message":"Signature error"}
-                    '2': BadRequest,  # {"success":false,"code":2,"message":"Timestamp expired"}
-                    '15': BadRequest,  # {"success":false,"code":15,"message":"BrokerId is not exist"}
+                    '-1000': ExchangeError,
+                    '-1001': AuthenticationError,
+                    '-1002': AuthenticationError,
+                    '-1003': RateLimitExceeded,
+                    '-1004': BadRequest,
+                    '-1005': BadRequest,
+                    '-1006': InvalidOrder,
+                    '-1007': BadRequest,
+                    '-1008': InvalidOrder,
+                    '-1009': InsufficientFunds,
+                    '-1011': NetworkError,
+                    '-1012': BadRequest,
+                    '-1101': InsufficientFunds,
+                    '-1102': InvalidOrder,
+                    '-1103': InvalidOrder,
+                    '-1104': InvalidOrder,
+                    '-1105': InvalidOrder,
+                    '-1201': BadRequest,
+                    '-1202': BadRequest,
+                    '29': BadRequest,
+                    '9': AuthenticationError,
+                    '3': AuthenticationError,
+                    '2': BadRequest,
+                    '15': BadRequest,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
             'precisionMode': TICK_SIZE,
         })
@@ -599,7 +893,7 @@ class woofipro(Exchange, ImplicitAPI):
             return None
         settleId = self.safe_string(parts, 2)
         settle = self.safe_currency_code(settleId)
-        symbol = base + '/' + quote + ':' + settle
+        symbol = base + '/' + quote + ':' + quote
         return self.safe_market_structure({
             'id': marketId,
             'symbol': symbol,
@@ -742,10 +1036,14 @@ class woofipro(Exchange, ImplicitAPI):
         indexedChains = self.index_by(chainRows, 'chain_id')
         for i in range(0, len(tokenRows)):
             token = tokenRows[i]
-            parsed = self.parse_currency({'_token': token, '_indexedChains': indexedChains})
+            parsed = self.parse_currency({
+                '_token': token,
+                '_indexedChains': indexedChains,
+            })
             if parsed is None:
                 raise ExchangeError(self.id + ' fetchCurrencies() could not resolve parsed')
-            result[parsed['code']] = parsed
+            parsedCode = self.safe_string(parsed, 'code', '')
+            result[parsedCode] = parsed
         return result
 
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
@@ -780,7 +1078,10 @@ class woofipro(Exchange, ImplicitAPI):
                     'withdraw': None,
                     'fee': self.safe_number(networkEntry, 'withdrawal_fee'),
                     'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'decimals'))),
-                    'info': {'network': networkEntry, 'networkRow': networkRow},
+                    'info': {
+                        'network': networkEntry,
+                        'networkRow': networkRow,
+                    },
                 }
         return self.safe_currency_structure({
             'id': currencyId,
@@ -805,7 +1106,7 @@ class woofipro(Exchange, ImplicitAPI):
             'info': token,
         })
 
-    def parse_token_and_fee_temp(self, item: dict, feeTokenKey: str, feeAmountKey: str):
+    def parse_token_and_fee_temp(self, item: dict, feeTokenKey: str, feeAmountKey: str) -> Optional[dict]:
         feeCost = self.safe_string(item, feeAmountKey)
         fee = None
         if feeCost is not None:
@@ -845,19 +1146,15 @@ class woofipro(Exchange, ImplicitAPI):
         #         "is_maker": "1"
         #     }
         #
-        isFromFetchOrder = ('id' in trade)
+        isFromFetchOrder = (self.safe_string(trade, 'id') is not None)
         timestamp = self.safe_integer(trade, 'executed_timestamp')
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string(trade, 'executed_price')
         amount = self.safe_string(trade, 'executed_quantity')
         order_id = self.safe_string(trade, 'order_id')
-        fee = self.parse_token_and_fee_temp(trade, 'fee_asset', 'fee')
-        feeCost = self.safe_string(fee, 'cost')
-        if (fee is not None) and (feeCost is not None):
-            fee['cost'] = feeCost
-        cost = Precise.string_mul(price, amount)
+        fee = self.parse_token_and_fee_temp(self.extend({}, trade), 'fee_asset', 'fee')
         side = self.safe_string_lower(trade, 'side')
         id = self.safe_string(trade, 'id')
         takerOrMaker = None
@@ -872,7 +1169,7 @@ class woofipro(Exchange, ImplicitAPI):
             'side': side,
             'price': price,
             'amount': amount,
-            'cost': cost,
+            'cost': Precise.string_mul(price, amount),
             'order': order_id,
             'takerOrMaker': takerOrMaker,
             'type': None,
@@ -920,7 +1217,7 @@ class woofipro(Exchange, ImplicitAPI):
         rows = self.safe_list(data, 'rows', [])
         return self.parse_trades(rows, market, since, limit)
 
-    def parse_funding_rate(self, fundingRate: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, fundingRate: dict, market: Market = None) -> FundingRate:
         #
         #         {
         #             "symbol":"PERP_AAVE_USDT",
@@ -1190,11 +1487,13 @@ class woofipro(Exchange, ImplicitAPI):
             marketId = self.safe_string(row, 'symbol', '')
             if (self.markets_by_id is None) or not (marketId in self.markets_by_id):
                 continue  # the endpoint returns entries for markets missing from public/info, e.g. pre-TGE symbols
-            ticker = self.extend({'timestamp': timestamp}, row)
+            ticker = self.extend({
+                'timestamp': timestamp,
+            }, row)
             result.append(self.parse_ticker(ticker))
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #         "symbol": "PERP_BTC_USDC",
@@ -1296,9 +1595,11 @@ class woofipro(Exchange, ImplicitAPI):
             marketId = self.safe_string(row, 'symbol', '')
             if (self.markets_by_id is None) or not (marketId in self.markets_by_id):
                 continue  # the endpoint returns entries for markets missing from public/info, e.g. pre-TGE symbols
-            interest = self.extend({'timestamp': timestamp}, row)
+            interest = self.extend({
+                'timestamp': timestamp,
+            }, row)
             result.append(self.parse_open_interest(interest))
-        return self.filter_by_array(result, 'symbol', symbolsNormalized)
+        return self.index_by(self.filter_by_array(result, 'symbol', symbolsNormalized, False), 'symbol')
 
     async def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
@@ -1311,7 +1612,7 @@ class woofipro(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if self.markets is None:
@@ -1323,7 +1624,7 @@ class woofipro(Exchange, ImplicitAPI):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
             request['symbol'] = market['id']
         if since is not None:
             request['start_t'] = since
@@ -1399,7 +1700,7 @@ class woofipro(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-funding-fee-history
 
@@ -1407,7 +1708,7 @@ class woofipro(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch funding history for
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -1514,7 +1815,7 @@ class woofipro(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://orderly.network/docs/build-on-omnichain/restful-api/private/orderbook-snapshot
 
@@ -1553,7 +1854,7 @@ class woofipro(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(data, 'timestamp')
         return self.parse_order_book(data, symbol, timestamp, 'bids', 'asks', 'price', 'quantity')
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 'start_timestamp'),
             self.safe_number(ohlcv, 'open'),
@@ -1565,14 +1866,13 @@ class woofipro(Exchange, ImplicitAPI):
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/public/get-kline
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: max=1000, max=100 when since is defined and is less than(now - (999 * (timeframe in ms)))
+        :param int [limit]: max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
@@ -1661,7 +1961,7 @@ class woofipro(Exchange, ImplicitAPI):
         clientOrderId = self.omit_zero(self.safe_string_2(order, 'client_order_id', 'clientOrderId'))  # Somehow, this always returns 0 for limit order
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string_2(order, 'order_price', 'price')
         amount = self.safe_string_2(order, 'order_quantity', 'quantity')  # This is base amount
         cost = self.safe_string_2(order, 'order_amount', 'amount')  # This is quote amount
@@ -1673,8 +1973,7 @@ class woofipro(Exchange, ImplicitAPI):
         side = self.safe_string_lower(order, 'side')
         filled = self.safe_string_n(order, ['total_executed_quantity', 'totalExecutedQuantity', 'executed_quantity', 'executed'])
         average = self.omit_zero(self.safe_string_2(order, 'average_executed_price', 'averageExecutedPrice'))
-        remaining = Precise.string_sub(amount, filled)
-        fee = self.safe_value_2(order, 'total_fee', 'totalFee')
+        fee = self.safe_number_2(order, 'total_fee', 'totalFee')
         feeCurrency = self.safe_string_2(order, 'fee_asset', 'feeAsset')
         transactions = self.safe_list(order, 'Transactions')
         triggerPrice = self.safe_number(order, 'triggerPrice')
@@ -1702,7 +2001,7 @@ class woofipro(Exchange, ImplicitAPI):
             'symbol': symbol,
             'type': self.parse_order_type(orderType),
             'timeInForce': self.parse_time_in_force(orderType),
-            'postOnly': None,  # TO_DO
+            'postOnly': None,
             'reduceOnly': self.safe_bool(order, 'reduce_only'),
             'side': side,
             'price': price,
@@ -1712,7 +2011,7 @@ class woofipro(Exchange, ImplicitAPI):
             'average': average,
             'amount': amount,
             'filled': filled,
-            'remaining': remaining,  # TO_DO
+            'remaining': Precise.string_sub(amount, filled),
             'cost': cost,
             'trades': transactions,
             'fee': {
@@ -1722,7 +2021,7 @@ class woofipro(Exchange, ImplicitAPI):
             'info': order,
         }, marketResolved)
 
-    def parse_time_in_force(self, timeInForce: Str):
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
             'ioc': 'IOC',
             'fok': 'FOK',
@@ -1730,7 +2029,7 @@ class woofipro(Exchange, ImplicitAPI):
         }
         return self.safe_string(timeInForces, timeInForce)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         if status is not None:
             statuses = {
                 'NEW': 'open',
@@ -1746,7 +2045,7 @@ class woofipro(Exchange, ImplicitAPI):
             return self.safe_string(statuses, status, status)
         return None
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             'LIMIT': 'limit',
             'MARKET': 'market',
@@ -1759,17 +2058,19 @@ class woofipro(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
-        """
- @ignore
-        helper function to build the request
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much you want to trade in units of the base currency
-        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: request to be sent to the exchange
-        """
+        # *
+        # @method
+        # @ignore
+        # @name woofipro#createOrderRequest
+        # @description helper function to build the request
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much you want to trade in units of the base currency
+        # @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @returns {object} request to be sent to the exchange
+        #
         reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only')
         orderType = type.upper()
         if side is None:
@@ -1786,10 +2087,11 @@ class woofipro(Exchange, ImplicitAPI):
         hasStopLoss = (stopLoss is not None)
         hasTakeProfit = (takeProfit is not None)
         algoType = self.safe_string(params, 'algoType')
-        isConditional = triggerPrice is not None or hasStopLoss or hasTakeProfit or (self.safe_value(params, 'childOrders') is not None)
+        paramsChildOrders = self.safe_list(params, 'childOrders')
+        isConditional = triggerPrice is not None or hasStopLoss or hasTakeProfit or (paramsChildOrders is not None)
         isMarket = orderType == 'MARKET'
         timeInForce = self.safe_string_lower(params, 'timeInForce')
-        postOnly = self.is_post_only(isMarket, None, params)
+        postOnly = self.is_post_only(isMarket, False, params)
         orderQtyKey = 'quantity' if isConditional else 'order_quantity'
         priceKey = 'price' if isConditional else 'order_price'
         typeKey = 'type' if isConditional else 'order_type'
@@ -1820,7 +2122,7 @@ class woofipro(Exchange, ImplicitAPI):
             childOrders = []
             closeSide = 'SELL' if (orderSide == 'BUY') else 'BUY'
             if hasStopLoss:
-                stopLossPrice = self.safe_value_2(stopLoss, 'triggerPrice', 'price', stopLoss)
+                stopLossPrice = self.safe_string_2(stopLoss, 'triggerPrice', 'price')
                 stopLossOrder = {
                     'side': closeSide,
                     'algo_type': 'TP_SL',
@@ -1830,7 +2132,7 @@ class woofipro(Exchange, ImplicitAPI):
                 }
                 childOrders.append(stopLossOrder)
             if hasTakeProfit:
-                takeProfitPrice = self.safe_value_2(takeProfit, 'triggerPrice', 'price', takeProfit)
+                takeProfitPrice = self.safe_string_2(takeProfit, 'triggerPrice', 'price')
                 takeProfitOrder = {
                     'side': closeSide,
                     'algo_type': 'TP_SL',
@@ -1846,7 +2148,19 @@ class woofipro(Exchange, ImplicitAPI):
                 'child_orders': childOrders,
             }
             request['child_orders'] = [outterOrder]
-        paramsOmitted = self.omit(params, ['reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit'])
+        paramsOmitted = self.omit(params, [
+            'reduceOnly',
+            'reduce_only',
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLoss',
+            'takeProfit',
+        ])
         return self.extend(request, paramsOmitted)
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
@@ -1863,9 +2177,9 @@ class woofipro(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: The price a trigger order is triggered at
-        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
-        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
         :param float [params.algoType]: 'STOP'or 'TP_SL' or 'POSITIONAL_TP_SL'
         :param float [params.cost]: *spot market buy only* the quote quantity that can be used as an alternative for the amount
@@ -1879,44 +2193,43 @@ class woofipro(Exchange, ImplicitAPI):
         triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
         stopLoss = self.safe_dict(params, 'stopLoss')
         takeProfit = self.safe_dict(params, 'takeProfit')
-        isConditional = triggerPrice is not None or stopLoss is not None or takeProfit is not None or (self.safe_list(params, 'childOrders') is not None)
-        response = None
-        if isConditional:
-            response = await self.v1PrivatePostAlgoOrder(request)
-            #
-            # {
-            #     "success": true,
-            #     "timestamp": 1702989203989,
-            #     "data": {
-            #       "order_id": 13,
-            #       "client_order_id": "testclientid",
-            #       "algo_type": "STOP",
-            #       "quantity": 100.12
-            #     }
-            # }
-            #
-        else:
-            response = await self.v1PrivatePostOrder(request)
-            #
-            # {
-            #     "success": true,
-            #     "timestamp": 1702989203989,
-            #     "data": {
-            #       "order_id": 13,
-            #       "client_order_id": "testclientid",
-            #       "order_type": "LIMIT",
-            #       "order_price": 100.12,
-            #       "order_quantity": 0.987654,
-            #       "order_amount": 0.8,
-            #       "error_message": "none"
-            #     }
-            # }
-            #
-        data = self.safe_dict(response, 'data', {})
-        data['timestamp'] = self.safe_integer(response, 'timestamp')
-        order = self.parse_order(data, market)
+        paramsChildOrders = self.safe_list(params, 'childOrders')
+        isConditional = triggerPrice is not None or stopLoss is not None or takeProfit is not None or (paramsChildOrders is not None)
+        response = await self.v1PrivatePostAlgoOrder(request) if (isConditional) else await self.v1PrivatePostOrder(request)
+        # conditional
+        # {
+        #     "success": true,
+        #     "timestamp": 1702989203989,
+        #     "data": {
+        #       "order_id": 13,
+        #       "client_order_id": "testclientid",
+        #       "algo_type": "STOP",
+        #       "quantity": 100.12
+        #     }
+        # }
+        #
+        # {
+        #     "success": true,
+        #     "timestamp": 1702989203989,
+        #     "data": {
+        #       "order_id": 13,
+        #       "client_order_id": "testclientid",
+        #       "order_type": "LIMIT",
+        #       "order_price": 100.12,
+        #       "order_quantity": 0.987654,
+        #       "order_amount": 0.8,
+        #       "error_message": "none"
+        #     }
+        # }
+        #
+        order = self.parse_order_response(response, market)
         order['type'] = type
         return order
+
+    def parse_order_response(self, response: dict, market: Market) -> Order:
+        data = self.safe_dict(response, 'data', {})
+        data['timestamp'] = self.safe_integer(response, 'timestamp')
+        return self.parse_order(data, market)
 
     async def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -1936,13 +2249,14 @@ class woofipro(Exchange, ImplicitAPI):
             marketId = self.safe_string(rawOrder, 'symbol')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             triggerPrice = self.safe_string_2(orderParams, 'triggerPrice', 'stopPrice')
             stopLoss = self.safe_dict(orderParams, 'stopLoss')
             takeProfit = self.safe_dict(orderParams, 'takeProfit')
-            isConditional = triggerPrice is not None or stopLoss is not None or takeProfit is not None or (self.safe_list(orderParams, 'childOrders') is not None)
+            paramsChildOrders = self.safe_list(orderParams, 'childOrders')
+            isConditional = triggerPrice is not None or stopLoss is not None or takeProfit is not None or (paramsChildOrders is not None)
             if isConditional:
                 raise NotSupported(self.id + ' createOrders() only support non-stop order')
             orderRequest = self.create_order_request(marketId, type, side, amount, price, orderParams)
@@ -2000,40 +2314,46 @@ class woofipro(Exchange, ImplicitAPI):
         triggerPrice = self.safe_string_n(params, ['triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'])
         if triggerPrice is not None:
             request['triggerPrice'] = self.price_to_precision(symbol, triggerPrice)
-        isConditional = (triggerPrice is not None) or (self.safe_value(params, 'childOrders') is not None)
+        paramsChildOrders = self.safe_list(params, 'childOrders')
+        isConditional = (triggerPrice is not None) or (paramsChildOrders is not None)
         orderQtyKey = 'quantity' if isConditional else 'order_quantity'
         priceKey = 'price' if isConditional else 'order_price'
         if price is not None:
             request[priceKey] = self.price_to_precision(symbol, price)
         if amount is not None:
             request[orderQtyKey] = self.amount_to_precision(symbol, amount)
-        paramsOmitted = self.omit(params, ['stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent'])
-        response = None
+        paramsOmitted = self.omit(params, [
+            'stopPrice',
+            'triggerPrice',
+            'takeProfitPrice',
+            'stopLossPrice',
+            'trailingTriggerPrice',
+            'trailingAmount',
+            'trailingPercent',
+        ])
         self.check_required_argument('editOrder', side, 'side')
         if isConditional:
-            response = await self.v1PrivatePutAlgoOrder(self.extend(request, paramsOmitted))
+            algoResponse = await self.v1PrivatePutAlgoOrder(self.extend(request, paramsOmitted))
+            return self.parse_order_response(algoResponse, market)
+        request['symbol'] = market['id']
+        request['side'] = side.upper()
+        orderType = type.upper()
+        timeInForce = self.safe_string_lower(paramsOmitted, 'timeInForce')
+        isMarket = orderType == 'MARKET'
+        postOnly = self.is_post_only(isMarket, False, paramsOmitted)
+        if postOnly:
+            request['order_type'] = 'POST_ONLY'
+        elif timeInForce == 'fok':
+            request['order_type'] = 'FOK'
+        elif timeInForce == 'ioc':
+            request['order_type'] = 'IOC'
         else:
-            request['symbol'] = market['id']
-            request['side'] = side.upper()
-            orderType = type.upper()
-            timeInForce = self.safe_string_lower(paramsOmitted, 'timeInForce')
-            isMarket = orderType == 'MARKET'
-            postOnly = self.is_post_only(isMarket, None, paramsOmitted)
-            if postOnly:
-                request['order_type'] = 'POST_ONLY'
-            elif timeInForce == 'fok':
-                request['order_type'] = 'FOK'
-            elif timeInForce == 'ioc':
-                request['order_type'] = 'IOC'
-            else:
-                request['order_type'] = orderType
-            clientOrderId = self.safe_string_n(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id'])
-            paramsOmitted2 = self.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce'])
-            if clientOrderId is not None:
-                request['client_order_id'] = clientOrderId
-            # request['side'] = side.toUpperCase ();
-            # request['symbol'] = market['id'];
-            response = await self.v1PrivatePutOrder(self.extend(request, paramsOmitted2))
+            request['order_type'] = orderType
+        clientOrderId = self.safe_string_n(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id'])
+        paramsOmitted2 = self.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce'])
+        if clientOrderId is not None:
+            request['client_order_id'] = clientOrderId
+        response = await self.v1PrivatePutOrder(self.extend(request, paramsOmitted2))
         #
         # {
         #     "success": true,
@@ -2043,13 +2363,10 @@ class woofipro(Exchange, ImplicitAPI):
         #     }
         # }
         #
-        data = self.safe_dict(response, 'data', {})
-        data['timestamp'] = self.safe_integer(response, 'timestamp')
-        return self.parse_order(data, market)
+        return self.parse_order_response(response, market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order-by-client_order_id
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order
@@ -2065,7 +2382,7 @@ class woofipro(Exchange, ImplicitAPI):
         """
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
-        if (trigger is not True) and (symbol is None):
+        if (not trigger) and (symbol is None):
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
@@ -2078,23 +2395,17 @@ class woofipro(Exchange, ImplicitAPI):
         clientOrderIdUnified = self.safe_string_2(paramsOmitted, 'clOrdID', 'clientOrderId')
         clientOrderIdExchangeSpecific = self.safe_string(paramsOmitted, 'client_order_id', clientOrderIdUnified)
         isByClientOrder = clientOrderIdExchangeSpecific is not None
-        response = None
-        if trigger is True:
-            if isByClientOrder:
-                request['client_order_id'] = clientOrderIdExchangeSpecific
-                paramsOmitted2 = self.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id'])
-                response = await self.v1PrivateDeleteAlgoClientOrder(self.extend(request, paramsOmitted2))
-            else:
-                request['order_id'] = id
-                response = await self.v1PrivateDeleteAlgoOrder(self.extend(request, paramsOmitted))
+        extendParams = {
+            'symbol': symbol,
+        }
+        if isByClientOrder:
+            request['client_order_id'] = clientOrderIdExchangeSpecific
+            extendParams['client_order_id'] = clientOrderIdExchangeSpecific
         else:
-            if isByClientOrder:
-                request['client_order_id'] = clientOrderIdExchangeSpecific
-                paramsOmitted3 = self.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id'])
-                response = await self.v1PrivateDeleteClientOrder(self.extend(request, paramsOmitted3))
-            else:
-                request['order_id'] = id
-                response = await self.v1PrivateDeleteOrder(self.extend(request, paramsOmitted))
+            request['order_id'] = id
+            extendParams['id'] = id
+        paramsOrder = self.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id']) if (isByClientOrder) else paramsOmitted
+        query = self.extend(request, paramsOrder)
         #
         # {
         #     "success": true,
@@ -2110,14 +2421,11 @@ class woofipro(Exchange, ImplicitAPI):
         #     "status": "CANCEL_SENT"
         # }
         #
-        extendParams = {'symbol': symbol}
-        if isByClientOrder:
-            extendParams['client_order_id'] = clientOrderIdExchangeSpecific
-        else:
-            extendParams['id'] = id
-        if trigger is True:
-            parsedResponse = {} if (response is None) else response
+        if trigger:
+            algoResponse = await self.v1PrivateDeleteAlgoClientOrder(query) if (isByClientOrder) else await self.v1PrivateDeleteAlgoOrder(query)
+            parsedResponse = {} if (algoResponse is None) else algoResponse
             return self.extend(self.parse_order(parsedResponse), extendParams)
+        response = await self.v1PrivateDeleteClientOrder(query) if (isByClientOrder) else await self.v1PrivateDeleteOrder(query)
         data = self.safe_dict(response, 'data', {})
         return self.extend(self.parse_order(data), extendParams)
 
@@ -2139,13 +2447,12 @@ class woofipro(Exchange, ImplicitAPI):
         clientOrderIds = self.safe_list_n(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids'])
         paramsOmitted = self.omit(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids'])
         request = {}
-        response = None
         if clientOrderIds is not None:
             request['client_order_ids'] = ','.join(clientOrderIds)
-            response = await self.v1PrivateDeleteClientBatchOrder(self.extend(request, paramsOmitted))
         else:
             request['order_ids'] = ','.join(ids)
-            response = await self.v1PrivateDeleteBatchOrder(self.extend(request, paramsOmitted))
+        query = self.extend(request, paramsOmitted)
+        response = await self.v1PrivateDeleteClientBatchOrder(query) if (clientOrderIds is not None) else await self.v1PrivateDeleteBatchOrder(query)
         #
         # {
         #     "success": true,
@@ -2155,13 +2462,14 @@ class woofipro(Exchange, ImplicitAPI):
         #     }
         # }
         #
-        return [self.safe_order({
-            'info': response,
-        })]
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-algo-orders
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-orders
 
@@ -2179,17 +2487,23 @@ class woofipro(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        response = None
         if trigger is True:
-            response = await self.v1PrivateDeleteAlgoOrders(self.extend(request, paramsOmitted))
-        else:
-            response = await self.v1PrivateDeleteOrders(self.extend(request, paramsOmitted))
-        # trigger
-        # {
-        #     "success": true,
-        #     "timestamp": 1702989203989,
-        #      "status": "CANCEL_ALL_SENT"
-        # }
+            algoResponse = await self.v1PrivateDeleteAlgoOrders(self.extend(request, paramsOmitted))
+            #
+            # {
+            #     "success": true,
+            #     "timestamp": 1702989203989,
+            #     "status": "CANCEL_ALL_SENT"
+            # }
+            #
+            return [
+                self.safe_order({
+                    'info': algoResponse,
+                }),
+            ]
+        order = {
+            'info': await self.v1PrivateDeleteOrders(self.extend(request, paramsOmitted)),
+        }
         #
         # {
         #     "success": true,
@@ -2199,15 +2513,10 @@ class woofipro(Exchange, ImplicitAPI):
         #     }
         # }
         #
-        return [
-            self.safe_order({
-                'info': response,
-            }),
-        ]
+        return [self.safe_order(order)]
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-order_id
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-client_order_id
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-order_id
@@ -2230,21 +2539,12 @@ class woofipro(Exchange, ImplicitAPI):
         request = {}
         clientOrderId = self.safe_string_n(params, ['clOrdID', 'clientOrderId', 'client_order_id'])
         paramsOmitted = self.omit(params, ['stop', 'trigger', 'clOrdID', 'clientOrderId', 'client_order_id'])
-        response = None
-        if trigger is True:
-            if clientOrderId is not None and clientOrderId != '':
-                request['client_order_id'] = clientOrderId
-                response = await self.v1PrivateGetAlgoClientOrderClientOrderId(self.extend(request, paramsOmitted))
-            else:
-                request['oid'] = id
-                response = await self.v1PrivateGetAlgoOrderOid(self.extend(request, paramsOmitted))
+        isByClientOrder = (clientOrderId is not None) and (clientOrderId != '')
+        if isByClientOrder:
+            request['client_order_id'] = clientOrderId
         else:
-            if (clientOrderId is not None) and (clientOrderId != ''):
-                request['client_order_id'] = clientOrderId
-                response = await self.v1PrivateGetClientOrderClientOrderId(self.extend(request, paramsOmitted))
-            else:
-                request['oid'] = id
-                response = await self.v1PrivateGetOrderOid(self.extend(request, paramsOmitted))
+            request['oid'] = id
+        response = await self.fetch_order_by_id(trigger, isByClientOrder, self.extend(request, paramsOmitted))
         #
         # {
         #     "success": true,
@@ -2272,9 +2572,19 @@ class woofipro(Exchange, ImplicitAPI):
         #     }
         # }
         #
-        orders = self.safe_dict(response, 'data', response)
-        parsedOrders = {} if (orders is None) else orders
-        return self.parse_order(parsedOrders, market)
+        parsedOrders = self.safe_dict(response, 'data', response)
+        if parsedOrders is None:
+            parsedOrders = {}
+        return self.parse_order(self.extend({}, parsedOrders), market)
+
+    async def fetch_order_by_id(self, trigger: bool, isByClientOrder: bool, request: dict) -> dict:
+        if trigger:
+            if isByClientOrder:
+                return await self.v1PrivateGetAlgoClientOrderClientOrderId(request)
+            return await self.v1PrivateGetAlgoOrderOid(request)
+        if isByClientOrder:
+            return await self.v1PrivateGetClientOrderClientOrderId(request)
+        return await self.v1PrivateGetOrderOid(request)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -2288,7 +2598,7 @@ class woofipro(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a stop/algo order
-        :param boolean [params.is_triggered]: whether the order has been triggered(False by default)
+        :param boolean [params.is_triggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
         :param int params['until']: timestamp in ms of the latest order to fetch
@@ -2297,7 +2607,7 @@ class woofipro(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         isTrigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        maxLimit = 100 if (isTrigger is True) else 500
+        maxLimit = 100 if (isTrigger) else 500
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrders', 'paginate', False)
         if paginate:
             return await self.fetch_paginated_call_incremental('fetchOrders', symbol, since, limit, paramsPaginate, 'page', maxLimit)
@@ -2313,14 +2623,11 @@ class woofipro(Exchange, ImplicitAPI):
             request['size'] = limit
         else:
             request['size'] = maxLimit
-        if isTrigger is True:
+        if isTrigger:
             request['algo_type'] = 'STOP'
         requestUntil, paramsUntil = self.handle_until_option('end_t', request, paramsOmitted)
-        response = None
-        if isTrigger is True:
-            response = await self.v1PrivateGetAlgoOrders(self.extend(requestUntil, paramsUntil))
-        else:
-            response = await self.v1PrivateGetOrders(self.extend(requestUntil, paramsUntil))
+        query = self.extend(requestUntil, paramsUntil)
+        response = await self.v1PrivateGetAlgoOrders(query) if (isTrigger) else await self.v1PrivateGetOrders(query)
         #
         #     {
         #         "success": true,
@@ -2371,7 +2678,7 @@ class woofipro(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a stop/algo order
-        :param boolean [params.is_triggered]: whether the order has been triggered(False by default)
+        :param boolean [params.is_triggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param int params['until']: timestamp in ms of the latest order to fetch
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
@@ -2379,7 +2686,9 @@ class woofipro(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        extendedParams = self.extend(params, {'status': 'INCOMPLETE'})
+        extendedParams = self.extend(params, {
+            'status': 'INCOMPLETE',
+        })
         return await self.fetch_orders(symbol, since, limit, extendedParams)
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -2394,7 +2703,7 @@ class woofipro(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a stop/algo order
-        :param boolean [params.is_triggered]: whether the order has been triggered(False by default)
+        :param boolean [params.is_triggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param int params['until']: timestamp in ms of the latest order to fetch
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
@@ -2402,7 +2711,9 @@ class woofipro(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        extendedParams = self.extend(params, {'status': 'COMPLETED'})
+        extendedParams = self.extend(params, {
+            'status': 'COMPLETED',
+        })
         return await self.fetch_orders(symbol, since, limit, extendedParams)
 
     async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -2454,7 +2765,6 @@ class woofipro(Exchange, ImplicitAPI):
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-trades
 
         fetch all trades made by the user
@@ -2514,7 +2824,7 @@ class woofipro(Exchange, ImplicitAPI):
         trades = self.safe_list(data, 'rows', [])
         return self.parse_trades(trades, market, since, limit, paramsUntil)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {
             'info': response,
         }
@@ -2556,17 +2866,17 @@ class woofipro(Exchange, ImplicitAPI):
         #     }
         # }
         #
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_balance(data)
 
-    async def get_asset_history_rows(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> object:
+    async def get_asset_history_rows(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
         if self.markets is None:
             await self.load_markets()
         request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
-            request['balance_token'] = currency['id']
+            request['balance_token'] = self.safe_string(currency, 'id')
         if since is not None:
             request['start_t'] = since
         if limit is not None:
@@ -2602,7 +2912,8 @@ class woofipro(Exchange, ImplicitAPI):
         # }
         #
         data = self.safe_dict(response, 'data', {})
-        return [currency, self.safe_list(data, 'rows', [])]
+        rows = self.safe_list(data, 'rows', [])
+        return rows
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         currencyId = self.safe_string(item, 'token')
@@ -2633,10 +2944,10 @@ class woofipro(Exchange, ImplicitAPI):
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
-            'BALANCE': 'transaction',  # Funds moved in/out wallet
-            'COLLATERAL': 'transfer',  # Funds moved between portfolios
+            'BALANCE': 'transaction',
+            'COLLATERAL': 'transfer',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     async def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -2650,9 +2961,10 @@ class woofipro(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
-        currencyRows = await self.get_asset_history_rows(code, since, limit, params)
-        currency = self.safe_value(currencyRows, 0)
-        rows = self.safe_list(currencyRows, 1)
+        rows = await self.get_asset_history_rows(code, since, limit, params)
+        currency = None
+        if code is not None:
+            currency = self.currency(code)
         return self.parse_ledger(rows, currency, since, limit, params)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
@@ -2688,7 +3000,7 @@ class woofipro(Exchange, ImplicitAPI):
             'network': None,
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'NEW': 'pending',
             'CONFIRMING': 'pending',
@@ -2745,9 +3057,10 @@ class woofipro(Exchange, ImplicitAPI):
         :returns dict: a list of `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         request = {}
-        currencyRows = await self.get_asset_history_rows(code, since, limit, self.extend(request, params))
-        currency = self.safe_value(currencyRows, 0)
-        rows = self.safe_list(currencyRows, 1)
+        rows = await self.get_asset_history_rows(code, since, limit, self.extend(request, params))
+        currency = None
+        if code is not None:
+            currency = self.currency(code)
         #
         #     {
         #         "rows":[],
@@ -2759,10 +3072,7 @@ class woofipro(Exchange, ImplicitAPI):
         #         "success":true
         #     }
         #
-        rowsList = []
-        if rows is not None:
-            rowsList = rows
-        return self.parse_transactions(rowsList, currency, since, limit, params)
+        return self.parse_transactions(rows, currency, since, limit, params)
 
     async def get_withdraw_nonce(self, params: dict = {}) -> Num:
         response = await self.v1PrivateGetWithdrawNonce(params)
@@ -2778,18 +3088,18 @@ class woofipro(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.safe_number(data, 'withdraw_nonce')
 
-    def hash_message(self, message: object):
+    def hash_message(self, message: str | bytes) -> str:
         hashed = self.hash(message, 'keccak', 'hex')
         return '0x' + hashed
 
     def sign_hash(self, hash: str, privateKey: str) -> str:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
-        r = signature['r']
-        s = signature['s']
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        r = self.safe_string(signature, 'r', '')
+        s = self.safe_string(signature, 's', '')
+        v = self.int_to_base16((27 + (self.safe_integer(signature, 'v') or 0)))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
-    def sign_message(self, message: object, privateKey: str) -> str:
+    def sign_message(self, message: str | bytes, privateKey: str) -> str:
         return self.sign_hash(self.hash_message(message), privateKey[-64:])
 
     async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
@@ -2829,13 +3139,34 @@ class woofipro(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'Withdraw': [
-                {'name': 'brokerId', 'type': 'string'},
-                {'name': 'chainId', 'type': 'uint256'},
-                {'name': 'receiver', 'type': 'address'},
-                {'name': 'token', 'type': 'string'},
-                {'name': 'amount', 'type': 'uint256'},
-                {'name': 'withdrawNonce', 'type': 'uint64'},
-                {'name': 'timestamp', 'type': 'uint64'},
+                {
+                    'name': 'brokerId',
+                    'type': 'string',
+                },
+                {
+                    'name': 'chainId',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'receiver',
+                    'type': 'address',
+                },
+                {
+                    'name': 'token',
+                    'type': 'string',
+                },
+                {
+                    'name': 'amount',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'withdrawNonce',
+                    'type': 'uint64',
+                },
+                {
+                    'name': 'timestamp',
+                    'type': 'uint64',
+                },
             ],
         }
         withdrawRequest = {
@@ -2843,7 +3174,7 @@ class woofipro(Exchange, ImplicitAPI):
             'chainId': self.parse_to_int(chainId),
             'receiver': address,
             'token': codeUpper,
-            'amount': str(amount),
+            'amount': self.number_to_string(amount),
             'withdrawNonce': withdrawNonce,
             'timestamp': nonce,
         }
@@ -2927,13 +3258,14 @@ class woofipro(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        marginModes = await self.fetch_margin_modes([market['symbol']], params)
+        marketSymbol = market['symbol']
+        marginModes = await self.fetch_margin_modes([marketSymbol], params)
         marginMode = self.safe_dict(marginModes, market['symbol'])
         if marginMode is None:
             raise BadSymbol(self.id + ' fetchMarginMode() did not return a margin mode for ' + market['symbol'])
         return marginMode
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated' for a market
 
@@ -2973,6 +3305,7 @@ class woofipro(Exchange, ImplicitAPI):
         #
         timestamp = self.safe_integer(data, 'timestamp')
         success = self.safe_bool(data, 'success', False)
+        status = 'ok' if (success) else 'failed'
         return {
             'info': data,
             'symbol': self.safe_string(market, 'symbol'),
@@ -2981,14 +3314,14 @@ class woofipro(Exchange, ImplicitAPI):
             'amount': None,
             'total': None,
             'code': self.safe_string(market, 'settle'),
-            'status': 'ok' if (success is True) else 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         }
 
     async def modify_margin_helper(self, symbol: str, amount: float, type: str, params: dict = {}) -> MarginModification:
         """
- @ignore
+        @ignore
         add or reduce isolated position margin
 
         https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
@@ -3099,7 +3432,7 @@ class woofipro(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_leverage(data, market)
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -3189,7 +3522,6 @@ class woofipro(Exchange, ImplicitAPI):
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-one-position-info
 
         fetch data on an open position
@@ -3288,16 +3620,16 @@ class woofipro(Exchange, ImplicitAPI):
         positions = self.safe_list(result, 'rows', [])
         return self.parse_positions(positions, symbols)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: str, section: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, section: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         version = section[0]
         access = section[1]
         pathWithParams = self.implode_params(path, params)
         apiUrl = self.safe_string(self.urls['api'], access)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + version + '/'
         requestParams = self.keysort(self.omit(params, self.extract_params(path)))
         requestBody = None
@@ -3310,22 +3642,29 @@ class woofipro(Exchange, ImplicitAPI):
             self.check_required_credentials()
             if (method == 'POST' or method == 'PUT') and (path == 'algo/order' or path == 'order' or path == 'batch-order'):
                 isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-                if isSandboxMode is not True:
+                if not isSandboxMode:
                     brokerId = self.safe_string(self.options, 'brokerId', 'CCXT')
                     if path == 'batch-order':
                         ordersList = self.safe_list(requestParams, 'orders', [])
+                        taggedOrders = []
+                        hasOrders = False
                         for i in range(0, len(ordersList)):
-                            requestParams['orders'][i]['order_tag'] = brokerId
+                            orderRow = self.extend(ordersList[i], {
+                                'order_tag': brokerId,
+                            })
+                            taggedOrders.append(orderRow)
+                            hasOrders = True
+                        if hasOrders:
+                            requestParams['orders'] = taggedOrders
                     else:
                         requestParams['order_tag'] = brokerId
                 requestParams = self.keysort(requestParams)
             auth = ''
             ts = str(self.nonce())
             url += pathWithParams
-            apiKey = self.apiKey
-            if apiKey.find('ed25519:') < 0:
-                apiKey = 'ed25519:' + apiKey
-            requestHeaders = {
+            hasKeyPrefix = self.apiKey.find('ed25519:') >= 0
+            apiKey = self.apiKey if (hasKeyPrefix) else ('ed25519:' + self.apiKey)
+            authHeaders = {
                 'orderly-account-id': self.accountId,
                 'orderly-key': apiKey,
                 'orderly-timestamp': ts,
@@ -3334,34 +3673,38 @@ class woofipro(Exchange, ImplicitAPI):
             if method == 'POST' or method == 'PUT':
                 requestBody = self.json(requestParams)
                 auth += requestBody
-                requestHeaders['content-type'] = 'application/json'
+                authHeaders['content-type'] = 'application/json'
             else:
                 if len(requestParams) > 0:
                     url += '?' + self.urlencode(requestParams)
                     auth += '?' + self.rawencode(requestParams)
-                requestHeaders['content-type'] = 'application/x-www-form-urlencoded'
+                authHeaders['content-type'] = 'application/x-www-form-urlencoded'
                 if method == 'DELETE':
                     requestBody = ''
             secret = self.secret
-            if secret.find('ed25519:') >= 0:
-                parts = secret.split('ed25519:')
+            if self.secret.find('ed25519:') >= 0:
+                parts = self.secret.split('ed25519:')
                 secret = parts[1]
             signature = self.eddsa(self.encode(auth), self.base58_to_binary(secret), 'ed25519')
-            requestHeaders['orderly-signature'] = self.urlencode_base64(self.base64_to_binary(signature))
-        bodyResult = requestBody
-        headersResult = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+            authHeaders['orderly-signature'] = self.urlencode_base64(self.base64_to_binary(signature))
+            requestHeaders = authHeaders
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
         #     400 Bad Request {"success":false,"code":-1012,"message":"Amount is required for buy market orders when margin disabled."}
         #                     {"code":"-1011","message":"The system is under maintenance.","success":false}
         #
-        success = self.safe_bool(response, 'success')
+        success = self.safe_bool(response, 'success', False)
         errorCode = self.safe_string(response, 'code')
-        if success is not True:
+        if not success:
             feedback = self.id + ' ' + self.json(response)
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)

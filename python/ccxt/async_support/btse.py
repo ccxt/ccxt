@@ -6,31 +6,31 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.btse import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginMode, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currency, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginMode, Market, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class btse(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(btse, self).describe(), {
             'id': 'btse',
             'name': 'BTSE',
-            'countries': ['VG'],  # Virgin Islands (British)
-            'rateLimit': 1000 / 75,  # 75 requests per second
-            'version': 'v3',  # spot v3.3 and v3.2, swap v.2.3
+            'countries': ['VG'],
+            'rateLimit': 1000 / 75,
+            'version': 'v3',
             'certified': False,
             'pro': False,
             'has': {
@@ -64,7 +64,7 @@ class btse(Exchange, ImplicitAPI):
                 'createMarketSellOrderWithCost': False,
                 'createOrder': True,
                 'createOrders': False,
-                'createOrderWithTakeProfitAndStopLoss': True,  # contract markets only
+                'createOrderWithTakeProfitAndStopLoss': True,
                 'createPostOnlyOrder': True,
                 'createReduceOnlyOrder': True,
                 'createStopLimitOrder': False,
@@ -197,7 +197,7 @@ class btse(Exchange, ImplicitAPI):
                 'ws': False,
             },
             'urls': {
-                'logo': 'https://github.com/user-attachments/assets/879ce771-6db1-4d8f-868a-77c9621635dc',  # todo add logo
+                'logo': 'https://github.com/user-attachments/assets/879ce771-6db1-4d8f-868a-77c9621635dc',
                 'api': {
                     'public': 'https://api.btse.com',
                     'private': 'https://api.btse.com',
@@ -214,101 +214,171 @@ class btse(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'spot/api/v3.3/market_summary': {'cost': 5},  # done
-                        'spot/api/v3.3/ohlcv': {'cost': 5},  # done
-                        'spot/api/v3.3/price': 5,  # not used
-                        'spot/api/v3.3/orderbook': 5,  # not used
-                        'spot/api/v3.3/orderbook/L2': 5,  # done
-                        'spot/api/v3.3/trades': {'cost': 5},  # done
-                        'spot/api/v3.3/time': {'cost': 5},  # done
-                        'futures/api/v2.3/market_summary': {'cost': 5},  # done
-                        'futures/api/v2.3/ohlcv': {'cost': 5},  # done
-                        'futures/api/v2.3/price': 5,  # not used
-                        'futures/api/v2.3/orderbook': 5,  # not used
-                        'futures/api/v2.3/orderbook/L2': 5,  # done
-                        'futures/api/v2.3/trades': {'cost': 5},  # done
-                        'futures/api/v2.3/funding_history': 5,  # done
-                        'futures/api/v2.3/market/risk_limit': 5,  # done
-                        'spot/api/v3.2/availableCurrencyNetworks': 15,  # not used
-                        'spot/api/v3.2/exchangeRate': 15,  # not used
-                        'public-api/wallet/v1/crypto/networks': 15,  # not used
-                        'public-api/wallet/v1/assets/exchangeRate': 15,  # not used
-                        'public-api/market/v1/markets': {'cost': 3},  # done
-                        'public-api/market/v1/exchangeInfo': 3,  # not used
-                        'public-api/market/v1/orderbook': {'cost': 3},  # done
-                        'public-api/market/v1/trades': {'cost': 3},  # done
-                        'public-api/market/v1/klines': {'cost': 3},  # done
-                        'public-api/market/v1/ticker/24hr': {'cost': 3},  # done
-                        'public-api/market/v1/ticker/price': 3,  # not used
-                        'public-api/market/v1/ticker/indices': 3,  # not used
-                        'public-api/market/v1/ticker/l1': 3,  # not used
-                        'public-api/market/v1/recentFundingHistory': {'cost': 3},  # done
-                        'public-api/market/v1/riskLimits': {'cost': 3},  # done
-                        'public-api/wallet/v1/crypto/list': 15,  # not used
-                        'public-api/otc/v1/markets': 1,  # not used
+                        'spot/api/v3.3/market_summary': {
+                            'cost': 5,
+                        },
+                        'spot/api/v3.3/ohlcv': {
+                            'cost': 5,
+                        },
+                        'spot/api/v3.3/price': 5,
+                        'spot/api/v3.3/orderbook': 5,
+                        'spot/api/v3.3/orderbook/L2': 5,
+                        'spot/api/v3.3/trades': {
+                            'cost': 5,
+                        },
+                        'spot/api/v3.3/time': {
+                            'cost': 5,
+                        },
+                        'futures/api/v2.3/market_summary': {
+                            'cost': 5,
+                        },
+                        'futures/api/v2.3/ohlcv': {
+                            'cost': 5,
+                        },
+                        'futures/api/v2.3/price': 5,
+                        'futures/api/v2.3/orderbook': 5,
+                        'futures/api/v2.3/orderbook/L2': 5,
+                        'futures/api/v2.3/trades': {
+                            'cost': 5,
+                        },
+                        'futures/api/v2.3/funding_history': 5,
+                        'futures/api/v2.3/market/risk_limit': 5,
+                        'spot/api/v3.2/availableCurrencyNetworks': 15,
+                        'spot/api/v3.2/exchangeRate': 15,
+                        'public-api/wallet/v1/crypto/networks': 15,
+                        'public-api/wallet/v1/assets/exchangeRate': 15,
+                        'public-api/market/v1/markets': {
+                            'cost': 3,
+                        },
+                        'public-api/market/v1/exchangeInfo': 3,
+                        'public-api/market/v1/orderbook': {
+                            'cost': 3,
+                        },
+                        'public-api/market/v1/trades': {
+                            'cost': 3,
+                        },
+                        'public-api/market/v1/klines': {
+                            'cost': 3,
+                        },
+                        'public-api/market/v1/ticker/24hr': {
+                            'cost': 3,
+                        },
+                        'public-api/market/v1/ticker/price': 3,
+                        'public-api/market/v1/ticker/indices': 3,
+                        'public-api/market/v1/ticker/l1': 3,
+                        'public-api/market/v1/recentFundingHistory': {
+                            'cost': 3,
+                        },
+                        'public-api/market/v1/riskLimits': {
+                            'cost': 3,
+                        },
+                        'public-api/wallet/v1/crypto/list': 15,
+                        'public-api/otc/v1/markets': 1,
                     },
                 },
                 'private': {
                     'get': {
-                        'spot/api/v3.3/order': 1,  # done
-                        'spot/api/v3.3/user/open_orders': 5,  # done
-                        'spot/api/v3.3/user/trade_history': {'cost': 5},  # done
-                        'spot/api/v3.3/user/fees': {'cost': 5},  # done
+                        'spot/api/v3.3/order': 1,
+                        'spot/api/v3.3/user/open_orders': 5,
+                        'spot/api/v3.3/user/trade_history': {
+                            'cost': 5,
+                        },
+                        'spot/api/v3.3/user/fees': {
+                            'cost': 5,
+                        },
                         'spot/api/v3.3/invest/products': 5,
                         'spot/api/v3.3/invest/orders': 5,
                         'spot/api/v3.3/invest/history': 5,
-                        'futures/api/v2.3/order': 1,  # done
-                        'futures/api/v2.3/user/open_orders': 1,  # done
-                        'futures/api/v2.3/user/trade_history': {'cost': 5},  # done
-                        'futures/api/v2.3/user/positions': {'cost': 5},  # done
-                        'futures/api/v2.3/risk_limit': 5,  # not used
-                        'futures/api/v2.3/leverage': 5,  # done
-                        'futures/api/v2.3/user/fees': {'cost': 5},  # done
-                        'futures/api/v2.3/position_mode': {'cost': 5},  # done
-                        'futures/api/v2.3/user/margin_setting': 5,  # not used
-                        'futures/api/v2.3/user/wallet': {'cost': 5},  # done
+                        'futures/api/v2.3/order': 1,
+                        'futures/api/v2.3/user/open_orders': 1,
+                        'futures/api/v2.3/user/trade_history': {
+                            'cost': 5,
+                        },
+                        'futures/api/v2.3/user/positions': {
+                            'cost': 5,
+                        },
+                        'futures/api/v2.3/risk_limit': 5,
+                        'futures/api/v2.3/leverage': 5,
+                        'futures/api/v2.3/user/fees': {
+                            'cost': 5,
+                        },
+                        'futures/api/v2.3/position_mode': {
+                            'cost': 5,
+                        },
+                        'futures/api/v2.3/user/margin_setting': 5,
+                        'futures/api/v2.3/user/wallet': {
+                            'cost': 5,
+                        },
                         'futures/api/v2.3/user/wallet_history': 5,
                         'futures/api/v2.3/user/unifiedWallet/margin': 5,
                         'futures/api/v2.3/user/margin': 5,
                         'otc/api/v1/getMarket': 1,
-                        'spot/api/v3.2/user/wallet': {'cost': 15},  # done
-                        'spot/api/v3.2/user/wallet_history': {'cost': 15},  # done
+                        'spot/api/v3.2/user/wallet': {
+                            'cost': 15,
+                        },
+                        'spot/api/v3.2/user/wallet_history': {
+                            'cost': 15,
+                        },
                         'spot/api/v3.3/user/wallet/address': 15,
                         'spot/api/v3.2/availableCurrencies': 15,
                         'spot/api/v3.2/subaccount/wallet/history': 15,
-                        'spot/api/v4/trade/orders': {'cost': 5},  # done, bare array responses
-                        'spot/api/v4/trade/order': {'cost': 5},  # done
-                        'spot/api/v4/trade/trade_history': 5,  # done, mixed response shapes, enveloped and bare
-                        'spot/api/v4/trade/fees': {'cost': 5},  # done, bare array responses
-                        'futures/api/v3/trade/orders': {'cost': 5},  # done, bare array responses
-                        'futures/api/v3/trade/risk_limit': 5,  # not used
-                        'futures/api/v3/trade/position_mode': {'cost': 5},  # done, bare array responses
-                        'futures/api/v3/trade/leverage': {'cost': 5},  # done, bare array responses
-                        'futures/api/v3/trade/trade_history': {'cost': 5},  # done, bare array responses
-                        'futures/api/v3/trade/positions': {'cost': 5},  # done, bare array responses
-                        'futures/api/v3/trade/margin_setting': 5,  # not used
-                        'public-api/wallet/v1/assets': 15,  # not used
-                        'public-api/wallet/v1/user/assets': {'cost': 15},  # done
-                        'public-api/wallet/v1/user/walletHistory': 15,  # done, mixed response shapes, enveloped and bare
-                        'public-api/wallet/v1/user/crypto/address': 15,  # not used
-                        'public-api/otc/v1/quotes': 1,  # not used
+                        'spot/api/v4/trade/orders': {
+                            'cost': 5,
+                        },
+                        'spot/api/v4/trade/order': {
+                            'cost': 5,
+                        },
+                        'spot/api/v4/trade/trade_history': 5,
+                        'spot/api/v4/trade/fees': {
+                            'cost': 5,
+                        },
+                        'futures/api/v3/trade/orders': {
+                            'cost': 5,
+                        },
+                        'futures/api/v3/trade/risk_limit': 5,
+                        'futures/api/v3/trade/position_mode': {
+                            'cost': 5,
+                        },
+                        'futures/api/v3/trade/leverage': {
+                            'cost': 5,
+                        },
+                        'futures/api/v3/trade/trade_history': {
+                            'cost': 5,
+                        },
+                        'futures/api/v3/trade/positions': {
+                            'cost': 5,
+                        },
+                        'futures/api/v3/trade/margin_setting': 5,
+                        'public-api/wallet/v1/assets': 15,
+                        'public-api/wallet/v1/user/assets': {
+                            'cost': 15,
+                        },
+                        'public-api/wallet/v1/user/walletHistory': 15,
+                        'public-api/wallet/v1/user/crypto/address': 15,
+                        'public-api/otc/v1/quotes': 1,
                     },
                     'post': {
-                        'spot/api/v3.3/order': 1,  # done
-                        'spot/api/v3.3/order/peg': 1,  # same as above
-                        'spot/api/v3.3/order/cancelAllAfter': {'cost': 1},  # done
+                        'spot/api/v3.3/order': 1,
+                        'spot/api/v3.3/order/peg': 1,
+                        'spot/api/v3.3/order/cancelAllAfter': {
+                            'cost': 1,
+                        },
                         'spot/api/v3.3/invest/deposit': 5,
                         'spot/api/v3.3/invest/renew': 5,
                         'spot/api/v3.3/invest/redeem': 5,
-                        'futures/api/v2.3/order': 1,  # done
-                        'futures/api/v2.3/order/peg': 1,  # done
-                        'futures/api/v2.3/order/cancelAllAfter': {'cost': 1},  # done
-                        'futures/api/v2.3/order/close_position': 1,  # done
-                        'futures/api/v2.3/risk_limit': 5,  # not used
-                        'futures/api/v2.3/leverage': 5,  # done
+                        'futures/api/v2.3/order': 1,
+                        'futures/api/v2.3/order/peg': 1,
+                        'futures/api/v2.3/order/cancelAllAfter': {
+                            'cost': 1,
+                        },
+                        'futures/api/v2.3/order/close_position': 1,
+                        'futures/api/v2.3/risk_limit': 5,
+                        'futures/api/v2.3/leverage': 5,
                         'futures/api/v2.3/settle_in': 5,
                         'futures/api/v2.3/order/bind/tpsl': 1,
-                        'futures/api/v2.3/position_mode': {'cost': 5},  # done
+                        'futures/api/v2.3/position_mode': {
+                            'cost': 5,
+                        },
                         'futures/api/v2.3/user/wallet/transfer': 5,
                         'futures/api/v2.3/subaccount/wallet/transfer': 5,
                         'otc/api/v1/quote': 1,
@@ -319,39 +389,67 @@ class btse(Exchange, ImplicitAPI):
                         'spot/api/v3.3/user/wallet/withdraw': 15,
                         'spot/api/v3.2/user/wallet/convert': 15,
                         'spot/api/v3.3/user/wallet/transfer': 15,
-                        'spot/api/v4/trade/orders': {'cost': 1},  # done
-                        'spot/api/v4/trade/orders/cancel_all_after': {'cost': 1},  # done
-                        'spot/api/v4/trade/orders/algo': {'cost': 1},  # done
-                        'futures/api/v3/trade/orders': {'cost': 1},  # done
-                        'futures/api/v3/trade/orders/cancel_all_after': {'cost': 1},  # done
-                        'futures/api/v3/trade/orders/algo': {'cost': 1},  # done
-                        'futures/api/v3/trade/settle_in': 5,  # not used
-                        'futures/api/v3/trade/risk_limit': 5,  # not used
-                        'futures/api/v3/trade/positions/tpsl': 1,  # not used
-                        'futures/api/v3/trade/position_mode': {'cost': 1},  # done
-                        'futures/api/v3/trade/leverage': {'cost': 1},  # done
-                        'public-api/wallet/v1/user/crypto/address': 15,  # not used
-                        'public-api/wallet/v1/user/crypto/withdraw': 15,  # not used
-                        'public-api/wallet/v1/user/assets/sendTo': 15,  # not used
-                        'public-api/wallet/v1/user/assets/convert': 15,  # not used
-                        'public-api/otc/v1/quotes': 1,  # not used
-                        'public-api/otc/v1/quotes/accept': 1,  # not used
+                        'spot/api/v4/trade/orders': {
+                            'cost': 1,
+                        },
+                        'spot/api/v4/trade/orders/cancel_all_after': {
+                            'cost': 1,
+                        },
+                        'spot/api/v4/trade/orders/algo': {
+                            'cost': 1,
+                        },
+                        'futures/api/v3/trade/orders': {
+                            'cost': 1,
+                        },
+                        'futures/api/v3/trade/orders/cancel_all_after': {
+                            'cost': 1,
+                        },
+                        'futures/api/v3/trade/orders/algo': {
+                            'cost': 1,
+                        },
+                        'futures/api/v3/trade/settle_in': 5,
+                        'futures/api/v3/trade/risk_limit': 5,
+                        'futures/api/v3/trade/positions/tpsl': 1,
+                        'futures/api/v3/trade/position_mode': {
+                            'cost': 1,
+                        },
+                        'futures/api/v3/trade/leverage': {
+                            'cost': 1,
+                        },
+                        'public-api/wallet/v1/user/crypto/address': 15,
+                        'public-api/wallet/v1/user/crypto/withdraw': 15,
+                        'public-api/wallet/v1/user/assets/sendTo': 15,
+                        'public-api/wallet/v1/user/assets/convert': 15,
+                        'public-api/otc/v1/quotes': 1,
+                        'public-api/otc/v1/quotes/accept': 1,
                     },
                     'put': {
-                        'spot/api/v3.3/order': 1,  # done
-                        'futures/api/v2.3/order': 1,  # done
-                        'spot/api/v4/trade/orders': {'cost': 1},  # done
-                        'futures/api/v3/trade/orders': {'cost': 1},  # done
+                        'spot/api/v3.3/order': 1,
+                        'futures/api/v2.3/order': 1,
+                        'spot/api/v4/trade/orders': {
+                            'cost': 1,
+                        },
+                        'futures/api/v3/trade/orders': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'spot/api/v3.3/order': 1,  # done
-                        'futures/api/v2.3/order': 1,  # done
+                        'spot/api/v3.3/order': 1,
+                        'futures/api/v2.3/order': {
+                            'cost': 1,
+                        },
                         'spot/api/v3.3/user/wallet/address': 15,
-                        'spot/api/v4/trade/orders': {'cost': 1},  # done
-                        'spot/api/v4/trade/orders/all': {'cost': 1},  # done
-                        'futures/api/v3/trade/orders': {'cost': 1},  # done
-                        'futures/api/v3/trade/positions': 1,  # done, mixed response shapes, dict or one element array
-                        'public-api/wallet/v1/user/crypto/address': 15,  # not used
+                        'spot/api/v4/trade/orders': {
+                            'cost': 1,
+                        },
+                        'spot/api/v4/trade/orders/all': {
+                            'cost': 1,
+                        },
+                        'futures/api/v3/trade/orders': {
+                            'cost': 1,
+                        },
+                        'futures/api/v3/trade/positions': 1,
+                        'public-api/wallet/v1/user/crypto/address': 15,
                     },
                 },
             },
@@ -431,12 +529,12 @@ class btse(Exchange, ImplicitAPI):
                         },
                         'stopLossPrice': True,
                         'takeProfitPrice': True,
-                        'attachedStopLossTakeProfit': None,  # not supported
+                        'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
                             'FOK': True,
                             'PO': True,
-                            'GTD': False,  # see timeInForce in options
+                            'GTD': False,
                         },
                         'hedged': False,
                         'selfTradePrevention': False,
@@ -531,73 +629,71 @@ class btse(Exchange, ImplicitAPI):
                     # {"status":400,"errorCode":-2,"message":"Can't support count more than 500","extraData":null}
                     # code -1 is ambiguous (TIMEOUT in the official status enum, generic failure with a
                     # varying message in the legacy envelope), so it is classified by message in the broad map
-                    '-2': BadRequest,  # INVALID_REQUEST {"status":400,"errorCode":-2,"message":"symbol parameter is mandatory","extraData":null}
-                    '-7': AuthenticationError,  # {"status":400,"errorCode":-7,"message":"Authenticate failed","extraData":null}
-                    '-7006': BadSymbol,  # {"status":400,"errorCode":-7006,"message":"Unsupported symbol","extraData":null} observed live for a full contract id sent to the unified futures api
-                    '-11': ExchangeNotAvailable,  # 400 Bad Request {"code":-11,"msg":"System error","success":false,"time":1770451790797,"data":[]}
+                    '-2': BadRequest,
+                    '-7': AuthenticationError,
+                    '-7006': BadSymbol,
+                    '-11': ExchangeNotAvailable,
                     # the entries below come from the api status enum on the official error
                     # codes reference page, success and neutral codes are deliberately absent
-                    '1': ExchangeNotAvailable,  # MARKET_UNAVAILABLE
-                    '8': InsufficientFunds,  # INSUFFICIENT_BALANCE
-                    '11': BadRequest,  # ERROR_INVALID_CURRENCY
-                    '12': BadRequest,  # ERROR_UPDATE_RISK_LIMIT
-                    '13': BadRequest,  # ERROR_INVALID_LEVERAGE
-                    '15': InvalidOrder,  # ORDER_REJECTED
-                    '16': OrderNotFound,  # ORDER_NOTFOUND
-                    '17': ExchangeError,  # REQUEST_FAILED
-                    '28': ExchangeError,  # TRANSFER_UNSUCCESSFUL
-                    '41': BadRequest,  # ERROR_INVALID_RISK_LIMIT
-                    '64': ExchangeError,  # STATUS_LIQUIDATION
-                    '101': InvalidOrder,  # FUTURES_ORDER_PRICE_OUTSIDE_LIQUIDATION_PRICE
-                    '133': InvalidOrder,  # {"status":400,"errorCode":133,"message":"Position mode invalid","extraData":["0","150"]}
-                    '134': BadRequest,  # {"status":400,"errorCode":134,"message":"failure","extraData":"Remaining positions."}
-                    '135': BadRequest,  # invalid position id, observed live with an embedded json message
-                    '300': InvalidOrder,  # ERROR_MAX_ORDER_SIZE_EXCEEDED
-                    '301': InvalidOrder,  # ERROR_INVALID_ORDER_SIZE
-                    '302': InvalidOrder,  # ERROR_INVALID_ORDER_PRICE
-                    '303': RateLimitExceeded,  # ERROR_RATE_LIMITS_EXCEEDED
-                    '304': InvalidOrder,  # ERROR_MAX_OPEN_ORDER_EXCEEDED
-                    '305': InvalidOrder,  # ERROR_ORDER_PRICE_OUT_OF_PRICE_PROTECTION_RANGE
-                    '1003': InvalidOrder,  # ORDER_LIQUIDATION
-                    '1004': InvalidOrder,  # ORDER_ADL
-                    '4003': InvalidOrder,  # {"code":4003,"msg":"BADREQUEST: The order amount cannot surpass 100.0 BTC. Please adjust your order size and try again.","time":1786509292895,"data":null,"success":false}
-                    '4005': InvalidOrder,  # {"code":4005,"msg":"BADREQUEST: order price must be at least 0.01 USDT","time":1786622000000,"data":null,"success":false} observed live on the unified spot api
-                    '4051': InvalidOrder,  # {"status":400,"errorCode":4051,"message":"[RAVE-PERP] The order size cannot surpass 50000.0 contracts. Please adjust your order size and try again.","extraData":null}
-                    '10002': AuthenticationError,  # {"code":10002,"msg":"UNAUTHORIZED: Authentication Failed","time":1770477230034,"data":null,"success":false}
-                    '10010004': BadRequest,  # {"code":10010004,"msg":"BADREQUEST: resolution too small for the requested time range. Records returned exceeds 300","success":false} observed live on the unified markets api
-                    '11000001': BadRequest,  # {"code":11000001,"msg":"Request parameter is error, 'asset' is required in spot wallet history query","time":1786624306820,"data":null,"success":false} observed live on the unified wallet api
-                    '51523': InsufficientFunds,  # {"code":51523,"msg":"BADREQUEST: Insufficient wallet balance","time":1770814875493,"data":null,"success":false}
-                    '33001001': InvalidOrder,  # {"code":33001001,"msg":"BADREQUEST: The distance between Trigger Price and Limit Price cannot exceed 5.0 %","time":1770815167145,"data":["5.0 %"],"success":false}
-                    '33001003': InvalidOrder,  # {"status":400,"errorCode":33001003,"message":"You can not SELL ETH lower than 1825.24 USDT","extraData":["SELL","ETH","lower","1825.24","USDT"]}
-                    '33199101': InsufficientFunds,  # {"status":400,"errorCode":33199101,"message":"Available balance is insufficient to meet this order.","extraData":["0.013553333"]}
-                    '33199120': InvalidOrder,  # {"status":400,"errorCode":33199120,"message":"Reduce only open order canceled because no active position exists","extraData":null}
+                    '1': ExchangeNotAvailable,
+                    '8': InsufficientFunds,
+                    '11': BadRequest,
+                    '12': BadRequest,
+                    '13': BadRequest,
+                    '15': InvalidOrder,
+                    '16': OrderNotFound,
+                    '17': ExchangeError,
+                    '28': ExchangeError,
+                    '41': BadRequest,
+                    '64': ExchangeError,
+                    '101': InvalidOrder,
+                    '133': InvalidOrder,
+                    '134': BadRequest,
+                    '135': BadRequest,
+                    '300': InvalidOrder,
+                    '301': InvalidOrder,
+                    '302': InvalidOrder,
+                    '303': RateLimitExceeded,
+                    '304': InvalidOrder,
+                    '305': InvalidOrder,
+                    '1003': InvalidOrder,
+                    '1004': InvalidOrder,
+                    '4003': InvalidOrder,
+                    '4005': InvalidOrder,
+                    '4051': InvalidOrder,
+                    '10002': AuthenticationError,
+                    '10010004': BadRequest,
+                    '11000001': BadRequest,
+                    '51523': InsufficientFunds,
+                    '33001001': InvalidOrder,
+                    '33001003': InvalidOrder,
+                    '33199101': InsufficientFunds,
+                    '33199120': InvalidOrder,
                 },
                 'broad': {
                     # the specific strings come from the official error codes reference and
                     # must stay above the generic BADREQUEST catch all
-                    'Order not found': OrderNotFound,  # {"status":429,"errorCode":-1,"message":"Order not found","extraData":["ETHPFC-USD","0","117"]}
+                    'Order not found': OrderNotFound,
                     'Insufficient wallet balance': InsufficientFunds,
-                    'Insufficient balance': InsufficientFunds,  # official error string for enum code 8
+                    'Insufficient balance': InsufficientFunds,
                     'Authentication Failed': AuthenticationError,
                     'Authenticate failed': AuthenticationError,
-                    'Signature verification failed': AuthenticationError,  # official error string, signed payload mismatch
-                    'api parameter is mandatory': AuthenticationError,  # official error string, wrong auth header names
-                    'Invalid nonce': InvalidNonce,  # official error string, clock drift or nonce reuse
-                    'Invalid order size': InvalidOrder,  # official error string for enum code 301
-                    'Invalid order price': InvalidOrder,  # official error string for enum code 302
-                    'Maximum open orders exceeded': InvalidOrder,  # official error string for enum code 304
-                    'Rate limit exceeded': RateLimitExceeded,  # official error string for enum code 303
-                    'auto-deleveraging': InvalidOrder,  # official error string for enum code 1004
+                    'Signature verification failed': AuthenticationError,
+                    'api parameter is mandatory': AuthenticationError,
+                    'Invalid nonce': InvalidNonce,
+                    'Invalid order size': InvalidOrder,
+                    'Invalid order price': InvalidOrder,
+                    'Maximum open orders exceeded': InvalidOrder,
+                    'Rate limit exceeded': RateLimitExceeded,
+                    'auto-deleveraging': InvalidOrder,
                     'BADREQUEST': BadRequest,
                 },
             },
-            'commonCurrencies': {
-            },
+            'commonCurrencies': {},
             'options': {
-                'timeDifference': 0,  # the difference between system clock and the exchange server clock in milliseconds
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
-                'networks': {
-                },
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
+                'networks': {},
                 'timeInForce': {
                     'GTC': 'GTC',
                     'IOC': 'IOC',
@@ -611,10 +707,8 @@ class btse(Exchange, ImplicitAPI):
                     'WEEK': 'WEEK',
                     'MONTH': 'MONTH',
                 },
-                'accountsByType': {
-                },
-                'accountsById': {
-                },
+                'accountsByType': {},
+                'accountsById': {},
             },
         })
 
@@ -749,30 +843,35 @@ class btse(Exchange, ImplicitAPI):
                 type = 'future'
             else:
                 type = 'swap'
-        fees = self.safe_dict(self.fees, 'contract', {})
+        fees = self.fees['contract']
         if isSpot:
-            fees = self.safe_dict(self.fees, 'spot', {})
+            fees = self.fees['spot']
+        settle = None if isSpot else quote
+        settleId = None if isSpot else quoteId
+        margin = False if isSpot else None
+        linear = None if isSpot else True
+        inverse = None if isSpot else False
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
             'base': base,
             'quote': quote,
-            'settle': None if isSpot else quote,
+            'settle': settle,
             'baseId': baseId,
             'quoteId': quoteId,
-            'settleId': None if isSpot else quoteId,
+            'settleId': settleId,
             'type': type,
             'spot': isSpot,
-            'margin': False if isSpot else None,
+            'margin': margin,
             'swap': isSwap,
             'future': isFuture,
             'option': False,
             'active': active,
             'contract': isSwap or isFuture,
-            'linear': None if isSpot else True,
-            'inverse': None if isSpot else False,
-            'taker': fees['taker'],
-            'maker': fees['maker'],
+            'linear': linear,
+            'inverse': inverse,
+            'taker': self.safe_number(fees, 'taker'),
+            'maker': self.safe_number(fees, 'maker'),
             'contractSize': self.parse_number(contractSize),
             'expiry': expiry,
             'expiryDatetime': self.iso8601(expiry),
@@ -813,17 +912,17 @@ class btse(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch(default and max 300)
+        :param int [limit]: the maximum amount of candles to fetch (default and max 300)
         :param dict [params]: extra parameters specific to the bitteam api endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         await self.load_markets()
         maxLimit = 300
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
         market = self.market(symbol)
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         request = {
@@ -845,8 +944,7 @@ class btse(Exchange, ImplicitAPI):
                 # if so, just omit until for correct paginated calls for not to get an error from the exchange
                 duration = self.parse_timeframe(timeframe)
                 maxDelta = duration * maxLimit * 1000  # parseTimeframe returns seconds, the difference below is in milliseconds
-                difference = until - since
-                if difference < maxDelta:
+                if (until - since) < maxDelta:
                     request['end'] = self.parse_to_int(until / 1000)
             else:
                 request['end'] = self.parse_to_int(until / 1000)
@@ -870,10 +968,9 @@ class btse(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        result = self.parse_ohlcvs(data, market, timeframe, since, limit)
-        return result
+        return self.parse_ohlcvs(data, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         "1786600800", // timestamp in seconds
@@ -895,7 +992,7 @@ class btse(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.btse.com/markets/rest/get-orderbook/
 
@@ -951,7 +1048,7 @@ class btse(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
         await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchFundingRateHistory() supports contract markets only')
         period = None
         paramsPeriod = None
@@ -959,11 +1056,12 @@ class btse(Exchange, ImplicitAPI):
         if period is None:
             period = '7D'
             if since is not None:
-                age = self.milliseconds() - since
-                day = 86400000
-                if age > 14 * day:
+                now = self.milliseconds()
+                twoWeeksAgo = now - 1209600000  # 14 days in ms
+                oneWeekAgo = now - 604800000  # 7 days in ms
+                if since < twoWeeksAgo:
                     period = '1M'
-                elif age > 7 * day:
+                elif since < oneWeekAgo:
                     period = '2W'
         request = {
             'symbol': market['id'],
@@ -986,9 +1084,9 @@ class btse(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        rates = self.parse_funding_rate_histories(data, market, since, limit)
         if until is None:
-            return rates
+            return self.parse_funding_rate_histories(data, market, since, limit)
+        rates = self.parse_funding_rate_histories(data, market, since, limit)
         result = []
         for i in range(0, len(rates)):
             rate = rates[i]
@@ -997,7 +1095,7 @@ class btse(Exchange, ImplicitAPI):
                 result.append(rate)
         return result
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "timestamp": 1786003200911,
@@ -1027,7 +1125,6 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params, 'spot')
-        response = None
         if marketType == 'spot':
             walletResponse = await self.privateGetPublicApiWalletV1UserAssets(paramsMarketType)
             #
@@ -1048,13 +1145,14 @@ class btse(Exchange, ImplicitAPI):
             #         "time": 1624989977940
             #     }
             #
-            response = self.safe_list(walletResponse, 'data', [])
+            assets = self.safe_list(walletResponse, 'data', [])
+            return self.parse_balance_list(assets)
         else:
             wallet, paramsWallet = self.handle_option_string_and_params(paramsMarketType, 'fetchBalance', 'wallet', 'CROSS@')
             request = {
                 'wallet': wallet,
             }
-            response = await self.privateGetFuturesApiV23UserWallet(self.extend(request, paramsWallet))
+            wallets = await self.privateGetFuturesApiV23UserWallet(self.extend(request, paramsWallet))
             #
             #     [
             #         {
@@ -1072,9 +1170,9 @@ class btse(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-        return self.parse_balance(response)
+            return self.parse_balance_list(wallets)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {
             'info': response,
         }
@@ -1121,7 +1219,6 @@ class btse(Exchange, ImplicitAPI):
 
     async def fetch_leverage_tiers(self, symbols: Strings = None, params: dict = {}) -> LeverageTiers:
         """
-
         https://docs.btse.com/markets/rest/get-market-risk-limits/
 
         retrieve information on the maximum leverage, for different trade sizes
@@ -1158,48 +1255,37 @@ class btse(Exchange, ImplicitAPI):
         #
         # a single-symbol request returns the entry directly in data
         #
-        data = self.safe_list(response, 'data')
-        if data is None:
-            single = self.safe_dict(response, 'data', {})
-            data = [single]
+        single = self.safe_dict(response, 'data', {})
+        data = self.safe_list(response, 'data', [single])
         result = {}
         for i in range(0, len(data)):
             entry = self.safe_dict(data, i)
             marketId = self.safe_string(entry, 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            if symbolsNormalized is None or self.in_array(symbol, symbolsNormalized):
+            symbol = self.safe_string(market, 'symbol', '')
+            if symbolsNormalized is None or (symbol in symbolsNormalized):
                 levels = self.safe_list(entry, 'riskLimits', [])
                 tiers = []
+                # each tier's floor is the previous tier's cap (0 for the first)
+                minNotional = None
                 for j in range(0, len(levels)):
                     level = levels[j]
+                    maxNotional = self.safe_number(level, 'value')
                     # the endpoint only reports the notional ladder, the
                     # per-tier leverage and margin rates are not available
+                    minNotionalValue = 0 if (j == 0) else minNotional
                     tiers.append({
                         'tier': self.safe_integer(level, 'level'),
                         'symbol': symbol,
                         'currency': market['settle'],
-                        'minNotional': None,
-                        'maxNotional': self.safe_number(level, 'value'),
+                        'minNotional': minNotionalValue,
+                        'maxNotional': maxNotional,
                         'maintenanceMarginRate': None,
                         'maxLeverage': None,
                         'info': level,
                     })
+                    minNotional = maxNotional
                 result[symbol] = tiers  # rows arrive ordered by level ascending, avoid sortBy which compares numeric keys lexicographically in some transpiled runtimes
-        # the exchange only provides the cap of each risk tier, so the floor
-        # is derived from the previous tier: 0 for the first tier, and the
-        # previous tier's maxNotional for every subsequent tier
-        symbolKeys = list(result.keys())
-        for i in range(0, len(symbolKeys)):
-            symbolKey = symbolKeys[i]
-            tiersList = result[symbolKey]
-            for j in range(0, len(tiersList)):
-                if j == 0:
-                    tiersList[j]['minNotional'] = 0
-                else:
-                    tiersList[j]['minNotional'] = tiersList[j - 1]['maxNotional']
-            # php copies arrays by value, so the mutated list must be written back explicitly
-            result[symbolKey] = tiersList
         return result
 
     async def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}) -> list[LeverageTier]:
@@ -1214,14 +1300,14 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() supports contract markets only')
         result = await self.fetch_leverage_tiers([symbol], params)
-        return result[symbol]
+        tiers = self.safe_list(result, symbol)
+        return tiers
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.btse.com/markets/rest/get-24-hr-ticker/
 
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
@@ -1286,10 +1372,8 @@ class btse(Exchange, ImplicitAPI):
         #     }
         #
         # a single-symbol query returns data as one object, a multi-symbol or bare query returns an array
-        data = self.safe_dict(response, 'data')
-        if data is None:
-            rows = self.safe_list(response, 'data', [])
-            data = self.safe_dict(rows, 0, {})
+        rows = self.safe_list(response, 'data', [])
+        data = self.safe_dict(response, 'data', self.safe_dict(rows, 0, {}))
         return self.parse_ticker(data, market)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
@@ -1301,7 +1385,7 @@ class btse(Exchange, ImplicitAPI):
         marketResolved = self.safe_market(marketId, market)
         last = self.safe_string(ticker, 'lastPrice')
         baseVolume = self.safe_string(ticker, 'amount')
-        if (baseVolume is not None) and (marketResolved is not None) and (marketResolved['contract'] is True):
+        if (baseVolume is not None) and (marketResolved is not None) and (marketResolved['contract']):
             # for contract markets the amount field is denominated in contracts, verified live -
             # scaling by contractSize converts it into base currency units
             contractSizeString = self.number_to_string(marketResolved['contractSize'])
@@ -1343,20 +1427,18 @@ class btse(Exchange, ImplicitAPI):
 
         :param str symbol: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure}
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if market['spot']:
             raise BadRequest(self.id + ' fetchOpenInterest() symbol does not support market ' + symbol)
         request = {
             'symbol': market['id'],
         }
         response = await self.publicGetPublicApiMarketV1Ticker24hr(self.extend(request, params))
-        interest = self.safe_dict(response, 'data')
-        if interest is None:
-            rows = self.safe_list(response, 'data', [])
-            interest = self.safe_dict(rows, 0, {})
+        rows = self.safe_list(response, 'data', [])
+        interest = self.safe_dict(response, 'data', self.safe_dict(rows, 0, {}))
         return self.parse_open_interest(interest, market)
 
     async def fetch_open_interests(self, symbols: Strings = None, params: dict = {}) -> OpenInterests:
@@ -1381,7 +1463,7 @@ class btse(Exchange, ImplicitAPI):
                 rows.append(row)
         return self.parse_open_interests(rows, symbolsNormalized)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         # ticker/24hr contract rows, see parseFundingRate for the full shape
         #
@@ -1409,16 +1491,14 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if market['spot']:
             raise BadRequest(self.id + ' fetchFundingRate() symbol does not support spot markets')
         request = {
             'symbol': market['id'],
         }
         response = await self.publicGetPublicApiMarketV1Ticker24hr(self.extend(request, params))
-        data = self.safe_dict(response, 'data')
-        if data is None:
-            rows = self.safe_list(response, 'data', [])
-            data = self.safe_dict(rows, 0, {})
+        rows = self.safe_list(response, 'data', [])
+        data = self.safe_dict(response, 'data', self.safe_dict(rows, 0, {}))
         return self.parse_funding_rate(data, market)
 
     async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
@@ -1443,7 +1523,7 @@ class btse(Exchange, ImplicitAPI):
                 rows.append(row)
         return self.parse_funding_rates(rows, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         # ticker/24hr contract rows
         #     {
@@ -1512,7 +1592,7 @@ class btse(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch, applied client-side to the most recent trades window
-        :param int [limit]: the maximum amount of trades to fetch(max 500)
+        :param int [limit]: the maximum amount of trades to fetch (max 500)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest entry to fetch, applied client-side to the most recent trades window
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
@@ -1546,9 +1626,9 @@ class btse(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        trades = self.parse_trades(data, market, since, limit)
         if until is None:
-            return trades
+            return self.parse_trades(data, market, since, limit)
+        trades = self.parse_trades(data, market, since, limit)
         result = []
         for i in range(0, len(trades)):
             trade = trades[i]
@@ -1574,7 +1654,7 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         paginate = self.safe_bool(params, 'paginate', False)
-        if paginate is True:
+        if paginate:
             return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, self.omit(params, 'paginate'))
         market = None
         request = {}
@@ -1588,7 +1668,6 @@ class btse(Exchange, ImplicitAPI):
         paramsUntil = None
         request, paramsUntil = self.handle_until_option('endTime', request, params)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, paramsUntil, 'spot')
-        response = None
         if marketType == 'spot':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol argument for spot markets')
@@ -1621,12 +1700,13 @@ class btse(Exchange, ImplicitAPI):
             #         "time": 1786610160164
             #     }
             #
-            response = await self.privateGetSpotApiV4TradeTradeHistory(self.extend(request, paramsMarketType))
+            rows = self.parse_response_rows(await self.privateGetSpotApiV4TradeTradeHistory(self.extend(request, paramsMarketType)))
+            return self.parse_trades(rows, market, since, limit)
         else:
             # the futures endpoint does not support a count parameter, the limit is applied client-side
             request = self.omit(request, 'count')
-            if market is not None:
-                request['symbol'] = self.futures_request_id(market)
+            if symbol is not None:
+                request['symbol'] = self.futures_request_id(self.market(symbol))
             #
             #     {
             #         "data": [
@@ -1662,11 +1742,17 @@ class btse(Exchange, ImplicitAPI):
             #         "time": 1786610160164
             #     }
             #
-            response = await self.privateGetFuturesApiV3TradeTradeHistory(self.extend(request, paramsMarketType))
-        rows = self.safe_list(response, 'data')
-        if rows is None:
+            rows = self.parse_response_rows(await self.privateGetFuturesApiV3TradeTradeHistory(self.extend(request, paramsMarketType)))
+            return self.parse_trades(rows, market, since, limit)
+
+    def parse_response_rows(self, response: dict | list) -> list:
+        # Both spot and futures may return a bare array or a data envelope.
+        rows = []
+        if isinstance(response, list):
             rows = response
-        return self.parse_trades(rows, market, since, limit)
+        else:
+            rows = self.safe_list(response, 'data', [])
+        return rows
 
     async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1690,9 +1776,13 @@ class btse(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchOrderTrades() requires an id argument or a clientOrderId parameter')
         orderIdParams = {}
         if clientOrderId is None:
-            orderIdParams = {'orderID': id}
+            orderIdParams = {
+                'orderID': id,
+            }
         else:
-            orderIdParams = {'clOrderID': clientOrderId}
+            orderIdParams = {
+                'clOrderID': clientOrderId,
+            }
         return await self.fetch_my_trades(symbol, since, limit, self.extend(params, orderIdParams))
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -1807,30 +1897,30 @@ class btse(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: a unique id for the order
-        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately(default is False)
+        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately (default is False)
         :param str [params.timeInForce]: 'GTC', 'IOC', 'FOK', 'PO', 'HALFMIN', 'FIVEMIN', 'HOUR', 'TWELVEHOUR', 'DAY', 'WEEK' or 'MONTH'
-        :param float [params.triggerPrice]: the price that a trigger order is triggered at(same as takeProfitPrice)
+        :param float [params.triggerPrice]: the price that a trigger order is triggered at (same as takeProfitPrice)
         :param float [params.stopLossPrice]: the price that a stop loss order is triggered at
         :param float [params.takeProfitPrice]: the price that a take profit order is triggered at
         :param str [params.triggerPriceType]: 'INDEX_PRICE' or 'LAST_PRICE', default is 'LAST_PRICE'
         :param float [params.trailingAmount]: the quote amount to trail away from the current market price
         :param float [params.deviation]: *PEG orders only* How much should the order price deviate from index price. Value is in percentage and can range from -10 to 10
         :param float [params.stealth]: *PEG orders only*  How many percent of the order is to be displayed on the orderbook
-        :param float [params.stopPrice]: *NB - It is NOT stopLossPrice or triggerPricenot !! OCO orders only* Mandatory when creating an OCO order. Indicates the stop price
+        :param float [params.stopPrice]: *NB - It is NOT stopLossPrice or triggerPrice!!! OCO orders only* Mandatory when creating an OCO order. Indicates the stop price
         :param bool [params.hedged]: *contract markets only* True for hedged mode, False for one way mode, default is False
-        :param str [params.marginMode]: *contract markets only* 'cross' or 'isolated'(default is 'cross') - the exchange does not have cross/isolated margin modes but instead has 'ONE_WAY', 'HEDGE' and 'ISOLATED' position modes, so self param will be converted to the appropriate position mode
-        :param str [params.positionMode]: *contract markets only* 'ONE_WAY (default) or 'HEDGE or 'ISOLATED'(if not provided, it will be derived from marginMode and hedged params)
-        :param dict [params.takeProfit]: *contract markets only* *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param str [params.marginMode]: *contract markets only* 'cross' or 'isolated' (default is 'cross') - the exchange does not have cross/isolated margin modes but instead has 'ONE_WAY', 'HEDGE' and 'ISOLATED' position modes, so this param will be converted to the appropriate position mode
+        :param str [params.positionMode]: *contract markets only* 'ONE_WAY (default) or 'HEDGE or 'ISOLATED' (if not provided, it will be derived from marginMode and hedged params)
+        :param dict [params.takeProfit]: *contract markets only* *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: *contract markets only* take profit trigger price
         :param str [params.takeProfit.priceType]: *contract markets only* 'markPrice' or 'lastPrice', default is 'markPrice'
-        :param dict [params.stopLoss]: *contract markets only* *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *contract markets only* *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: *contract markets only* stop loss trigger price
         :param str [params.stopLoss.priceType]: *contract markets only* 'markPrice' or 'lastPrice', default is 'markPrice'
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if market['spot']:
             return await self.create_spot_order(symbol, type, side, amount, price, params)
         else:
             return await self.create_contract_order(symbol, type, side, amount, price, params)
@@ -1860,13 +1950,13 @@ class btse(Exchange, ImplicitAPI):
         :param float [params.trailingPercent]: the percent to trail away from the current market price
         :param float [params.deviation]: *PEG orders only* how much should the order price deviate from the pegged price, in percent from -10 to 10
         :param float [params.stealth]: *PEG orders only* how many percent of the order is to be displayed on the orderbook, from 1 to 100
-        :param float [params.stopPrice]: *NB - It is NOT stopLossPrice or triggerPricenot !! OCO orders only* the limit price of the stop loss leg
+        :param float [params.stopPrice]: *NB - It is NOT stopLossPrice or triggerPrice!!! OCO orders only* the limit price of the stop loss leg
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         await self.load_markets()
         market = self.market(symbol)
         typeValue = type.upper()
-        upperSide = side.upper()
+        upperSide = (side).upper()
         request = {
             'symbol': market['id'],
             'orderSide': upperSide,
@@ -1879,7 +1969,7 @@ class btse(Exchange, ImplicitAPI):
         isLimitOrder = (typeValue == 'LIMIT')
         postOnly = False
         # exchange-specific postOnly is the same as the unified one
-        postOnly, query = self.handle_post_only(isMarketOrder, postOnly, query)  # this will remove PO from params.timeInForce if present
+        postOnly, query = self.handle_post_only(isMarketOrder, False, query)  # this will remove PO from params.timeInForce if present
         if postOnly:
             request['postOnly'] = True
         timeInForce = self.handle_time_in_force(query)
@@ -1909,7 +1999,7 @@ class btse(Exchange, ImplicitAPI):
                 quoteAmount = self.cost_to_precision(symbol, cost)
             elif createMarketBuyOrderRequiresPrice:
                 if price is None:
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend, alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend, alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
                 else:
                     amountString = self.number_to_string(amount)
                     priceString = self.number_to_string(price)
@@ -1919,94 +2009,65 @@ class btse(Exchange, ImplicitAPI):
             request['quoteOrderSize'] = quoteAmount
         else:
             request['orderSize'] = self.amount_to_precision(symbol, amount)
-        response = None
         if not isAlgoOrder:
             request['orderType'] = typeValue
             if isLimitOrder:
                 request['orderPrice'] = self.price_to_precision(symbol, price)
-            #
-            #     [
-            #         {
-            #             "orderId": "4eca2eb4-e6ad-4355-ae12-5ce757b105b3",
-            #             "clOrderId": "",
-            #             "status": 2,
-            #             "market": "BTC-USD",
-            #             "type": 76,
-            #             "orderSide": "BUY",
-            #             "orderPrice": 61024.1,
-            #             "postOnly": false,
-            #             "timestamp": 1784891308063,
-            #             "orderDetailType": null,
-            #             "message": null,
-            #             "userQuoteCurrency": "USD",
-            #             "orderCurrency": "base",
-            #             "originalOrderBaseSize": 0.00001,
-            #             "originalOrderQuoteSize": null,
-            #             "currentOrderBaseSize": 0.00001,
-            #             "currentOrderQuoteSize": null,
-            #             "remainingOrderBaseSize": 0.00001,
-            #             "remainingOrderQuoteSize": null,
-            #             "filledBaseSize": 0,
-            #             "totalFilledBaseSize": 0,
-            #             "avgFilledPrice": 0,
-            #             "time_in_force": "GTC"
-            #         }
-            #     ]
-            #
-            response = await self.privatePostSpotApiV4TradeOrders(self.extend(request, query))
-        else:
-            if isConditionalOrder:
-                request['orderType'] = 'CONDITIONAL'
-                triggerOrderType = None
-                triggerPriceToSend = None
-                if isStopLossOrder:
-                    triggerOrderType = 'STOP_LOSS'
-                    triggerPriceToSend = stopLossPrice
-                else:
-                    triggerOrderType = 'TAKE_PROFIT'
-                    triggerPriceToSend = triggerPrice
-                    if triggerPriceToSend is None:
-                        triggerPriceToSend = takeProfitPrice
+        elif isConditionalOrder:
+            request['orderType'] = 'CONDITIONAL'
+            triggerOrderType = None
+            triggerPriceToSend = None
+            if isStopLossOrder:
+                triggerOrderType = 'STOP_LOSS'
                 if isLimitOrder:
-                    triggerOrderType = triggerOrderType + '_LIMIT'
-                    request['orderPrice'] = self.price_to_precision(symbol, price)
-                request['triggerOrderType'] = triggerOrderType
-                request['triggerPrice'] = self.price_to_precision(symbol, triggerPriceToSend)
+                    triggerOrderType = 'STOP_LOSS_LIMIT'
+                triggerPriceToSend = stopLossPrice
+            else:
+                triggerOrderType = 'TAKE_PROFIT'
+                if isLimitOrder:
+                    triggerOrderType = 'TAKE_PROFIT_LIMIT'
+                triggerPriceToSend = triggerPrice
+                if triggerPriceToSend is None:
+                    triggerPriceToSend = takeProfitPrice
+            if isLimitOrder:
+                request['orderPrice'] = self.price_to_precision(symbol, price)
+            request['triggerOrderType'] = triggerOrderType
+            request['triggerPrice'] = self.price_to_precision(symbol, triggerPriceToSend)
+            triggerPriceType = self.safe_string(query, 'triggerPriceType', 'last')
+            request['triggerPriceType'] = self.encode_trigger_price_type(triggerPriceType)
+            query = self.omit(query, ['triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'triggerPriceType'])
+        else:
+            request['orderType'] = typeValue
+            if typeValue == 'OCO':
+                # the price argument is the limit price of the take profit leg,
+                # the stopPrice param is the limit price of the stop loss leg
+                # and the triggerPrice param is where the stop loss leg fires
+                request['takeProfitOrderPrice'] = self.price_to_precision(symbol, price)
+                stopPrice = self.safe_string(query, 'stopPrice')
+                if stopPrice is not None:
+                    request['stopLossOrderPrice'] = self.price_to_precision(symbol, stopPrice)
+                if triggerPrice is not None:
+                    request['stopLossTriggerPrice'] = self.price_to_precision(symbol, triggerPrice)
+                triggerPriceType = self.safe_string(query, 'triggerPriceType', 'last')
+                request['stopLossTriggerPriceType'] = self.encode_trigger_price_type(triggerPriceType)
+                query = self.omit(query, ['stopPrice', 'triggerPrice', 'triggerPriceType'])
+            elif typeValue == 'PEG':
+                # the required stealth and optional deviation params pass through
+                request['orderPrice'] = self.price_to_precision(symbol, price)
+            elif typeValue == 'TRAILING':
+                trailingAmount = self.safe_string(query, 'trailingAmount')
+                trailingPercent = self.safe_string(query, 'trailingPercent')
+                if trailingAmount is not None:
+                    request['trailValue'] = self.price_to_precision(symbol, trailingAmount)
+                    request['trailValueType'] = 'DISTANCE'
+                elif trailingPercent is not None:
+                    request['trailValue'] = trailingPercent
+                    request['trailValueType'] = 'PERCENTAGE'
                 triggerPriceType = self.safe_string(query, 'triggerPriceType', 'last')
                 request['triggerPriceType'] = self.encode_trigger_price_type(triggerPriceType)
-                query = self.omit(query, ['triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'triggerPriceType'])
-            else:
-                request['orderType'] = typeValue
-                if typeValue == 'OCO':
-                    # the price argument is the limit price of the take profit leg,
-                    # the stopPrice param is the limit price of the stop loss leg
-                    # and the triggerPrice param is where the stop loss leg fires
-                    request['takeProfitOrderPrice'] = self.price_to_precision(symbol, price)
-                    stopPrice = self.safe_string(query, 'stopPrice')
-                    if stopPrice is not None:
-                        request['stopLossOrderPrice'] = self.price_to_precision(symbol, stopPrice)
-                    if triggerPrice is not None:
-                        request['stopLossTriggerPrice'] = self.price_to_precision(symbol, triggerPrice)
-                    triggerPriceType = self.safe_string(query, 'triggerPriceType', 'last')
-                    request['stopLossTriggerPriceType'] = self.encode_trigger_price_type(triggerPriceType)
-                    query = self.omit(query, ['stopPrice', 'triggerPrice', 'triggerPriceType'])
-                elif typeValue == 'PEG':
-                    # the required stealth and optional deviation params pass through
-                    request['orderPrice'] = self.price_to_precision(symbol, price)
-                elif typeValue == 'TRAILING':
-                    trailingAmount = self.safe_string(query, 'trailingAmount')
-                    trailingPercent = self.safe_string(query, 'trailingPercent')
-                    if trailingAmount is not None:
-                        request['trailValue'] = self.price_to_precision(symbol, trailingAmount)
-                        request['trailValueType'] = 'DISTANCE'
-                    elif trailingPercent is not None:
-                        request['trailValue'] = trailingPercent
-                        request['trailValueType'] = 'PERCENTAGE'
-                    triggerPriceType = self.safe_string(query, 'triggerPriceType', 'last')
-                    request['triggerPriceType'] = self.encode_trigger_price_type(triggerPriceType)
-                    query = self.omit(query, ['trailingAmount', 'trailingPercent', 'triggerPriceType'])
-                # TWAP orders require the timePeriod param which passes through
-            response = await self.privatePostSpotApiV4TradeOrdersAlgo(self.extend(request, query))
+                query = self.omit(query, ['trailingAmount', 'trailingPercent', 'triggerPriceType'])
+        orderRequest = self.extend(request, query)
+        response = await self.privatePostSpotApiV4TradeOrdersAlgo(orderRequest) if isAlgoOrder else await self.privatePostSpotApiV4TradeOrders(orderRequest)
         order = self.safe_dict(response, 0, {})
         return self.parse_order(order, market)
 
@@ -2028,7 +2089,7 @@ class btse(Exchange, ImplicitAPI):
         :param bool [params.reduceOnly]: if True, the order will only reduce a current position, not increase it, default is False
         :param str [params.timeInForce]: 'GTC', 'IOC', 'FOK', 'PO', 'HALFSEC', 'HALFMIN', 'FIVEMIN', 'HOUR', 'TWELVEHOUR', 'DAY', 'WEEK' or 'MONTH'
         :param bool [params.hedged]: True for hedged mode, False for one way mode, default is False
-        :param str [params.marginMode]: 'cross' or 'isolated', default is 'cross' - the exchange does not have cross/isolated margin modes but instead has 'ONE_WAY', 'HEDGE' and 'ISOLATED' position modes, so self param will be converted to the appropriate position mode
+        :param str [params.marginMode]: 'cross' or 'isolated', default is 'cross' - the exchange does not have cross/isolated margin modes but instead has 'ONE_WAY', 'HEDGE' and 'ISOLATED' position modes, so this param will be converted to the appropriate position mode
         :param str [params.positionMode]: 'ONE_WAY', 'HEDGE' or 'ISOLATED' - if not provided, it will be derived from the marginMode and hedged params
         :param float [params.triggerPrice]: the price that a trigger order is triggered at, same as takeProfitPrice
         :param float [params.stopLossPrice]: the price that a stop loss order is triggered at
@@ -2044,7 +2105,7 @@ class btse(Exchange, ImplicitAPI):
         :param str [params.stopLoss.priceType]: 'last', 'mark' or 'index', default is 'mark'
         :param float [params.deviation]: *PEG orders only* the offset applied to the pegged reference price
         :param float [params.stealth]: *PEG orders only* the portion of the order size displayed on the book
-        :param float [params.stopPrice]: *NB - It is NOT the stopLossPricenot !! OCO orders only* the limit price of the stop loss leg
+        :param float [params.stopPrice]: *NB - It is NOT the stopLossPrice!!! OCO orders only* the limit price of the stop loss leg
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         await self.load_markets()
@@ -2052,7 +2113,7 @@ class btse(Exchange, ImplicitAPI):
         typeValue = type.upper()
         request = {
             'symbol': self.futures_request_id(market),
-            'orderSide': side.upper(),
+            'orderSide': (side).upper(),
             'orderSize': self.amount_to_precision(symbol, amount),
         }
         clientOrderId = self.safe_string(params, 'clientOrderId')
@@ -2073,12 +2134,11 @@ class btse(Exchange, ImplicitAPI):
                 request['positionMode'] = 'ISOLATED'
             elif hedged:
                 request['positionMode'] = 'HEDGE'
-            # if not hedged and not isolated, the default is ONE_WAY
         isMarketOrder = (typeValue == 'MARKET')
         isLimitOrder = (typeValue == 'LIMIT')
         postOnly = False
         # exchange-specific postOnly is the same as the unified one
-        postOnly, query = self.handle_post_only(isMarketOrder, postOnly, query)  # this will remove PO from params.timeInForce if present
+        postOnly, query = self.handle_post_only(isMarketOrder, False, query)  # this will remove PO from params.timeInForce if present
         if postOnly:
             request['postOnly'] = True
         timeInForce = self.handle_time_in_force(query)
@@ -2111,94 +2171,62 @@ class btse(Exchange, ImplicitAPI):
                 if stopLossTriggerPriceType is not None:
                     request['stopLossTriggerType'] = self.encode_trigger_price_type(stopLossTriggerPriceType)
             query = self.omit(query, ['takeProfit', 'stopLoss'])
-        response = None
         if not isAlgoOrder:
             request['orderType'] = typeValue
             if isLimitOrder:
                 request['orderPrice'] = self.price_to_precision(symbol, price)
-            #
-            #     {
-            #         "status": 2,
-            #         "type": 0,
-            #         "symbol": "BTC-PERP",
-            #         "postOnly": false,
-            #         "orderSide": "BUY",
-            #         "orderId": "0251ea47-88b5-48c0-aeb3-b38774fd1f90",
-            #         "clOrderID": "",
-            #         "timestamp": 1784882344361,
-            #         "price": 57009.5,
-            #         "avgFilledPrice": 0,
-            #         "message": null,
-            #         "originalOrderSize": 1,
-            #         "currentOrderSize": 1,
-            #         "filledSize": 0,
-            #         "totalFilledSize": 0,
-            #         "remainingSize": 1,
-            #         "positionMode": "ONE_WAY",
-            #         "positionDirection": null,
-            #         "positionId": "BTC-PERP-USDT",
-            #         "timeInForce": "GTC"
-            #     }
-            #
-            response = await self.privatePostFuturesApiV3TradeOrders(self.extend(request, query))
+        elif isConditionalOrder:
+            # the futures conditional variant has no trigger direction field,
+            # it takes a plain trigger price with an optional limit price
+            request['orderType'] = 'CONDITIONAL'
+            triggerPriceToSend = triggerPrice
+            if triggerPriceToSend is None:
+                triggerPriceToSend = takeProfitPrice
+            if triggerPriceToSend is None:
+                triggerPriceToSend = stopLossPrice
+            request['triggerPrice'] = self.price_to_precision(symbol, triggerPriceToSend)
+            triggerPriceType = self.safe_string(query, 'triggerPriceType', 'mark')
+            request['triggerType'] = self.encode_trigger_price_type(triggerPriceType)
+            if isLimitOrder:
+                request['orderPrice'] = self.price_to_precision(symbol, price)
+            query = self.omit(query, ['triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'triggerPriceType'])
         else:
-            if isConditionalOrder:
-                # the futures conditional variant has no trigger direction field,
-                # it takes a plain trigger price with an optional limit price
-                request['orderType'] = 'CONDITIONAL'
-                triggerPriceToSend = triggerPrice
-                if triggerPriceToSend is None:
-                    triggerPriceToSend = takeProfitPrice
-                if triggerPriceToSend is None:
-                    triggerPriceToSend = stopLossPrice
-                request['triggerPrice'] = self.price_to_precision(symbol, triggerPriceToSend)
+            request['orderType'] = typeValue
+            if typeValue == 'OCO':
+                # the price argument is the limit price of the take profit leg,
+                # the stopPrice param is the limit price of the stop loss leg
+                # and the triggerPrice param is where the stop loss leg fires
+                request['takeProfitOrderPrice'] = self.price_to_precision(symbol, price)
+                stopPrice = self.safe_string(query, 'stopPrice')
+                if stopPrice is not None:
+                    request['stopLossOrderPrice'] = self.price_to_precision(symbol, stopPrice)
+                if triggerPrice is not None:
+                    request['stopLossTriggerPrice'] = self.price_to_precision(symbol, triggerPrice)
                 triggerPriceType = self.safe_string(query, 'triggerPriceType', 'mark')
-                request['triggerType'] = self.encode_trigger_price_type(triggerPriceType)
-                if isLimitOrder:
+                request['stopLossTriggerType'] = self.encode_trigger_price_type(triggerPriceType)
+                query = self.omit(query, ['stopPrice', 'triggerPrice', 'triggerPriceType'])
+            elif typeValue == 'PEG':
+                # the required deviation and stealth params pass through, the
+                # optional price argument becomes a worst-price bound
+                if price is not None:
                     request['orderPrice'] = self.price_to_precision(symbol, price)
-                query = self.omit(query, ['triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'triggerPriceType'])
-            else:
-                request['orderType'] = typeValue
-                if typeValue == 'OCO':
-                    # the price argument is the limit price of the take profit leg,
-                    # the stopPrice param is the limit price of the stop loss leg
-                    # and the triggerPrice param is where the stop loss leg fires
-                    request['takeProfitOrderPrice'] = self.price_to_precision(symbol, price)
-                    stopPrice = self.safe_string(query, 'stopPrice')
-                    if stopPrice is not None:
-                        request['stopLossOrderPrice'] = self.price_to_precision(symbol, stopPrice)
-                    if triggerPrice is not None:
-                        request['stopLossTriggerPrice'] = self.price_to_precision(symbol, triggerPrice)
-                    triggerPriceType = self.safe_string(query, 'triggerPriceType', 'mark')
-                    request['stopLossTriggerType'] = self.encode_trigger_price_type(triggerPriceType)
-                    query = self.omit(query, ['stopPrice', 'triggerPrice', 'triggerPriceType'])
-                elif typeValue == 'PEG':
-                    # the required deviation and stealth params pass through, the
-                    # optional price argument becomes a worst-price bound
-                    if price is not None:
-                        request['orderPrice'] = self.price_to_precision(symbol, price)
-                elif typeValue == 'TRAILING':
-                    trailingAmount = self.safe_string(query, 'trailingAmount')
-                    trailingPercent = self.safe_string(query, 'trailingPercent')
-                    if trailingAmount is not None:
-                        request['trailValue'] = self.price_to_precision(symbol, trailingAmount)
-                        request['trailValueType'] = 'DISTANCE'
-                    elif trailingPercent is not None:
-                        request['trailValue'] = trailingPercent
-                        request['trailValueType'] = 'PERCENTAGE'
-                    triggerPriceType = self.safe_string(query, 'triggerPriceType', 'mark')
-                    request['trailTriggerPriceType'] = self.encode_trigger_price_type(triggerPriceType)
-                    query = self.omit(query, ['trailingAmount', 'trailingPercent', 'triggerPriceType'])
-                # TWAP orders require the timePeriod param which passes through
-            response = await self.privatePostFuturesApiV3TradeOrdersAlgo(self.extend(request, query))
-        # the normal futures endpoint responds with a single order dict, keep a
-        # one element array guard in case a gateway wraps it
-        order = response
-        if isinstance(response, list):
-            order = self.safe_dict(response, 0, {})
-        return self.parse_order(order, market)
+            elif typeValue == 'TRAILING':
+                trailingAmount = self.safe_string(query, 'trailingAmount')
+                trailingPercent = self.safe_string(query, 'trailingPercent')
+                if trailingAmount is not None:
+                    request['trailValue'] = self.price_to_precision(symbol, trailingAmount)
+                    request['trailValueType'] = 'DISTANCE'
+                elif trailingPercent is not None:
+                    request['trailValue'] = trailingPercent
+                    request['trailValueType'] = 'PERCENTAGE'
+                triggerPriceType = self.safe_string(query, 'triggerPriceType', 'mark')
+                request['trailTriggerPriceType'] = self.encode_trigger_price_type(triggerPriceType)
+                query = self.omit(query, ['trailingAmount', 'trailingPercent', 'triggerPriceType'])
+        orderRequest = self.extend(request, query)
+        response = await self.privatePostFuturesApiV3TradeOrdersAlgo(orderRequest) if isAlgoOrder else await self.privatePostFuturesApiV3TradeOrders(orderRequest)
+        return self.parse_order(response, market)
 
-    def encode_trigger_price_type(self, priceType: Str):
+    def encode_trigger_price_type(self, priceType: Str) -> Str:
         priceTypes = {
             'last': 'LAST_PRICE',
             'mark': 'MARK_PRICE',
@@ -2238,18 +2266,18 @@ class btse(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, paramsOmitted, 'spot')
-        response = None
+        query = self.extend(request, paramsMarketType)
         if marketType == 'spot':
-            response = await self.privateGetSpotApiV4TradeOrder(self.extend(request, paramsMarketType))
-        else:
-            # the futures endpoint doubles as the single order lookup when an
-            # order id is sent and responds with a bare array
-            response = await self.privateGetFuturesApiV3TradeOrders(self.extend(request, paramsMarketType))
-        # accept a bare order dict, a data envelope and a one element array
-        order = self.safe_value(response, 'data', response)
-        if isinstance(order, list):
-            order = self.safe_dict(order, 0, {})
-        return self.parse_order(order, market)
+            return self.parse_open_order_response(await self.privateGetSpotApiV4TradeOrder(query), market)
+        # The futures lookup by order id returns a one-element array.
+        return self.parse_open_order_response(await self.privateGetFuturesApiV3TradeOrders(query), market)
+
+    def parse_open_order_response(self, response: dict | list, market: Market) -> Order:
+        if isinstance(response, list):
+            return self.parse_order(self.safe_dict(response, 0, {}), market)
+        rows = self.safe_list(response, 'data')
+        order = self.safe_dict(rows, 0, {}) if (rows is not None) else self.safe_dict(response, 'data', response)
+        return self.parse_order(self.extend({}, order), market)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2260,8 +2288,8 @@ class btse(Exchange, ImplicitAPI):
 
         :param str id: order id
         :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'(not used by btse)
-        :param str side: 'buy' or 'sell'(not used by btse)
+        :param str type: 'market' or 'limit' (not used by btse)
+        :param str side: 'buy' or 'sell' (not used by btse)
         :param float [amount]: how much of currency you want to trade in units of base currency
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -2291,12 +2319,11 @@ class btse(Exchange, ImplicitAPI):
         if price is not None:
             request['orderPrice'] = self.price_to_precision(symbol, price)
         isSlide = self.safe_bool(query, 'slide', False)
-        if (amount is None) and (price is None) and (triggerPrice is None) and (isSlide is not True):
+        if (amount is None) and (price is None) and (triggerPrice is None) and (not isSlide):
             raise ArgumentsRequired(self.id + ' editOrder() requires an amount argument, a price argument or a triggerPrice parameter')
-        response = None
-        if market['spot'] is True:
+        spot = market['spot']
+        if spot:
             request['symbol'] = market['id']
-            response = await self.privatePutSpotApiV4TradeOrders(self.extend(request, query))
         else:
             # the futures amend requires an explicit amendType discriminator
             # which can change the price and size together or a single field
@@ -2311,13 +2338,13 @@ class btse(Exchange, ImplicitAPI):
                 request['amendType'] = 'SIZE'
             else:
                 request['amendType'] = 'PRICE'
-            response = await self.privatePutFuturesApiV3TradeOrders(self.extend(request, query))
+        orderRequest = self.extend(request, query)
+        response = await self.privatePutSpotApiV4TradeOrders(orderRequest) if spot else await self.privatePutFuturesApiV3TradeOrders(orderRequest)
         order = self.safe_dict(response, 0, {})
         return self.parse_order(order, market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://docs.btse.com/spot/rest/cancel-order
         https://docs.btse.com/futures/rest/cancel-order
 
@@ -2341,10 +2368,9 @@ class btse(Exchange, ImplicitAPI):
         else:
             request['orderId'] = id
         paramsOmitted = self.omit(params, 'clientOrderId') if (clientOrderId is not None) else params
-        response = None
-        if market['spot'] is True:
+        spot = market['spot']
+        if spot:
             request['symbol'] = market['id']
-            response = await self.privateDeleteSpotApiV4TradeOrders(self.extend(request, paramsOmitted))
         else:
             #
             #     [
@@ -2363,7 +2389,8 @@ class btse(Exchange, ImplicitAPI):
             #     ]
             #
             request['symbol'] = self.futures_request_id(market)
-            response = await self.privateDeleteFuturesApiV3TradeOrders(self.extend(request, paramsOmitted))
+        orderRequest = self.extend(request, paramsOmitted)
+        response = await self.privateDeleteSpotApiV4TradeOrders(orderRequest) if spot else await self.privateDeleteFuturesApiV3TradeOrders(orderRequest)
         order = self.safe_dict(response, 0, {})
         return self.parse_order(order, market)
 
@@ -2386,22 +2413,23 @@ class btse(Exchange, ImplicitAPI):
         marketType = 'spot'
         marketTypeOption, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params, marketType)
         request = {}
-        response = None
         if marketTypeOption == 'spot':
             # the literal ALL value cancels every open order across all pairs
-            request['symbol'] = market['id'] if (market is not None) else 'ALL'
-            response = await self.privateDeleteSpotApiV4TradeOrdersAll(self.extend(request, paramsMarketType))
+            request['symbol'] = 'ALL'
+            if symbol is not None:
+                request['symbol'] = self.safe_string(market, 'id')
         else:
-            if market is None:
+            if symbol is None:
                 raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument for contract markets')
             # the unified futures api has no cancel all endpoint, the legacy
             # endpoint cancels every order for the symbol when no order id is
             # sent, and it identifies contracts by the short symbol form
-            request['symbol'] = self.futures_request_id(market)
-            response = await self.privateDeleteFuturesApiV23Order(self.extend(request, paramsMarketType))
+            request['symbol'] = self.futures_request_id(self.market(symbol))
+        query = self.extend(request, paramsMarketType)
+        response = await self.privateDeleteSpotApiV4TradeOrdersAll(query) if (marketTypeOption == 'spot') else await self.privateDeleteFuturesApiV23Order(query)
         return self.parse_orders(response, market)
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         dead man's switch, cancel all orders after the given timeout
 
@@ -2415,17 +2443,15 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         request = {}
-        response = None
         marketType = 'spot'
         marketTypeOption, paramsMarketType = self.handle_market_type_and_params('cancelAllOrdersAfter', None, params, marketType)
         if marketTypeOption == 'spot':
             request['timeout'] = timeout
-            response = await self.privatePostSpotApiV4TradeOrdersCancelAllAfter(self.extend(request, paramsMarketType))
+            return await self.privatePostSpotApiV4TradeOrdersCancelAllAfter(self.extend(request, paramsMarketType))
         else:
             # the futures param is named timeoutMs and is required, zero disarms
             request['timeoutMs'] = timeout
-            response = await self.privatePostFuturesApiV3TradeOrdersCancelAllAfter(self.extend(request, paramsMarketType))
-        return response
+            return await self.privatePostFuturesApiV3TradeOrdersCancelAllAfter(self.extend(request, paramsMarketType))
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -2448,18 +2474,14 @@ class btse(Exchange, ImplicitAPI):
             market = self.market(symbol)
         marketType = 'spot'
         marketTypeOption, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params, marketType)
-        response = None
         if marketTypeOption == 'spot':
-            if market is not None:
-                request['symbol'] = market['id']
-            response = await self.privateGetSpotApiV4TradeOrders(self.extend(request, paramsMarketType))
-        else:
-            if market is not None:
-                request['symbol'] = self.futures_request_id(market)
-            response = await self.privateGetFuturesApiV3TradeOrders(self.extend(request, paramsMarketType))
-        # the endpoints have no server side time filters, accept a bare array
-        # and a data envelope and filter client-side
-        rows = self.safe_list(response, 'data', response)
+            if symbol is not None:
+                request['symbol'] = self.safe_string(market, 'id')
+        elif symbol is not None:
+            request['symbol'] = self.futures_request_id(self.market(symbol))
+        # The endpoints have no server side time filters, filter client-side.
+        query = self.extend(request, paramsMarketType)
+        rows = self.parse_response_rows(await self.privateGetSpotApiV4TradeOrders(query)) if (marketTypeOption == 'spot') else self.parse_response_rows(await self.privateGetFuturesApiV3TradeOrders(query))
         return self.parse_orders(rows, market, since, limit)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
@@ -2557,8 +2579,8 @@ class btse(Exchange, ImplicitAPI):
             'side': self.safe_string_lower_2(order, 'side', 'orderSide'),
             'price': self.safe_string_2(order, 'price', 'orderPrice'),
             'triggerPrice': self.omit_zero(self.safe_string_2(order, 'triggerOriginalPrice', 'triggerPrice')),
-            'stopLossPrice': None,  # todo check
-            'takeProfitPrice': None,  # todo check
+            'stopLossPrice': None,
+            'takeProfitPrice': None,
             'amount': self.safe_string_n(order, ['currentOrderBaseSize', 'currentOrderSize', 'orderSize']),
             'filled': self.safe_string_n(order, ['totalFilledBaseSize', 'totalFilledSize', 'filledSize']),
             'remaining': self.safe_string_2(order, 'remainingOrderBaseSize', 'remainingSize'),
@@ -2568,42 +2590,42 @@ class btse(Exchange, ImplicitAPI):
             'average': self.omit_zero(self.safe_string_2(order, 'avgFilledPrice', 'averageFillPrice')),
         }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
-            '2': 'open',  # Order Inserted
-            '3': 'closed',  # Order Transacted
-            '4': 'closed',  # Order Fully Transacted
-            '5': 'open',  # Order Partially Transacted
-            '6': 'canceled',  # Order Cancelled
-            '7': 'refunded',  # Order Refunded
-            '8': 'rejected',  # Insufficient Balance
-            '9': 'open',  # Trigger Inserted
-            '10': 'open',  # Trigger Activated
-            '15': 'rejected',  # Order Rejected
-            '16': 'rejected',  # Order Not Found
-            '17': 'rejected',  # Request Failed
-            '123': 'open',  # AMEND_ORDER = Order amended
-            'STATUS_ACTIVE': 'open',  # open_orders orderState, observed live
-            'STATUS_INACTIVE': 'canceled',  # open_orders orderState
-            'ORDER_INSERTED': 'open',  # single order lookup orderState, observed live
-            'ORDER_PARTIALLY_TRANSACTED': 'open',  # by analogy with the numeric codes
-            'ORDER_FULLY_TRANSACTED': 'closed',  # by analogy with the numeric codes
-            'ORDER_CANCELLED': 'canceled',  # by analogy with the numeric codes
+            '2': 'open',
+            '3': 'closed',
+            '4': 'closed',
+            '5': 'open',
+            '6': 'canceled',
+            '7': 'refunded',
+            '8': 'rejected',
+            '9': 'open',
+            '10': 'open',
+            '15': 'rejected',
+            '16': 'rejected',
+            '17': 'rejected',
+            '123': 'open',
+            'STATUS_ACTIVE': 'open',
+            'STATUS_INACTIVE': 'canceled',
+            'ORDER_INSERTED': 'open',
+            'ORDER_PARTIALLY_TRANSACTED': 'open',
+            'ORDER_FULLY_TRANSACTED': 'closed',
+            'ORDER_CANCELLED': 'canceled',
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             # the unified futures place order response reports a degenerate 0
             # in the type field regardless of the real order type, observed
             # live, the value is deliberately left unmapped and passes through
-            '76': 'limit',  # Limit order
-            '77': 'market',  # Market order
-            '80': 'limit',  # Peg/Algo order
+            '76': 'limit',
+            '77': 'market',
+            '80': 'limit',
         }
         return self.safe_string(types, type, type)
 
-    def parse_time_in_force(self, timeInForce: Str):
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
         values = {
             'GTC': 'GTC',
             'IOC': 'IOC',
@@ -2627,19 +2649,13 @@ class btse(Exchange, ImplicitAPI):
         https://btsecom.github.io/docs/futuresV2_3/en/#query-account-fee
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot', 'swap' or 'future'(default is 'spot')
+        :param str [params.type]: 'spot', 'swap' or 'future' (default is 'spot')
         :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbols
         """
         await self.load_markets()
-        response = None
         marketType = 'spot'
         marketTypeOption, paramsMarketType = self.handle_market_type_and_params('fetchTradingFees', None, params, marketType)
-        if marketTypeOption == 'spot':
-            response = await self.privateGetSpotApiV4TradeFees(paramsMarketType)
-        else:
-            # the futures fees stay on the legacy endpoint, the unified futures
-            # api has no fees route
-            response = await self.privateGetFuturesApiV23UserFees(paramsMarketType)
+        responseList = await self.fetch_trading_fee_rows(marketTypeOption == 'spot', paramsMarketType)
         #
         #     [
         #         {
@@ -2649,11 +2665,9 @@ class btse(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        rows = self.safe_list(response, 'data', response)
-        responseList = self.array_concat([], rows)
         result = {}
         for i in range(0, len(responseList)):
-            feeInfo = responseList[i]
+            feeInfo = self.safe_dict(responseList, i, {})
             marketId = self.safe_string(feeInfo, 'symbol')
             market = self.safe_market(marketId)
             symbol = market['symbol']
@@ -2669,11 +2683,19 @@ class btse(Exchange, ImplicitAPI):
             }
         return result
 
-    async def request_wallet_history_rows(self, methodName: str, historyTypes: list[str], code: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_trading_fee_rows(self, spot: bool, request: dict) -> list:
+        if spot:
+            return self.parse_response_rows(await self.privateGetSpotApiV4TradeFees(request))
+        # The unified futures API has no fees route, use the legacy endpoint.
+        return self.parse_response_rows(await self.privateGetFuturesApiV23UserFees(request))
+
+    async def request_wallet_history_rows(self, methodName: str, historyTypes: list[str], code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         # the helper always receives a non empty history type list, the list is
         # rebuilt through safeList so the transpilers treat it as an array in
         # every runtime
-        typesList = self.safe_list({'types': historyTypes}, 'types', [])
+        typesList = self.safe_list({
+            'types': historyTypes,
+        }, 'types', [])
         await self.load_markets()
         walletType = self.safe_string(params, 'walletType', 'SPOT')
         request = {
@@ -2686,7 +2708,7 @@ class btse(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-            request['asset'] = currency['id']
+            request['asset'] = self.safe_string(currency, 'id')
         elif walletType == 'SPOT':
             # the exchange rejects spot wallet history queries without an asset,
             # verified live, and omitting walletType still defaults to spot
@@ -2725,22 +2747,23 @@ class btse(Exchange, ImplicitAPI):
         #         "success": true
         #     }
         #
-        rawRows = self.safe_list(response, 'data', response)
+        rawRows = self.parse_response_rows(response)
         # the requested types are also filtered client side over both the legacy
         # and the unified enum vocabularies as the legacy endpoint ignored the
         # filter and returned the whole mixed ledger
         allowed = {}
         for i in range(0, len(typesList)):
-            historyType = typesList[i]
+            historyType = self.safe_string(typesList, i, '')
             allowed[historyType] = True
-            allowed[self.capitalize(historyType.lower())] = True
+            capitalizedType = self.capitalize(historyType.lower())
+            allowed[capitalizedType] = True
         rows = []
         for i in range(0, len(rawRows)):
-            entry = rawRows[i]
+            entry = self.safe_dict(rawRows, i, {})
             type = self.safe_string(entry, 'type', '')
             if type in allowed:
                 rows.append(entry)
-        return [rows, currency]
+        return self.parse_transactions(rows, currency, since, limit)
 
     async def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -2756,8 +2779,7 @@ class btse(Exchange, ImplicitAPI):
         :param str [params.walletType]: wallet to query, SPOT by default, ISOLATED requires params.walletName
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
         """
-        rows, currency = await self.request_wallet_history_rows('fetchDepositsWithdrawals', ['DEPOSIT', 'WITHDRAW'], code, since, limit, params)
-        return self.parse_transactions(rows, currency, since, limit)
+        return await self.request_wallet_history_rows('fetchDepositsWithdrawals', ['DEPOSIT', 'WITHDRAW'], code, since, limit, params)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -2773,8 +2795,7 @@ class btse(Exchange, ImplicitAPI):
         :param str [params.walletType]: wallet to query, SPOT by default, ISOLATED requires params.walletName
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
         """
-        rows, currency = await self.request_wallet_history_rows('fetchDeposits', ['DEPOSIT'], code, since, limit, params)
-        return self.parse_transactions(rows, currency, since, limit)
+        return await self.request_wallet_history_rows('fetchDeposits', ['DEPOSIT'], code, since, limit, params)
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -2790,8 +2811,7 @@ class btse(Exchange, ImplicitAPI):
         :param str [params.walletType]: wallet to query, SPOT by default, ISOLATED requires params.walletName
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
         """
-        rows, currency = await self.request_wallet_history_rows('fetchWithdrawals', ['WITHDRAW'], code, since, limit, params)
-        return self.parse_transactions(rows, currency, since, limit)
+        return await self.request_wallet_history_rows('fetchWithdrawals', ['WITHDRAW'], code, since, limit, params)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -2848,10 +2868,10 @@ class btse(Exchange, ImplicitAPI):
 
     def parse_transaction_type(self, type: Str) -> Str:
         types = {
-            'Deposit': 'deposit',  # legacy wallet api
-            'Withdraw': 'withdrawal',  # legacy wallet api
-            'DEPOSIT': 'deposit',  # unified wallet api
-            'WITHDRAW': 'withdrawal',  # unified wallet api
+            'Deposit': 'deposit',
+            'Withdraw': 'withdrawal',
+            'DEPOSIT': 'deposit',
+            'WITHDRAW': 'withdrawal',
         }
         return self.safe_string(types, type, type)
 
@@ -2889,7 +2909,7 @@ class btse(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-            request['asset'] = currency['id']
+            request['asset'] = self.safe_string(currency, 'id')
         elif walletType == 'SPOT':
             # the exchange rejects spot wallet history queries without an asset,
             # verified live, and omitting walletType still defaults to spot
@@ -2922,7 +2942,7 @@ class btse(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        rows = self.safe_list(response, 'data', response)
+        rows = self.parse_response_rows(response)
         return self.parse_ledger(rows, currency, since, limit)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
@@ -2965,7 +2985,7 @@ class btse(Exchange, ImplicitAPI):
             'spot trading fee rebate': 'rebate',
             'futures trading fee rebate': 'rebate',
             'general trading fee rebate': 'rebate',
-            'DEPOSIT': 'transaction',  # unified wallet api enums below
+            'DEPOSIT': 'transaction',
             'WITHDRAW': 'transaction',
             'CONVERT': 'trade',
             'ASSET_CONVERSION': 'trade',
@@ -2998,7 +3018,7 @@ class btse(Exchange, ImplicitAPI):
             'token voucher out': 'out',
             'Strategy Income': 'in',
             'Strategy Pay': 'out',
-            'DEPOSIT': 'in',  # unified wallet api enums below
+            'DEPOSIT': 'in',
             'WITHDRAW': 'out',
             'RECEIVE': 'in',
             'SEND': 'out',
@@ -3030,14 +3050,7 @@ class btse(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        if market['spot'] is True:
-            response = await self.privateGetSpotApiV4TradeFees(self.extend(request, params))
-        else:
-            # the futures fees stay on the legacy endpoint, the unified futures
-            # api has no fees route
-            response = await self.privateGetFuturesApiV23UserFees(self.extend(request, params))
-        rows = self.safe_list(response, 'data', response)
+        rows = await self.fetch_trading_fee_rows(market['spot'], self.extend(request, params))
         feeInfo = self.safe_dict(rows, 0, {})
         makerFee = self.safe_number(feeInfo, 'makerFee')
         takerFee = self.safe_number(feeInfo, 'takerFee')
@@ -3066,9 +3079,7 @@ class btse(Exchange, ImplicitAPI):
         #
         # the response is a bare array of position rows
         #
-        rows = self.safe_list(response, 'data')
-        if rows is None:
-            rows = response
+        rows = self.parse_response_rows(response)
         return self.parse_positions(rows, symbolsNormalized)
 
     async def fetch_positions_for_symbol(self, symbol: str, params: dict = {}) -> list[Position]:
@@ -3177,7 +3188,7 @@ class btse(Exchange, ImplicitAPI):
             'percentage': None,
         })
 
-    def parse_margin_mode_type(self, marginMode: Str):
+    def parse_margin_mode_type(self, marginMode: Str) -> Str:
         marginModes = {
             '91': 'cross',
             '92': 'isolated',
@@ -3186,7 +3197,7 @@ class btse(Exchange, ImplicitAPI):
         }
         return self.safe_string(marginModes, marginMode, marginMode)
 
-    def parse_position_side(self, side: Str):
+    def parse_position_side(self, side: Str) -> Str:
         sides = {
             'buy': 'long',
             'sell': 'short',
@@ -3227,9 +3238,9 @@ class btse(Exchange, ImplicitAPI):
             'hedged': hedged,
         }
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
-        NBnot !! This method also sets margin mode to cross on btse. Set hedged to True or False for a cross-margin market.
+        NB!!! This method also sets margin mode to cross on btse. Set hedged to True or False for a cross-margin market.
 
         https://docs.btse.com/futures/rest/change-position-mode
 
@@ -3296,7 +3307,7 @@ class btse(Exchange, ImplicitAPI):
             'marginMode': marginModeValue,
         }
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -3322,14 +3333,14 @@ class btse(Exchange, ImplicitAPI):
         positionMode = 'ONE_WAY'
         if (marginModeValue != 'cross') and (marginModeValue != 'isolated'):
             raise BadRequest(self.id + ' setMarginMode() marginMode argument should be either cross or isolated')
-        hedged = self.safe_bool(params, 'hedged')
+        hedged = self.safe_bool(params, 'hedged', False)
         if marginModeValue == 'cross':
             if not ('hedged' in params):
                 raise ArgumentsRequired(self.id + ' setMarginMode() requires a hedged parameter for cross margin mode')
-            elif hedged is True:
+            elif hedged:
                 positionMode = 'HEDGE'
-        elif ('hedged' in params) and (hedged is not True):
-            raise BadRequest(self.id + ' setMarginMode() hedged parameter cannot be False for isolated margin mode')
+        elif ('hedged' in params) and not hedged:
+            raise BadRequest(self.id + ' setMarginMode() hedged parameter cannot be false for isolated margin mode')
         else:
             positionMode = 'ISOLATED'
         paramsOmitted = self.omit(params, 'hedged')
@@ -3349,7 +3360,7 @@ class btse(Exchange, ImplicitAPI):
         :param str [side]: not used by btse
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.positionId]: the id of the position to close, mandatory
-        :param str [params.type]: 'limit' or 'market'(default is 'market')
+        :param str [params.type]: 'limit' or 'market' (default is 'market')
         :param float [params.price]: required if params.type is 'limit'
         :param bool [params.postOnly]: True if the order should be post only
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -3372,10 +3383,8 @@ class btse(Exchange, ImplicitAPI):
             request['orderPrice'] = self.price_to_precision(symbol, price)
         paramsOmitted = self.omit(paramsOrderType, 'price') if (typeUpper == 'LIMIT') else paramsOrderType
         response = await self.privateDeleteFuturesApiV3TradePositions(self.extend(request, paramsOmitted))
-        order = self.safe_dict(response, 0)
-        if order is None:
-            order = response
-        return self.parse_order(order, market)
+        order = self.safe_dict(response, 0, response)
+        return self.parse_order(self.extend({}, order), market)
 
     async def fetch_leverage(self, symbol: str, params: dict = {}) -> Leverage:
         """
@@ -3393,6 +3402,9 @@ class btse(Exchange, ImplicitAPI):
             'symbol': self.futures_request_id(market),
         }
         response = await self.privateGetFuturesApiV3TradeLeverage(self.extend(request, params))
+        return self.parse_leverage_response(response, symbol)
+
+    def parse_leverage_response(self, response: dict | list, symbol: str) -> Leverage:
         #
         #     [
         #         {
@@ -3409,9 +3421,7 @@ class btse(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        safeResponse = []
-        if isinstance(response, list):
-            safeResponse = response
+        safeResponse = response if isinstance(response, list) else []
         result = {
             'info': response,
             'symbol': symbol,
@@ -3420,10 +3430,10 @@ class btse(Exchange, ImplicitAPI):
         shortLeverage = None
         marginMode = None
         for i in range(0, len(safeResponse)):
-            entrty = self.safe_dict(safeResponse, i)
-            leverageValue = self.safe_integer(entrty, 'leverage')
-            positionDirection = self.safe_string(entrty, 'positionDirection')
-            marginMode = self.safe_string_lower(entrty, 'marginMode')
+            entry = self.safe_dict(safeResponse, i)
+            leverageValue = self.safe_integer(entry, 'leverage')
+            positionDirection = self.safe_string(entry, 'positionDirection')
+            marginMode = self.safe_string_lower(entry, 'marginMode')
             if positionDirection == 'LONG':
                 longLeverage = leverageValue
             elif positionDirection == 'SHORT':
@@ -3436,7 +3446,7 @@ class btse(Exchange, ImplicitAPI):
         result['shortLeverage'] = shortLeverage
         return result
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -3456,7 +3466,7 @@ class btse(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': self.futures_request_id(market),
-            'leverage': leverage,  # a value of 0 requests the maximum cross leverage per the documentation
+            'leverage': leverage,
         }
         # the endpoint defaults to the ISOLATED bucket when marginMode is omitted,
         # verified live - a bare call on a cross account silently changes the
@@ -3467,7 +3477,7 @@ class btse(Exchange, ImplicitAPI):
         response = await self.privatePostFuturesApiV3TradeLeverage(self.extend(request, paramsMarginMode))
         return response
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #
@@ -3482,7 +3492,7 @@ class btse(Exchange, ImplicitAPI):
         #     {"status":400,"errorCode":-7,"message":"Authenticate failed","extraData":null}
         #
         success = self.safe_bool(response, 'success', True)
-        if success is not True:
+        if not success:
             spotErrorCode = self.safe_string(response, 'code')
             spotMessage = self.safe_string(response, 'msg')
             feedback = self.id + ' ' + body
@@ -3525,30 +3535,29 @@ class btse(Exchange, ImplicitAPI):
             row = self.safe_dict(rows, i)
             status = self.safe_string(row, 'status')
             if status is not None:
-                message = self.safe_string(row, 'message')
-                embedded = self.parse_json(message)
+                rowMessage = self.safe_string(row, 'message')
+                embedded = self.parse_json(rowMessage)
                 if embedded is not None:
-                    message = self.safe_string(embedded, 'default_msg', message)
+                    rowMessage = self.safe_string(embedded, 'default_msg', rowMessage)
                 feedback = self.id + ' ' + body
                 self.throw_exactly_matched_exception(self.exceptions['exact'], status, feedback)
-                self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
+                self.throw_broadly_matched_exception(self.exceptions['broad'], rowMessage, feedback)
         return None
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params={}):
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         requestBody = None
         requestHeaders = None
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        baseUrl = apiUrl
-        url = baseUrl + '/' + self.implode_params(path, params)
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+        url = apiUrl + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         # the futures v3 trading api reads DELETE params from a signed json
         # body like its POST and PUT counterparts, while the spot v4 and the
         # legacy apis keep DELETE params in the query string, verified live
         # in both directions
-        isBodyDelete = (method == 'DELETE') and (path.startswith('futures/api/v3/') is True)
+        isBodyDelete = (method == 'DELETE') and (path.startswith('futures/api/v3/'))
         queryString = ''
         if ((method == 'GET') or (method == 'DELETE')) and not isBodyDelete:
             if len(query) > 0:
@@ -3567,7 +3576,7 @@ class btse(Exchange, ImplicitAPI):
             # sign the /api/v... remainder, while the public-api wallet, otc and markets
             # endpoints mount on the bare host and sign the full path with the leading slash
             signPath = None
-            if path.startswith('public-api/') is True:
+            if path.startswith('public-api/'):
                 signPath = '/' + path
             else:
                 signPath = self.clean_path(path)
@@ -3575,26 +3584,30 @@ class btse(Exchange, ImplicitAPI):
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha384)
             requestHeaders = {
                 'request-api': self.apiKey,
-                'request-nonce': str(nonce),
+                'request-nonce': self.number_to_string(nonce),
                 'request-sign': signature,
                 'Content-Type': 'application/json',
                 'BROKER-ID': 'ccxt',
             }
-        bodyResolved = requestBody
-        headersResolved = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def futures_request_id(self, market: object):
+    def futures_request_id(self, market: Market) -> Str:
         # the futures v3 trading api identifies contracts by the short trade-currency
         # form, for example RAVE-PERP instead of the RAVE-PERP-USDT market id, read
         # from the raw market info so that cached markets resolve it as well
-        return self.safe_string(market['info'], 'tradeCurrency', market['id'])
+        marketInfo = self.safe_dict(market, 'info', {})
+        return self.safe_string(marketInfo, 'tradeCurrency', self.safe_string(market, 'id'))
 
-    def clean_path(self, path: str):
+    def clean_path(self, path: str) -> str:
         result = path.replace('spot', '')
         result = result.replace('futures', '')
         result = result.replace('otc', '')
         return result
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)

@@ -9,28 +9,25 @@ use Exception; // a common import
 use ccxt\async\abstract\bybitid as bybit;
 
 class bybitid extends bybit {
-    public function describe(): mixed {
+    public function describe(): array {
         // Bybit Indonesia serves the same v5 API as the global exchange, with the
         // same product categories (spot, linear, inverse, option) but its own
         // listings and accounts, so only the identity and hostname differ here.
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bybitid',
             'name' => 'Bybit Indonesia',
-            'countries' => array( 'ID' ), // Indonesia
+            'countries' => array('ID'),
             'hostname' => 'bybit.id',
             'certified' => false,
             'urls' => array(
                 'logo' => 'https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed',
                 'www' => 'https://www.bybit.id',
-                'doc' => array(
-                    'https://bybit-exchange.github.io/docs/v5/intro',
-                    'https://github.com/bybit-exchange',
-                ),
+                'doc' => array('https://bybit-exchange.github.io/docs/v5/intro', 'https://github.com/bybit-exchange'),
                 'fees' => 'https://help.bybit.com/hc/en-us/articles/360039261154',
                 'referral' => null,
             ),
             'httpExceptions' => array(
-                '403' => '\\ccxt\\PermissionDenied', // error:The Amazon CloudFront distribution is configured to block access from your country
+                '403' => '\\ccxt\\PermissionDenied',
             ),
         ));
     }

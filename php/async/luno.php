@@ -7,10 +7,9 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\luno as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
-use ccxt\InvalidOrder;
 use ccxt\NullResponse;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -18,11 +17,11 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class luno extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'luno',
             'name' => 'Luno',
-            'countries' => array( 'GB', 'SG', 'ZA' ),
+            'countries' => array('GB', 'SG', 'ZA'),
             // 300 calls per minute = 5 calls per second = 1000ms / 5 = 200ms between requests
             'rateLimit' => 200,
             'version' => '1',
@@ -144,69 +143,146 @@ class luno extends Exchange {
             'api' => array(
                 'exchange' => array(
                     'get' => array(
-                        'markets' => array( 'cost' => 1 ),
+                        'markets' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'exchangePrivate' => array(
                     'get' => array(
-                        'candles' => array( 'cost' => 1 ),
-                        'move' => array( 'cost' => 1 ),
-                        'move/list_moves' => array( 'cost' => 1 ),
-                        'transfers' => array( 'cost' => 1 ),
+                        'candles' => array(
+                            'cost' => 1,
+                        ),
+                        'move' => array(
+                            'cost' => 1,
+                        ),
+                        'move/list_moves' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'convert' => array( 'cost' => 1 ),
-                        'move' => array( 'cost' => 1 ),
+                        'convert' => array(
+                            'cost' => 1,
+                        ),
+                        'move' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'public' => array(
                     'get' => array(
-                        'orderbook' => array( 'cost' => 1 ),
-                        'orderbook_top' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ),
+                        'orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook_top' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'accounts/{id}/pending' => array( 'cost' => 1 ),
-                        'accounts/{id}/transactions' => array( 'cost' => 1 ),
-                        'balance' => array( 'cost' => 1 ),
-                        'beneficiaries' => array( 'cost' => 1 ),
-                        'send/networks' => array( 'cost' => 1 ),
-                        'fee_info' => array( 'cost' => 1 ),
-                        'funding_address' => array( 'cost' => 1 ),
-                        'listorders' => array( 'cost' => 1 ),
-                        'listtrades' => array( 'cost' => 1 ),
-                        'send_fee' => array( 'cost' => 1 ),
-                        'orders/{id}' => array( 'cost' => 1 ),
-                        'withdrawals' => array( 'cost' => 1 ),
-                        'withdrawals/{id}' => array( 'cost' => 1 ),
-                        'transfers' => array( 'cost' => 1 ), // not found in current docs, use GET /api/exchange/1/transfers
-                        'users/linked' => array( 'cost' => 1 ),
-                        // GET /api/exchange/2/listorders
-                        // GET /api/exchange/2/orders/{id}
-                        // GET /api/exchange/3/order
+                        'accounts/{id}/pending' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/{id}/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'balance' => array(
+                            'cost' => 1,
+                        ),
+                        'beneficiaries' => array(
+                            'cost' => 1,
+                        ),
+                        'send/networks' => array(
+                            'cost' => 1,
+                        ),
+                        'fee_info' => array(
+                            'cost' => 1,
+                        ),
+                        'funding_address' => array(
+                            'cost' => 1,
+                        ),
+                        'listorders' => array(
+                            'cost' => 1,
+                        ),
+                        'listtrades' => array(
+                            'cost' => 1,
+                        ),
+                        'send_fee' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'users/linked' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'accounts' => array( 'cost' => 1 ),
-                        'address/validate' => array( 'cost' => 1 ),
-                        'postorder' => array( 'cost' => 1 ),
-                        'marketorder' => array( 'cost' => 1 ),
-                        'stoporder' => array( 'cost' => 1 ),
-                        'funding_address' => array( 'cost' => 1 ),
-                        'withdrawals' => array( 'cost' => 1 ),
-                        'send' => array( 'cost' => 1 ),
-                        'oauth2/grant' => array( 'cost' => 1 ), // deprecated for new applications
-                        'beneficiaries' => array( 'cost' => 1 ),
+                        'accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'address/validate' => array(
+                            'cost' => 1,
+                        ),
+                        'postorder' => array(
+                            'cost' => 1,
+                        ),
+                        'marketorder' => array(
+                            'cost' => 1,
+                        ),
+                        'stoporder' => array(
+                            'cost' => 1,
+                        ),
+                        'funding_address' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'send' => array(
+                            'cost' => 1,
+                        ),
+                        'oauth2/grant' => array(
+                            'cost' => 1,
+                        ),
+                        'beneficiaries' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'accounts/{id}/name' => array( 'cost' => 1 ),
+                        'accounts/{id}/name' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'withdrawals/{id}' => array( 'cost' => 1 ),
-                        'beneficiaries/{id}' => array( 'cost' => 1 ),
+                        'withdrawals/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'beneficiaries/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -233,140 +309,140 @@ class luno extends Exchange {
                     // exchange-wide fallback: crypto/fiat at the entry tier, which is the
                     // dearest cell in the table and therefore the safe direction to quote
                     // for a caller who cannot reach the authenticated fetchTradingFee.
-                    'tierBased' => true, // based on volume from your primary currency (not the same for everyone)
+                    'tierBased' => true,
                     'percentage' => true,
                     'taker' => $this->parse_number('0.006'),
                     'maker' => $this->parse_number('0.004'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.006') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.005') ),
-                            array( $this->parse_number('200000'), $this->parse_number('0.004') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.003') ),
-                            array( $this->parse_number('2000000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('20000000'), $this->parse_number('0.0009') ),
-                            array( $this->parse_number('40000000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('80000000'), $this->parse_number('0.0007') ),
-                            array( $this->parse_number('120000000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('160000000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('300000000'), $this->parse_number('0.0005') ),
+                            array($this->parse_number('0'), $this->parse_number('0.006')),
+                            array($this->parse_number('20000'), $this->parse_number('0.005')),
+                            array($this->parse_number('200000'), $this->parse_number('0.004')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.003')),
+                            array($this->parse_number('2000000'), $this->parse_number('0.002')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0015')),
+                            array($this->parse_number('10000000'), $this->parse_number('0.001')),
+                            array($this->parse_number('20000000'), $this->parse_number('0.0009')),
+                            array($this->parse_number('40000000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('80000000'), $this->parse_number('0.0007')),
+                            array($this->parse_number('120000000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('160000000'), $this->parse_number('0.0005')),
+                            array($this->parse_number('300000000'), $this->parse_number('0.0005')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.004') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.003') ),
-                            array( $this->parse_number('200000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('2000000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('20000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('40000000'), $this->parse_number('-0.0001') ),
-                            array( $this->parse_number('80000000'), $this->parse_number('-0.0001') ),
-                            array( $this->parse_number('120000000'), $this->parse_number('-0.0002') ),
-                            array( $this->parse_number('160000000'), $this->parse_number('-0.0002') ),
-                            array( $this->parse_number('300000000'), $this->parse_number('-0.0002') ),
+                            array($this->parse_number('0'), $this->parse_number('0.004')),
+                            array($this->parse_number('20000'), $this->parse_number('0.003')),
+                            array($this->parse_number('200000'), $this->parse_number('0.002')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.001')),
+                            array($this->parse_number('2000000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('10000000'), $this->parse_number('0')),
+                            array($this->parse_number('20000000'), $this->parse_number('0')),
+                            array($this->parse_number('40000000'), $this->parse_number('-0.0001')),
+                            array($this->parse_number('80000000'), $this->parse_number('-0.0001')),
+                            array($this->parse_number('120000000'), $this->parse_number('-0.0002')),
+                            array($this->parse_number('160000000'), $this->parse_number('-0.0002')),
+                            array($this->parse_number('300000000'), $this->parse_number('-0.0002')),
                         ),
                     ),
                 ),
             ),
             'exceptions' => array(
                 'exact' => array(
-                    'ErrAccountIsMigrating' => '\\ccxt\\OperationRejected', // Account migration in progress
-                    'ErrAccountLimit' => '\\ccxt\\OperationRejected', // You can't add another wallet with this currency
-                    'ErrAccountNotFound' => '\\ccxt\\ExchangeError', // Cannot find that account
-                    'ErrAccountsNotDifferent' => '\\ccxt\\BadRequest', // Debit and credit accounts must be different
-                    'ErrActiveCryptoRequestExists' => '\\ccxt\\OperationRejected', // Send request pending. Please try again after it has completed.
-                    'ErrAddressCreateRateLimitReached' => '\\ccxt\\RateLimitExceeded', // Receive address create rate limit reached. Please try again later.
-                    'ErrAddressLimitReached' => '\\ccxt\\OperationRejected', // Receive address limit reached.
-                    'ErrAmountTooBig' => '\\ccxt\\BadRequest', // The specified amount is higher than the maximum allowed.
-                    'ErrAmountTooSmall' => '\\ccxt\\BadRequest', // The specified amount is lower than the minimum allowed.
-                    'ErrApiKeyRevoked' => '\\ccxt\\AuthenticationError', // Your API key has been revoked.
-                    'ErrBeneficiaryNotFound' => '\\ccxt\\ExchangeError', // Beneficiary not Found
-                    'ErrBlockedSendsCurrency' => '\\ccxt\\OperationRejected', // Sends are currently disabled for this currency
-                    'ErrCannotStopUnknownOrNonPendingOrder' => '\\ccxt\\InvalidOrder', // Cannot stop unknown or non-pending order.
-                    'ErrCannotTradeWhileQuoteActive' => '\\ccxt\\OperationRejected', // Cannot trade while you have any active quotes.
-                    'ErrConvertPairNotSupported' => '\\ccxt\\BadRequest', // The requested pair is not supported for conversion.
-                    'ErrConvertRateLimited' => '\\ccxt\\RateLimitExceeded', // You have exceeded the conversion rate limit for this pair. Please try again later.
-                    'ErrCounterDenominationNotAllowed' => '\\ccxt\\InvalidOrder', // Amount contains too many decimal places
-                    'ErrCreditAccountNotTransactional' => '\\ccxt\\BadRequest', // The specified credit-account must be transactional
-                    'ErrCustomRefNotAllowed' => '\\ccxt\\BadRequest', // Custom reference not allowed
-                    'ErrDeadlineExceeded' => '\\ccxt\\RequestTimeout', // Could not complete before the deadline
-                    'ErrDebitAccountNotTransactional' => '\\ccxt\\BadRequest', // Debit account not transactional
-                    'ErrDescriptionTooLong' => '\\ccxt\\BadRequest', // Your transaction reference is too long. The maximum length is 256 characters.
-                    'ErrDifferentCurrencies' => '\\ccxt\\BadRequest', // Debit and credit accounts have different currencies
-                    'ErrDisallowedTarget' => '\\ccxt\\InvalidAddress', // Given address not allowed.
-                    'ErrDuplicateClientMoveID' => '\\ccxt\\OperationRejected', // Duplicate client move id
-                    'ErrDuplicateClientOrderID' => '\\ccxt\\DuplicateOrderId', // Duplicate client order id
-                    'ErrDuplicateExternalID' => '\\ccxt\\OperationRejected', // A withdrawal with an identical external id already exists.
-                    'ErrERC20AddressAlreadyAssigned' => '\\ccxt\\OperationRejected', // You can only create 1 ERC-20 receive address per token
-                    'ErrERC20AssignNonDefault' => '\\ccxt\\BadRequest', // You can only assign ERC-20 receive addresses to your default account
-                    'ErrFundsMoveNotFound' => '\\ccxt\\ExchangeError', // Funds move not found
-                    'ErrIdempotencyKeyConflict' => '\\ccxt\\OperationRejected', // A request with this idempotency_key has already been processed.
-                    'ErrIdempotencyKeyRequestMismatch' => '\\ccxt\\BadRequest', // A request with this idempotency_key has a mismatched request
-                    'ErrIncompatibleBeneficiary' => '\\ccxt\\BadRequest', // Beneficiary is incompatible with the requested withdrawal.
-                    'ErrIncorrectPin' => '\\ccxt\\AuthenticationError', // Invalid pin specified
-                    'ErrInsufficientBalance' => '\\ccxt\\InsufficientFunds', // Insufficient balance.
-                    'ErrInsufficientFunds' => '\\ccxt\\InsufficientFunds', // Account has insufficient funds
-                    'ErrInsufficientPerms' => '\\ccxt\\PermissionDenied', // You do not have the required permissions to perform this action
-                    'ErrInternal' => '\\ccxt\\ExchangeNotAvailable', // Something went wrong. We're looking into it.
-                    'ErrInvalidAccount' => '\\ccxt\\BadRequest', // Account is invalid
-                    'ErrInvalidAccountID' => '\\ccxt\\BadRequest', // Invalid account ID specified
-                    'ErrInvalidAccountNumber' => '\\ccxt\\BadRequest', // Account number is invalid
-                    'ErrInvalidAmount' => '\\ccxt\\BadRequest', // Invalid amount specified
-                    'ErrInvalidArguments' => '\\ccxt\\BadRequest', // If any request parameters have invalid values this error will be returned. This error should also include a list of the offending fields to help identify and fix any issues.
-                    'ErrInvalidBaseVolume' => '\\ccxt\\InvalidOrder', // Invalid base volume for sell order.
-                    'ErrInvalidBranchCode' => '\\ccxt\\BadRequest', // Bank branch code is invalid.
-                    'ErrInvalidClientOrderId' => '\\ccxt\\InvalidOrder', // Invalid client order id
-                    'ErrInvalidCounterVolume' => '\\ccxt\\InvalidOrder', // Invalid counter volume for buy order.
-                    'ErrInvalidCurrency' => '\\ccxt\\BadRequest', // Invalid currency specified
-                    'ErrInvalidDetails' => '\\ccxt\\BadRequest', // Bank account details invalid
-                    'ErrInvalidMarketPair' => '\\ccxt\\BadSymbol', // Market pair is invalid
-                    'ErrInvalidOrderRef' => '\\ccxt\\InvalidOrder', // Order reference is invalid
-                    'ErrInvalidOrderSide' => '\\ccxt\\InvalidOrder', // Order side is invalid
-                    'ErrInvalidParameters' => '\\ccxt\\BadRequest', // Invalid parameters
-                    'ErrInvalidPrice' => '\\ccxt\\InvalidOrder', // Invalid order price.
-                    'ErrInvalidRequestType' => '\\ccxt\\BadRequest', // Invalid withdrawal request type specified.
-                    'ErrInvalidSourceAccount' => '\\ccxt\\BadRequest', // Invalid source account
-                    'ErrInvalidStopDirection' => '\\ccxt\\InvalidOrder', // Stop direction is invalid.
-                    'ErrInvalidStopPrice' => '\\ccxt\\InvalidOrder', // Invalid order stop price.
-                    'ErrInvalidVolume' => '\\ccxt\\InvalidOrder', // Invalid order volume.
-                    'ErrLimitOutOfRange' => '\\ccxt\\BadRequest', // List limit is out of allowed range
-                    'ErrMarketNotAllowed' => '\\ccxt\\PermissionDenied', // This market is not enabled for you.
-                    'ErrMarketUnavailable' => '\\ccxt\\ExchangeError', // Market not available
-                    'ErrMaxActiveFiatRequestsExists' => '\\ccxt\\OperationRejected', // Too many withdrawals in progress. Cancel one or try again later.
-                    'ErrMissingIdempotencyKey' => '\\ccxt\\BadRequest', // idempotency_key is required.
-                    'ErrNoAddressesAssigned' => '\\ccxt\\InvalidAddress', // No funding addresses linked to default account
-                    'ErrNoTradesToInferStopDirection' => '\\ccxt\\InvalidOrder', // Could not place Stop Limit Order, no trades to determine direction
-                    'ErrNotEnoughLiquidity' => '\\ccxt\\InvalidOrder', // Market order price would vary too much from the market rate - use a limit order instead
-                    'ErrNotFound' => '\\ccxt\\ExchangeError', // No result found
-                    'ErrOrderCanceled' => '\\ccxt\\InvalidOrder', // Your post-only order was cancelled before trading
-                    'ErrOrderNotFound' => '\\ccxt\\OrderNotFound', // Cannot find that order
-                    'ErrPostOnlyMode' => '\\ccxt\\InvalidOrder', // Market is in post-only mode
-                    'ErrPostOnlyNotAllowed' => '\\ccxt\\InvalidOrder', // IOC and FOK time-in-force types are not supported as post-only orders
-                    'ErrPriceDenominationNotAllowed' => '\\ccxt\\InvalidOrder', // Price contains too many decimal places
-                    'ErrPriceTooHigh' => '\\ccxt\\InvalidOrder', // Price is above the maximum
-                    'ErrPriceTooLow' => '\\ccxt\\InvalidOrder', // Price is below the minimum
-                    'ErrRejectedBeneficiary' => '\\ccxt\\OperationRejected', // Cannot request withdrawal to rejected beneficiary.
-                    'ErrRequestTypeDoesNotSupportFastWithdrawals' => '\\ccxt\\BadRequest', // The specified request type does not support fast withdrawals.
-                    'ErrStopPriceTooHigh' => '\\ccxt\\InvalidOrder', // Stop price is too high.
-                    'ErrStopPriceTooLow' => '\\ccxt\\InvalidOrder', // Stop price is too low.
-                    'ErrTooManyRequests' => '\\ccxt\\RateLimitExceeded', // You are exceeding the allowed request rate limit
-                    'ErrTooManyRowsRequested' => '\\ccxt\\BadRequest', // Too many rows requested
-                    'ErrTravelRule' => '\\ccxt\\ManualInteractionNeeded', // Please ensure that you've initiated a once-off crypto send for this specific wallet address via the website or mobile app and included relevant Travel Rule information before trying again via the send API. [Click here](https://www.luno.com/help/articles/421340781836897) for more information on the Travel Rule.
-                    'ErrUnauthorised' => '\\ccxt\\AuthenticationError', // You are not authorised to access this route
-                    'ErrUnderMaintenance' => '\\ccxt\\OnMaintenance', // The market is currently undergoing maintenance
-                    'ErrUpdateRequired' => '\\ccxt\\ExchangeError', // Luno app update required
-                    'ErrUserBlockedForCancelWithdrawal' => '\\ccxt\\PermissionDenied', // User blocked from cancelling withdrawals
-                    'ErrUserNotVerifiedForCurrency' => '\\ccxt\\AccountNotEnabled', // You are not verified for this currency
-                    'ErrValueTooHigh' => '\\ccxt\\InvalidOrder', // Order value too high
-                    'ErrVerificationLevelTooLow' => '\\ccxt\\AccountNotEnabled', // You must verify your identity using the Luno app before you can send crypto.
-                    'ErrVolumeDenominationNotAllowed' => '\\ccxt\\InvalidOrder', // Volume contains too many decimal places
-                    'ErrVolumeTooHigh' => '\\ccxt\\InvalidOrder', // Volume is above the maximum
-                    'ErrVolumeTooLow' => '\\ccxt\\InvalidOrder', // Volume is below the minimum
-                    'ErrWithdrawalBlocked' => '\\ccxt\\PermissionDenied', // To increase your withdraw limit add more information to your profile in settings.
-                    'ErrWithdrawalNotFound' => '\\ccxt\\ExchangeError', // Cannot find that withdrawal
+                    'ErrAccountIsMigrating' => '\\ccxt\\OperationRejected',
+                    'ErrAccountLimit' => '\\ccxt\\OperationRejected',
+                    'ErrAccountNotFound' => '\\ccxt\\ExchangeError',
+                    'ErrAccountsNotDifferent' => '\\ccxt\\BadRequest',
+                    'ErrActiveCryptoRequestExists' => '\\ccxt\\OperationRejected',
+                    'ErrAddressCreateRateLimitReached' => '\\ccxt\\RateLimitExceeded',
+                    'ErrAddressLimitReached' => '\\ccxt\\OperationRejected',
+                    'ErrAmountTooBig' => '\\ccxt\\BadRequest',
+                    'ErrAmountTooSmall' => '\\ccxt\\BadRequest',
+                    'ErrApiKeyRevoked' => '\\ccxt\\AuthenticationError',
+                    'ErrBeneficiaryNotFound' => '\\ccxt\\ExchangeError',
+                    'ErrBlockedSendsCurrency' => '\\ccxt\\OperationRejected',
+                    'ErrCannotStopUnknownOrNonPendingOrder' => '\\ccxt\\InvalidOrder',
+                    'ErrCannotTradeWhileQuoteActive' => '\\ccxt\\OperationRejected',
+                    'ErrConvertPairNotSupported' => '\\ccxt\\BadRequest',
+                    'ErrConvertRateLimited' => '\\ccxt\\RateLimitExceeded',
+                    'ErrCounterDenominationNotAllowed' => '\\ccxt\\InvalidOrder',
+                    'ErrCreditAccountNotTransactional' => '\\ccxt\\BadRequest',
+                    'ErrCustomRefNotAllowed' => '\\ccxt\\BadRequest',
+                    'ErrDeadlineExceeded' => '\\ccxt\\RequestTimeout',
+                    'ErrDebitAccountNotTransactional' => '\\ccxt\\BadRequest',
+                    'ErrDescriptionTooLong' => '\\ccxt\\BadRequest',
+                    'ErrDifferentCurrencies' => '\\ccxt\\BadRequest',
+                    'ErrDisallowedTarget' => '\\ccxt\\InvalidAddress',
+                    'ErrDuplicateClientMoveID' => '\\ccxt\\OperationRejected',
+                    'ErrDuplicateClientOrderID' => '\\ccxt\\DuplicateOrderId',
+                    'ErrDuplicateExternalID' => '\\ccxt\\OperationRejected',
+                    'ErrERC20AddressAlreadyAssigned' => '\\ccxt\\OperationRejected',
+                    'ErrERC20AssignNonDefault' => '\\ccxt\\BadRequest',
+                    'ErrFundsMoveNotFound' => '\\ccxt\\ExchangeError',
+                    'ErrIdempotencyKeyConflict' => '\\ccxt\\OperationRejected',
+                    'ErrIdempotencyKeyRequestMismatch' => '\\ccxt\\BadRequest',
+                    'ErrIncompatibleBeneficiary' => '\\ccxt\\BadRequest',
+                    'ErrIncorrectPin' => '\\ccxt\\AuthenticationError',
+                    'ErrInsufficientBalance' => '\\ccxt\\InsufficientFunds',
+                    'ErrInsufficientFunds' => '\\ccxt\\InsufficientFunds',
+                    'ErrInsufficientPerms' => '\\ccxt\\PermissionDenied',
+                    'ErrInternal' => '\\ccxt\\ExchangeNotAvailable',
+                    'ErrInvalidAccount' => '\\ccxt\\BadRequest',
+                    'ErrInvalidAccountID' => '\\ccxt\\BadRequest',
+                    'ErrInvalidAccountNumber' => '\\ccxt\\BadRequest',
+                    'ErrInvalidAmount' => '\\ccxt\\BadRequest',
+                    'ErrInvalidArguments' => '\\ccxt\\BadRequest',
+                    'ErrInvalidBaseVolume' => '\\ccxt\\InvalidOrder',
+                    'ErrInvalidBranchCode' => '\\ccxt\\BadRequest',
+                    'ErrInvalidClientOrderId' => '\\ccxt\\InvalidOrder',
+                    'ErrInvalidCounterVolume' => '\\ccxt\\InvalidOrder',
+                    'ErrInvalidCurrency' => '\\ccxt\\BadRequest',
+                    'ErrInvalidDetails' => '\\ccxt\\BadRequest',
+                    'ErrInvalidMarketPair' => '\\ccxt\\BadSymbol',
+                    'ErrInvalidOrderRef' => '\\ccxt\\InvalidOrder',
+                    'ErrInvalidOrderSide' => '\\ccxt\\InvalidOrder',
+                    'ErrInvalidParameters' => '\\ccxt\\BadRequest',
+                    'ErrInvalidPrice' => '\\ccxt\\InvalidOrder',
+                    'ErrInvalidRequestType' => '\\ccxt\\BadRequest',
+                    'ErrInvalidSourceAccount' => '\\ccxt\\BadRequest',
+                    'ErrInvalidStopDirection' => '\\ccxt\\InvalidOrder',
+                    'ErrInvalidStopPrice' => '\\ccxt\\InvalidOrder',
+                    'ErrInvalidVolume' => '\\ccxt\\InvalidOrder',
+                    'ErrLimitOutOfRange' => '\\ccxt\\BadRequest',
+                    'ErrMarketNotAllowed' => '\\ccxt\\PermissionDenied',
+                    'ErrMarketUnavailable' => '\\ccxt\\ExchangeError',
+                    'ErrMaxActiveFiatRequestsExists' => '\\ccxt\\OperationRejected',
+                    'ErrMissingIdempotencyKey' => '\\ccxt\\BadRequest',
+                    'ErrNoAddressesAssigned' => '\\ccxt\\InvalidAddress',
+                    'ErrNoTradesToInferStopDirection' => '\\ccxt\\InvalidOrder',
+                    'ErrNotEnoughLiquidity' => '\\ccxt\\InvalidOrder',
+                    'ErrNotFound' => '\\ccxt\\ExchangeError',
+                    'ErrOrderCanceled' => '\\ccxt\\InvalidOrder',
+                    'ErrOrderNotFound' => '\\ccxt\\OrderNotFound',
+                    'ErrPostOnlyMode' => '\\ccxt\\InvalidOrder',
+                    'ErrPostOnlyNotAllowed' => '\\ccxt\\InvalidOrder',
+                    'ErrPriceDenominationNotAllowed' => '\\ccxt\\InvalidOrder',
+                    'ErrPriceTooHigh' => '\\ccxt\\InvalidOrder',
+                    'ErrPriceTooLow' => '\\ccxt\\InvalidOrder',
+                    'ErrRejectedBeneficiary' => '\\ccxt\\OperationRejected',
+                    'ErrRequestTypeDoesNotSupportFastWithdrawals' => '\\ccxt\\BadRequest',
+                    'ErrStopPriceTooHigh' => '\\ccxt\\InvalidOrder',
+                    'ErrStopPriceTooLow' => '\\ccxt\\InvalidOrder',
+                    'ErrTooManyRequests' => '\\ccxt\\RateLimitExceeded',
+                    'ErrTooManyRowsRequested' => '\\ccxt\\BadRequest',
+                    'ErrTravelRule' => '\\ccxt\\ManualInteractionNeeded',
+                    'ErrUnauthorised' => '\\ccxt\\AuthenticationError',
+                    'ErrUnderMaintenance' => '\\ccxt\\OnMaintenance',
+                    'ErrUpdateRequired' => '\\ccxt\\ExchangeError',
+                    'ErrUserBlockedForCancelWithdrawal' => '\\ccxt\\PermissionDenied',
+                    'ErrUserNotVerifiedForCurrency' => '\\ccxt\\AccountNotEnabled',
+                    'ErrValueTooHigh' => '\\ccxt\\InvalidOrder',
+                    'ErrVerificationLevelTooLow' => '\\ccxt\\AccountNotEnabled',
+                    'ErrVolumeDenominationNotAllowed' => '\\ccxt\\InvalidOrder',
+                    'ErrVolumeTooHigh' => '\\ccxt\\InvalidOrder',
+                    'ErrVolumeTooLow' => '\\ccxt\\InvalidOrder',
+                    'ErrWithdrawalBlocked' => '\\ccxt\\PermissionDenied',
+                    'ErrWithdrawalNotFound' => '\\ccxt\\ExchangeError',
                 ),
             ),
             'precisionMode' => TICK_SIZE,
@@ -378,11 +454,11 @@ class luno extends Exchange {
                     ),
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true, // todo
+                        'triggerPrice' => true,
                         'triggerPriceType' => null,
-                        'triggerDirection' => true, // todo
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'triggerDirection' => true,
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -402,8 +478,8 @@ class luno extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 1000,
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 100000, // todo
+                        'daysBack' => 100000,
+                        'untilDays' => 100000,
                         'symbolRequired' => true,
                     ),
                     'fetchOrder' => array(
@@ -451,7 +527,7 @@ class luno extends Exchange {
                     'inverse' => null,
                 ),
             ),
-            'rollingWindowSize' => 60000.0,
+            'rollingWindowSize' => 60000,
         ));
     }
 
@@ -486,22 +562,52 @@ class luno extends Exchange {
         //
         $currenciesData = $this->safe_list($response, 'data', array());
         $grouped = $this->group_by($currenciesData, 'native_currency');
-        $values = is_array($grouped) ? array_values($grouped) : array();
-        return $this->parse_currencies($values);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        $id = $this->safe_string($rawCurrency[0], 'native_currency'); // first item is guaranteed
-        $code = $this->safe_currency_code($id);
-        $networks = array();
-        for ($i = 0; $i < count($rawCurrency); $i++) {
-            $networkEntry = $this->safe_dict($rawCurrency, $i);
-            $networkId = $this->safe_string($networkEntry, 'name');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
+        $keys = (is_array($grouped) ? array_keys($grouped) : array());
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $grouped[$key];
+            $id = $this->safe_string($this->safe_dict($chains, 0), 'native_currency'); // first item is guaranteed
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($chains); $j++) {
+                $networkEntry = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($networkEntry, 'name');
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => null,
+                                'max' => null,
+                            ),
+                            'deposit' => array(
+                                'min' => null,
+                                'max' => null,
+                            ),
+                        ),
+                        'active' => null,
+                        'deposit' => null,
+                        'withdraw' => null,
+                        'fee' => null,
+                        'precision' => null,
+                        'info' => $networkEntry,
+                    );
+                }
+            }
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'id' => $id,
+                    'code' => $code,
+                    'precision' => null,
+                    'type' => null,
+                    'name' => null,
+                    'active' => null,
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
                     'limits' => array(
                         'withdraw' => array(
                             'min' => null,
@@ -512,38 +618,12 @@ class luno extends Exchange {
                             'max' => null,
                         ),
                     ),
-                    'active' => null,
-                    'deposit' => null,
-                    'withdraw' => null,
-                    'fee' => null,
-                    'precision' => null,
-                    'info' => $networkEntry,
-                );
+                    'networks' => $networks,
+                    'info' => $chains,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'precision' => null,
-            'type' => null,
-            'name' => null,
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'limits' => array(
-                'withdraw' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'deposit' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'networks' => $networks,
-            'info' => $rawCurrency,
-        ));
+        return $result;
     }
 
     public function fetch_markets($params = array()): PromiseInterface {
@@ -552,12 +632,12 @@ class luno extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for luno
+         * retrieves data on all markets for luno
          *
          * @see https://www.luno.com/en/developers/api#tag/Market/operation/Markets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->exchangeGetMarkets($params));
         //
@@ -596,23 +676,34 @@ class luno extends Exchange {
             // rates below are read from Luno's own Help Centre fee article for the ZAR
             // market; markets quoted in other fiat currencies are left on the
             // exchange-wide default until their schedules are verified the same way.
-            $fiats = array( 'ZAR' );
+            $fiats = array('ZAR');
             // live-but-unverified counters, kept on the exchange-wide default; the market
             // list is geo-filtered so this is a superset of any one region's view, and
             // ZARU is Luno's tokenized rand ("ZAR Universal"), not fiat, but equally unverified
-            $unverifiedQuotes = array( 'MYR', 'NGN', 'IDR', 'KES', 'UGX', 'AUD', 'GBP', 'EUR', 'USD', 'ZARU' );
-            $stablecoins = array( 'USDT', 'USDC' );
+            $unverifiedQuotes = array(
+                'MYR',
+                'NGN',
+                'IDR',
+                'KES',
+                'UGX',
+                'AUD',
+                'GBP',
+                'EUR',
+                'USD',
+                'ZARU',
+            );
+            $stablecoins = array('USDT', 'USDC');
             $taker = null;
             $maker = null;
-            if ($this->in_array($quote, $fiats)) {
-                if ($this->in_array($base, $stablecoins)) {
+            if (in_array($quote, $fiats, true)) {
+                if (in_array($base, $stablecoins, true)) {
                     $taker = $this->parse_number('0.002');
                     $maker = $this->parse_number('-0.0001'); // a rebate, not a charge
                 } else {
                     $taker = $this->parse_number('0.006');
                     $maker = $this->parse_number('0.004');
                 }
-            } elseif (!$this->in_array($quote, $unverifiedQuotes)) {
+            } elseif (!in_array($quote, $unverifiedQuotes, true)) {
                 // stablecoin-quoted (BTC/USDT) and crypto-quoted (ETH/BTC, SOL/ADA) books
                 // are both in Luno's crypto/crypto column
                 $taker = $this->parse_number('0.001');
@@ -684,7 +775,7 @@ class luno extends Exchange {
          * @see https://www.luno.com/en/developers/api#tag/Accounts/operation/getBalances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$account-structure $account structures~ indexed by the $account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         $response = Async\await($this->privateGetBalance($params));
         $wallets = $this->safe_list($response, 'balance', array());
@@ -704,7 +795,7 @@ class luno extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $wallets = $this->safe_list($response, 'balance', array());
         $result = array(
             'info' => $response,
@@ -721,8 +812,10 @@ class luno extends Exchange {
             $reservedUnconfirmed = Precise::string_add($reserved, $unconfirmed);
             $balanceUnconfirmed = Precise::string_add($balance, $unconfirmed);
             if (($code !== null) && (is_array($result) && array_key_exists($code ?? '', $result))) {
-                $result[$code]['used'] = Precise::string_add($result[$code]['used'], $reservedUnconfirmed);
-                $result[$code]['total'] = Precise::string_add($result[$code]['total'], $balanceUnconfirmed);
+                $result[$code] = $this->extend($result[$code], array(
+                    'used' => Precise::string_add($this->safe_string($result[$code], 'used'), $reservedUnconfirmed),
+                    'total' => Precise::string_add($this->safe_string($result[$code], 'total'), $balanceUnconfirmed),
+                ));
             } elseif ($code !== null) {
                 $account = $this->account();
                 $account['used'] = $reservedUnconfirmed;
@@ -744,7 +837,7 @@ class luno extends Exchange {
          * @see https://www.luno.com/en/developers/api#tag/Accounts/operation/getBalances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -774,10 +867,10 @@ class luno extends Exchange {
          * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetOrderBookFull
          * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetOrderBook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -786,17 +879,13 @@ class luno extends Exchange {
         $request = array(
             'pair' => $market['id'],
         );
-        $response = null;
-        if ($limit !== null && $limit <= 100) {
-            $response = Async\await($this->publicGetOrderbookTop($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->publicGetOrderbook($this->extend($request, $params)));
-        }
+        $query = $this->extend($request, $params);
+        $response = ($limit !== null && $limit <= 100) ? Async\await($this->publicGetOrderbookTop($query)) : Async\await($this->publicGetOrderbook($query));
         $timestamp = $this->safe_integer($response, 'timestamp');
         return $this->parse_order_book($response, $market['symbol'], $timestamp, 'bids', 'asks', 'price', 'volume');
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             // todo add other statuses
             'PENDING' => 'open',
@@ -824,7 +913,6 @@ class luno extends Exchange {
         //
         $timestamp = $this->safe_integer($order, 'creation_timestamp');
         $status = $this->parse_order_status($this->safe_string($order, 'state'));
-        $status = ($status === 'open') ? $status : $status;
         $side = null;
         $orderType = $this->safe_string($order, 'type');
         if (($orderType === 'ASK') || ($orderType === 'SELL')) {
@@ -888,10 +976,10 @@ class luno extends Exchange {
          *
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/GetOrder
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by luno fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -935,11 +1023,11 @@ class luno extends Exchange {
          *
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/ListOrders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_state(null, $symbol, $since, $limit, $params));
     }
@@ -954,11 +1042,11 @@ class luno extends Exchange {
          *
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/ListOrders
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_state('PENDING', $symbol, $since, $limit, $params));
     }
@@ -973,11 +1061,11 @@ class luno extends Exchange {
          *
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/ListOrders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_state('COMPLETE', $symbol, $since, $limit, $params));
     }
@@ -1026,13 +1114,13 @@ class luno extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetTickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?$id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1041,14 +1129,13 @@ class luno extends Exchange {
         $response = Async\await($this->publicGetTickers($params));
         $rawTickers = $this->safe_list($response, 'tickers', array());
         $tickers = $this->index_by($rawTickers, 'pair');
-        $ids = is_array($tickers) ? array_keys($tickers) : array();
+        $ids = (is_array($tickers) ? array_keys($tickers) : array());
         $result = array();
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
             $market = $this->safe_market($id);
-            $symbol = $market['symbol'];
-            $ticker = $tickers[$id];
-            $result[$symbol] = $this->parse_ticker($ticker, $market);
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $result[$symbol] = $this->parse_ticker($this->safe_dict($tickers, $id, array()), $market);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
@@ -1059,13 +1146,13 @@ class luno extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetTicker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1184,15 +1271,15 @@ class luno extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.luno.com/en/developers/api#tag/Market/operation/ListTrades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1228,11 +1315,10 @@ class luno extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetCandles
          *
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1244,9 +1330,12 @@ class luno extends Exchange {
         }
         $market = $this->market($symbol);
         $request = array(
-            'duration' => $this->safe_value($this->timeframes, $timeframe, $timeframe),
+            'duration' => $timeframe,
             'pair' => $market['id'],
         );
+        if ($this->safe_string($this->timeframes, $timeframe) !== null) {
+            $request['duration'] = $this->timeframes[$timeframe];
+        }
         if ($since !== null) {
             $request['since'] = $this->parse_to_int($since);
         } else {
@@ -1299,15 +1388,15 @@ class luno extends Exchange {
 
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/ListUserTrades
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1357,13 +1446,13 @@ class luno extends Exchange {
 
     private function do_fetch_trading_fee(string $symbol, $params = array()) {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/getFeeInfo
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1401,44 +1490,45 @@ class luno extends Exchange {
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/PostMarketOrder
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/PostLimitOrder
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $precisionSymbol = $market['symbol'];
         $request = array(
             'pair' => $market['id'],
         );
-        $response = null;
         $this->check_required_argument('createOrder', $side, 'side');
         if ($type === 'market') {
             $request['type'] = strtoupper($side);
             // todo add createMarketBuyOrderRequires price logic as it is implemented in the other exchanges
             if ($side === 'buy') {
-                $request['counter_volume'] = $this->amount_to_precision($market['symbol'], $amount);
+                $request['counter_volume'] = $this->amount_to_precision($precisionSymbol, $amount);
             } else {
-                $request['base_volume'] = $this->amount_to_precision($market['symbol'], $amount);
+                $request['base_volume'] = $this->amount_to_precision($precisionSymbol, $amount);
             }
-            $response = Async\await($this->privatePostMarketorder($this->extend($request, $params)));
         } else {
-            $request['volume'] = $this->amount_to_precision($market['symbol'], $amount);
-            $request['price'] = $this->price_to_precision($market['symbol'], $price);
+            $request['volume'] = $this->amount_to_precision($precisionSymbol, $amount);
+            $request['price'] = $this->price_to_precision($precisionSymbol, $price);
             $request['type'] = ($side === 'buy') ? 'BID' : 'ASK';
-            $response = Async\await($this->privatePostPostorder($this->extend($request, $params)));
         }
+        $query = $this->extend($request, $params);
+        $response = ($type === 'market') ? Async\await($this->privatePostMarketorder($query)) : Async\await($this->privatePostPostorder($query));
         if ($response === null) {
             throw new NullResponse($this->id . ' createOrder() returned empty response');
         }
+        $orderId = $this->safe_string($response, 'order_id');
         return $this->safe_order(array(
             'info' => $response,
-            'id' => $response['order_id'],
+            'id' => $orderId,
         ), $market);
     }
 
@@ -1452,10 +1542,10 @@ class luno extends Exchange {
          *
          * @see https://www.luno.com/en/developers/api#tag/Orders/operation/StopOrder
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1474,20 +1564,19 @@ class luno extends Exchange {
         ));
     }
 
-    public function fetch_ledger_by_entries(?string $code = null, mixed $entry = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_ledger_by_entries(?string $code = null, ?int $entry = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_ledger_by_entries(...))($code, $entry, $limit, $params);
     }
 
-    private function do_fetch_ledger_by_entries(?string $code = null, mixed $entry = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_ledger_by_entries(?string $code = null, ?int $entry = null, ?int $limit = null, $params = array()) {
         // by default without entry number or limit number, return most recent entry
         $entryValue = ($entry === null) ? -1 : $entry;
         $limitValue = ($limit === null) ? 1 : $limit;
-        $since = null;
         $request = array(
             'min_row' => $entryValue,
-            'max_row' => $this->sum($entryValue, $limitValue),
+            'max_row' => ($entryValue + $limitValue),
         );
-        return Async\await($this->fetch_ledger($code, $since, $limitValue, $this->extend($request, $params)));
+        return Async\await($this->fetch_ledger($code, null, $limitValue, $this->extend($request, $params)));
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1500,11 +1589,11 @@ class luno extends Exchange {
          *
          * @see https://www.luno.com/en/developers/api#tag/Accounts/operation/ListTransactions
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger $entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=ledger-entry-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1512,8 +1601,8 @@ class luno extends Exchange {
         Async\await($this->load_accounts());
         $currency = null;
         $id = $this->safe_string($params, 'id'); // account id
-        $min_row = $this->safe_value($params, 'min_row');
-        $max_row = $this->safe_value($params, 'max_row');
+        $minRowParam = $this->safe_integer($params, 'min_row');
+        $maxRowParam = $this->safe_integer($params, 'max_row');
         if ($id === null) {
             if ($code === null) {
                 throw new ArgumentsRequired($this->id . ' fetchLedger() requires a currency code argument if no account id specified in params');
@@ -1526,21 +1615,20 @@ class luno extends Exchange {
             }
             $id = $this->safe_string($account, 'id');
         }
-        if ($min_row === null && $max_row === null) {
-            $max_row = 0; // Default to most recent transactions
-            $min_row = -1000; // Maximum number of records supported
-        } elseif ($min_row === null || $max_row === null) {
-            throw new ExchangeError($this->id . " fetchLedger() require both params 'max_row' and 'min_row' or neither to be defined");
+        if (($minRowParam === null || $maxRowParam === null) && ($minRowParam !== null || $maxRowParam !== null)) {
+            throw new ExchangeError($this->id . ' fetchLedger() require both params \'max_row\' and \'min_row\' or neither to be defined');
         }
-        if ($limit !== null && $max_row - $min_row > $limit) {
-            if ($max_row <= 0) {
-                $min_row = $max_row - $limit;
-            } elseif ($min_row > 0) {
-                $max_row = $min_row . $limit;
-            }
+        $maxRowBase = $this->safe_integer($params, 'max_row', 0); // Default to most recent transactions
+        $minRowBase = $this->safe_integer($params, 'min_row', -1000); // Maximum number of records supported
+        $limitApplies = ($limit !== null) && ($maxRowBase - $minRowBase > $limit);
+        $min_row = ($limitApplies && ($limit !== null) && $maxRowBase <= 0) ? $maxRowBase - $limit : $minRowBase;
+        $max_row = $maxRowBase;
+        if ($limitApplies && $maxRowBase > 0 && $minRowBase > 0) {
+            $max_row = $minRowBase + $limit;
         }
-        if ($max_row - $min_row > 1000) {
-            throw new ExchangeError($this->id . " fetchLedger() requires the params 'max_row' - 'min_row' <= 1000");
+        $limitAdjusts = $limitApplies && ($maxRowBase <= 0 || $minRowBase > 0); // max_row - min_row becomes limit
+        if (($limitAdjusts && $limit > 1000) || (!$limitAdjusts && $maxRowBase - $minRowBase > 1000)) {
+            throw new ExchangeError($this->id . ' fetchLedger() requires the params \'max_row\' - \'min_row\' <= 1000');
         }
         $request = array(
             'id' => $id,
@@ -1552,7 +1640,7 @@ class luno extends Exchange {
         return $this->parse_ledger($entries, $currency, $since, $limit);
     }
 
-    public function parse_ledger_comment(mixed $comment) {
+    public function parse_ledger_comment(string $comment): array {
         $words = explode(' ', $comment);
         $types = array(
             'Withdrawal' => 'fee',
@@ -1595,12 +1683,12 @@ class luno extends Exchange {
         $available_delta = $this->safe_string($entry, 'available_delta');
         $balance_delta = $this->safe_string($entry, 'balance_delta');
         $after = $this->safe_string($entry, 'balance');
-        $comment = $this->safe_string($entry, 'description');
+        $comment = $this->safe_string($entry, 'description', '');
         $before = $after;
         $amount = '0.0';
         $result = $this->parse_ledger_comment($comment);
-        $type = $result['type'];
-        $referenceId = $result['referenceId'];
+        $resultType = $this->safe_string($result, 'type');
+        $resultReferenceId = $this->safe_string($result, 'referenceId');
         $direction = null;
         $status = null;
         if (!Precise::string_equals($balance_delta, '0.0')) {
@@ -1624,9 +1712,9 @@ class luno extends Exchange {
             'id' => $id,
             'direction' => $direction,
             'account' => $account_id,
-            'referenceId' => $referenceId,
+            'referenceId' => $resultReferenceId,
             'referenceAccount' => null,
-            'type' => $type,
+            'type' => $resultType,
             'currency' => $code,
             'amount' => $this->parse_to_numeric($amount),
             'timestamp' => $timestamp,
@@ -1644,16 +1732,16 @@ class luno extends Exchange {
 
     private function do_create_deposit_address(string $code, $params = array()) {
         /**
-         * create a $currency deposit address
+         * create a currency deposit address
          *
          * @see https://www.luno.com/en/developers/api#tag/Receive/operation/createFundingAddress
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] an optional name for the new address
-         * @param {int} [$params->account_id] an optional account id for the new address
-         * @param {int} [$params->network] the blockchain network id to use
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.name] an optional name for the new address
+         * @param {int} [$params.account_id] an optional account id for the new address
+         * @param {int} [$params.network] the blockchain network id to use
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1692,15 +1780,15 @@ class luno extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://www.luno.com/en/developers/api#tag/Receive/operation/getFundingAddress
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] a specific cryptocurrency address to retrieve
-         * @param {int} [$params->network] the blockchain network id to use
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.address] a specific cryptocurrency address to retrieve
+         * @param {int} [$params.network] the blockchain network id to use
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1771,14 +1859,14 @@ class luno extends Exchange {
 
     private function do_fetch_deposit_withdraw_fee(string $code, $params = array()) {
         /**
-         * fetch the fee for sending (withdrawing) a $currency to a specific $address; luno quotes the network fee per destination, so an $address is required, see https://github.com/ccxt/ccxt/issues/25830
+         * fetch the fee for sending (withdrawing) a currency to a specific address; luno quotes the network fee per destination, so an address is required, see https://github.com/ccxt/ccxt/issues/25830
          *
          * @see https://www.luno.com/en/developers/api#tag/Send/operation/SendFee
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->address the destination $address luno should quote the send fee for (required by the exchange)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @param {string} $params.address the destination address luno should quote the send fee for (required by the exchange)
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         $address = $this->safe_string($params, 'address');
         if ($address === null) {
@@ -1797,12 +1885,14 @@ class luno extends Exchange {
         //     }
         //
         $result = $this->deposit_withdraw_fee($response);
-        $result['withdraw']['fee'] = $this->safe_number($response, 'fee');
-        $result['withdraw']['percentage'] = false;
+        $result['withdraw'] = array(
+            'fee' => $this->safe_number($response, 'fee'),
+            'percentage' => false,
+        );
         return $this->assign_default_deposit_withdraw_fees($result, $currency);
     }
 
-    public function sign(string $path, array $api = array('public'), $method = 'GET', $params = array()): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $apiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($apiUrl === null) {
@@ -1822,14 +1912,19 @@ class luno extends Exchange {
             );
         }
         $headersResolved = $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => $headersResolved,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
-        $error = $this->safe_value($response, 'error');
+        $error = $this->safe_string($response, 'error');
         if ($error !== null) {
             $feedback = $this->id . ' ' . $this->json($response);
             $errorCode = $this->safe_string($response, 'error_code');

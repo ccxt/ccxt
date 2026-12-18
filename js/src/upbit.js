@@ -352,16 +352,16 @@ export default class upbit extends Exchange {
         const walletLocked = this.safeBool(memberInfo, 'wallet_locked');
         const locked = this.safeBool(memberInfo, 'locked');
         let active = true;
-        if ((canWithdraw !== undefined) && (canWithdraw !== true)) {
+        if ((canWithdraw !== undefined) && (!canWithdraw)) {
             active = false;
         }
         else if (walletState !== 'working') {
             active = false;
         }
-        else if ((walletLocked !== undefined) && (walletLocked === true)) {
+        else if ((walletLocked !== undefined) && (walletLocked)) {
             active = false;
         }
-        else if ((locked !== undefined) && (locked === true)) {
+        else if ((locked !== undefined) && (locked)) {
             active = false;
         }
         const maxOnetimeWithdrawal = this.safeString(withdrawLimits, 'onetime');
@@ -534,12 +534,16 @@ export default class upbit extends Exchange {
         if (id === undefined) {
             throw new ExchangeError(this.id + ' parseMarket() missing id');
         }
-        const [quoteId, baseId] = id.split('-');
+        const parts = id.split('-');
+        const quoteId = this.safeString(parts, 0);
+        const baseId = this.safeString(parts, 1);
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
+        const tradingFeesByQuoteCurrency = this.options['tradingFeesByQuoteCurrency'];
+        const tradingFees = this.fees['trading'];
         return this.safeMarketStructure({
             'id': id,
             'symbol': base + '/' + quote,
@@ -559,8 +563,8 @@ export default class upbit extends Exchange {
             'contract': false,
             'linear': undefined,
             'inverse': undefined,
-            'taker': this.safeNumber(this.options['tradingFeesByQuoteCurrency'], quote, this.fees['trading']['taker']),
-            'maker': this.safeNumber(this.options['tradingFeesByQuoteCurrency'], quote, this.fees['trading']['maker']),
+            'taker': this.safeNumber(tradingFeesByQuoteCurrency, quote, this.safeNumber(tradingFees, 'taker')),
+            'maker': this.safeNumber(tradingFeesByQuoteCurrency, quote, this.safeNumber(tradingFees, 'maker')),
             'contractSize': undefined,
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -592,7 +596,7 @@ export default class upbit extends Exchange {
             'info': market,
         });
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const result = {
             'info': response,
             'timestamp': undefined,
@@ -637,7 +641,7 @@ export default class upbit extends Exchange {
         //         "avg_krw_buy_price": "250000",
         //                  "modified":  false    }   ]
         //
-        return this.parseBalance(response);
+        return this.parseBalanceList(response);
     }
     /**
      * @method
@@ -656,9 +660,8 @@ export default class upbit extends Exchange {
         }
         let ids = undefined;
         if (symbols === undefined) {
-            const allIds = this.ids;
-            if (allIds !== undefined) {
-                ids = allIds.join(',');
+            if (this.ids !== undefined) {
+                ids = this.ids.join(',');
             }
         }
         else {
@@ -704,14 +707,14 @@ export default class upbit extends Exchange {
         const result = {};
         const orderbooks = this.toArray(response);
         for (let i = 0; i < orderbooks.length; i++) {
-            const orderbook = orderbooks[i];
+            const orderbook = this.safeDict(orderbooks, i, {});
             const marketId = this.safeString(orderbook, 'market');
             const symbol = this.safeSymbol(marketId, undefined, '-');
             const timestamp = this.safeInteger(orderbook, 'timestamp');
             result[symbol] = {
                 'symbol': symbol,
-                'bids': this.sortBy(this.parseOrderBookBidsAsks(orderbook['orderbook_units'], 'bid_price', 'bid_size'), 0, true),
-                'asks': this.sortBy(this.parseOrderBookBidsAsks(orderbook['orderbook_units'], 'ask_price', 'ask_size'), 0),
+                'bids': this.sortBy(this.parseOrderBookBidsAsks(this.safeList(orderbook, 'orderbook_units', []), 'bid_price', 'bid_size'), 0, true),
+                'asks': this.sortBy(this.parseOrderBookBidsAsks(this.safeList(orderbook, 'orderbook_units', []), 'ask_price', 'ask_size'), 0),
                 'timestamp': timestamp,
                 'datetime': this.iso8601(timestamp),
                 'nonce': undefined,
@@ -812,7 +815,6 @@ export default class upbit extends Exchange {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        let tickers = [];
         if (symbolsNormalized === undefined) {
             // ticker/all returns every market of the requested quote currencies with a single request
             const quoteIds = [];
@@ -830,24 +832,21 @@ export default class upbit extends Exchange {
                 if (quoteCurrencies !== '') {
                     quoteCurrencies = quoteCurrencies + ',';
                 }
-                quoteCurrencies = quoteCurrencies + sortedQuoteIds[i];
+                quoteCurrencies = quoteCurrencies + this.safeString(sortedQuoteIds, i, '');
             }
             const request = {
                 'quote_currencies': quoteCurrencies,
             };
-            tickers = await this.publicGetTickerAll(this.extend(request, params));
+            return this.parseTickers(await this.publicGetTickerAll(this.extend(request, params)), symbolsNormalized);
         }
-        else {
-            const ids = this.marketIds(symbolsNormalized);
-            const promises = [];
-            const queries = this.idsQueryStrings(ids, 4000); // the url is limited to about 8000 characters once the commas are percent-encoded
-            for (let i = 0; i < queries.length; i++) {
-                const idsQuery = queries[i];
-                promises.push(this.publicGetTicker(this.extend({ 'markets': idsQuery }, params)));
-            }
-            const responses = await Promise.all(promises);
-            tickers = this.arraysConcat(responses);
+        const ids = this.marketIds(symbolsNormalized);
+        const promises = [];
+        const queries = this.idsQueryStrings(ids); // the url is limited to about 8000 characters once the commas are percent-encoded
+        for (let i = 0; i < queries.length; i++) {
+            promises.push(this.publicGetTicker(this.extend({ 'markets': this.safeString(queries, i, '') }, params)));
         }
+        const responses = await Promise.all(promises);
+        const tickers = this.arraysConcat(this.toArray(responses));
         //
         //     [ {                market: "BTC-ETH",
         //                    "trade_date": "20181122",
@@ -878,19 +877,15 @@ export default class upbit extends Exchange {
         //
         return this.parseTickers(tickers, symbolsNormalized);
     }
-    idsQueryStrings(ids, maxQueryLength) {
-        if (ids === undefined) {
-            return [];
-        }
+    idsQueryStrings(ids) {
         let idsString = '';
         const queries = [];
         for (let i = 0; i < ids.length; i++) {
-            const id = ids[i];
             if (idsString !== '') {
                 idsString = idsString + ',';
             }
-            idsString = idsString + id;
-            if (idsString.length >= maxQueryLength) {
+            idsString = idsString + this.safeString(ids, i, '');
+            if (idsString.length >= 4000) {
                 queries.push(idsString);
                 idsString = '';
             }
@@ -945,13 +940,13 @@ export default class upbit extends Exchange {
         //         }
         //
         const id = this.safeString2(trade, 'sequential_id', 'uuid');
-        const orderId = undefined;
         let timestamp = this.safeInteger(trade, 'timestamp');
         if (timestamp === undefined) {
             timestamp = this.parse8601(this.safeString(trade, 'created_at'));
         }
         let side = undefined;
-        const askOrBid = this.safeStringLower2(trade, 'ask_bid', 'side');
+        const tradeSide = this.safeString2(trade, 'ask_bid', 'side', '');
+        const askOrBid = tradeSide.toLowerCase();
         if (askOrBid === 'ask') {
             side = 'sell';
         }
@@ -974,7 +969,7 @@ export default class upbit extends Exchange {
         return this.safeTrade({
             'id': id,
             'info': trade,
-            'order': orderId,
+            'order': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'symbol': marketResolved['symbol'],
@@ -1116,14 +1111,15 @@ export default class upbit extends Exchange {
         const fetchMarketResponse = await this.fetchMarkets(params);
         const response = {};
         for (let i = 0; i < fetchMarketResponse.length; i++) {
+            const item = this.safeDict(fetchMarketResponse, i);
             const element = {};
-            element['maker'] = this.safeNumber(fetchMarketResponse[i], 'maker');
-            element['taker'] = this.safeNumber(fetchMarketResponse[i], 'taker');
-            element['symbol'] = this.safeString(fetchMarketResponse[i], 'symbol');
+            element['maker'] = this.safeNumber(item, 'maker');
+            element['taker'] = this.safeNumber(item, 'taker');
+            element['symbol'] = this.safeString(item, 'symbol');
             element['percentage'] = true;
             element['tierBased'] = false;
-            element['info'] = fetchMarketResponse[i];
-            const feeSymbol = this.safeString(fetchMarketResponse[i], 'symbol');
+            element['info'] = item;
+            const feeSymbol = this.safeString(item, 'symbol');
             if (feeSymbol !== undefined) {
                 response[feeSymbol] = element;
             }
@@ -1181,19 +1177,11 @@ export default class upbit extends Exchange {
             'timeframe': timeframeValue,
             'count': limitResolved,
         };
-        let response;
         if (since !== undefined) {
             // convert `since` to `to` value
             request['to'] = this.iso8601(this.sum(since, timeframePeriod * limitResolved * 1000));
         }
-        if (timeframeValue === 'minutes') {
-            const numMinutes = Math.round(timeframePeriod / 60);
-            request['unit'] = numMinutes;
-            response = await this.publicGetCandlesTimeframeUnit(this.extend(request, params));
-        }
-        else {
-            response = await this.publicGetCandlesTimeframe(this.extend(request, params));
-        }
+        const response = await this.requestCandlesByTimeframe(timeframeValue, timeframePeriod, request, params);
         //
         //     [
         //         {
@@ -1227,14 +1215,22 @@ export default class upbit extends Exchange {
         const ohlcvs = this.toArray(response);
         return this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved);
     }
-    calcOrderPrice(symbol, amount, price = undefined, params = {}) {
+    async requestCandlesByTimeframe(timeframeValue, timeframePeriod, request, params) {
+        if (timeframeValue === 'minutes') {
+            const numMinutes = Math.round(timeframePeriod / 60);
+            request['unit'] = numMinutes;
+            return await this.publicGetCandlesTimeframeUnit(this.extend(request, params));
+        }
+        return await this.publicGetCandlesTimeframe(this.extend(request, params));
+    }
+    calcOrderPrice(symbol, amount = undefined, price = undefined, params = {}) {
         let quoteAmount = undefined;
-        const createMarketBuyOrderRequiresPrice = this.safeBool(this.options, 'createMarketBuyOrderRequiresPrice');
+        const createMarketBuyOrderRequiresPrice = this.safeBool(this.options, 'createMarketBuyOrderRequiresPrice', false);
         const cost = this.safeString(params, 'cost');
         if (cost !== undefined) {
             quoteAmount = this.costToPrecision(symbol, cost);
         }
-        else if (createMarketBuyOrderRequiresPrice === true) {
+        else if (createMarketBuyOrderRequiresPrice) {
             if (price === undefined || amount === undefined) {
                 throw new InvalidOrder(this.id + ' createOrder() requires the price and amount argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
             }
@@ -1329,8 +1325,9 @@ export default class upbit extends Exchange {
         else {
             throw new InvalidOrder(this.id + ' createOrder() supports only limit or market types in the type argument.');
         }
-        const paramsOrdType = (customType === 'best') ? this.omit(params, ['ordType', 'ord_type']) : params;
+        let paramsOrdType = params;
         if (customType === 'best') {
+            paramsOrdType = this.omit(paramsOrdType, ['ordType', 'ord_type']);
             request['ord_type'] = 'best';
             if (side === 'buy') {
                 const orderPrice = this.calcOrderPrice(symbol, amount, price, paramsOrdType);
@@ -1360,13 +1357,10 @@ export default class upbit extends Exchange {
         if (this.safeString(request, 'ord_type') === 'best' && timeInForce === undefined) {
             throw new ArgumentsRequired(this.id + ' createOrder() requires a timeInForce parameter for best type orders');
         }
-        let response;
         const paramsRequest = this.omit(paramsOrdType, ['timeInForce', 'time_in_force', 'postOnly', 'clientOrderId', 'cost', 'selfTradePrevention', 'smp_type', 'test']);
-        if (test === true) {
-            response = await this.privatePostOrdersTest(this.extend(request, paramsRequest));
-        }
-        else {
-            response = await this.privatePostOrders(this.extend(request, paramsRequest));
+        if (test) {
+            const order = await this.privatePostOrdersTest(this.extend(request, paramsRequest));
+            return this.parseOrder(order);
         }
         //
         //     {
@@ -1388,6 +1382,7 @@ export default class upbit extends Exchange {
         //         "trades_count": 0
         //     }
         //
+        const response = await this.privatePostOrders(this.extend(request, paramsRequest));
         return this.parseOrder(response);
     }
     /**
@@ -1932,15 +1927,15 @@ export default class upbit extends Exchange {
         let feeCost = this.safeString(order, 'paid_fee');
         const marketId = this.safeString(order, 'market');
         const marketResolved = this.safeMarket(marketId, market);
-        let trades = this.safeList(order, 'trades', []);
-        trades = this.parseTrades(trades, marketResolved, undefined, undefined, {
+        const trades = this.parseTrades(this.safeList(order, 'trades', []), marketResolved, undefined, undefined, {
             'order': id,
             'type': type,
         });
         const numTrades = trades.length;
         if (numTrades > 0) {
             // the timestamp in fetchOrder trades is missing
-            lastTradeTimestamp = trades[numTrades - 1]['timestamp'];
+            const lastTrade = this.safeDict(trades, numTrades - 1, {});
+            lastTradeTimestamp = this.safeInteger(lastTrade, 'timestamp');
             let getFeesFromTrades = false;
             if (feeCost === undefined) {
                 getFeesFromTrades = true;
@@ -1951,7 +1946,7 @@ export default class upbit extends Exchange {
                 const trade = this.safeDict(trades, i);
                 cost = Precise.stringAdd(cost, this.safeString(trade, 'cost'));
                 if (getFeesFromTrades) {
-                    const tradeFee = this.safeDict(trades[i], 'fee', {});
+                    const tradeFee = this.safeDict(trade, 'fee', {});
                     const tradeFeeCost = this.safeString(tradeFee, 'cost');
                     if (tradeFeeCost !== undefined) {
                         feeCost = Precise.stringAdd(feeCost, tradeFeeCost);
@@ -2302,7 +2297,7 @@ export default class upbit extends Exchange {
         }
         const response = await this.privateGetDepositsCoinAddress(this.extend({
             'currency': currency['id'],
-            'net_type': this.networkCodeToId(networkCode, this.safeString(currency, 'code')),
+            'net_type': this.networkCodeToId(networkCode, currency['code']),
         }, paramsNetworkCode));
         //
         //    {
@@ -2377,7 +2372,6 @@ export default class upbit extends Exchange {
         const request = {
             'amount': amount,
         };
-        let response;
         if (code !== 'KRW') {
             this.checkAddress(address, code, tagResolved);
             // 2023-05-23 Change to required parameters for digital assets
@@ -2392,10 +2386,8 @@ export default class upbit extends Exchange {
             if (tagResolved !== undefined) {
                 request['secondary_address'] = tagResolved;
             }
-            response = await this.privatePostWithdrawsCoin(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privatePostWithdrawsKrw(this.extend(request, paramsTag));
+            const withdrawal = await this.privatePostWithdrawsCoin(this.extend(request, paramsOmitted));
+            return this.parseTransaction(withdrawal);
         }
         //
         //     {
@@ -2411,6 +2403,7 @@ export default class upbit extends Exchange {
         //         "krw_amount": "80420.0"
         //     }
         //
+        const response = await this.privatePostWithdrawsKrw(this.extend(request, paramsTag));
         return this.parseTransaction(response);
     }
     nonce() {
@@ -2427,8 +2420,9 @@ export default class upbit extends Exchange {
         });
         url += '/' + this.version + '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
+        const numQueryKeys = Object.keys(query).length;
         if (method !== 'POST') {
-            if (Object.keys(query).length > 0) {
+            if (numQueryKeys > 0) {
                 url += '?' + this.urlencode(query);
             }
         }
@@ -2437,21 +2431,19 @@ export default class upbit extends Exchange {
         if (hasBody) {
             requestBody = this.json(params);
         }
-        let privateHeaders = undefined;
+        const headers = {};
         if (apiName === 'private') {
             this.checkRequiredCredentials();
-            privateHeaders = {};
             const nonce = this.uuid();
             const request = {
                 'access_key': this.apiKey,
                 'nonce': nonce,
             };
-            const hasQuery = Object.keys(query).length;
             let auth = undefined;
             if (hasBody) {
-                privateHeaders['Content-Type'] = 'application/json';
+                headers['Content-Type'] = 'application/json';
             }
-            if (hasQuery !== 0) {
+            if (numQueryKeys !== 0) {
                 auth = this.rawencode(query);
             }
             if (auth !== undefined) {
@@ -2460,12 +2452,12 @@ export default class upbit extends Exchange {
                 request['query_hash_alg'] = 'SHA512';
             }
             const token = jwt(request, this.encode(this.secret), sha256);
-            privateHeaders['Authorization'] = 'Bearer ' + token;
+            headers['Authorization'] = 'Bearer ' + token;
         }
-        const requestHeaders = (apiName === 'private') ? privateHeaders : undefined;
+        const requestHeaders = (apiName === 'private') ? headers : undefined;
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

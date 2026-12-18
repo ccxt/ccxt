@@ -5,23 +5,23 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.upbit import ImplicitAPI
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, OrderBooks, Trade, TradingFeeInterface, TradingFees, Transaction
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderBooks, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import AddressPending
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import AddressPending
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class upbit(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(upbit, self).describe(), {
             'id': 'upbit',
             'name': 'Upbit',
@@ -98,7 +98,7 @@ class upbit(Exchange, ImplicitAPI):
                 '1M': 'months',
                 '1y': 'years',
             },
-            'hostname': 'api.upbit.com',  # 'api.upbit.com' for KR, '{countryCode}-api.upbit.com' for ID, SG, TH
+            'hostname': 'api.upbit.com',
             'urls': {
                 'logo': 'https://user-images.githubusercontent.com/1294454/49245610-eeaabe00-f423-11e8-9cba-4b0aed794799.jpg',
                 'api': {
@@ -114,74 +114,194 @@ class upbit(Exchange, ImplicitAPI):
                 # cost = 1000 / (rateLimit * RPS)
                 'public': {
                     'get': {
-                        'market/all': {'cost': 2},  # RPS: 10
-                        'candles/{timeframe}': {'cost': 2},
-                        'candles/{timeframe}/{unit}': {'cost': 2},
-                        'candles/seconds': {'cost': 2},
-                        'candles/minutes/{unit}': {'cost': 2},
-                        'candles/minutes/1': {'cost': 2},
-                        'candles/minutes/3': {'cost': 2},
-                        'candles/minutes/5': {'cost': 2},
-                        'candles/minutes/10': {'cost': 2},
-                        'candles/minutes/15': {'cost': 2},
-                        'candles/minutes/30': {'cost': 2},
-                        'candles/minutes/60': {'cost': 2},
-                        'candles/minutes/240': {'cost': 2},
-                        'candles/days': {'cost': 2},
-                        'candles/weeks': {'cost': 2},
-                        'candles/months': {'cost': 2},
-                        'candles/years': {'cost': 2},
-                        'trades/ticks': {'cost': 2},
-                        'ticker': {'cost': 2},
-                        'ticker/all': {'cost': 2},
-                        'orderbook': {'cost': 2},
-                        'orderbook/instruments': {'cost': 2},
+                        'market/all': {
+                            'cost': 2,
+                        },
+                        'candles/{timeframe}': {
+                            'cost': 2,
+                        },
+                        'candles/{timeframe}/{unit}': {
+                            'cost': 2,
+                        },
+                        'candles/seconds': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/{unit}': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/1': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/3': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/5': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/10': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/15': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/30': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/60': {
+                            'cost': 2,
+                        },
+                        'candles/minutes/240': {
+                            'cost': 2,
+                        },
+                        'candles/days': {
+                            'cost': 2,
+                        },
+                        'candles/weeks': {
+                            'cost': 2,
+                        },
+                        'candles/months': {
+                            'cost': 2,
+                        },
+                        'candles/years': {
+                            'cost': 2,
+                        },
+                        'trades/ticks': {
+                            'cost': 2,
+                        },
+                        'ticker': {
+                            'cost': 2,
+                        },
+                        'ticker/all': {
+                            'cost': 2,
+                        },
+                        'orderbook': {
+                            'cost': 2,
+                        },
+                        'orderbook/instruments': {
+                            'cost': 2,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'accounts': {'cost': 0.67},  # RPS: 30
-                        'orders/chance': {'cost': 0.67},
-                        'order': {'cost': 0.67},
-                        'orders/closed': {'cost': 0.67},
-                        'orders/open': {'cost': 0.67},
-                        'orders/uuids': {'cost': 0.67},
-                        'withdraws': {'cost': 0.67},
-                        'withdraw': {'cost': 0.67},
-                        'withdraws/chance': {'cost': 0.67},
-                        'withdraws/coin_addresses': {'cost': 0.67},
-                        'deposits': {'cost': 0.67},
-                        'deposits/chance/coin': {'cost': 0.67},
-                        'deposit': {'cost': 0.67},
-                        'deposits/coin_addresses': {'cost': 0.67},
-                        'deposits/coin_address': {'cost': 0.67},
-                        'travel_rule/vasps': {'cost': 0.67},
-                        'status/wallet': {'cost': 0.67},
-                        'api_keys': {'cost': 0.67},  # Upbit KR only
-                        'pockets': {'cost': 0.67},
-                        'pockets/api_keys': {'cost': 0.67},
-                        'pockets/assets': {'cost': 0.67},
-                        'pockets/universal_transfers': {'cost': 0.67},
-                        'pockets/transfers': {'cost': 0.67},
+                        'accounts': {
+                            'cost': 0.67,
+                        },
+                        'orders/chance': {
+                            'cost': 0.67,
+                        },
+                        'order': {
+                            'cost': 0.67,
+                        },
+                        'orders/closed': {
+                            'cost': 0.67,
+                        },
+                        'orders/open': {
+                            'cost': 0.67,
+                        },
+                        'orders/uuids': {
+                            'cost': 0.67,
+                        },
+                        'withdraws': {
+                            'cost': 0.67,
+                        },
+                        'withdraw': {
+                            'cost': 0.67,
+                        },
+                        'withdraws/chance': {
+                            'cost': 0.67,
+                        },
+                        'withdraws/coin_addresses': {
+                            'cost': 0.67,
+                        },
+                        'deposits': {
+                            'cost': 0.67,
+                        },
+                        'deposits/chance/coin': {
+                            'cost': 0.67,
+                        },
+                        'deposit': {
+                            'cost': 0.67,
+                        },
+                        'deposits/coin_addresses': {
+                            'cost': 0.67,
+                        },
+                        'deposits/coin_address': {
+                            'cost': 0.67,
+                        },
+                        'travel_rule/vasps': {
+                            'cost': 0.67,
+                        },
+                        'status/wallet': {
+                            'cost': 0.67,
+                        },
+                        'api_keys': {
+                            'cost': 0.67,
+                        },
+                        'pockets': {
+                            'cost': 0.67,
+                        },
+                        'pockets/api_keys': {
+                            'cost': 0.67,
+                        },
+                        'pockets/assets': {
+                            'cost': 0.67,
+                        },
+                        'pockets/universal_transfers': {
+                            'cost': 0.67,
+                        },
+                        'pockets/transfers': {
+                            'cost': 0.67,
+                        },
                     },
                     'post': {
-                        'orders': {'cost': 2.5},  # RPS: 8
-                        'orders/test': {'cost': 2.5},  # RPS: 8
-                        'orders/cancel_and_new': {'cost': 2.5},  # RPS: 8
-                        'withdraws/coin': {'cost': 0.67},
-                        'withdraws/krw': {'cost': 0.67},  # Upbit KR only.
-                        'deposits/krw': {'cost': 0.67},  # Upbit KR only.
-                        'deposits/generate_coin_address': {'cost': 0.67},
-                        'travel_rule/deposit/uuid': {'cost': 0.67},  # RPS: 30, but each deposit can only be queried once every 10 minutes
-                        'travel_rule/deposit/txid': {'cost': 0.67},  # RPS: 30, but each deposit can only be queried once every 10 minutes
-                        'pockets/universal_transfers': {'cost': 0.67},
-                        'pockets/transfers': {'cost': 0.67},
+                        'orders': {
+                            'cost': 2.5,
+                        },
+                        'orders/test': {
+                            'cost': 2.5,
+                        },
+                        'orders/cancel_and_new': {
+                            'cost': 2.5,
+                        },
+                        'withdraws/coin': {
+                            'cost': 0.67,
+                        },
+                        'withdraws/krw': {
+                            'cost': 0.67,
+                        },
+                        'deposits/krw': {
+                            'cost': 0.67,
+                        },
+                        'deposits/generate_coin_address': {
+                            'cost': 0.67,
+                        },
+                        'travel_rule/deposit/uuid': {
+                            'cost': 0.67,
+                        },
+                        'travel_rule/deposit/txid': {
+                            'cost': 0.67,
+                        },
+                        'pockets/universal_transfers': {
+                            'cost': 0.67,
+                        },
+                        'pockets/transfers': {
+                            'cost': 0.67,
+                        },
                     },
                     'delete': {
-                        'order': {'cost': 0.67},
-                        'orders/open': {'cost': 40},  # RPS: 0.5
-                        'orders/uuids': {'cost': 0.67},
-                        'withdraws/coin': {'cost': 0.67},
+                        'order': {
+                            'cost': 0.67,
+                        },
+                        'orders/open': {
+                            'cost': 40,
+                        },
+                        'orders/uuids': {
+                            'cost': 0.67,
+                        },
+                        'withdraws/coin': {
+                            'cost': 0.67,
+                        },
                     },
                 },
             },
@@ -239,7 +359,7 @@ class upbit(Exchange, ImplicitAPI):
                         'trailing': False,
                         'symbolRequired': False,
                     },
-                    'fetchOrders': None,  # todo
+                    'fetchOrders': None,
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 1000,
@@ -355,13 +475,13 @@ class upbit(Exchange, ImplicitAPI):
         walletLocked = self.safe_bool(memberInfo, 'wallet_locked')
         locked = self.safe_bool(memberInfo, 'locked')
         active = True
-        if (canWithdraw is not None) and (canWithdraw is not True):
+        if (canWithdraw is not None) and (not canWithdraw):
             active = False
         elif walletState != 'working':
             active = False
-        elif (walletLocked is not None) and (walletLocked is True):
+        elif (walletLocked is not None) and (walletLocked):
             active = False
-        elif (locked is not None) and (locked is True):
+        elif (locked is not None) and (locked):
             active = False
         maxOnetimeWithdrawal = self.safe_string(withdrawLimits, 'onetime')
         maxDailyWithdrawal = self.safe_string(withdrawLimits, 'daily', maxOnetimeWithdrawal)
@@ -503,7 +623,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-
         https://docs.upbit.com/kr/reference/list-trading-pairs
         https://global-docs.upbit.com/reference/list-trading-pairs
 
@@ -528,11 +647,15 @@ class upbit(Exchange, ImplicitAPI):
         id = self.safe_string(market, 'market')
         if id is None:
             raise ExchangeError(self.id + ' parseMarket() missing id')
-        quoteId, baseId = id.split('-')
+        parts = id.split('-')
+        quoteId = self.safe_string(parts, 0)
+        baseId = self.safe_string(parts, 1)
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
         if (base is None) or (quote is None):
             return None
+        tradingFeesByQuoteCurrency = self.options['tradingFeesByQuoteCurrency']
+        tradingFees = self.fees['trading']
         return self.safe_market_structure({
             'id': id,
             'symbol': base + '/' + quote,
@@ -552,8 +675,8 @@ class upbit(Exchange, ImplicitAPI):
             'contract': False,
             'linear': None,
             'inverse': None,
-            'taker': self.safe_number(self.options['tradingFeesByQuoteCurrency'], quote, self.fees['trading']['taker']),
-            'maker': self.safe_number(self.options['tradingFeesByQuoteCurrency'], quote, self.fees['trading']['maker']),
+            'taker': self.safe_number(tradingFeesByQuoteCurrency, quote, self.safe_number(tradingFees, 'taker')),
+            'maker': self.safe_number(tradingFeesByQuoteCurrency, quote, self.safe_number(tradingFees, 'maker')),
             'contractSize': None,
             'expiry': None,
             'expiryDatetime': None,
@@ -585,7 +708,7 @@ class upbit(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
@@ -604,7 +727,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://docs.upbit.com/kr/reference/get-balance
         https://global-docs.upbit.com/reference/get-balance
 
@@ -627,15 +749,14 @@ class upbit(Exchange, ImplicitAPI):
         #         "avg_krw_buy_price": "250000",
         #                  "modified":  false    }   ]
         #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     def fetch_order_books(self, symbols: Strings = None, limit: Int = None, params: dict = {}) -> OrderBooks:
         """
-
         https://docs.upbit.com/kr/reference/list-orderbooks
         https://global-docs.upbit.com/reference/list-orderbooks
 
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data for multiple markets
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
         :param str[]|None symbols: list of unified market symbols, all symbols fetched if None, default is None
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -645,15 +766,13 @@ class upbit(Exchange, ImplicitAPI):
             self.load_markets()
         ids = None
         if symbols is None:
-            allIds = self.ids
-            if allIds is not None:
-                ids = ','.join(allIds)
+            if self.ids is not None:
+                ids = ','.join(self.ids)
         else:
             marketIds = self.market_ids(symbols)
             ids = ','.join(marketIds)
         request = {
             'markets': ids,
-            # 'count': limit,
         }
         if limit is not None:
             request['count'] = limit
@@ -689,14 +808,14 @@ class upbit(Exchange, ImplicitAPI):
         result = {}
         orderbooks = self.to_array(response)
         for i in range(0, len(orderbooks)):
-            orderbook = orderbooks[i]
+            orderbook = self.safe_dict(orderbooks, i, {})
             marketId = self.safe_string(orderbook, 'market')
             symbol = self.safe_symbol(marketId, None, '-')
             timestamp = self.safe_integer(orderbook, 'timestamp')
             result[symbol] = {
                 'symbol': symbol,
-                'bids': self.sort_by(self.parse_order_book_bids_asks(orderbook['orderbook_units'], 'bid_price', 'bid_size'), 0, True),
-                'asks': self.sort_by(self.parse_order_book_bids_asks(orderbook['orderbook_units'], 'ask_price', 'ask_size'), 0),
+                'bids': self.sort_by(self.parse_order_book_bids_asks(self.safe_list(orderbook, 'orderbook_units', []), 'bid_price', 'bid_size'), 0, True),
+                'asks': self.sort_by(self.parse_order_book_bids_asks(self.safe_list(orderbook, 'orderbook_units', []), 'ask_price', 'ask_size'), 0),
                 'timestamp': timestamp,
                 'datetime': self.iso8601(timestamp),
                 'nonce': None,
@@ -705,11 +824,10 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://docs.upbit.com/kr/reference/list-orderbooks
         https://global-docs.upbit.com/reference/list-orderbooks
 
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -780,7 +898,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.upbit.com/kr/reference/list-tickers
         https://global-docs.upbit.com/reference/list-tickers
         https://docs.upbit.com/kr/reference/tickers_by_quote
@@ -795,7 +912,6 @@ class upbit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
-        tickers = []
         if symbolsNormalized is None:
             # ticker/all returns every market of the requested quote currencies with a single request
             quoteIds = []
@@ -803,27 +919,27 @@ class upbit(Exchange, ImplicitAPI):
             for i in range(0, len(marketSymbols)):
                 market = self.market(marketSymbols[i])
                 quoteId = market['quoteId']
-                if not self.in_array(quoteId, quoteIds):
+                if (quoteId not in quoteIds):
                     quoteIds.append(quoteId)
             sortedQuoteIds = self.sort(quoteIds)  # market iteration order differs per language
             quoteCurrencies = ''
             for i in range(0, len(sortedQuoteIds)):
                 if quoteCurrencies != '':
                     quoteCurrencies = quoteCurrencies + ','
-                quoteCurrencies = quoteCurrencies + sortedQuoteIds[i]
+                quoteCurrencies = quoteCurrencies + self.safe_string(sortedQuoteIds, i, '')
             request = {
                 'quote_currencies': quoteCurrencies,
             }
-            tickers = self.publicGetTickerAll(self.extend(request, params))
-        else:
-            ids = self.market_ids(symbolsNormalized)
-            promises = []
-            queries = self.ids_query_strings(ids, 4000)  # the url is limited to about 8000 characters once the commas are percent-encoded
-            for i in range(0, len(queries)):
-                idsQuery = queries[i]
-                promises.append(self.publicGetTicker(self.extend({'markets': idsQuery}, params)))
-            responses = promises
-            tickers = self.arrays_concat(responses)
+            return self.parse_tickers(self.publicGetTickerAll(self.extend(request, params)), symbolsNormalized)
+        ids = self.market_ids(symbolsNormalized)
+        promises = []
+        queries = self.ids_query_strings(ids)  # the url is limited to about 8000 characters once the commas are percent-encoded
+        for i in range(0, len(queries)):
+            promises.append(self.publicGetTicker(self.extend({
+                'markets': self.safe_string(queries, i, ''),
+            }, params)))
+        responses = promises
+        tickers = self.arrays_concat(self.to_array(responses))
         #
         #     [ {                market: "BTC-ETH",
         #                    "trade_date": "20181122",
@@ -854,17 +970,14 @@ class upbit(Exchange, ImplicitAPI):
         #
         return self.parse_tickers(tickers, symbolsNormalized)
 
-    def ids_query_strings(self, ids: Strings, maxQueryLength: float) -> list[str]:
-        if ids is None:
-            return []
+    def ids_query_strings(self, ids: list[str]) -> list[str]:
         idsString = ''
         queries = []
         for i in range(0, len(ids)):
-            id = ids[i]
             if idsString != '':
                 idsString = idsString + ','
-            idsString = idsString + id
-            if len(idsString) >= maxQueryLength:
+            idsString = idsString + self.safe_string(ids, i, '')
+            if len(idsString) >= 4000:
                 queries.append(idsString)
                 idsString = ''
         if idsString != '':
@@ -873,7 +986,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://docs.upbit.com/kr/reference/list-tickers
         https://global-docs.upbit.com/reference/list-tickers
 
@@ -916,12 +1028,12 @@ class upbit(Exchange, ImplicitAPI):
         #         }
         #
         id = self.safe_string_2(trade, 'sequential_id', 'uuid')
-        orderId = None
         timestamp = self.safe_integer(trade, 'timestamp')
         if timestamp is None:
             timestamp = self.parse8601(self.safe_string(trade, 'created_at'))
         side = None
-        askOrBid = self.safe_string_lower_2(trade, 'ask_bid', 'side')
+        tradeSide = self.safe_string_2(trade, 'ask_bid', 'side', '')
+        askOrBid = tradeSide.lower()
         if askOrBid == 'ask':
             side = 'sell'
         elif askOrBid == 'bid':
@@ -941,7 +1053,7 @@ class upbit(Exchange, ImplicitAPI):
         return self.safe_trade({
             'id': id,
             'info': trade,
-            'order': orderId,
+            'order': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'symbol': marketResolved['symbol'],
@@ -956,7 +1068,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.upbit.com/kr/reference/list-pair-trades
         https://global-docs.upbit.com/reference/list-pair-trades
 
@@ -1002,7 +1113,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
-
         https://docs.upbit.com/kr/reference/available-order-information
         https://global-docs.upbit.com/reference/available-order-information
 
@@ -1078,19 +1188,20 @@ class upbit(Exchange, ImplicitAPI):
         fetchMarketResponse = self.fetch_markets(params)
         response = {}
         for i in range(0, len(fetchMarketResponse)):
+            item = self.safe_dict(fetchMarketResponse, i)
             element = {}
-            element['maker'] = self.safe_number(fetchMarketResponse[i], 'maker')
-            element['taker'] = self.safe_number(fetchMarketResponse[i], 'taker')
-            element['symbol'] = self.safe_string(fetchMarketResponse[i], 'symbol')
+            element['maker'] = self.safe_number(item, 'maker')
+            element['taker'] = self.safe_number(item, 'taker')
+            element['symbol'] = self.safe_string(item, 'symbol')
             element['percentage'] = True
             element['tierBased'] = False
-            element['info'] = fetchMarketResponse[i]
-            feeSymbol = self.safe_string(fetchMarketResponse[i], 'symbol')
+            element['info'] = item
+            feeSymbol = self.safe_string(item, 'symbol')
             if feeSymbol is not None:
                 response[feeSymbol] = element
         return response
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "market": "BTC-ETH",
@@ -1112,12 +1223,11 @@ class upbit(Exchange, ImplicitAPI):
             self.safe_number(ohlcv, 'high_price'),
             self.safe_number(ohlcv, 'low_price'),
             self.safe_number(ohlcv, 'trade_price'),
-            self.safe_number(ohlcv, 'candle_acc_trade_volume'),  # base volume
+            self.safe_number(ohlcv, 'candle_acc_trade_volume'),
         ]
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://docs.upbit.com/kr/reference/list-candles-minutes
         https://global-docs.upbit.com/reference/list-candles-minutes
 
@@ -1140,16 +1250,10 @@ class upbit(Exchange, ImplicitAPI):
             'timeframe': timeframeValue,
             'count': limitResolved,
         }
-        response: dict | List
         if since is not None:
             # convert `since` to `to` value
-            request['to'] = self.iso8601(self.sum(since, timeframePeriod * limitResolved * 1000))
-        if timeframeValue == 'minutes':
-            numMinutes = int(round(timeframePeriod / 60))
-            request['unit'] = numMinutes
-            response = self.publicGetCandlesTimeframeUnit(self.extend(request, params))
-        else:
-            response = self.publicGetCandlesTimeframe(self.extend(request, params))
+            request['to'] = self.iso8601((since + (timeframePeriod * limitResolved * 1000)))
+        response = self.request_candles_by_timeframe(timeframeValue, timeframePeriod, request, params)
         #
         #     [
         #         {
@@ -1183,22 +1287,29 @@ class upbit(Exchange, ImplicitAPI):
         ohlcvs = self.to_array(response)
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limitResolved)
 
-    def calc_order_price(self, symbol: str, amount: Num, price: Num = None, params={}) -> Str:
+    def request_candles_by_timeframe(self, timeframeValue: str, timeframePeriod: int, request: dict, params: dict) -> list[dict]:
+        if timeframeValue == 'minutes':
+            numMinutes = int(round(timeframePeriod / 60))
+            request['unit'] = numMinutes
+            return self.publicGetCandlesTimeframeUnit(self.extend(request, params))
+        return self.publicGetCandlesTimeframe(self.extend(request, params))
+
+    def calc_order_price(self, symbol: str, amount: Num = None, price: Num = None, params: dict = {}) -> Str:
         quoteAmount = None
-        createMarketBuyOrderRequiresPrice = self.safe_bool(self.options, 'createMarketBuyOrderRequiresPrice')
+        createMarketBuyOrderRequiresPrice = self.safe_bool(self.options, 'createMarketBuyOrderRequiresPrice', False)
         cost = self.safe_string(params, 'cost')
         if cost is not None:
             quoteAmount = self.cost_to_precision(symbol, cost)
-        elif createMarketBuyOrderRequiresPrice is True:
+        elif createMarketBuyOrderRequiresPrice:
             if price is None or amount is None:
-                raise InvalidOrder(self.id + ' createOrder() requires the price and amount argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend (quote quantity) in the amount argument')
+                raise InvalidOrder(self.id + ' createOrder() requires the price and amount argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument')
             amountString = self.number_to_string(amount)
             priceString = self.number_to_string(price)
             costRequest = Precise.string_mul(amountString, priceString)
             quoteAmount = self.cost_to_precision(symbol, costRequest)
         else:
             if amount is None:
-                raise ArgumentsRequired(self.id + ' When createMarketBuyOrderRequiresPrice is False, "amount" is required and should be the total quote amount to spend.')
+                raise ArgumentsRequired(self.id + ' When createMarketBuyOrderRequiresPrice is false, "amount" is required and should be the total quote amount to spend.')
             quoteAmount = self.cost_to_precision(symbol, amount)
         if quoteAmount is None:
             raise ArgumentsRequired(self.id + ' calcOrderPrice() could not determine quote amount')
@@ -1220,8 +1331,8 @@ class upbit(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.cost]: for market buy and best buy orders, the quote quantity that can be used as an alternative for the amount
-        :param str [params.ordType]: self field can be used to place a ‘best’ type order
-        :param str [params.timeInForce]: 'IOC' or 'FOK' for limit or best type orders, 'PO' for limit orders. self field is required when the order type is 'best'.
+        :param str [params.ordType]: this field can be used to place a ‘best’ type order
+        :param str [params.timeInForce]: 'IOC' or 'FOK' for limit or best type orders, 'PO' for limit orders. this field is required when the order type is 'best'.
         :param str [params.selfTradePrevention]: 'reduce', 'cancel_maker', 'cancel_taker' {@link https://global-docs.upbit.com/docs/smp}
         :param boolean [params.test]: If test is True, testOrder will be executed. It allows you to validate the request without creating an actual order. Default is False.
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -1247,7 +1358,6 @@ class upbit(Exchange, ImplicitAPI):
         request = {
             'market': market['id'],
             'side': orderSide,
-            # 'smp_type': selfTradePrevention,
         }
         if type == 'limit':
             if price is None or amount is None:
@@ -1267,8 +1377,9 @@ class upbit(Exchange, ImplicitAPI):
                 request['volume'] = self.amount_to_precision(symbol, amount)
         else:
             raise InvalidOrder(self.id + ' createOrder() supports only limit or market types in the type argument.')
-        paramsOrdType = self.omit(params, ['ordType', 'ord_type']) if (customType == 'best') else params
+        paramsOrdType = params
         if customType == 'best':
+            paramsOrdType = self.omit(paramsOrdType, ['ordType', 'ord_type'])
             request['ord_type'] = 'best'
             if side == 'buy':
                 orderPrice = self.calc_order_price(symbol, amount, price, paramsOrdType)
@@ -1288,12 +1399,19 @@ class upbit(Exchange, ImplicitAPI):
                 request['time_in_force'] = timeInForce
         if self.safe_string(request, 'ord_type') == 'best' and timeInForce is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a timeInForce parameter for best type orders')
-        response: dict
-        paramsRequest = self.omit(paramsOrdType, ['timeInForce', 'time_in_force', 'postOnly', 'clientOrderId', 'cost', 'selfTradePrevention', 'smp_type', 'test'])
-        if test is True:
-            response = self.privatePostOrdersTest(self.extend(request, paramsRequest))
-        else:
-            response = self.privatePostOrders(self.extend(request, paramsRequest))
+        paramsRequest = self.omit(paramsOrdType, [
+            'timeInForce',
+            'time_in_force',
+            'postOnly',
+            'clientOrderId',
+            'cost',
+            'selfTradePrevention',
+            'smp_type',
+            'test',
+        ])
+        if test:
+            order = self.privatePostOrdersTest(self.extend(request, paramsRequest))
+            return self.parse_order(order)
         #
         #     {
         #         "uuid": "cdd92199-2897-4e14-9448-f923320408ad",
@@ -1314,17 +1432,17 @@ class upbit(Exchange, ImplicitAPI):
         #         "trades_count": 0
         #     }
         #
+        response = self.privatePostOrders(self.extend(request, paramsRequest))
         return self.parse_order(response)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://docs.upbit.com/kr/reference/cancel-order
         https://global-docs.upbit.com/reference/cancel-order
 
         cancels an open order
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1357,7 +1475,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
-
         https://docs.upbit.com/kr/reference/cancel-and-new-order
         https://global-docs.upbit.com/reference/cancel-and-new-order
 
@@ -1369,11 +1486,11 @@ class upbit(Exchange, ImplicitAPI):
         :param number amount: the amount of the asset you want to buy or sell. It could be overridden by specifying the new_volume parameter in params.
         :param number price: the price of the asset you want to buy or sell. It could be overridden by specifying the new_price parameter in params.
         :param dict [params]: extra parameters specific to the exchange API endpoint.
-        :param str [params.clientOrderId]: to identify the previous order, either the id or self field is hasattr(self, required) method.
+        :param str [params.clientOrderId]: to identify the previous order, either the id or this field is required in this method.
         :param float [params.cost]: for market buy and best buy orders, the quote quantity that can be used as an alternative for the amount.
-        :param str [params.newTimeInForce]: 'IOC' or 'FOK' for limit or best type orders, 'PO' for limit orders. self field is required when the order type is 'best'.
+        :param str [params.newTimeInForce]: 'IOC' or 'FOK' for limit or best type orders, 'PO' for limit orders. this field is required when the order type is 'best'.
         :param str [params.newClientOrderId]: the order ID that the user can define.
-        :param str [params.newOrdType]: self field only accepts limit, price, market, or best. You can refer to the Upbit developer documentation for details on how to use self field.
+        :param str [params.newOrdType]: this field only accepts limit, price, market, or best. You can refer to the Upbit developer documentation for details on how to use this field.
         :param str [params.selfTradePrevention]: 'reduce', 'cancel_maker', 'cancel_taker' {@link https://global-docs.upbit.com/docs/smp}
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1436,7 +1553,15 @@ class upbit(Exchange, ImplicitAPI):
                 request['new_time_in_force'] = timeInForce
         if self.safe_string(request, 'new_ord_type') == 'best' and timeInForce is None:
             raise ArgumentsRequired(self.id + ' editOrder() requires a timeInForce parameter for best type orders')
-        paramsRequest = self.omit(paramsOrdType, ['newTimeInForce', 'new_time_in_force', 'postOnly', 'newClientOrderId', 'cost', 'selfTradePrevention', 'new_smp_type'])
+        paramsRequest = self.omit(paramsOrdType, [
+            'newTimeInForce',
+            'new_time_in_force',
+            'postOnly',
+            'newClientOrderId',
+            'cost',
+            'selfTradePrevention',
+            'new_smp_type',
+        ])
         # console.log ('check the each request paramsOmitted: ', request);
         response = self.privatePostOrdersCancelAndNew(self.extend(request, paramsRequest))
         #   {
@@ -1468,7 +1593,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
-
         https://docs.upbit.com/kr/reference/list-deposits
         https://global-docs.upbit.com/reference/list-deposits
 
@@ -1481,10 +1605,7 @@ class upbit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'page': 1,
-            # 'order_by': 'asc', // 'desc'
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -1510,7 +1631,7 @@ class upbit(Exchange, ImplicitAPI):
         #
         return self.parse_transactions(response, currency, since, limit)
 
-    def fetch_deposit(self, id: str, code: Str = None, params={}) -> Transaction:
+    def fetch_deposit(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
         fetch information on a deposit
 
@@ -1552,7 +1673,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
-
         https://docs.upbit.com/kr/reference/list-withdrawals
         https://global-docs.upbit.com/reference/list-withdrawals
 
@@ -1565,9 +1685,7 @@ class upbit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'state': 'submitting', // 'submitted', 'almost_accepted', 'rejected', 'accepted', 'processing', 'done', 'canceled'
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -1594,7 +1712,7 @@ class upbit(Exchange, ImplicitAPI):
         #
         return self.parse_transactions(response, currency, since, limit)
 
-    def fetch_withdrawal(self, id: str, code: Str = None, params={}) -> Transaction:
+    def fetch_withdrawal(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
         fetch data on a currency withdrawal via the withdrawal id
 
@@ -1634,16 +1752,16 @@ class upbit(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
-            'submitting': 'pending',  # 처리 중
-            'submitted': 'pending',  # 처리 완료
-            'almost_accepted': 'pending',  # 출금대기중
-            'rejected': 'failed',  # 거부
-            'accepted': 'ok',  # 승인됨
-            'processing': 'pending',  # 처리 중
-            'done': 'ok',  # 완료
-            'canceled': 'canceled',  # 취소됨
+            'submitting': 'pending',
+            'submitted': 'pending',
+            'almost_accepted': 'pending',
+            'rejected': 'failed',
+            'accepted': 'ok',
+            'processing': 'pending',
+            'done': 'ok',
+            'canceled': 'canceled',
         }
         return self.safe_string(statuses, status, status)
 
@@ -1713,7 +1831,7 @@ class upbit(Exchange, ImplicitAPI):
             },
         }
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'wait': 'open',
             'done': 'closed',
@@ -1820,15 +1938,15 @@ class upbit(Exchange, ImplicitAPI):
         feeCost = self.safe_string(order, 'paid_fee')
         marketId = self.safe_string(order, 'market')
         marketResolved = self.safe_market(marketId, market)
-        trades = self.safe_list(order, 'trades', [])
-        trades = self.parse_trades(trades, marketResolved, None, None, {
+        trades = self.parse_trades(self.safe_list(order, 'trades', []), marketResolved, None, None, {
             'order': id,
             'type': type,
         })
         numTrades = len(trades)
         if numTrades > 0:
             # the timestamp in fetchOrder trades is missing
-            lastTradeTimestamp = trades[numTrades - 1]['timestamp']
+            lastTrade = self.safe_dict(trades, numTrades - 1, {})
+            lastTradeTimestamp = self.safe_integer(lastTrade, 'timestamp')
             getFeesFromTrades = False
             if feeCost is None:
                 getFeesFromTrades = True
@@ -1838,7 +1956,7 @@ class upbit(Exchange, ImplicitAPI):
                 trade = self.safe_dict(trades, i)
                 cost = Precise.string_add(cost, self.safe_string(trade, 'cost'))
                 if getFeesFromTrades:
-                    tradeFee = self.safe_dict(trades[i], 'fee', {})
+                    tradeFee = self.safe_dict(trade, 'fee', {})
                     tradeFeeCost = self.safe_string(tradeFee, 'cost')
                     if tradeFeeCost is not None:
                         feeCost = Precise.string_add(feeCost, tradeFeeCost)
@@ -2030,7 +2148,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://docs.upbit.com/kr/reference/get-order
         https://global-docs.upbit.com/reference/get-order
 
@@ -2093,7 +2210,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_deposit_addresses(self, codes: Strings = None, params: dict = {}) -> list[DepositAddress]:
         """
-
         https://docs.upbit.com/kr/reference/list-deposit-addresses
         https://global-docs.upbit.com/reference/list-deposit-addresses
 
@@ -2151,14 +2267,13 @@ class upbit(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-
         https://docs.upbit.com/kr/reference/get-deposit-address
         https://global-docs.upbit.com/reference/get-deposit-address
 
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str params['network']: deposit chain, can view all chains via self.publicGetWalletAssets, default is eth, unless the currency has a default chain within self.options['networks']
+        :param str params['network']: deposit chain, can view all chains via this.publicGetWalletAssets, default is eth, unless the currency has a default chain within this.options['networks']
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         if self.markets is None:
@@ -2169,7 +2284,7 @@ class upbit(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchDepositAddress requires params["network"]')
         response = self.privateGetDepositsCoinAddress(self.extend({
             'currency': currency['id'],
-            'net_type': self.network_code_to_id(networkCode, self.safe_string(currency, 'code')),
+            'net_type': self.network_code_to_id(networkCode, currency['code']),
         }, paramsNetworkCode))
         #
         #    {
@@ -2183,7 +2298,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def create_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-
         https://docs.upbit.com/kr/reference/create-deposit-address
         https://global-docs.upbit.com/reference/create-deposit-address
 
@@ -2222,7 +2336,6 @@ class upbit(Exchange, ImplicitAPI):
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
-
         https://docs.upbit.com/kr/reference/withdraw
         https://global-docs.upbit.com/reference/withdraw
 
@@ -2241,7 +2354,6 @@ class upbit(Exchange, ImplicitAPI):
         request = {
             'amount': amount,
         }
-        response: dict
         if code != 'KRW':
             self.check_address(address, code, tagResolved)
             # 2023-05-23 Change to required parameters for digital assets
@@ -2254,9 +2366,8 @@ class upbit(Exchange, ImplicitAPI):
             request['address'] = address
             if tagResolved is not None:
                 request['secondary_address'] = tagResolved
-            response = self.privatePostWithdrawsCoin(self.extend(request, paramsOmitted))
-        else:
-            response = self.privatePostWithdrawsKrw(self.extend(request, paramsTag))
+            withdrawal = self.privatePostWithdrawsCoin(self.extend(request, paramsOmitted))
+            return self.parse_transaction(withdrawal)
         #
         #     {
         #         "type": "withdraw",
@@ -2271,53 +2382,58 @@ class upbit(Exchange, ImplicitAPI):
         #         "krw_amount": "80420.0"
         #     }
         #
+        response = self.privatePostWithdrawsKrw(self.extend(request, paramsTag))
         return self.parse_transaction(response)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = self.implode_params(baseApiUrl, {
             'hostname': self.hostname,
         })
         url += '/' + self.version + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
+        numQueryKeys = len(query)
         if method != 'POST':
-            if len(query) > 0:
+            if numQueryKeys > 0:
                 url += '?' + self.urlencode(query)
         hasBody = (apiName == 'private') and (method != 'GET') and (method != 'DELETE')
         requestBody = None
         if hasBody:
             requestBody = self.json(params)
-        privateHeaders = None
+        headers = {}
         if apiName == 'private':
             self.check_required_credentials()
-            privateHeaders = {}
             nonce = self.uuid()
             request = {
                 'access_key': self.apiKey,
                 'nonce': nonce,
             }
-            hasQuery = len(query)
             auth = None
             if hasBody:
-                privateHeaders['Content-Type'] = 'application/json'
-            if hasQuery != 0:
+                headers['Content-Type'] = 'application/json'
+            if numQueryKeys != 0:
                 auth = self.rawencode(query)
             if auth is not None:
                 hash = self.hash(self.encode(auth), 'sha512')
                 request['query_hash'] = hash
                 request['query_hash_alg'] = 'SHA512'
             token = self.jwt(request, self.encode(self.secret), 'sha256')
-            privateHeaders['Authorization'] = 'Bearer ' + token
-        requestHeaders = privateHeaders if (apiName == 'private') else None
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+            headers['Authorization'] = 'Bearer ' + token
+        requestHeaders = headers if (apiName == 'private') else None
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

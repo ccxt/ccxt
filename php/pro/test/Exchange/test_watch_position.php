@@ -20,8 +20,8 @@ function test_watch_position($exchange, $skipped_properties, $symbol) {
             $response = null;
             $success = true;
             try {
-                $response = \React\Async\await($exchange->watch_position($symbol));
-            } catch(\Throwable $e) {
+                $response = Async\await($exchange->watch_position($symbol));
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }
@@ -29,7 +29,7 @@ function test_watch_position($exchange, $skipped_properties, $symbol) {
                 // continue;
                 $success = false;
             }
-            if (($success === true) && ($response !== null)) {
+            if (($success) && ($response !== null)) {
                 assert($exchange->is_dictionary($response), $exchange->id . ' ' . $method . ' ' . $symbol . ' must return a dictionary. ' . $exchange->json($response));
                 $now = $exchange->milliseconds();
                 test_position($exchange, $skipped_properties, $method, $response, $symbol, $now);

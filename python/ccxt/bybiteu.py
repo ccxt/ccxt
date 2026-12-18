@@ -9,11 +9,11 @@ from ccxt.abstract.bybiteu import ImplicitAPI
 
 class bybiteu(bybit, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bybiteu, self).describe(), {
             'id': 'bybiteu',
             'name': 'Bybit EU',
-            'countries': ['EU'],  # European Union
+            'countries': ['EU'],
             'version': 'v5',
             'rateLimit': 20,
             'hostname': 'bybit.eu',

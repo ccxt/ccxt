@@ -19,13 +19,13 @@ public final class PredictionOrderRequest extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionOrderRequest(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.type = TypeHelper.safeString(data, "type");
-        this.side = TypeHelper.safeString(data, "side");
-        this.amount = TypeHelper.safeFloat(data, "amount");
-        this.price = TypeHelper.safeFloat(data, "price");
-        Object paramsRaw = TypeHelper.safeValue(data, "params");
-        this.params = paramsRaw instanceof Map ? (Map<String, Object>) paramsRaw : null;
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.side = this.raw.get("side") instanceof String s && !s.isEmpty() ? s : null;
+        this.amount = TypeHelper.safeFloat(this.raw, "amount");
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        if (this.raw.get("params") instanceof Map<?, ?> paramsMap) {
+            this.params = (Map<String, Object>) paramsMap;
+        }
     }
 }

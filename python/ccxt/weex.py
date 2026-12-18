@@ -6,16 +6,16 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.weex import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Leverages, MarginMode, MarginModes, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Leverages, MarginMode, MarginModes, MarginModification, Market, Num, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import NullResponse
 from ccxt.base.decimal_to_precision import TICK_SIZE
@@ -24,12 +24,12 @@ from ccxt.base.precise import Precise
 
 class weex(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(weex, self).describe(), {
             'id': 'weex',
             'name': 'Weex',
-            'countries': ['SG'],  # Singapore
-            'rateLimit': 20,  # 10 requests per second for public endpoints, 500 requests per 10 seconds for private endpoints
+            'countries': ['SG'],
+            'rateLimit': 20,
             'version': 'v3',
             'certified': False,
             'pro': True,
@@ -86,7 +86,7 @@ class weex(Exchange, ImplicitAPI):
                 'fetchBorrowRateHistory': False,
                 'fetchBorrowRates': False,
                 'fetchBorrowRatesPerSymbol': False,
-                'fetchCanceledAndClosedOrders': True,  # contracts only
+                'fetchCanceledAndClosedOrders': True,
                 'fetchCanceledOrders': True,
                 'fetchClosedOrder': False,
                 'fetchClosedOrders': True,
@@ -149,10 +149,10 @@ class weex(Exchange, ImplicitAPI):
                 'fetchOrder': True,
                 'fetchOrderBook': True,
                 'fetchOrderBooks': False,
-                'fetchOrders': True,  # spot only
+                'fetchOrders': True,
                 'fetchOrdersByStatus': False,
                 'fetchOrderTrades': True,
-                'fetchOrderWithClientOrderId': True,  # spot only
+                'fetchOrderWithClientOrderId': True,
                 'fetchPosition': True,
                 'fetchPositionADLRank': False,
                 'fetchPositionHistory': False,
@@ -198,7 +198,7 @@ class weex(Exchange, ImplicitAPI):
                 'withdraw': False,
             },
             'urls': {
-                'logo': 'https://github.com/user-attachments/assets/bc67b9f2-75d2-4b8d-963a-18f2fcd9d13c',  # todo
+                'logo': 'https://github.com/user-attachments/assets/bc67b9f2-75d2-4b8d-963a-18f2fcd9d13c',
                 'api': {
                     'public': 'https://api-spot.weex.com',
                     'private': 'https://api-spot.weex.com',
@@ -213,136 +213,334 @@ class weex(Exchange, ImplicitAPI):
                     'contractPrivate': 'https://api-contract.weex.com',
                 },
                 'www': 'https://www.weex.com',
-                'doc': [
-                    'https://www.weex.com/api-doc',
-                ],
+                'doc': ['https://www.weex.com/api-doc'],
                 'referral': 'https://www.weex.com/register?vipCode=qfyh',
             },
             'api': {
                 'public': {
                     # multiply public endpoints weight by 5
                     'get': {
-                        'api/v3/time': {'cost': 5},  # done
-                        'api/v3/coins': {'cost': 25},  # done
-                        'api/v3/exchangeInfo': {'cost': 100},  # done
-                        'api/v3/ping': {'cost': 5},  # done
-                        'api/v3/apiTradingSymbols': {'cost': 25},  # not unified
-                        'api/v3/market/ticker/price': {'cost': 20},  # done
-                        'api/v3/market/ticker/24hr': {'cost': 10},  # done
-                        'api/v3/market/trades': {'cost': 125},  # done
-                        'api/v3/market/klines': {'cost': 10},  # done
-                        'api/v3/market/depth': {'cost': 25},  # done
-                        'api/v3/market/ticker/bookTicker': {'cost': 20},  # done
+                        'api/v3/time': {
+                            'cost': 5,
+                        },
+                        'api/v3/coins': {
+                            'cost': 25,
+                        },
+                        'api/v3/exchangeInfo': {
+                            'cost': 100,
+                        },
+                        'api/v3/ping': {
+                            'cost': 5,
+                        },
+                        'api/v3/apiTradingSymbols': {
+                            'cost': 25,
+                        },
+                        'api/v3/market/ticker/price': {
+                            'cost': 20,
+                        },
+                        'api/v3/market/ticker/24hr': {
+                            'cost': 10,
+                        },
+                        'api/v3/market/trades': {
+                            'cost': 125,
+                        },
+                        'api/v3/market/klines': {
+                            'cost': 10,
+                        },
+                        'api/v3/market/depth': {
+                            'cost': 25,
+                        },
+                        'api/v3/market/ticker/bookTicker': {
+                            'cost': 20,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'api/v3/account/': {'cost': 5},  # done
-                        'api/v3/account/transferRecords': {'cost': 3},  # done
-                        'api/v3/order': {'cost': 2},  # done
-                        'api/v3/openOrders': {'cost': 3},  # done
-                        'api/v3/allOrders': {'cost': 10},  # done
-                        'api/v3/myTrades': {'cost': 5},  # done
-                        'api/v3/rebate/affiliate/getAffiliateUIDs': {'cost': 20},  # not unified
-                        'api/v3/rebate/affiliate/getChannelUserTradeAndAsset': {'cost': 20},  # not unified
-                        'api/v3/rebate/affiliate/getAffiliateCommission': {'cost': 20},  # not unified
-                        'api/v3/rebate/affiliate/getInternalWithdrawalStatus': {'cost': 100},  # not unified
-                        'api/v3/rebate/affiliate/querySubChannelTransactions': {'cost': 10},  # not unified
-                        'api/v3/agency/verifyReferrals': {'cost': 20},  # not unified
-                        'api/v3/agency/getAssert': {'cost': 20},  # not unified
-                        'api/v3/agency/getDealData': {'cost': 20},  # not unified
-                        'api/v3/apiReferral/checkUserEligibility': {'cost': 5},  # not unified - broker access
-                        'api/v3/apiReferral/rebate/recentRecord': {'cost': 5},  # not unified - broker access
-                        'api/v3/apiReferral/rebateRatio': {'cost': 5},  # not unified - broker access
-                        'api/v3/content/articles/detail': {'cost': 1},  # not unified - partner content
-                        'api/v3/content/articles/list': {'cost': 1},  # not unified - partner content
-                        'api/v3/content/articles/listByCoin': {'cost': 1},  # not unified - partner content
-                        'api/v3/content/banners/latest': {'cost': 1},  # not unified - partner content
+                        'api/v3/account/': {
+                            'cost': 5,
+                        },
+                        'api/v3/account/transferRecords': {
+                            'cost': 3,
+                        },
+                        'api/v3/order': {
+                            'cost': 2,
+                        },
+                        'api/v3/openOrders': {
+                            'cost': 3,
+                        },
+                        'api/v3/allOrders': {
+                            'cost': 10,
+                        },
+                        'api/v3/myTrades': {
+                            'cost': 5,
+                        },
+                        'api/v3/rebate/affiliate/getAffiliateUIDs': {
+                            'cost': 20,
+                        },
+                        'api/v3/rebate/affiliate/getChannelUserTradeAndAsset': {
+                            'cost': 20,
+                        },
+                        'api/v3/rebate/affiliate/getAffiliateCommission': {
+                            'cost': 20,
+                        },
+                        'api/v3/rebate/affiliate/getInternalWithdrawalStatus': {
+                            'cost': 100,
+                        },
+                        'api/v3/rebate/affiliate/querySubChannelTransactions': {
+                            'cost': 10,
+                        },
+                        'api/v3/agency/verifyReferrals': {
+                            'cost': 20,
+                        },
+                        'api/v3/agency/getAssert': {
+                            'cost': 20,
+                        },
+                        'api/v3/agency/getDealData': {
+                            'cost': 20,
+                        },
+                        'api/v3/apiReferral/checkUserEligibility': {
+                            'cost': 5,
+                        },
+                        'api/v3/apiReferral/rebate/recentRecord': {
+                            'cost': 5,
+                        },
+                        'api/v3/apiReferral/rebateRatio': {
+                            'cost': 5,
+                        },
+                        'api/v3/content/articles/detail': {
+                            'cost': 1,
+                        },
+                        'api/v3/content/articles/list': {
+                            'cost': 1,
+                        },
+                        'api/v3/content/articles/listByCoin': {
+                            'cost': 1,
+                        },
+                        'api/v3/content/banners/latest': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'api/v3/account/bills': {'cost': 5},  # done
-                        'api/v3/account/fundingBills': {'cost': 5},  # done
-                        'api/v3/order': {'cost': 5},  # done
-                        'api/v3/order/batch': {'cost': 50},  # not supported, returns {"code":-1150,"msg":"Request method 'POST' not supported"}
-                        'api/v3/rebate/affiliate/internalWithdrawal': {'cost': 100},  # not unified
-                        'api/v3/tax/income': {'cost': 5},  # not unified - tax reporting
+                        'api/v3/account/bills': {
+                            'cost': 5,
+                        },
+                        'api/v3/account/fundingBills': {
+                            'cost': 5,
+                        },
+                        'api/v3/order': {
+                            'cost': 5,
+                        },
+                        'api/v3/order/batch': {
+                            'cost': 50,
+                        },
+                        'api/v3/rebate/affiliate/internalWithdrawal': {
+                            'cost': 100,
+                        },
+                        'api/v3/tax/income': {
+                            'cost': 5,
+                        },
                     },
                     'delete': {
-                        'api/v3/order': {'cost': 1},  # done
-                        'api/v3/openOrders': {'cost': 1},  # done
-                        'api/v3/order/batch': {'cost': 10},  # done
+                        'api/v3/order': {
+                            'cost': 1,
+                        },
+                        'api/v3/openOrders': {
+                            'cost': 1,
+                        },
+                        'api/v3/order/batch': {
+                            'cost': 10,
+                        },
                     },
                 },
                 'contract': {
                     # multiply public endpoints weight by 5
                     'get': {
-                        'capi/v3/market/time': {'cost': 5},  # done
-                        'capi/v3/market/exchangeInfo': {'cost': 5},  # done
-                        'capi/v3/market/depth': {'cost': 5},  # done
-                        'capi/v3/market/ticker/24hr': {'cost': 200},  # done
-                        'capi/v3/market/ticker/bookTicker': {'cost': 5},  # done
-                        'capi/v3/market/trades': {'cost': 25},  # done
-                        'capi/v3/market/klines': {'cost': 5},  # done
-                        'capi/v3/market/indexPriceKlines': {'cost': 5},  # done
-                        'capi/v3/market/markPriceKlines': {'cost': 5},  # done
-                        'capi/v3/market/historyKlines': {'cost': 25},  # done
-                        'capi/v3/market/symbolPrice': {'cost': 5},  # done
-                        'capi/v3/market/openInterest': {'cost': 10},  # done
-                        'capi/v3/market/premiumIndex': {'cost': 5},  # done
-                        'capi/v3/market/fundingRate': {'cost': 25},  # done
-                        'capi/v3/market/apiTradingSymbols': {'cost': 25},  # not unified
+                        'capi/v3/market/time': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/exchangeInfo': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/depth': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/ticker/24hr': {
+                            'cost': 200,
+                        },
+                        'capi/v3/market/ticker/bookTicker': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/trades': {
+                            'cost': 25,
+                        },
+                        'capi/v3/market/klines': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/indexPriceKlines': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/markPriceKlines': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/historyKlines': {
+                            'cost': 25,
+                        },
+                        'capi/v3/market/symbolPrice': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/openInterest': {
+                            'cost': 10,
+                        },
+                        'capi/v3/market/premiumIndex': {
+                            'cost': 5,
+                        },
+                        'capi/v3/market/fundingRate': {
+                            'cost': 25,
+                        },
+                        'capi/v3/market/apiTradingSymbols': {
+                            'cost': 25,
+                        },
                     },
                 },
                 'contractPrivate': {
                     'get': {
-                        'capi/v3/account/balance': {'cost': 10},  # done
-                        'capi/v3/account/commissionRate': {'cost': 10},  # done
-                        'capi/v3/account/accountConfig': {'cost': 10},  # not unified
-                        'capi/v3/account/symbolConfig': {'cost': 10},  # done
-                        'capi/v3/account/position/allPosition': {'cost': 15},  # done
-                        'capi/v3/account/position/singlePosition': {'cost': 3},  # done
-                        'capi/v3/order': {'cost': 3},  # done
-                        'capi/v3/openOrders': {'cost': 5},  # done
-                        'capi/v3/order/history': {'cost': 10},  # done
-                        'capi/v3/userTrades': {'cost': 5},  # done
-                        'capi/v3/openAlgoOrders': {'cost': 3},  # done
-                        'capi/v3/allAlgoOrders': {'cost': 10},  # not unified - capi/v3/order/history returns both regular and algo orders
-                        'capi/v3/sim/balance': {'cost': 10},  # done - demo trading variant of capi/v3/account/balance
-                        'capi/v3/sim/position/allPosition': {'cost': 15},  # done - demo trading variant of capi/v3/account/position/allPosition
-                        'capi/v3/sim/order/history': {'cost': 10},  # done - demo trading variant of capi/v3/order/history
-                        'capi/v3/copy/follower/historyOrders': {'cost': 10},  # not unified - copy trading
-                        'capi/v3/copy/follower/myTraders': {'cost': 10},  # not unified - copy trading
-                        'capi/v3/copy/follower/openOrders': {'cost': 10},  # not unified - copy trading
-                        'capi/v3/copy/follower/settings': {'cost': 10},  # not unified - copy trading
-                        'capi/v3/copy/trader/historyOrders': {'cost': 10},  # not unified - copy trading
-                        'capi/v3/copy/trader/openOrders': {'cost': 10},  # not unified - copy trading
-                        'capi/v3/copy/trader/pairs': {'cost': 1},  # not unified - copy trading
-                        'capi/v3/trailing/openOrders': {'cost': 2},  # not unified - trailing orders
-                        'capi/v3/trailing/historyOrders': {'cost': 10},  # not unified - trailing orders
+                        'capi/v3/account/balance': {
+                            'cost': 10,
+                        },
+                        'capi/v3/account/commissionRate': {
+                            'cost': 10,
+                        },
+                        'capi/v3/account/accountConfig': {
+                            'cost': 10,
+                        },
+                        'capi/v3/account/symbolConfig': {
+                            'cost': 10,
+                        },
+                        'capi/v3/account/position/allPosition': {
+                            'cost': 15,
+                        },
+                        'capi/v3/account/position/singlePosition': {
+                            'cost': 3,
+                        },
+                        'capi/v3/order': {
+                            'cost': 3,
+                        },
+                        'capi/v3/openOrders': {
+                            'cost': 5,
+                        },
+                        'capi/v3/order/history': {
+                            'cost': 10,
+                        },
+                        'capi/v3/userTrades': {
+                            'cost': 5,
+                        },
+                        'capi/v3/openAlgoOrders': {
+                            'cost': 3,
+                        },
+                        'capi/v3/allAlgoOrders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/sim/balance': {
+                            'cost': 10,
+                        },
+                        'capi/v3/sim/position/allPosition': {
+                            'cost': 15,
+                        },
+                        'capi/v3/sim/order/history': {
+                            'cost': 10,
+                        },
+                        'capi/v3/copy/follower/historyOrders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/copy/follower/myTraders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/copy/follower/openOrders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/copy/follower/settings': {
+                            'cost': 10,
+                        },
+                        'capi/v3/copy/trader/historyOrders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/copy/trader/openOrders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/copy/trader/pairs': {
+                            'cost': 1,
+                        },
+                        'capi/v3/trailing/openOrders': {
+                            'cost': 2,
+                        },
+                        'capi/v3/trailing/historyOrders': {
+                            'cost': 10,
+                        },
                     },
                     'post': {
-                        'capi/v3/account/income': {'cost': 5},  # done
-                        'capi/v3/account/marginType': {'cost': 50},  # done
-                        'capi/v3/account/leverage': {'cost': 20},  # done
-                        'capi/v3/account/positionMargin': {'cost': 30},  # done
-                        'capi/v3/account/modifyAutoAppendMargin': {'cost': 30},  # not unified
-                        'capi/v3/order': {'cost': 5},  # done
-                        'capi/v3/batchOrders': {'cost': 10},  # not supported, returns {"code":-1150,"msg":"Request method 'POST' not supported"}
-                        'capi/v3/closePositions': {'cost': 50},  # done
-                        'capi/v3/algoOrder': {'cost': 5},  # done
-                        'capi/v3/placeTpSlOrder': {'cost': 5},  # not unified
-                        'capi/v3/modifyTpSlOrder': {'cost': 5},  # not unified
-                        'capi/v3/sim/order': {'cost': 5},  # done - demo trading variant of capi/v3/order
-                        'capi/v3/copy/follower/closePos': {'cost': 50},  # not unified - copy trading
-                        'capi/v3/copy/follower/settings': {'cost': 10},  # not unified - copy trading
-                        'capi/v3/copy/follower/stopCopy': {'cost': 10},  # not unified - copy trading
+                        'capi/v3/account/income': {
+                            'cost': 5,
+                        },
+                        'capi/v3/account/marginType': {
+                            'cost': 50,
+                        },
+                        'capi/v3/account/leverage': {
+                            'cost': 20,
+                        },
+                        'capi/v3/account/positionMargin': {
+                            'cost': 30,
+                        },
+                        'capi/v3/account/modifyAutoAppendMargin': {
+                            'cost': 30,
+                        },
+                        'capi/v3/order': {
+                            'cost': 5,
+                        },
+                        'capi/v3/batchOrders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/closePositions': {
+                            'cost': 50,
+                        },
+                        'capi/v3/algoOrder': {
+                            'cost': 5,
+                        },
+                        'capi/v3/placeTpSlOrder': {
+                            'cost': 5,
+                        },
+                        'capi/v3/modifyTpSlOrder': {
+                            'cost': 5,
+                        },
+                        'capi/v3/sim/order': {
+                            'cost': 5,
+                        },
+                        'capi/v3/copy/follower/closePos': {
+                            'cost': 50,
+                        },
+                        'capi/v3/copy/follower/settings': {
+                            'cost': 10,
+                        },
+                        'capi/v3/copy/follower/stopCopy': {
+                            'cost': 10,
+                        },
                     },
                     'delete': {
-                        'capi/v3/order': {'cost': 3},  # done
-                        'capi/v3/batchOrders': {'cost': 10},  # done
-                        'capi/v3/allOpenOrders': {'cost': 10},  # done
-                        'capi/v3/algoOrder': {'cost': 3},  # done
-                        'capi/v3/algoOpenOrders': {'cost': 10},  # done
+                        'capi/v3/order': {
+                            'cost': 3,
+                        },
+                        'capi/v3/batchOrders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/allOpenOrders': {
+                            'cost': 10,
+                        },
+                        'capi/v3/algoOrder': {
+                            'cost': 3,
+                        },
+                        'capi/v3/algoOpenOrders': {
+                            'cost': 10,
+                        },
                     },
                 },
             },
@@ -369,54 +567,54 @@ class weex(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    '-1000': ExchangeError,  # UNKNOWN_ERROR An unknown error occurred.
-                    '-1054': ExchangeError,  # SYSTEM_ERROR System error, please retry later.
-                    '-1040': AuthenticationError,  # ACCESS_KEY_EMPTY ACCESS_KEY header is required.
-                    '-1041': AuthenticationError,  # ACCESS_SIGN_EMPTY ACCESS_SIGN header is required.
-                    '-1042': AuthenticationError,  # ACCESS_TIMESTAMP_EMPTY ACCESS_TIMESTAMP header is required.
-                    '-1043': AuthenticationError,  # INVALID_ACCESS_TIMESTAMP Invalid ACCESS_TIMESTAMP.
-                    '-1044': AuthenticationError,  # INVALID_ACCESS_KEY Invalid ACCESS_KEY.
-                    '-1045': BadRequest,  # INVALID_CONTENT_TYPE Invalid Content-Type, please use application/json.
-                    '-1046': BadRequest,  # ACCESS_TIMESTAMP_EXPIRED Request timestamp expired.
-                    '-1047': AuthenticationError,  # API_AUTH_ERROR API authentication failed.
-                    '-1049': AuthenticationError,  # API_KEY_OR_PASSPHRASE_INCORRECT API key or passphrase incorrect.
-                    '-1050': PermissionDenied,  # USER_STATUS_FORBIDDEN User status is abnormal.
-                    '-1051': PermissionDenied,  # PERMISSION_DENIED Permission denied.
-                    '-1052': PermissionDenied,  # INSUFFICIENT_PERMISSIONS Insufficient permissions for this action.
-                    '-1053': PermissionDenied,  # PERMISSION_VALIDATION_FAILED Permission validation failed.
-                    '-1055': PermissionDenied,  # USER_AUTH_NOT_SAFE User must bind phone or Google authenticator.
-                    '-1056': PermissionDenied,  # ILLEGAL_IP Invalid IP address.
-                    '-1057': PermissionDenied,  # USER_LOCKED User account is locked.
-                    '-1058': PermissionDenied,  # NO_PERMISSION_TRADE_PAIR No permission for this trading pair.
-                    '-1115': InvalidOrder,  # INVALID_TIME_IN_FORCE Invalid timeInForce.
-                    '-1116': InvalidOrder,  # INVALID_ORDER_TYPE Invalid order type.
-                    '-1117': InvalidOrder,  # INVALID_SIDE Invalid side.
-                    '-1121': BadSymbol,  # INVALID_SYMBOL Invalid symbol.
-                    '-1128': BadRequest,  # INVALID_PARAM_COMBINATION Combination of optional parameters invalid.
-                    '-1135': BadRequest,  # INVALID_JSON Invalid JSON request.
-                    '-1140': BadRequest,  # PARAM_VALIDATE_ERROR Parameter validation failed. limit must be between  and .
-                    '-1141': ArgumentsRequired,  # PARAM_EMPTY Parameter cannot be empty.
-                    '-1142': BadRequest,  # PARAM_ERROR Parameter is invalid.
-                    '-1150': BadRequest,  # REQUEST_METHOD_NOT_SUPPORTED Request method not supported.
-                    '-1160': BadRequest,  # DECIMAL_PRECISION_ERROR Decimal precision error.
-                    '-1170': BadRequest,  # QUERY_TIME_OUT_OF_RANGE startTime must be within the last days. Time range cannot exceed days.
-                    '-1171': BadRequest,  # START_TIME_AFTER_END_TIME startTime cannot be greater than endTime.
-                    '-1180': InvalidOrder,  # CLIENT_OID_LENGTH_ERROR client_oid length must not exceed 40 and must not contain special characters.
-                    '-1190': PermissionDenied,  # FORBIDDEN_ACCESS Access forbidden. Please contact support.
-                    '-2007': BadSymbol,  # SPOT_SYMBOL_NOT_EXIST Symbol does not exist.
-                    '-2200': OrderNotFound,  # SPOT_ORDER_NOT_EXIST Order does not exist.
-                    '-3006': InvalidOrder,  # CONTRACT_DOES_NOT_SUPPORT_CONTRACT_UNITS Contract does not support ordering by contract units.
-                    '-3007': InvalidOrder,  # CONTRACT_MAX_ORDER_QUANTITY_EXCEEDED Maximum contract order quantity exceeded.
-                    '-3200': InvalidOrder,  # CONTRACT_ORDER_NOT_EXIST Order does not exist.
-                    '-3235': PermissionDenied,  # CONTRACT_NO_PERMISSION_TRADE_PAIR No permission for this trading pair.
-                    '-3236': PermissionDenied,  # CONTRACT_NO_PERMISSION_API No permission to access this API.
-                    '-3313': InvalidOrder,  # CONTRACT_LEVERAGE_ERROR Leverage exceeds maximum limit.
-                    '-3613': ExchangeError,  # CONTRACT_FATAL_TOKEN_NOT_SUPPORT Fatal: token ID not supported for symbol.
-                    'FAILED_ORDER_NOT_FOUND': OrderNotFound,  # {"orderId":121231,"status":"FAILED","errorMsg":"FAILED_ORDER_NOT_FOUND"}
+                    '-1000': ExchangeError,
+                    '-1054': ExchangeError,
+                    '-1040': AuthenticationError,
+                    '-1041': AuthenticationError,
+                    '-1042': AuthenticationError,
+                    '-1043': AuthenticationError,
+                    '-1044': AuthenticationError,
+                    '-1045': BadRequest,
+                    '-1046': BadRequest,
+                    '-1047': AuthenticationError,
+                    '-1049': AuthenticationError,
+                    '-1050': PermissionDenied,
+                    '-1051': PermissionDenied,
+                    '-1052': PermissionDenied,
+                    '-1053': PermissionDenied,
+                    '-1055': PermissionDenied,
+                    '-1056': PermissionDenied,
+                    '-1057': PermissionDenied,
+                    '-1058': PermissionDenied,
+                    '-1115': InvalidOrder,
+                    '-1116': InvalidOrder,
+                    '-1117': InvalidOrder,
+                    '-1121': BadSymbol,
+                    '-1128': BadRequest,
+                    '-1135': BadRequest,
+                    '-1140': BadRequest,
+                    '-1141': ArgumentsRequired,
+                    '-1142': BadRequest,
+                    '-1150': BadRequest,
+                    '-1160': BadRequest,
+                    '-1170': BadRequest,
+                    '-1171': BadRequest,
+                    '-1180': InvalidOrder,
+                    '-1190': PermissionDenied,
+                    '-2007': BadSymbol,
+                    '-2200': OrderNotFound,
+                    '-3006': InvalidOrder,
+                    '-3007': InvalidOrder,
+                    '-3200': InvalidOrder,
+                    '-3235': PermissionDenied,
+                    '-3236': PermissionDenied,
+                    '-3313': InvalidOrder,
+                    '-3613': ExchangeError,
+                    'FAILED_ORDER_NOT_FOUND': OrderNotFound,
                 },
                 'broad': {
-                    'amount not enough': InsufficientFunds,  # {"code":-1054,"msg":"FAILED_PRECONDITION: Move margin available amount not enough. Move out available amount is 6.98296375, move out amount is 200.00000000"}
-                    'INVALID_ARGUMENT': BadRequest,  # {"result":false,"id":1,"msg":"INVALID_ARGUMENT: invalid symbol : ASDFS_SPBL"}
+                    'amount not enough': InsufficientFunds,
+                    'INVALID_ARGUMENT': BadRequest,
                 },
             },
             'fees': {
@@ -519,8 +717,8 @@ class weex(Exchange, ImplicitAPI):
             },
             'options': {
                 'partner': 'b-WEEX111125',
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'accountsByType': {
                     'spot': 'spot',
                     'trading': 'spot',
@@ -708,7 +906,7 @@ class weex(Exchange, ImplicitAPI):
                     },
                     'fetchClosedOrders': None,
                     'fetchOHLCV': {
-                        'limit': 1000,  # 100 for historical
+                        'limit': 1000,
                     },
                 },
                 'swap': {
@@ -720,7 +918,7 @@ class weex(Exchange, ImplicitAPI):
             },
         })
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
     def fetch_status(self, params: dict = {}) -> Status:
@@ -754,17 +952,14 @@ class weex(Exchange, ImplicitAPI):
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
         type, paramsMarketType = self.handle_market_type_and_params('fetchTime', None, params)
-        response = None
-        if type != 'spot':
-            response = self.contractGetCapiV3MarketTime(paramsMarketType)
-        else:
-            response = self.publicGetApiV3Time(paramsMarketType)
         #
         #     {
         #         "serverTime": 1764505776347
         #     }
         #
-        return self.safe_integer(response, 'serverTime')
+        if type != 'spot':
+            return self.safe_integer(self.contractGetCapiV3MarketTime(paramsMarketType), 'serverTime')
+        return self.safe_integer(self.publicGetApiV3Time(paramsMarketType), 'serverTime')
 
     def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
@@ -895,7 +1090,7 @@ class weex(Exchange, ImplicitAPI):
         networks = {}
         chains = self.safe_list(rawCurrency, 'networkList', [])
         for j in range(0, len(chains)):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             networkId = self.safe_string(chain, 'network')
             networkCode = self.network_id_to_code(networkId, code)
             if networkCode is not None:
@@ -956,22 +1151,19 @@ class weex(Exchange, ImplicitAPI):
         """
         retrieves data on all markets for exchagne
 
-        https://www.weex.com/api-doc/spot/ConfigAPI/GetProductInfo  # spot
-        https://www.weex.com/api-doc/contract/Market_API/GetContractInfo  # contract
+        https://www.weex.com/api-doc/spot/ConfigAPI/GetProductInfo // spot
+        https://www.weex.com/api-doc/contract/Market_API/GetContractInfo // contract
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
         if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             self.load_time_difference()
-        promises = [
-            self.publicGetApiV3ExchangeInfo(params),
-            self.contractGetCapiV3MarketExchangeInfo(params),
-        ]
+        promises = [self.publicGetApiV3ExchangeInfo(params), self.contractGetCapiV3MarketExchangeInfo(params)]
         spotResponse, contractResponse = promises
         spotArray = self.safe_list(spotResponse, 'symbols', [])
         contractArray = self.safe_list(contractResponse, 'symbols', [])
-        result = self.array_concat(spotArray, contractArray)
+        result = (spotArray + contractArray)
         return self.parse_markets(result)
 
     def parse_market(self, market: dict) -> Market:
@@ -1063,9 +1255,13 @@ class weex(Exchange, ImplicitAPI):
             pricePrecisionString = self.parse_precision(self.safe_string(market, 'pricePrecision'))
             amountPrecision = self.parse_number(amountPrecisionString)
             pricePrecision = self.parse_number(pricePrecisionString)
-        fees = self.safe_dict(self.fees, 'spot' if isSpot else 'contract', {})
+        feesKey = 'contract'
+        if isSpot:
+            feesKey = 'spot'
+        fees = self.safe_dict(self.fees, feesKey, {})
         if id is None:
             raise ExchangeError(self.id + ' method() missing id')
+        marketType = 'spot' if isSpot else 'swap'
         return self.safe_market_structure({
             'id': id,
             'lowercaseId': id.lower(),
@@ -1077,7 +1273,7 @@ class weex(Exchange, ImplicitAPI):
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': 'spot' if isSpot else 'swap',
+            'type': marketType,
             'spot': isSpot,
             'margin': False,
             'swap': not isSpot,
@@ -1128,12 +1324,12 @@ class weex(Exchange, ImplicitAPI):
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
-        https://www.weex.com/api-doc/spot/MarketDataAPI/GetAllTickerInfo  # spot
-        https://www.weex.com/api-doc/contract/Market_API/GetTicker24h  # contract
+        https://www.weex.com/api-doc/spot/MarketDataAPI/GetAllTickerInfo // spot
+        https://www.weex.com/api-doc/contract/Market_API/GetTicker24h // contract
 
         :param str symbols: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', default is 'spot'(used if symbols are not provided)
+        :param str [params.type]: 'spot' or 'swap', default is 'spot' (used if symbols are not provided)
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -1147,66 +1343,66 @@ class weex(Exchange, ImplicitAPI):
         request = {}
         if symbolsLength == 1:
             request['symbol'] = self.safe_string(market, 'id')
-        response = None
-        if marketType == 'spot':
-            #
-            #     [
-            #         {
-            #             "symbol": "ETHUSDT",
-            #             "priceChange": "-72.98",
-            #             "priceChangePercent": "-0.033811",
-            #             "lastPrice": "2085.46",
-            #             "bidPrice": "2085.44",
-            #             "bidQty": "1.53848",
-            #             "askPrice": "2085.47",
-            #             "askQty": "1.87504",
-            #             "openPrice": "2158.44",
-            #             "highPrice": "2168.40",
-            #             "lowPrice": "2061.12",
-            #             "volume": "157359.56105",
-            #             "quoteVolume": "331284305.7193626",
-            #             "openTime": 1775493000000,
-            #             "closeTime": 1775579400000,
-            #             "count": 59727
-            #         }
-            #     ]
-            #
-            response = self.publicGetApiV3MarketTicker24hr(self.extend(request, paramsMarketType))
-        else:
-            #
-            #     [
-            #         {
-            #             "symbol": "ETHUSDT",
-            #             "priceChange": "-75.49",
-            #             "priceChangePercent": "-0.034992",
-            #             "lastPrice": "2081.80",
-            #             "openPrice": "2157.29",
-            #             "highPrice": "2167.51",
-            #             "lowPrice": "2059.17",
-            #             "volume": "623160.426",
-            #             "quoteVolume": "1310647345.19346",
-            #             "openTime": 1775493000000,
-            #             "closeTime": 1775579400000,
-            #             "markPrice": "2081.8",
-            #             "indexPrice": "2082.75"
-            #         }
-            #     ]
-            #
-            response = self.contractGetCapiV3MarketTicker24hr(self.extend(request, paramsMarketType))
-        if not isinstance(response, list):
-            response = [response]
-        return self.parse_tickers(response, symbolsNormalized)
+        query = self.extend(request, paramsMarketType)
+        response = self.publicGetApiV3MarketTicker24hr(query) if (marketType == 'spot') else self.contractGetCapiV3MarketTicker24hr(query)
+        # spot
+        #
+        #     [
+        #         {
+        #             "symbol": "ETHUSDT",
+        #             "priceChange": "-72.98",
+        #             "priceChangePercent": "-0.033811",
+        #             "lastPrice": "2085.46",
+        #             "bidPrice": "2085.44",
+        #             "bidQty": "1.53848",
+        #             "askPrice": "2085.47",
+        #             "askQty": "1.87504",
+        #             "openPrice": "2158.44",
+        #             "highPrice": "2168.40",
+        #             "lowPrice": "2061.12",
+        #             "volume": "157359.56105",
+        #             "quoteVolume": "331284305.7193626",
+        #             "openTime": 1775493000000,
+        #             "closeTime": 1775579400000,
+        #             "count": 59727
+        #         }
+        #     ]
+        #
+        # swap
+        #
+        #     [
+        #         {
+        #             "symbol": "ETHUSDT",
+        #             "priceChange": "-75.49",
+        #             "priceChangePercent": "-0.034992",
+        #             "lastPrice": "2081.80",
+        #             "openPrice": "2157.29",
+        #             "highPrice": "2167.51",
+        #             "lowPrice": "2059.17",
+        #             "volume": "623160.426",
+        #             "quoteVolume": "1310647345.19346",
+        #             "openTime": 1775493000000,
+        #             "closeTime": 1775579400000,
+        #             "markPrice": "2081.8",
+        #             "indexPrice": "2082.75"
+        #         }
+        #     ]
+        #
+        # A single ticker is returned as an object instead of a list.
+        if isinstance(response, list):
+            return self.parse_tickers(response, symbolsNormalized)
+        return self.parse_tickers([response], symbolsNormalized)
 
     def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches the bid and ask price and volume for multiple markets
 
-        https://www.weex.com/api-doc/spot/MarketDataAPI/GetBookTicker  # spot
-        https://www.weex.com/api-doc/contract/Market_API/GetBookTicker  # contract
+        https://www.weex.com/api-doc/spot/MarketDataAPI/GetBookTicker // spot
+        https://www.weex.com/api-doc/contract/Market_API/GetBookTicker // contract
 
         :param str[]|None symbols: unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', default is 'spot'(used if symbols are not provided)
+        :param str [params.type]: 'spot' or 'swap', default is 'spot' (used if symbols are not provided)
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -1214,16 +1410,15 @@ class weex(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols, None, True, True)
         market = self.get_market_from_symbols(symbolsNormalized)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBidsAsks', market, params)
-        response = None
-        if marketType == 'spot':
-            response = self.publicGetApiV3MarketTickerBookTicker(paramsMarketType)
+        response = self.publicGetApiV3MarketTickerBookTicker(paramsMarketType) if (marketType == 'spot') else self.contractGetCapiV3MarketTickerBookTicker(paramsMarketType)
+        tickers = []
+        if isinstance(response, list):
+            tickers = response
         else:
-            response = self.contractGetCapiV3MarketTickerBookTicker(paramsMarketType)
-        if not isinstance(response, list):
-            response = [response]
+            tickers.append(response)
         results = []
-        for i in range(0, len(response)):
-            rawTicker = response[i]
+        for i in range(0, len(tickers)):
+            rawTicker = self.safe_dict(tickers, i, {})
             # book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
             marketId = self.safe_string(rawTicker, 'symbol')
             tickerMarket = self.safe_market(marketId, None, None, marketType)
@@ -1293,7 +1488,7 @@ class weex(Exchange, ImplicitAPI):
         marketId = self.safe_string(ticker, 'symbol')
         markPrice = self.safe_string(ticker, 'markPrice')
         marketType = 'spot'
-        if (markPrice is not None) or ((market is not None) and (market['contract'] is True)):
+        if (markPrice is not None) or ((market is not None) and (market['contract'])):
             # 24hr swap tickers carry markPrice, but book tickers do not, so also honor the market resolved by the caller
             marketType = 'swap'
         marketResolved = self.safe_market(marketId, market, None, marketType)
@@ -1379,13 +1574,13 @@ class weex(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch the mark price for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.priceType]: "MARK"(default) or "INDEX", with "INDEX" the price is returned as the indexPrice of the ticker
+        :param str [params.priceType]: "MARK" (default) or "INDEX", with "INDEX" the price is returned as the indexPrice of the ticker
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not market['contract']:
             raise NotSupported(self.id + ' fetchMarkPrice() supports contract markets only')
         priceType, paramsPriceType = self.handle_option_string_and_params(params, 'fetchMarkPrice', 'priceType', 'MARK')  # the endpoint defaults to INDEX
         request = {
@@ -1441,13 +1636,13 @@ class weex(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
-        https://www.weex.com/api-doc/spot/MarketDataAPI/GetDepthData  # spot
-        https://www.weex.com/api-doc/contract/Market_API/GetDepthData  # contract
+        https://www.weex.com/api-doc/spot/MarketDataAPI/GetDepthData // spot
+        https://www.weex.com/api-doc/contract/Market_API/GetDepthData // contract
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return(default 15, max 200)
+        :param int [limit]: the maximum amount of order book entries to return (default 15, max 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
@@ -1459,11 +1654,7 @@ class weex(Exchange, ImplicitAPI):
         }
         if (limit is not None) and (limit > 15):
             request['limit'] = 200  # default is 15, max is 200
-        response = None
-        if market['spot'] is True:
-            response = self.publicGetApiV3MarketDepth(self.extend(request, params))
-        else:
-            response = self.contractGetCapiV3MarketDepth(self.extend(request, params))
+        response = self.request_depth(market, self.extend(request, params))
         #
         #     {
         #         "asks": [
@@ -1485,35 +1676,40 @@ class weex(Exchange, ImplicitAPI):
         orderbook['nonce'] = self.safe_integer(response, 'lastUpdateId')
         return orderbook
 
+    def request_depth(self, market: Market, request: dict) -> dict:
+        if self.safe_bool(market, 'spot', False):
+            return self.publicGetApiV3MarketDepth(request)
+        return self.contractGetCapiV3MarketDepth(request)
+
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
-        https://www.weex.com/api-doc/spot/MarketDataAPI/GetKLineData  # spot
-        https://www.weex.com/api-doc/contract/Market_API/GetKlines  # contract last price
-        https://www.weex.com/api-doc/contract/Market_API/GetIndexPriceKlines  # contract index price
-        https://www.weex.com/api-doc/contract/Market_API/GetMarkPriceKlines  # contract mark price
-        https://www.weex.com/api-doc/contract/Market_API/GetHistoryKlines  # contract historical klines
+        https://www.weex.com/api-doc/spot/MarketDataAPI/GetKLineData // spot
+        https://www.weex.com/api-doc/contract/Market_API/GetKlines // contract last price
+        https://www.weex.com/api-doc/contract/Market_API/GetIndexPriceKlines // contract index price
+        https://www.weex.com/api-doc/contract/Market_API/GetMarkPriceKlines // contract mark price
+        https://www.weex.com/api-doc/contract/Market_API/GetHistoryKlines // contract historical klines
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch(default 100, max 300)
+        :param int [limit]: the maximum amount of candles to fetch (default 100, max 300)
         :param dict [params]: extra parameters specific to the exchange API endpoint
- Check fetchSpotOHLCV() and fetchContractOHLCV() for more details on the extra parameters that can be used in params
+        Check fetchSpotOHLCV() and fetchContractOHLCV() for more details on the extra parameters that can be used in params
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if market['spot']:
             return self.fetch_spot_ohlcv(symbol, timeframe, since, limit, params)
         else:
             return self.fetch_contract_ohlcv(symbol, timeframe, since, limit, params)
 
     def fetch_spot_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
- @ignore
+        @ignore
         helper method for fetchOHLCV
 
         https://www.weex.com/api-doc/spot/MarketDataAPI/GetKLineData
@@ -1537,22 +1733,22 @@ class weex(Exchange, ImplicitAPI):
 
     def fetch_contract_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
- @ignore
+        @ignore
         helper method for fetchOHLCV
 
-        https://www.weex.com/api-doc/contract/Market_API/GetKlines  # contract last price
-        https://www.weex.com/api-doc/contract/Market_API/GetIndexPriceKlines  # contract index price
-        https://www.weex.com/api-doc/contract/Market_API/GetMarkPriceKlines  # contract mark price
-        https://www.weex.com/api-doc/contract/Market_API/GetHistoryKlines  # contract historical klines
+        https://www.weex.com/api-doc/contract/Market_API/GetKlines // contract last price
+        https://www.weex.com/api-doc/contract/Market_API/GetIndexPriceKlines // contract index price
+        https://www.weex.com/api-doc/contract/Market_API/GetMarkPriceKlines // contract mark price
+        https://www.weex.com/api-doc/contract/Market_API/GetHistoryKlines // contract historical klines
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch(default 100, max 100 for historical klines, max 1000 for other contract klines)
+        :param int [limit]: the maximum amount of candles to fetch (default 100, max 100 for historical klines, max 1000 for other contract klines)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
         :param boolean [params.paginate]: whether to automatically paginate requests until the required number of candles is returned
-        :param boolean [params.historical]: whether to fetch historical klines(default is False). If False, will fetch last price klines
+        :param boolean [params.historical]: whether to fetch historical klines (default is False, forced to True when since or until is set because the recent klines endpoints ignore time filters). If False, will fetch last price klines
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1560,11 +1756,13 @@ class weex(Exchange, ImplicitAPI):
         maxHistoricalLimit = 100
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            paramsExtended = self.extend(paramsPaginate, {'historical': True})
+            paramsExtended = self.extend(paramsPaginate, {
+                'historical': True,
+            })
             return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsExtended, maxHistoricalLimit)
         until = self.safe_integer(paramsPaginate, 'until')
         historical, paramsHistorical = self.handle_option_bool_and_params(paramsPaginate, 'fetchOHLCV', 'historical', False)
-        timeframeOption = self.safe_dict(self.options, 'timeframes', {})
+        timeframeOption = self.options['timeframes']
         contractTimeframes = self.safe_dict(timeframeOption, 'contract', {})
         market = self.market(symbol)
         request = {
@@ -1573,21 +1771,29 @@ class weex(Exchange, ImplicitAPI):
         }
         priceType = self.safe_string_upper(paramsHistorical, 'price')
         paramsOmitted = self.omit(paramsHistorical, ['historical', 'until', 'price'])
-        response = None
         # hardcap threshold
         limitResolved = None if (limit is None) else min(limit, 1000)
-        if historical:
+        # the recent-klines endpoints ignore startTime and endTime and only ever return the
+        # latest candles, so a request bounded by since or until has to go through the history
+        # endpoint, which honours both (endTime = since + limit * timeframe when until is absent)
+        useHistory = historical or (since is not None) or (until is not None)
+        if useHistory:
             if priceType is not None:
                 request['priceType'] = priceType
+            now = self.milliseconds()
             startTime = since
-            endTime = until
+            endTime = now
+            if until is not None:
+                endTime = until
             if (since is None) or (until is None):
-                now = self.milliseconds()
-                duration = self.parse_timeframe(timeframe) * 1000
-                numberOfCandles = maxHistoricalLimit
-                if limitResolved is not None and limitResolved is not None and limitResolved != 0:
-                    numberOfCandles = limitResolved
-                timeDelta = numberOfCandles * duration
+                duration = self.parse_to_int(self.parse_timeframe(timeframe) * 1000)
+                # the history endpoint returns at most maxHistoricalLimit candles and serves the
+                # newest ones inside the window, so a wider window would silently drop the candles
+                # right after since, keep the window at what one call can return
+                historyLimit = self.parse_to_int(maxHistoricalLimit)
+                if limit is not None and limit is not None and limit != 0:
+                    historyLimit = self.parse_to_int(min(limit, maxHistoricalLimit))
+                timeDelta = historyLimit * duration
                 if (since is None) and (until is None):
                     endTime = now
                     startTime = now - timeDelta
@@ -1596,22 +1802,27 @@ class weex(Exchange, ImplicitAPI):
                         raise ArgumentsRequired(self.id + ' fetchOHLCV() requires a since or until argument')
                     startTime = until - timeDelta
                 else:
-                    endTime = since + timeDelta
+                    # this.sum, a bare + is string concatenation in the php port
+                    endTime = (since + timeDelta)
+            # the endpoint rejects an endTime in the future (-1142), which a recent since would produce
+            if endTime > now:
+                endTime = now
             request['startTime'] = startTime
             request['endTime'] = endTime
-            response = self.contractGetCapiV3MarketHistoryKlines(self.extend(request, paramsOmitted))
-        else:
-            if limitResolved is not None:
-                request['limit'] = limitResolved
-            if priceType == 'MARK':
-                response = self.contractGetCapiV3MarketMarkPriceKlines(self.extend(request, paramsOmitted))
-            elif priceType == 'INDEX':
-                response = self.contractGetCapiV3MarketIndexPriceKlines(self.extend(request, paramsOmitted))
-            else:
-                response = self.contractGetCapiV3MarketKlines(self.extend(request, paramsOmitted))
-        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limitResolved)
+            history = self.contractGetCapiV3MarketHistoryKlines(self.extend(request, paramsOmitted))
+            return self.parse_ohlcvs(self.to_array(history), market, timeframe, since, limitResolved)
+        if limitResolved is not None:
+            request['limit'] = limitResolved
+        if priceType == 'MARK':
+            markKlines = self.contractGetCapiV3MarketMarkPriceKlines(self.extend(request, paramsOmitted))
+            return self.parse_ohlcvs(self.to_array(markKlines), market, timeframe, since, limitResolved)
+        if priceType == 'INDEX':
+            indexKlines = self.contractGetCapiV3MarketIndexPriceKlines(self.extend(request, paramsOmitted))
+            return self.parse_ohlcvs(self.to_array(indexKlines), market, timeframe, since, limitResolved)
+        klines = self.contractGetCapiV3MarketKlines(self.extend(request, paramsOmitted))
+        return self.parse_ohlcvs(self.to_array(klines), market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 0),
             self.safe_number(ohlcv, 1),
@@ -1625,12 +1836,12 @@ class weex(Exchange, ImplicitAPI):
         """
         get the list of most recent trades for a particular symbol
 
-        https://www.weex.com/api-doc/spot/MarketDataAPI/GetTradeData  # spot
-        https://www.weex.com/api-doc/contract/Market_API/GetRecentTrades  # contract
+        https://www.weex.com/api-doc/spot/MarketDataAPI/GetTradeData // spot
+        https://www.weex.com/api-doc/contract/Market_API/GetRecentTrades // contract
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum amount of trades to fetch(default 100, max 1000)
+        :param int [limit]: the maximum amount of trades to fetch (default 100, max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
@@ -1642,11 +1853,6 @@ class weex(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = min(limit, 1000)
-        response = None
-        if market['spot'] is True:
-            response = self.publicGetApiV3MarketTrades(self.extend(request, params))
-        else:
-            response = self.contractGetCapiV3MarketTrades(self.extend(request, params))
         #
         #     [
         #         {
@@ -1660,10 +1866,10 @@ class weex(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        responseList = []
-        if response is not None:
-            responseList = self.to_array(response)
-        return self.parse_trades(responseList, market, since, limit)
+        query = self.extend(request, params)
+        response = self.publicGetApiV3MarketTrades(query) if market['spot'] else self.contractGetCapiV3MarketTrades(query)
+        trades = [] if (response is None) else self.to_array(response)
+        return self.parse_trades(trades, market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -1722,8 +1928,11 @@ class weex(Exchange, ImplicitAPI):
         tradeMarketType = 'spot'
         if realizedPnl is not None:
             tradeMarketType = 'swap'
-        marketResolved = self.safe_market(tradeMarketId if (market is None) else None, market, None, tradeMarketType)
-        isSpot = None
+        tradeMarketIdArg = tradeMarketId
+        if market is not None:
+            tradeMarketIdArg = None
+        marketResolved = self.safe_market(tradeMarketIdArg, market, None, tradeMarketType)
+        isSpot = False
         if market is None:
             isSpot = tradeMarketType == 'spot'
         else:
@@ -1772,7 +1981,7 @@ class weex(Exchange, ImplicitAPI):
 
         :param str symbol: unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             self.load_markets()
@@ -1783,7 +1992,7 @@ class weex(Exchange, ImplicitAPI):
         response = self.contractGetCapiV3MarketOpenInterest(self.extend(request, params))
         return self.parse_open_interest(response, market)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #         "symbol": "ETHUSDT",
@@ -1842,7 +2051,7 @@ class weex(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rates(response, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         marketId = self.safe_string(contract, 'symbol')
         symbol = self.safe_symbol(marketId, market, None, 'swap')
         timestamp = self.safe_integer(contract, 'time')
@@ -1850,8 +2059,9 @@ class weex(Exchange, ImplicitAPI):
         interval = None
         collectCycle = self.safe_string(contract, 'collectCycle')
         if collectCycle is not None:
-            interval = Precise.string_div(collectCycle, '60')
-            interval = interval + 'h'
+            hours = Precise.string_div(collectCycle, '60')
+            if hours is not None:
+                interval = hours + 'h'
         return {
             'info': contract,
             'symbol': symbol,
@@ -1881,7 +2091,7 @@ class weex(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch the funding rate history for
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
-        :param int [limit]: the maximum amount of funding rate records to fetch(default 100, max 1000)
+        :param int [limit]: the maximum amount of funding rate records to fetch (default 100, max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
@@ -1902,7 +2112,7 @@ class weex(Exchange, ImplicitAPI):
         response = self.contractGetCapiV3MarketFundingRate(self.extend(requestUntil, paramsUntil))
         return self.parse_funding_rate_histories(response, market, since, limit)
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "symbol": "ETHUSDT",
@@ -1924,14 +2134,13 @@ class weex(Exchange, ImplicitAPI):
 
     def fetch_balance(self, params: dict = {}) -> Balances:
         """
-
-        https://www.weex.com/api-doc/spot/AccountAPI/GetAccountBalance  # spot
-        https://www.weex.com/api-doc/contract/Account_API/GetAccountBalance  # contract
-        https://www.weex.com/api-doc/contract/demo/GetAccountBalance  # contract in sandbox mode
+        https://www.weex.com/api-doc/spot/AccountAPI/GetAccountBalance // spot
+        https://www.weex.com/api-doc/contract/Account_API/GetAccountBalance // contract
+        https://www.weex.com/api-doc/contract/demo/GetAccountBalance // contract in sandbox mode
 
         query for balance and get the amount of funds available for trading or funds locked in positions
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap'(default is 'spot', in sandbox mode only 'swap' is available and is used by default)
+        :param str [params.type]: 'spot' or 'swap' (default is 'spot', in sandbox mode only 'swap' is available and is used by default)
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         requestedType = self.safe_string(params, 'type')
@@ -1939,11 +2148,10 @@ class weex(Exchange, ImplicitAPI):
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
         # the demo trading API only provides the swap account, don't let the default spot type break a bare fetchBalance() call
         type = marketType
-        if (sandboxMode is True) and (requestedType is None):
+        if (sandboxMode) and (requestedType is None):
             type = 'swap'
-        response = None
         if type == 'spot':
-            if sandboxMode is True:
+            if sandboxMode:
                 raise NotSupported(self.id + ' fetchBalance() only supports the swap account in sandbox mode, use params["type"] = "swap"')
             #
             #     {
@@ -1971,7 +2179,7 @@ class weex(Exchange, ImplicitAPI):
             #         "uid": 8886281669
             #     }
             #
-            response = self.privateGetApiV3Account(paramsMarketType)
+            return self.parse_balance_list(self.privateGetApiV3Account(paramsMarketType))
         else:
             #
             #     [
@@ -1984,22 +2192,20 @@ class weex(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-            if sandboxMode is True:
-                response = self.contractPrivateGetCapiV3SimBalance(paramsMarketType)
-            else:
-                response = self.contractPrivateGetCapiV3AccountBalance(paramsMarketType)
-        return self.parse_balance(response)
+            if sandboxMode:
+                return self.parse_balance_list(self.contractPrivateGetCapiV3SimBalance(paramsMarketType))
+            return self.parse_balance_list(self.contractPrivateGetCapiV3AccountBalance(paramsMarketType))
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: dict | list) -> Balances:
         result = {
             'info': response,
         }
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        balances = self.safe_list(response, 'balances', response)
+        balances = response if (isinstance(response, list)) else self.safe_list(response, 'balances', [])
         for i in range(0, len(balances)):
             entry = self.safe_dict(balances, i)
             currencyId = self.safe_string(entry, 'asset')
-            if (sandboxMode is True) and (currencyId == 'SUSDT'):
+            if (sandboxMode) and (currencyId == 'SUSDT'):
                 currencyId = 'USDT'  # demo trading balances are denominated in the demo asset SUSDT
             code = self.safe_currency_code(currencyId)
             account = self.account()
@@ -2018,9 +2224,9 @@ class weex(Exchange, ImplicitAPI):
 
         :param str [code]: unified currency code of the currency transferred
         :param int [since]: the earliest time in ms to fetch transfers for
-        :param int [limit]: the maximum number of transfers structures to retrieve(default 10, max 100)
+        :param int [limit]: the maximum number of transfers structures to retrieve (default 10, max 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
         if self.markets is None:
@@ -2082,29 +2288,29 @@ class weex(Exchange, ImplicitAPI):
         """
         Create an order on the exchange
 
-        https://www.weex.com/api-doc/spot/orderApi/PlaceOrder  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/PlaceOrder  # contract
-        https://www.weex.com/api-doc/contract/Transaction_API/PlacePendingOrder  # contract trigger
-        https://www.weex.com/api-doc/contract/Transaction_API/PlaceTpSlOrder  # contract take profit / stop loss
-        https://www.weex.com/api-doc/contract/demo/PlaceOrder  # contract in sandbox mode
+        https://www.weex.com/api-doc/spot/orderApi/PlaceOrder // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/PlaceOrder // contract
+        https://www.weex.com/api-doc/contract/Transaction_API/PlacePendingOrder // contract trigger
+        https://www.weex.com/api-doc/contract/Transaction_API/PlaceTpSlOrder // contract take profit / stop loss
+        https://www.weex.com/api-doc/contract/demo/PlaceOrder // contract in sandbox mode
 
         :param str symbol: Unified CCXT market symbol
         :param str type: 'limit' or 'market'
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
- Check createSpotOrder() and createContractOrder() for more details on the extra parameters that can be used in params
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        Check createSpotOrder() and createContractOrder() for more details on the extra parameters that can be used in params
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is True:
+        if market['contract']:
             return self.create_contract_order(symbol, type, side, amount, price, params)
         else:
             sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-            if sandboxMode is True:
+            if sandboxMode:
                 raise NotSupported(self.id + ' createOrder() only supports swap markets in sandbox mode')
             return self.create_spot_order(symbol, type, side, amount, price, params)
 
@@ -2119,7 +2325,7 @@ class weex(Exchange, ImplicitAPI):
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
+        :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: client order id
         :param str [params.timeInForce]: 'GTC', 'IOC', or 'FOK'
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -2128,7 +2334,6 @@ class weex(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         request = self.create_spot_order_request(symbol, type, side, amount, price, params)
-        response = self.privatePostApiV3Order(request)
         #
         #     {
         #         "symbol": "DOGEUSDT",
@@ -2137,6 +2342,7 @@ class weex(Exchange, ImplicitAPI):
         #         "transactTime": 1775608924724
         #     }
         #
+        response = self.privatePostApiV3Order(request)
         if response is None:
             raise NullResponse(self.id + ' parseOrder() returned empty response')
         return self.parse_order(response, market)
@@ -2172,7 +2378,7 @@ class weex(Exchange, ImplicitAPI):
 
         https://www.weex.com/api-doc/contract/Transaction_API/PlaceOrder
         https://www.weex.com/api-doc/contract/Transaction_API/PlacePendingOrder
-        https://www.weex.com/api-doc/contract/demo/PlaceOrder  # sandbox mode
+        https://www.weex.com/api-doc/contract/demo/PlaceOrder // sandbox mode
 
         :param str symbol: Unified CCXT market symbol
         :param str type: 'limit' or 'market'
@@ -2183,19 +2389,19 @@ class weex(Exchange, ImplicitAPI):
         :param str [params.clientOrderId]: client order id
         :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered and the triggerPriceType
         :param float [params.takeProfit.triggerPrice]: The price at which the take profit order will be triggered, takeProfit.stopPrice is supported as an alias
-        :param str [params.takeProfit.triggerPriceType]: The type of the trigger price for the take profit order, either 'last' or 'mark'(default is 'last')
+        :param str [params.takeProfit.triggerPriceType]: The type of the trigger price for the take profit order, either 'last' or 'mark' (default is 'last')
         :param float [params.takeProfit.price]: not supported, the attached take profit always executes at market price
         :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered and the triggerPriceType
         :param float [params.stopLoss.triggerPrice]: The price at which the stop loss order will be triggered, stopLoss.stopPrice is supported as an alias
-        :param str [params.stopLoss.triggerPriceType]: The type of the trigger price for the stop loss order, either 'last' or 'mark'(default is 'last')
+        :param str [params.stopLoss.triggerPriceType]: The type of the trigger price for the stop loss order, either 'last' or 'mark' (default is 'last')
         :param float [params.stopLoss.price]: not supported, the attached stop loss always executes at market price
         :param float [params.stopLossPrice]: price to trigger a standalone stop-loss order on an open position, the price argument is used as its execution price for limit orders
-        :param str [params.stopLossPriceType]: The type of the trigger price for the stop loss order, either 'last' or 'mark'(default is 'last')
+        :param str [params.stopLossPriceType]: The type of the trigger price for the stop loss order, either 'last' or 'mark' (default is 'last')
         :param float [params.takeProfitPrice]: price to trigger a standalone take-profit order on an open position, the price argument is used as its execution price for limit orders
-        :param str [params.takeProfitPriceType]: The type of the trigger price for the take profit order, either 'last' or 'mark'(default is 'last')
-        :param float [params.triggerPrice]: the price at which a trigger(entry conditional) order is triggered, cannot be used together with stopLossPrice or takeProfitPrice
+        :param str [params.takeProfitPriceType]: The type of the trigger price for the take profit order, either 'last' or 'mark' (default is 'last')
+        :param float [params.triggerPrice]: the price at which a trigger (entry conditional) order is triggered, cannot be used together with stopLossPrice or takeProfitPrice
         :param bool [params.reduceOnly]: A mark to reduce the position size only. Set to False by default. Need to set the position size when reduceOnly is True.
-        :param str [params.timeInForce]: GTC, IOC, or FOK(default is GTC for limit orders, not supported for trigger orders)
+        :param str [params.timeInForce]: GTC, IOC, or FOK (default is GTC for limit orders, not supported for trigger orders)
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2204,20 +2410,24 @@ class weex(Exchange, ImplicitAPI):
         request = self.create_contract_order_request(symbol, type, side, amount, price, params)
         triggerPrice = self.safe_string(request, 'triggerPrice')
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        response = None
         if triggerPrice is not None:
-            if sandboxMode is True:
+            if sandboxMode:
                 raise NotSupported(self.id + ' createOrder() does not support stopLossPrice or takeProfitPrice orders in sandbox mode')
-            response = self.contractPrivatePostCapiV3AlgoOrder(request)
-        elif sandboxMode is True:
-            response = self.contractPrivatePostCapiV3SimOrder(request)
-        else:
-            response = self.contractPrivatePostCapiV3Order(request)
+            algoOrder = self.contractPrivatePostCapiV3AlgoOrder(request)
+            if algoOrder is None:
+                raise NullResponse(self.id + ' createOrder() returned empty response')
+            return self.parse_order(algoOrder, market)
+        if sandboxMode:
+            simulationOrder = self.contractPrivatePostCapiV3SimOrder(request)
+            if simulationOrder is None:
+                raise NullResponse(self.id + ' createOrder() returned empty response')
+            return self.parse_order(simulationOrder, market)
+        response = self.contractPrivatePostCapiV3Order(request)
         if response is None:
             raise NullResponse(self.id + ' createOrder() returned empty response')
         return self.parse_order(response, market)
 
-    def create_contract_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}):
+    def create_contract_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -2240,10 +2450,8 @@ class weex(Exchange, ImplicitAPI):
         isTakeProfit = (takeProfitPrice is not None)
         if isTrigger and (isStopLoss or isTakeProfit):
             raise BadRequest(self.id + ' createOrder() cannot use the triggerPrice parameter together with the stopLossPrice or takeProfitPrice parameters')
-        reduceOnly = self.safe_bool(query, 'reduceOnly')
-        if isStopLoss or isTakeProfit:
-            reduceOnly = True
-        isReduceOnly = (reduceOnly is True)
+        reduceOnly = self.safe_bool(query, 'reduceOnly', False)
+        isReduceOnly = isStopLoss or isTakeProfit or reduceOnly
         positionSide = 'LONG'
         if isReduceOnly:
             if side == 'buy':
@@ -2301,26 +2509,24 @@ class weex(Exchange, ImplicitAPI):
             if isStopLoss and isTakeProfit:
                 raise BadRequest(self.id + ' createOrder() cannot use both stopLossPrice and takeProfitPrice parameters at the same time')
             request['clientAlgoId'] = clientOrderId
-            orderType = None
             if isStopLoss:
                 stopLossPriceType = self.safe_string_2(params, 'stopLossPriceType', 'triggerPriceType')
                 if stopLossPriceType is not None:
                     params['SlWorkingType'] = self.encode_trigger_price_type(stopLossPriceType)
                 params['triggerPrice'] = self.price_to_precision(symbol, stopLossPrice)
                 if isMarketOrder:
-                    orderType = 'STOP_MARKET'
+                    params['type'] = 'STOP_MARKET'
                 else:
-                    orderType = 'STOP'
+                    params['type'] = 'STOP'
             elif isTakeProfit:
                 takeProfitPriceType = self.safe_string_2(params, 'takeProfitPriceType', 'triggerPriceType')
                 if takeProfitPriceType is not None:
                     params['TpWorkingType'] = self.encode_trigger_price_type(takeProfitPriceType)
                 params['triggerPrice'] = self.price_to_precision(symbol, takeProfitPrice)
                 if isMarketOrder:
-                    orderType = 'TAKE_PROFIT_MARKET'
+                    params['type'] = 'TAKE_PROFIT_MARKET'
                 else:
-                    orderType = 'TAKE_PROFIT'
-            params['type'] = orderType
+                    params['type'] = 'TAKE_PROFIT'
         else:
             if not isMarketOrder and timeInForce is None:
                 request['timeInForce'] = 'GTC'
@@ -2337,10 +2543,20 @@ class weex(Exchange, ImplicitAPI):
                 takeProfitPriceType = self.safe_string(takeProfit, 'triggerPriceType')
                 if takeProfitPriceType is not None:
                     params['TpWorkingType'] = self.encode_trigger_price_type(takeProfitPriceType)
-        paramsOmitted = self.omit(params, ['takeProfit', 'stopLoss', 'stopLossPrice', 'takeProfitPrice', 'triggerPriceType', 'stopLossPriceType', 'takeProfitPriceType', 'clientOrderId', 'callerMethodName'])
+        paramsOmitted = self.omit(params, [
+            'takeProfit',
+            'stopLoss',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'triggerPriceType',
+            'stopLossPriceType',
+            'takeProfitPriceType',
+            'clientOrderId',
+            'callerMethodName',
+        ])
         return self.extend(request, paramsOmitted)
 
-    def encode_trigger_price_type(self, triggerPriceType: Str):
+    def encode_trigger_price_type(self, triggerPriceType: Str) -> Str:
         types = {
             'mark': 'MARK_PRICE',
             'last': 'CONTRACT_PRICE',
@@ -2351,13 +2567,13 @@ class weex(Exchange, ImplicitAPI):
         """
         cancels an open order
 
-        https://www.weex.com/api-doc/spot/orderApi/CancelOrder  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/CancelOrder  # contract
+        https://www.weex.com/api-doc/spot/orderApi/CancelOrder // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/CancelOrder // contract
 
         :param str id: order id
         :param str [symbol]: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap'(default is 'spot')
+        :param str [params.type]: 'spot' or 'swap' (default is 'spot')
         :param boolean [params.trigger]: *contract orders only* whether the order to cancel is a trigger order
         :param str [params.clientOrderId]: *non-trigger orders only* a unique id for the order
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -2369,7 +2585,7 @@ class weex(Exchange, ImplicitAPI):
             market = self.market(symbol)
         type, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params)
         trigger = self.safe_bool(paramsMarketType, 'trigger', False)
-        if (trigger is True) and id is None:
+        if (trigger) and id is None:
             raise ArgumentsRequired(self.id + ' cancelOrder() requires an id argument for trigger orders')
         request = {}
         clientOrderId = self.safe_string(paramsMarketType, 'clientOrderId')
@@ -2380,7 +2596,9 @@ class weex(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' cancelOrder() requires an id argument or clientOrderId parameter')
         else:
             request['orderId'] = id
-        response = None
+        extendedParams = {
+            'status': 'canceled',
+        }
         if type == 'spot':
             # by orderId
             #     {
@@ -2394,29 +2612,32 @@ class weex(Exchange, ImplicitAPI):
             #         "status": "CANCELED"
             #     }
             #
-            response = self.privateDeleteApiV3Order(self.extend(request, paramsOmitted))
-        elif trigger is True:
-            response = self.contractPrivateDeleteCapiV3AlgoOrder(self.extend(request, paramsOmitted))
-        else:
-            response = self.contractPrivateDeleteCapiV3Order(self.extend(request, paramsOmitted))
+            spotResponse = self.privateDeleteApiV3Order(self.extend(request, paramsOmitted))
+            if spotResponse is None:
+                raise NullResponse(self.id + ' parseOrder() returned empty response')
+            return self.extend(self.parse_order(spotResponse, market), extendedParams)
+        if trigger:
+            algoResponse = self.contractPrivateDeleteCapiV3AlgoOrder(self.extend(request, paramsOmitted))
+            if algoResponse is None:
+                raise NullResponse(self.id + ' parseOrder() returned empty response')
+            return self.extend(self.parse_order(algoResponse, market), extendedParams)
+        response = self.contractPrivateDeleteCapiV3Order(self.extend(request, paramsOmitted))
         if response is None:
             raise NullResponse(self.id + ' parseOrder() returned empty response')
-        order = self.parse_order(response, market)
-        order['status'] = 'canceled'
-        return order
+        return self.extend(self.parse_order(response, market), extendedParams)
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel all open orders
 
-        https://www.weex.com/api-doc/spot/orderApi/Cancel-Symbol-Orders  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/CancelAllOrders  # contract
-        https://www.weex.com/api-doc/contract/Transaction_API/CancelAllPendingOrders  # contract trigger
+        https://www.weex.com/api-doc/spot/orderApi/Cancel-Symbol-Orders // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/CancelAllOrders // contract
+        https://www.weex.com/api-doc/contract/Transaction_API/CancelAllPendingOrders // contract trigger
 
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
-        :param boolean [params.trigger]: *swap only* True for cancelling trigger orders(default is False)
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
+        :param boolean [params.trigger]: *swap only* True for cancelling trigger orders (default is False)
         :returns: Response from the exchange
         """
         if self.markets is None:
@@ -2429,32 +2650,29 @@ class weex(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params)
         trigger = self.safe_bool(paramsMarketType, 'trigger', False)
         paramsOmitted = self.omit(paramsMarketType, 'trigger')
-        response = None
-        if marketType == 'spot':
-            if symbol is None:
-                raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument for spot markets')
-            response = self.privateDeleteApiV3OpenOrders(self.extend(request, paramsOmitted))
-        elif trigger is True:
-            response = self.contractPrivateDeleteCapiV3AlgoOpenOrders(self.extend(request, paramsOmitted))
-        else:
-            response = self.contractPrivateDeleteCapiV3AllOpenOrders(self.extend(request, paramsOmitted))
         extendedParams = {
             'status': 'canceled',
         }
-        return self.parse_orders(response, market, None, None, extendedParams)
+        if marketType == 'spot':
+            if symbol is None:
+                raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument for spot markets')
+            return self.parse_orders(self.privateDeleteApiV3OpenOrders(self.extend(request, paramsOmitted)), market, None, None, extendedParams)
+        if trigger:
+            return self.parse_orders(self.contractPrivateDeleteCapiV3AlgoOpenOrders(self.extend(request, paramsOmitted)), market, None, None, extendedParams)
+        return self.parse_orders(self.contractPrivateDeleteCapiV3AllOpenOrders(self.extend(request, paramsOmitted)), market, None, None, extendedParams)
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel multiple orders
 
-        https://www.weex.com/api-doc/spot/orderApi/BulkCancel  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/CancelOrdersBatch  # contract
+        https://www.weex.com/api-doc/spot/orderApi/BulkCancel // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/CancelOrdersBatch // contract
 
         :param str[] ids: order ids
         :param str [symbol]: unified market symbol, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str[] [params.clientOrderIds]: client order ids(could be an alternative to ids)
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
+        :param str[] [params.clientOrderIds]: client order ids (could be an alternative to ids)
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2479,28 +2697,28 @@ class weex(Exchange, ImplicitAPI):
                 request['orderIdList'] = ids
         else:
             raise ArgumentsRequired(self.id + ' cancelOrders() requires an ids argument or clientOrderIds parameter')
-        response = None
-        if isSpot:
-            response = self.privateDeleteApiV3OrderBatch(self.extend(request, paramsOmitted))
-        else:
-            response = self.contractPrivateDeleteCapiV3BatchOrders(self.extend(request, paramsOmitted))
-        ordersResponse = self.safe_list(response, 'orderList', [])
         extendedParams = {
             'status': 'canceled',
         }
-        return self.parse_orders(ordersResponse, market, None, None, extendedParams)
+        if isSpot:
+            spotResponse = self.privateDeleteApiV3OrderBatch(self.extend(request, paramsOmitted))
+            spotOrders = self.safe_list(spotResponse, 'orderList', [])
+            return self.parse_orders(spotOrders, market, None, None, extendedParams)
+        contractResponse = self.contractPrivateDeleteCapiV3BatchOrders(self.extend(request, paramsOmitted))
+        contractOrders = self.safe_list(contractResponse, 'orderList', [])
+        return self.parse_orders(contractOrders, market, None, None, extendedParams)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetches information on an order made by the user
 
-        https://www.weex.com/api-doc/spot/orderApi/OrderDetails  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/GetSingleOrderInfo  # contract
+        https://www.weex.com/api-doc/spot/orderApi/OrderDetails // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/GetSingleOrderInfo // contract
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
         :param str [params.clientOrderId]: *spot only* a unique id for the order, used if id is not provided
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2522,7 +2740,6 @@ class weex(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchOrder() requires an id argument or clientOrderId parameter for spot markets')
         else:
             request['orderId'] = id
-        response = None
         if isSpot:
             #
             #     {
@@ -2542,27 +2759,28 @@ class weex(Exchange, ImplicitAPI):
             #         "isWorking": true
             #     }
             #
-            response = self.privateGetApiV3Order(self.extend(request, paramsOmitted))
-        else:
-            response = self.contractPrivateGetCapiV3Order(self.extend(request, paramsOmitted))
-        if response is None:
+            spotOrder = self.privateGetApiV3Order(self.extend(request, paramsOmitted))
+            if spotOrder is None:
+                raise NullResponse(self.id + ' parseOrder() returned empty response')
+            return self.parse_order(spotOrder, market)
+        contractOrder = self.contractPrivateGetCapiV3Order(self.extend(request, paramsOmitted))
+        if contractOrder is None:
             raise NullResponse(self.id + ' parseOrder() returned empty response')
-        return self.parse_order(response, market)
+        return self.parse_order(contractOrder, market)
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
-        https://www.weex.com/api-doc/spot/orderApi/UnfinishedOrders  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/GetCurrentOrderStatus  # contract
-        https://www.weex.com/api-doc/contract/Transaction_API/GetCurrentPendingOrders  # contract trigger
+        https://www.weex.com/api-doc/spot/orderApi/UnfinishedOrders // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/GetCurrentOrderStatus // contract
+        https://www.weex.com/api-doc/contract/Transaction_API/GetCurrentPendingOrders // contract trigger
 
         fetch all unfilled currently open orders
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
         :param int [limit]: the maximum number of  open orders structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
-        :param boolean [params.trigger]: *swap only* whether to fetch trigger orders(default is False)
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
+        :param boolean [params.trigger]: *swap only* whether to fetch trigger orders (default is False)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2581,7 +2799,9 @@ class weex(Exchange, ImplicitAPI):
         request = {}
         if symbol is not None:
             request['symbol'] = self.safe_string(market, 'id')
-        response = None
+        extendedParams = {
+            'status': 'open',
+        }
         if isSpot:
             #
             #     [
@@ -2603,7 +2823,7 @@ class weex(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-            response = self.privateGetApiV3OpenOrders(self.extend(request, paramsPaginate))
+            return self.parse_orders(self.privateGetApiV3OpenOrders(self.extend(request, paramsPaginate)), market, since, limit, extendedParams)
         else:
             if since is not None:
                 request['startTime'] = since
@@ -2611,7 +2831,7 @@ class weex(Exchange, ImplicitAPI):
                 request['limit'] = limit
             requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
             trigger = self.safe_bool(paramsUntil, 'trigger', False)
-            if trigger is True:
+            if trigger:
                 paramsOmitted = self.omit(paramsUntil, 'trigger')
                 #
                 #     [
@@ -2644,7 +2864,7 @@ class weex(Exchange, ImplicitAPI):
                 #         }
                 #     ]
                 #
-                response = self.contractPrivateGetCapiV3OpenAlgoOrders(self.extend(requestUntil, paramsOmitted))
+                return self.parse_orders(self.contractPrivateGetCapiV3OpenAlgoOrders(self.extend(requestUntil, paramsOmitted)), market, since, limit, extendedParams)
             else:
                 #
                 #     [
@@ -2670,26 +2890,22 @@ class weex(Exchange, ImplicitAPI):
                 #         }
                 #     ]
                 #
-                response = self.contractPrivateGetCapiV3OpenOrders(self.extend(requestUntil, paramsUntil))
-        extendedParams = {
-            'status': 'open',
-        }
-        return self.parse_orders(response, market, since, limit, extendedParams)
+                return self.parse_orders(self.contractPrivateGetCapiV3OpenOrders(self.extend(requestUntil, paramsUntil)), market, since, limit, extendedParams)
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple closed orders made by the user
 
-        https://www.weex.com/api-doc/spot/orderApi/HistoryOrders  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory  # contract
-        https://www.weex.com/api-doc/contract/demo/GetOrderHistory  # contract in sandbox mode
+        https://www.weex.com/api-doc/spot/orderApi/HistoryOrders // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory // contract
+        https://www.weex.com/api-doc/contract/demo/GetOrderHistory // contract in sandbox mode
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch orders for
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2698,29 +2914,28 @@ class weex(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchClosedOrders', market, params)
-        orders = None
         if marketType == 'spot':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' fetchClosedOrders() requires a symbol argument for spot markets')
-            orders = self.fetch_orders(symbol, since, None, paramsMarketType)
-        else:
-            orders = self.fetch_canceled_and_closed_orders(symbol, since, limit, paramsMarketType)
-        return self.filter_by(orders, 'status', 'closed')
+            spotOrders = self.fetch_orders(symbol, since, None, paramsMarketType)
+            return self.filter_by(spotOrders, 'status', 'closed')
+        contractOrders = self.fetch_canceled_and_closed_orders(symbol, since, limit, paramsMarketType)
+        return self.filter_by(contractOrders, 'status', 'closed')
 
     def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple canceled orders made by the user
 
-        https://www.weex.com/api-doc/spot/orderApi/HistoryOrders  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory  # contract
-        https://www.weex.com/api-doc/contract/demo/GetOrderHistory  # contract in sandbox mode
+        https://www.weex.com/api-doc/spot/orderApi/HistoryOrders // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory // contract
+        https://www.weex.com/api-doc/contract/demo/GetOrderHistory // contract in sandbox mode
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch orders for
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2729,27 +2944,26 @@ class weex(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchCanceledOrders', market, params)
-        orders = None
         if marketType == 'spot':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' fetchCanceledOrders() requires a symbol argument for spot markets')
-            orders = self.fetch_orders(symbol, since, None, paramsMarketType)
-        else:
-            orders = self.fetch_canceled_and_closed_orders(symbol, since, limit, paramsMarketType)
-        return self.filter_by(orders, 'status', 'canceled')
+            spotOrders = self.fetch_orders(symbol, since, None, paramsMarketType)
+            return self.filter_by(spotOrders, 'status', 'canceled')
+        contractOrders = self.fetch_canceled_and_closed_orders(symbol, since, limit, paramsMarketType)
+        return self.filter_by(contractOrders, 'status', 'canceled')
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple spot orders made by the user
 
-        https://www.weex.com/api-doc/spot/orderApi/HistoryOrders  # spot
+        https://www.weex.com/api-doc/spot/orderApi/HistoryOrders // spot
 
-        :param str symbol: unified market symbol of the market orders were made in(required for spot orders)
+        :param str symbol: unified market symbol of the market orders were made in (required for spot orders)
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param dict [params.until]: end time, ms
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if symbol is None:
@@ -2757,7 +2971,7 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not market['spot']:
             raise NotSupported(self.id + ' fetchOrders() supports spot markets only')
         maxLimit = 1000
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrders', 'paginate', False)
@@ -2798,16 +3012,16 @@ class weex(Exchange, ImplicitAPI):
         """
         fetches information on multiple closed and canceled orders made by the user
 
-        https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory  # contract
-        https://www.weex.com/api-doc/contract/demo/GetOrderHistory  # contract in sandbox mode
+        https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory // contract
+        https://www.weex.com/api-doc/contract/demo/GetOrderHistory // contract in sandbox mode
 
-        :param str [symbol]: unified market symbol of the market orders were made in(required for spot orders)
+        :param str [symbol]: unified market symbol of the market orders were made in (required for spot orders)
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param dict [params.until]: end time, ms
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2831,11 +3045,6 @@ class weex(Exchange, ImplicitAPI):
             request['limit'] = limit
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        response = None
-        if sandboxMode is True:
-            response = self.contractPrivateGetCapiV3SimOrderHistory(self.extend(requestUntil, paramsUntil))
-        else:
-            response = self.contractPrivateGetCapiV3OrderHistory(self.extend(requestUntil, paramsUntil))
         #
         #     [
         #         {
@@ -2860,7 +3069,9 @@ class weex(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_orders(response, market, since, limit)
+        if sandboxMode:
+            return self.parse_orders(self.contractPrivateGetCapiV3SimOrderHistory(self.extend(requestUntil, paramsUntil)), market, since, limit)
+        return self.parse_orders(self.contractPrivateGetCapiV3OrderHistory(self.extend(requestUntil, paramsUntil)), market, since, limit)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -2972,7 +3183,10 @@ class weex(Exchange, ImplicitAPI):
         orderMarketType = 'swap'
         if positionSide is None:
             orderMarketType = 'spot'
-        marketResolved = self.safe_market(orderMarketId if (market is None) else None, market, None, orderMarketType)
+        orderMarketIdArg = orderMarketId
+        if market is not None:
+            orderMarketIdArg = None
+        marketResolved = self.safe_market(orderMarketIdArg, market, None, orderMarketType)
         timestamp = self.safe_integer_n(order, ['transactTime', 'time', 'createTime'])
         rawStatus = self.safe_string_lower_2(order, 'status', 'algoStatus')  # algo (trigger) order payloads carry algoStatus instead of status
         triggerPrice = self.omit_zero(self.safe_string_2(order, 'triggerPrice', 'stopPrice'))
@@ -3020,7 +3234,7 @@ class weex(Exchange, ImplicitAPI):
             'info': order,
         }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'new': 'open',
             'partial_fill': 'closed',
@@ -3033,7 +3247,7 @@ class weex(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             'LIMIT': 'limit',
             'MARKET': 'market',
@@ -3043,12 +3257,12 @@ class weex(Exchange, ImplicitAPI):
             'TAKE_PROFIT_MARKET': 'market',
             'STOP_MARKET': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def handle_order_or_position_error(self, errorCode: Str, errorMessage: Str, order: dict):
         errorCodeValue = '' if (errorCode is None) else errorCode
         errorMessageValue = '' if (errorMessage is None) else errorMessage
-        if (errorCodeValue == '') and (errorMessageValue == ''):
+        if ((errorCode is None) or (errorCode == '')) and ((errorMessage is None) or (errorMessage == '')):
             # some endpoints could return an empty string if there is no error
             return
         feedback = self.id + ' ' + self.json(order)
@@ -3062,8 +3276,8 @@ class weex(Exchange, ImplicitAPI):
         """
         fetch all the trades made from a single order
 
-        https://www.weex.com/api-doc/spot/orderApi/TransactionDetails  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/GetTradeDetails  # contract
+        https://www.weex.com/api-doc/spot/orderApi/TransactionDetails // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/GetTradeDetails // contract
 
         :param str id: order id
         :param str [symbol]: unified market symbol
@@ -3081,17 +3295,16 @@ class weex(Exchange, ImplicitAPI):
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
-        https://www.weex.com/api-doc/spot/orderApi/TransactionDetails  # spot
-        https://www.weex.com/api-doc/contract/Transaction_API/GetTradeDetails  # contract
+        https://www.weex.com/api-doc/spot/orderApi/TransactionDetails // spot
+        https://www.weex.com/api-doc/contract/Transaction_API/GetTradeDetails // contract
 
         fetch all trades made by the user
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -3115,7 +3328,6 @@ class weex(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
-        response = None
         if isSpot:
             #
             #     [
@@ -3132,7 +3344,9 @@ class weex(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-            response = self.privateGetApiV3MyTrades(self.extend(requestUntil, paramsUntil))
+            spotTrades = self.privateGetApiV3MyTrades(self.extend(requestUntil, paramsUntil))
+            trades = [] if (spotTrades is None) else self.to_array(spotTrades)
+            return self.parse_trades(trades, market, since, limit)
         else:
             #
             #     [
@@ -3154,27 +3368,25 @@ class weex(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-            response = self.contractPrivateGetCapiV3UserTrades(self.extend(requestUntil, paramsUntil))
-        responseList = []
-        if response is not None:
-            responseList = self.to_array(response)
-        return self.parse_trades(responseList, market, since, limit)
+            contractTrades = self.contractPrivateGetCapiV3UserTrades(self.extend(requestUntil, paramsUntil))
+            trades = [] if (contractTrades is None) else self.to_array(contractTrades)
+            return self.parse_trades(trades, market, since, limit)
 
     def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
         fetch the history of changes, actions done by the user or operations that altered the balance of the user
 
-        https://www.weex.com/api-doc/spot/AccountAPI/GetBillRecords  # spot
-        https://www.weex.com/api-doc/spot/AccountAPI/GetFundBillRecords  # funding
-        https://www.weex.com/api-doc/contract/Account_API/GetContractBills  # contract
+        https://www.weex.com/api-doc/spot/AccountAPI/GetBillRecords // spot
+        https://www.weex.com/api-doc/spot/AccountAPI/GetFundBillRecords // funding
+        https://www.weex.com/api-doc/contract/Account_API/GetContractBills // contract
 
         :param str [code]: unified currency code, default is None
         :param int [since]: timestamp in ms of the earliest ledger entry, default is None
         :param int [limit]: max number of ledger entries to return, default is None, max is 100
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest ledger entry
-        :param str [params.type]: 'spot', 'funding' or 'swap'(default is 'spot')
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.type]: 'spot', 'funding' or 'swap' (default is 'spot')
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
@@ -3184,10 +3396,9 @@ class weex(Exchange, ImplicitAPI):
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, paramsPaginate, maxLimit)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchLedger', None, paramsPaginate)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         accountType = self.safe_string(accountsByType, marketType, marketType)
         request = {}
-        items = None
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -3200,7 +3411,8 @@ class weex(Exchange, ImplicitAPI):
                 request['limit'] = limit
             requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsMarketType)
             contractResponse = self.contractPrivatePostCapiV3AccountIncome(self.extend(requestUntil, paramsUntil))
-            items = self.safe_list(contractResponse, 'items', [])
+            contractItems = self.safe_list(contractResponse, 'items', [])
+            return self.parse_ledger(contractItems, currency, since, limit)
         elif accountType == 'funding':
             if since is not None:
                 request['startTime'] = since
@@ -3208,7 +3420,8 @@ class weex(Exchange, ImplicitAPI):
                 request['pageSize'] = limit
             requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsMarketType)
             fundingResponse = self.privatePostApiV3AccountFundingBills(self.extend(requestUntil, paramsUntil))
-            items = self.safe_list(fundingResponse, 'items', [])
+            fundingItems = self.safe_list(fundingResponse, 'items', [])
+            return self.parse_ledger(fundingItems, currency, since, limit)
         else:
             if since is not None:
                 request['after'] = since
@@ -3216,8 +3429,8 @@ class weex(Exchange, ImplicitAPI):
                 request['limit'] = limit
             requestUntil, paramsUntil = self.handle_until_option('before', request, paramsMarketType)
             billsResponse = self.privatePostApiV3AccountBills(self.extend(requestUntil, paramsUntil))
-            items = self.to_array(billsResponse)
-        return self.parse_ledger(items, currency, since, limit)
+            billsItems = self.to_array(billsResponse)
+            return self.parse_ledger(billsItems, currency, since, limit)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -3302,7 +3515,7 @@ class weex(Exchange, ImplicitAPI):
             },
         }, currencyResolved)
 
-    def parse_ledger_type(self, type: Str):
+    def parse_ledger_type(self, type: Str) -> Str:
         types = {
             'transfer_in': 'transfer',
             'transfer_out': 'transfer',
@@ -3315,20 +3528,20 @@ class weex(Exchange, ImplicitAPI):
             'position_close_long': 'trade',
             'position_close_short': 'trade',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://www.weex.com/api-doc/contract/Account_API/GetContractBills
 
         :param str [symbol]: unified market symbol
         :param int [since]: the earliest time in ms to fetch funding history for
-        :param int [limit]: the maximum number of funding history structures to retrieve(default 20, max 100)
+        :param int [limit]: the maximum number of funding history structures to retrieve (default 20, max 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding history entry, requires since to be set, the span may not exceed 100 days
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -3338,11 +3551,11 @@ class weex(Exchange, ImplicitAPI):
             return self.fetch_paginated_call_dynamic('fetchFundingHistory', symbol, since, limit, paramsPaginate, 100)
         market = None
         request = {
-            'incomeType': 'position_funding',  # deposit, withdraw, transfer_in, transfer_out, margin_move_in, margin_move_out, position_open_long, position_open_short, position_close_long, position_close_short, position_funding, order_fill_fee_income, order_liquidate_fee_income, start_liquidate, finish_liquidate, order_fix_margin_amount, tracking_follow_pay, tracking_system_pre_receive, tracking_follow_back, tracking_trader_income, tracking_third_party_share
+            'incomeType': 'position_funding',
         }
         if symbol is not None:
             market = self.market(symbol)
-            if market['swap'] is not True:
+            if not market['swap']:
                 raise NotSupported(self.id + ' fetchFundingHistory() supports swap contracts only')
             request['symbol'] = market['id']
         if since is not None:
@@ -3351,8 +3564,9 @@ class weex(Exchange, ImplicitAPI):
             request['limit'] = limit
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
         # the exchange rejects startTime and endTime when either is sent alone, they only work as a pair
-        hasSince = ('startTime' in requestUntil)
-        hasUntil = ('endTime' in requestUntil)
+        hasSince = (since is not None)
+        until = self.safe_integer_2(paramsPaginate, 'until', 'till')
+        hasUntil = (until is not None)
         if hasSince and not hasUntil:
             requestUntil['endTime'] = self.milliseconds()
         elif hasUntil and not hasSince:
@@ -3412,7 +3626,7 @@ class weex(Exchange, ImplicitAPI):
         fetch all open positions
 
         https://www.weex.com/api-doc/contract/Account_API/GetAllPositions
-        https://www.weex.com/api-doc/contract/demo/GetAllPositions  # sandbox mode
+        https://www.weex.com/api-doc/contract/demo/GetAllPositions // sandbox mode
 
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -3422,12 +3636,9 @@ class weex(Exchange, ImplicitAPI):
             self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        response = None
-        if sandboxMode is True:
-            response = self.contractPrivateGetCapiV3SimPositionAllPosition(params)
-        else:
-            response = self.contractPrivateGetCapiV3AccountPositionAllPosition(params)
-        return self.parse_positions(response, symbolsNormalized)
+        if sandboxMode:
+            return self.parse_positions(self.contractPrivateGetCapiV3SimPositionAllPosition(params), symbolsNormalized)
+        return self.parse_positions(self.contractPrivateGetCapiV3AccountPositionAllPosition(params), symbolsNormalized)
 
     def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -3456,15 +3667,16 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        marketSymbol = market['symbol']
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        if sandboxMode is True:
+        if sandboxMode:
             # the demo trading API does not provide a single-position endpoint
-            return self.fetch_positions([market['symbol']], params)
+            return self.fetch_positions([marketSymbol], params)
         request = {
             'symbol': market['id'],
         }
         response = self.contractPrivateGetCapiV3AccountPositionSinglePosition(self.extend(request, params))
-        return self.parse_positions(response, [market['symbol']])
+        return self.parse_positions(response, [marketSymbol])
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -3633,13 +3845,12 @@ class weex(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response = self.contractPrivatePostCapiV3ClosePositions(self.extend(request, params))
-        orders = self.parse_orders(response, market)
-        return self.safe_dict(orders, 0)
+        order = self.safe_dict(response, 0, {})
+        return self.parse_order(order, market)
 
     def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
-
-        https://www.weex.com/api-doc/contract/Account_API/GetCommissionRate  # contract
+        https://www.weex.com/api-doc/contract/Account_API/GetCommissionRate // contract
 
         fetch the trading fees for a contract market
         :param str symbol: unified market symbol
@@ -3649,7 +3860,7 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if market['spot']:
             # spot markets return 0 for fees
             raise NotSupported(self.id + ' fetchTradingFee() is not supported for spot markets')
         request = {
@@ -3741,7 +3952,7 @@ class weex(Exchange, ImplicitAPI):
             'marginMode': self.parse_margin_type(marginType),
         }
 
-    def parse_margin_type(self, marginType: Str):
+    def parse_margin_type(self, marginType: Str) -> Str:
         marginTypes = {
             'CROSSED': 'cross',
             'ISOLATED': 'isolated',
@@ -3770,7 +3981,7 @@ class weex(Exchange, ImplicitAPI):
         }
         return self.contractPrivatePostCapiV3AccountMarginType(self.extend(request, params))
 
-    def encode_margin_mode(self, marginMode: Str):
+    def encode_margin_mode(self, marginMode: Str) -> str:
         marginTypes = {
             'cross': 'CROSSED',
             'isolated': 'ISOLATED',
@@ -3843,15 +4054,15 @@ class weex(Exchange, ImplicitAPI):
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginMode]: 'cross' or 'isolated'(default is 'cross' if specific leverage parameters are not provided)
+        :param str [params.marginMode]: 'cross' or 'isolated' (default is 'cross' if specific leverage parameters are not provided)
         :param number [params.crossLeverage]: *cross margin mode only* leverage for cross margin mode when marginMode is 'cross'
         :param number [params.isolatedLongLeverage]: *isolated margin mode only* leverage for long positions when marginMode is 'isolated'
         :param number [params.isolatedShortLeverage]: *isolated margin mode only* leverage for short positions when marginMode is 'isolated'
- If specific leverage parameters are not provided
- the leverage value will be applied to both long and short positions if marginMode is 'isolated'
- or to cross margin mode if marginMode is 'cross'
- If marginMode is not provided and specific leverage parameters are not provided too
- the leverage value will be applied to cross leverage
+        If specific leverage parameters are not provided
+        the leverage value will be applied to both long and short positions if marginMode is 'isolated'
+        or to cross margin mode if marginMode is 'cross'
+        If marginMode is not provided and specific leverage parameters are not provided too
+        the leverage value will be applied to cross leverage
         :returns dict: response from the exchange
         """
         if symbol is None:
@@ -3909,7 +4120,7 @@ class weex(Exchange, ImplicitAPI):
         :param bool hedged: set to True to use dualSidePosition
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str params['marginMode']: 'cross' or 'isolated'(default is 'cross')
+        :param str params['marginMode']: 'cross' or 'isolated' (default is 'cross')
         :returns dict: response from the exchange
         """
         if symbol is None:
@@ -4008,63 +4219,62 @@ class weex(Exchange, ImplicitAPI):
 
     def to_sandbox_market_id(self, market: Market) -> Str:
         """
- @ignore
-        get the market id to send in a request, converting to the demo-trading market id(e.g. BTCSUSDT) when sandbox mode is enabled, only valid for USDT-margined linear markets which is all the demo environment provides
+        @ignore
+        get the market id to send in a request, converting to the demo-trading market id (e.g. BTCSUSDT) when sandbox mode is enabled, only valid for USDT-margined linear markets which is all the demo environment provides
         :param dict market: a unified market structure
         :returns str: the market id for the request
         """
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
         baseId = self.safe_string(market, 'baseId')
-        if (sandboxMode is True) and (baseId is not None):
+        if (sandboxMode) and (baseId is not None):
             # demo trading only has USDT-margined linear markets quoted in the demo asset SUSDT (e.g. BTCSUSDT), revisit if weex ever adds a non-USDT settle
             return baseId + 'SUSDT'
         return self.safe_string(market, 'id')
 
     def from_sandbox_market_id(self, marketId: Str) -> Str:
         """
- @ignore
-        convert a demo-trading market id(e.g. BTCSUSDT) from a response back into the live market id(e.g. BTCUSDT) when sandbox mode is enabled
+        @ignore
+        convert a demo-trading market id (e.g. BTCSUSDT) from a response back into the live market id (e.g. BTCUSDT) when sandbox mode is enabled
         :param str [marketId]: a market id from an exchange response
         :returns str: the live market id
         """
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        if (sandboxMode is not True) or (marketId is None):
+        if (not sandboxMode) or (marketId is None):
             return marketId
         if (self.markets_by_id is not None) and (marketId in self.markets_by_id):
             return marketId  # a live market id, not a demo one
         if marketId.endswith('SUSDT'):
-            baseLength = len(marketId) - 5
-            return marketId[0:baseLength] + 'USDT'
+            return marketId[0:-5] + 'USDT'
         return marketId
 
     def set_sandbox_mode(self, enable: bool):
         super(weex, self).set_sandbox_mode(enable)
         self.options['sandboxMode'] = enable
 
-    def sign(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         endpoint = self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         isBatch = (path.find('batch') >= 0)
         if not isBatch and ((method == 'GET') or (method == 'DELETE')):
-            if len(query) > 0:
+            if not self.is_empty(query):
                 endpoint += '?' + self.urlencode(query)
         isPrivate = (apiName == 'private') or (apiName == 'contractPrivate')
         hasJsonBody = isPrivate and ((method == 'POST') or isBatch)
         requestBody = None
         if hasJsonBody:
             requestBody = self.json(query)
-        requestHeaders = None
+        requestHeaders = {}
         if isPrivate:
             sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-            if (sandboxMode is True) and (path.find('capi/v3/sim/') != 0):
+            if (sandboxMode) and (path.find('capi/v3/sim/') != 0):
                 # guard against accidental live private calls with sandbox mode enabled, the demo trading API only provides the capi/v3/sim/ endpoints
                 raise NotSupported(self.id + ' ' + path + ' is not available in sandbox mode, demo trading only supports fetchBalance, createOrder, fetchPositions, fetchClosedOrders and fetchCanceledOrders for swap markets')
             self.check_required_credentials()
             timestamp = self.number_to_string(self.nonce())
             payload = timestamp + method + '/' + endpoint
             if hasJsonBody:
-                payload += requestBody
+                payload = payload + self.json(query)
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
             requestHeaders = {
                 'ACCESS-KEY': self.apiKey,
@@ -4080,12 +4290,17 @@ class weex(Exchange, ImplicitAPI):
             }
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         baseUrl = baseApiUrl
         url = baseUrl + '/' + endpoint
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         #     {
         #         "code": -1140,

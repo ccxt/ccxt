@@ -385,8 +385,9 @@ class polymarket extends polymarket$1["default"] {
         //     }
         //
         const cancelOnly = this.safeBool(response, 'cancel_only', false);
+        const status = (cancelOnly) ? 'maintenance' : 'ok';
         return {
-            'status': (cancelOnly === true) ? 'maintenance' : 'ok',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -407,8 +408,8 @@ class polymarket extends polymarket$1["default"] {
             this.publicGetInfoAssets(params),
         ];
         const responses = await Promise.all(promises);
-        const instruments = responses[0];
-        const assets = responses[1];
+        const instruments = this.safeList(responses, 0, []);
+        const assets = this.safeList(responses, 1, []);
         const result = {};
         for (let i = 0; i < instruments.length; i++) {
             const instrument = instruments[i];
@@ -523,6 +524,9 @@ class polymarket extends polymarket$1["default"] {
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
         const settle = this.safeCurrencyCode(settleId);
+        if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
+            return undefined;
+        }
         const crossAllowed = !(this.safeBool(market, 'isolated_only', false));
         return this.safeMarketStructure({
             'id': numericId,
@@ -668,14 +672,14 @@ class polymarket extends polymarket$1["default"] {
         //     ]
         //
         const merged = {};
-        const statistics = responses[1];
+        const statistics = this.safeList(responses, 1, []);
         for (let i = 0; i < statistics.length; i++) {
             const entry = statistics[i];
             const instrumentId = this.safeString(entry, 'instrument_id');
             // the 24 hourly kline rows are dropped from the merged payload to keep tickers light, candles are served by fetchOHLCV
             merged[instrumentId] = this.omit(entry, 'klines');
         }
-        const bbos = responses[2];
+        const bbos = this.safeList(responses, 2, []);
         for (let i = 0; i < bbos.length; i++) {
             const entry = bbos[i];
             const instrumentId = this.safeString(entry, 'instrument_id');
@@ -683,7 +687,7 @@ class polymarket extends polymarket$1["default"] {
             // the tickers endpoint timestamp wins the merge below because most unified fields come from it - bbo rows carry a slightly newer sampling time
             merged[instrumentId] = this.extend(previous, entry);
         }
-        const tickers = responses[0];
+        const tickers = this.safeList(responses, 0, []);
         const result = [];
         for (let i = 0; i < tickers.length; i++) {
             const entry = tickers[i];
@@ -878,7 +882,7 @@ class polymarket extends polymarket$1["default"] {
         const isTaker = this.safeBool(trade, 'taker');
         let takerOrMaker = undefined;
         if (isTaker !== undefined) {
-            takerOrMaker = (isTaker === true) ? 'taker' : 'maker';
+            takerOrMaker = (isTaker) ? 'taker' : 'maker';
         }
         const feeCost = this.safeString(trade, 'fee');
         let fee = undefined;
@@ -921,9 +925,9 @@ class polymarket extends polymarket$1["default"] {
      */
     async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         await this.loadMarkets();
-        let paginate = false;
         let paramsOmitted = params;
-        [paginate, paramsOmitted] = this.handleOptionAndParams(paramsOmitted, 'fetchOHLCV', 'paginate');
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsOmitted, 'fetchOHLCV', 'paginate', false);
+        paramsOmitted = paramsPaginate;
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsOmitted, 1000);
         }
@@ -1013,7 +1017,7 @@ class polymarket extends polymarket$1["default"] {
         const symbolsNormalized = this.marketSymbols(symbols);
         const response = await this.publicGetInfoTickers(params);
         const result = this.parseFundingRates(response);
-        return this.filterByArray(result, 'symbol', symbolsNormalized);
+        return this.indexBy(this.filterByArray(result, 'symbol', symbolsNormalized, false), 'symbol');
     }
     parseFundingRate(contract, market = undefined) {
         //
@@ -1074,9 +1078,9 @@ class polymarket extends polymarket$1["default"] {
             throw new errors.ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a symbol argument');
         }
         await this.loadMarkets();
-        let paginate = false;
         let paramsOmitted = params;
-        [paginate, paramsOmitted] = this.handleOptionAndParams(paramsOmitted, 'fetchFundingRateHistory', 'paginate');
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsOmitted, 'fetchFundingRateHistory', 'paginate', false);
+        paramsOmitted = paramsPaginate;
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic('fetchFundingRateHistory', symbol, since, limit, '1h', paramsOmitted, 100);
         }
@@ -1154,7 +1158,7 @@ class polymarket extends polymarket$1["default"] {
         const symbolsNormalized = this.marketSymbols(symbols);
         const response = await this.publicGetInfoTickers(params);
         const result = this.parseOpenInterests(response);
-        return this.filterByArray(result, 'symbol', symbolsNormalized);
+        return this.indexBy(this.filterByArray(result, 'symbol', symbolsNormalized, false), 'symbol');
     }
     parseOpenInterest(interest, market = undefined) {
         //
@@ -1217,7 +1221,7 @@ class polymarket extends polymarket$1["default"] {
         const fallback = this.safeDict(schedule, 0, {});
         const result = {};
         for (let i = 0; i < this.symbols.length; i++) {
-            const symbol = this.symbols[i];
+            const symbol = this.safeString(this.symbols, i, '');
             const market = this.market(symbol);
             const category = this.safeString(market['info'], 'category');
             const entry = this.safeDict(byCategory, category, fallback);
@@ -1247,8 +1251,8 @@ class polymarket extends polymarket$1["default"] {
      */
     createOrderRequest(market, type, side, amount, price = undefined, params = {}) {
         const triggerPrice = this.safeStringN(params, ['triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount']);
-        const attached = this.safeValueN(params, ['stopLoss', 'takeProfit']);
-        if ((triggerPrice !== undefined) || (attached !== undefined)) {
+        const attached = this.safeDict2(params, 'stopLoss', 'takeProfit');
+        if ((triggerPrice !== undefined) || (attached !== undefined) || (this.safeString2(params, 'stopLoss', 'takeProfit') !== undefined)) {
             throw new errors.NotSupported(this.id + ' createOrder() does not support trigger or attached stop orders yet');
         }
         const symbol = this.safeSymbol(undefined, market);
@@ -1281,16 +1285,26 @@ class polymarket extends polymarket$1["default"] {
         const instrumentId = this.parseToInt(market['id']);
         const isBuy = (side === 'buy');
         const quantity = this.amountToPrecision(symbol, amount);
-        let priceString = undefined;
-        if (price !== undefined) {
-            priceString = this.priceToPrecision(symbol, price);
-        }
-        const reduceOnlyValue = (reduceOnly === true) ? true : undefined;
+        const priceString = this.priceToPrecision(symbol, price);
+        const reduceOnlyValue = (reduceOnly) ? true : undefined;
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        const row = [instrumentId, isBuy, priceString, quantity, tif, postOnly, reduceOnlyValue, clientOrderId];
-        const signable = this.compactSignable(row);
+        const signable = [instrumentId, isBuy];
+        if (priceString !== undefined) {
+            signable.push(priceString);
+        }
+        if (quantity !== undefined) {
+            signable.push(quantity);
+        }
+        signable.push(tif);
+        signable.push(postOnly);
+        if (reduceOnlyValue !== undefined) {
+            signable.push(reduceOnlyValue);
+        }
+        if (clientOrderId !== undefined) {
+            signable.push(clientOrderId);
+        }
         const entry = {
             'iid': instrumentId,
             'buy': isBuy,
@@ -1342,10 +1356,12 @@ class polymarket extends polymarket$1["default"] {
             'params': params,
         };
         const orders = await this.createOrders([order], params);
-        const first = orders[0];
-        if (first['status'] === 'rejected') {
-            const errorId = this.safeString(first['info'], 'error');
-            const feedback = this.id + ' createOrder() rejected: ' + this.json(first['info']);
+        const first = this.safeDict(orders, 0, {});
+        const firstStatus = this.safeString(first, 'status');
+        if (firstStatus === 'rejected') {
+            const firstInfo = this.safeDict(first, 'info', {});
+            const errorId = this.safeString(firstInfo, 'error');
+            const feedback = this.id + ' createOrder() rejected: ' + this.json(firstInfo);
             this.throwExactlyMatchedException(this.exceptions['exact'], errorId, feedback);
             this.throwBroadlyMatchedException(this.exceptions['broad'], errorId, feedback);
             throw new errors.InvalidOrder(feedback);
@@ -1371,8 +1387,7 @@ class polymarket extends polymarket$1["default"] {
         const ordersEntries = [];
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = orders[i];
-            const symbol = this.safeString(rawOrder, 'symbol');
-            const market = this.market(symbol);
+            const market = this.market(this.safeString(rawOrder, 'symbol'));
             const type = this.safeStringLower(rawOrder, 'type');
             const side = this.safeStringLower(rawOrder, 'side');
             const amount = this.safeString(rawOrder, 'amount');
@@ -1398,9 +1413,9 @@ class polymarket extends polymarket$1["default"] {
         //
         const results = [];
         for (let i = 0; i < response.length; i++) {
-            const ack = response[i];
-            const marketInner = ordersMarkets[i];
-            const echo = ordersEntries[i];
+            const ack = this.safeDict(response, i, {});
+            const marketInner = this.safeDict(ordersMarkets, i);
+            const echo = this.safeDict(ordersEntries, i, {});
             const status = this.safeString(ack, 'status');
             const merged = this.extend(echo, {
                 'oid': this.safeInteger(ack, 'oid'),
@@ -1457,29 +1472,26 @@ class polymarket extends polymarket$1["default"] {
         const paramsOmitted = this.omit(params, ['clientOrderIds', 'clientOrderId']);
         let signable = undefined;
         let bodyOp = undefined;
-        let response = undefined;
         if (clientOrderIds !== undefined) {
             signable = ['cancelOrdersCOID', clientOrderIds];
             bodyOp = {
                 'type': 'cancelOrdersCOID',
                 'args': clientOrderIds,
             };
-            const signed = await this.signPerpsOp(signable, bodyOp, paramsOmitted);
-            response = await this.tradeDeleteTradeOrdersCoid(signed);
         }
         else {
             const numericIds = [];
             for (let i = 0; i < ids.length; i++) {
-                numericIds.push(this.parseToInt(ids[i]));
+                numericIds.push(this.parseToInt(this.safeString(ids, i)));
             }
             signable = ['cancelOrders', numericIds];
             bodyOp = {
                 'type': 'cancelOrders',
                 'args': numericIds,
             };
-            const signed = await this.signPerpsOp(signable, bodyOp, paramsOmitted);
-            response = await this.tradeDeleteTradeOrders(signed);
         }
+        const signed = await this.signPerpsOp(signable, bodyOp, paramsOmitted);
+        const response = (clientOrderIds !== undefined) ? await this.tradeDeleteTradeOrdersCoid(signed) : await this.tradeDeleteTradeOrders(signed);
         //
         //     [
         //         { "status": "ok", "oid": 1234567890, "ts": 1788546565789 }
@@ -1487,7 +1499,7 @@ class polymarket extends polymarket$1["default"] {
         //
         const results = [];
         for (let i = 0; i < response.length; i++) {
-            const ack = response[i];
+            const ack = this.safeDict(response, i, {});
             const status = this.safeString(ack, 'status');
             const unified = (status === 'err') ? 'rejected' : 'canceled';
             const merged = {
@@ -1579,12 +1591,13 @@ class polymarket extends polymarket$1["default"] {
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
+        const precisionSymbol = market['symbol'];
         if ((amount === undefined) || (price === undefined)) {
             throw new errors.ArgumentsRequired(this.id + ' editOrder() requires both the amount and the price arguments');
         }
         const orderId = this.parseToInt(id);
-        const priceString = this.priceToPrecision(market['symbol'], price);
-        const quantity = this.amountToPrecision(market['symbol'], amount);
+        const priceString = this.priceToPrecision(precisionSymbol, price);
+        const quantity = this.amountToPrecision(precisionSymbol, amount);
         const signable = ['modifyOrders', [[orderId, priceString, quantity]]];
         const bodyOp = {
             'type': 'modifyOrders',
@@ -1697,7 +1710,7 @@ class polymarket extends polymarket$1["default"] {
         const isBuy = this.safeBool(order, 'buy');
         let side = undefined;
         if (isBuy !== undefined) {
-            side = (isBuy === true) ? 'buy' : 'sell';
+            side = (isBuy) ? 'buy' : 'sell';
         }
         const price = this.omitZero(this.safeString2(order, 'price', 'p'));
         let type = undefined;
@@ -1856,7 +1869,7 @@ class polymarket extends polymarket$1["default"] {
         const isCross = this.safeBool(position, 'cross');
         let marginMode = undefined;
         if (isCross !== undefined) {
-            marginMode = (isCross === true) ? 'cross' : 'isolated';
+            marginMode = (isCross) ? 'cross' : 'isolated';
         }
         const timestamp = this.safeInteger(position, 'timestamp');
         const roe = this.safeString(position, 'return_on_equity');
@@ -1981,7 +1994,7 @@ class polymarket extends polymarket$1["default"] {
         // select the requested row explicitly in case the documented
         // order_id filter is ever ignored the way the tickers one is
         for (let i = 0; i < response.length; i++) {
-            const row = response[i];
+            const row = this.safeDict(response, i, {});
             const rowId = this.safeString(row, 'order_id');
             if (rowId === id) {
                 return this.parseOrder(row, market);
@@ -2067,8 +2080,9 @@ class polymarket extends polymarket$1["default"] {
         let market = undefined;
         const request = {};
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['instrument_id'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['instrument_id'] = symbolMarket['id'];
         }
         if (since !== undefined) {
             request['start_timestamp'] = since;
@@ -2363,7 +2377,7 @@ class polymarket extends polymarket$1["default"] {
         // select the requested row explicitly in case the documented
         // instrument_id filter is ever ignored the way the tickers one is
         for (let i = 0; i < response.length; i++) {
-            const row = response[i];
+            const row = this.safeDict(response, i, {});
             const rowId = this.safeString(row, 'instrument_id');
             if (rowId === market['id']) {
                 return this.parseLeverage(row, market);
@@ -2377,7 +2391,7 @@ class polymarket extends polymarket$1["default"] {
         const isCross = this.safeBool(leverage, 'cross');
         let marginMode = undefined;
         if (isCross !== undefined) {
-            marginMode = (isCross === true) ? 'cross' : 'isolated';
+            marginMode = (isCross) ? 'cross' : 'isolated';
         }
         const value = this.safeInteger(leverage, 'leverage');
         return {
@@ -2400,9 +2414,9 @@ class polymarket extends polymarket$1["default"] {
     async fetchMarginMode(symbol, params = {}) {
         const leverage = await this.fetchLeverage(symbol, params);
         return {
-            'info': leverage['info'],
-            'symbol': leverage['symbol'],
-            'marginMode': leverage['marginMode'],
+            'info': this.safeDict(leverage, 'info'),
+            'symbol': this.safeString(leverage, 'symbol'),
+            'marginMode': this.safeString(leverage, 'marginMode'),
         };
     }
     /**
@@ -2549,8 +2563,8 @@ class polymarket extends polymarket$1["default"] {
     }
     signHash(hash, privateKey) {
         const signature = crypto.ecdsa(hash.slice(-64), privateKey.slice(-64), secp256k1_js.secp256k1, undefined);
-        const r = signature['r'];
-        const sVal = signature['s'];
+        const r = this.safeString(signature, 'r', '');
+        const sVal = this.safeString(signature, 's', '');
         const v = this.intToBase16(this.sum(27, signature['v']));
         return '0x' + r.padStart(64, '0') + sVal.padStart(64, '0') + v;
     }
@@ -2643,7 +2657,7 @@ class polymarket extends polymarket$1["default"] {
             if (expires === undefined) {
                 return credentials;
             }
-            const refreshAfter = expires - margin;
+            const refreshAfter = this.parseToInt(expires - margin);
             if (this.milliseconds() < refreshAfter) {
                 return credentials;
             }
@@ -2684,7 +2698,7 @@ class polymarket extends polymarket$1["default"] {
             'ts': ts,
         };
         const encoded = this.ethEncodeStructuredData(domain, messageTypes, message);
-        const proxyPrivateKey = this.safeString(credentials, 'privateKey');
+        const proxyPrivateKey = this.safeString(credentials, 'privateKey', '');
         const signature = this.signMessage(encoded, proxyPrivateKey);
         const envelope = {
             'op': bodyOp,
@@ -2700,63 +2714,57 @@ class polymarket extends polymarket$1["default"] {
         }
         return envelope;
     }
-    /**
-     * @method
-     * @ignore
-     * @name polymarket#compactSignable
-     * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-     * @param {any[]} row the positional array to compact
-     * @returns {any[]} the compacted array
-     */
-    compactSignable(row) {
-        const result = [];
-        for (let i = 0; i < row.length; i++) {
-            if (row[i] !== undefined) {
-                result.push(row[i]);
-            }
-        }
-        return result;
-    }
     priceToPrecision(symbol, price) {
-        if (price === undefined) {
+        const priceString = this.numberToString(price);
+        if (priceString === undefined) {
             return undefined;
         }
         // the venue caps prices at five significant figures on top of the
         // per-instrument decimals, deliberately for any magnitude - a six
         // digit integer price coarsens to an effective step of ten
         const market = this.market(symbol);
-        const significant = this.decimalToPrecision(price, number.ROUND, 5, number.SIGNIFICANT_DIGITS);
-        const result = this.decimalToPrecision(significant, number.ROUND, market['precision']['price'], number.TICK_SIZE);
+        const precision = this.safeDict(market, 'precision', {});
+        const significant = this.decimalToPrecision(priceString, number.ROUND, 5, number.SIGNIFICANT_DIGITS);
+        const result = this.decimalToPrecision(significant, number.ROUND, precision['price'], number.TICK_SIZE);
         if (result === '0') {
-            throw new errors.InvalidOrder(this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + this.numberToString(market['precision']['price']));
+            const minPrecision = this.safeString(precision, 'price', '');
+            throw new errors.InvalidOrder(this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + minPrecision);
         }
         return result;
     }
     amountToPrecision(symbol, amount) {
-        if (amount === undefined) {
+        const amountString = this.numberToString(amount);
+        if (amountString === undefined) {
             return undefined;
         }
         // quantities carry the same five significant figures cap
         const market = this.market(symbol);
-        const significant = this.decimalToPrecision(amount, number.TRUNCATE, 5, number.SIGNIFICANT_DIGITS);
-        const result = this.decimalToPrecision(significant, number.TRUNCATE, market['precision']['amount'], number.TICK_SIZE);
+        const precision = this.safeDict(market, 'precision', {});
+        const significant = this.decimalToPrecision(amountString, number.TRUNCATE, 5, number.SIGNIFICANT_DIGITS);
+        const result = this.decimalToPrecision(significant, number.TRUNCATE, precision['amount'], number.TICK_SIZE);
         if (result === '0') {
-            throw new errors.InvalidOrder(this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + this.numberToString(market['precision']['amount']));
+            const minPrecision = this.safeString(precision, 'amount', '');
+            throw new errors.InvalidOrder(this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision);
         }
         return result;
     }
     calculateRateLimiterCost(api, method, path, params, config = {}) {
         if (path === 'account/orders') {
-            return ('order_id' in params) ? 1 : 10;
+            if (this.safeString(params, 'order_id') !== undefined) {
+                return 1;
+            }
+            return 10;
         }
         if (path === 'account/open-orders') {
-            return ('instrument_id' in params) ? 1 : 20;
+            if (this.safeString(params, 'instrument_id') !== undefined) {
+                return 1;
+            }
+            return 20;
         }
         if ((path === 'trade/orders') || (path === 'trade/orders-coid')) {
             const op = this.safeDict(params, 'op', {});
             const args = this.safeList(op, 'args', []);
-            const argsLength = args.length;
-            return this.sum(1, this.parseToInt(argsLength / 20));
+            return this.sum(1, this.parseToInt(args.length / 20));
         }
         if (path === 'info/book') {
             const depth = this.safeInteger(params, 'depth', 100);
@@ -2771,11 +2779,13 @@ class polymarket extends polymarket$1["default"] {
             }
             return 20;
         }
-        return this.safeValue(config, 'cost', 1);
+        return this.safeNumber(config, 'cost', 1);
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiType = api[0];
-        let url = this.urls['api'][apiType] + '/' + this.implodeParams(path, params);
+        const baseUrl = this.safeString(this.urls['api'], apiType, '');
+        const implodedPath = this.implodeParams(path, params);
+        let url = baseUrl + '/' + implodedPath;
         const query = this.omit(params, this.extractParams(path));
         const headersResolved = {
             'Accept': 'application/json',
@@ -2789,10 +2799,11 @@ class polymarket extends polymarket$1["default"] {
         }
         else {
             if (method === 'GET') {
-                const keys = Object.keys(query);
+                const queryCopy = this.extend({}, query);
+                const keys = Object.keys(queryCopy);
                 const keysLength = keys.length;
                 if (keysLength > 0) {
-                    url += '?' + this.urlencode(query);
+                    url = baseUrl + '/' + implodedPath + '?' + this.urlencode(query);
                 }
             }
             if (apiType === 'private') {

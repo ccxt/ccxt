@@ -1,6 +1,5 @@
 package tests.base;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 
@@ -39,7 +38,6 @@ public class TestInit extends BaseTest
             (new TestRemoveRepeatedElementsFromArray()).testRemoveRepeatedElementsFromArray();
             (new TestParsePrecision()).testParsePrecision();
             (new TestArraysConcat()).testArraysConcat();
-            ((new TestSleep()).testSleep()).join();
             return true;
             });
         
