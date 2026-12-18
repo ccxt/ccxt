@@ -2028,7 +2028,7 @@
                     "postOnly": false,
                     "reduceOnly": false,
                     "side": "sell",
-                    "price": null,
+                    "price": 362.202,
                     "triggerPrice": null,
                     "stopLossPrice": 383.508,
                     "takeProfitPrice": null,

@@ -41,6 +41,7 @@ export default class etoro extends Exchange {
                 'spot': true,
                 'margin': false,
                 'swap': false, // the leveraged undated markets are cfds (type 'cfd'), not perpetual swaps
+                'cfd': true,
                 'future': true,
                 'option': false,
                 'addMargin': false,

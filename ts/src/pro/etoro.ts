@@ -412,11 +412,11 @@ export default class etoro extends etoroRest {
             const bidAskWatched = (bidAskKey in subscriptions);
             // the caches are written in place: a local alias is a copy in php (array) and go (SyncMap.ToMap), the write would be lost
             if (tickerWatched || !bidAskWatched) {
-                this.tickers[symbol] = ticker; // eslint-disable-line ccxt-safe/no-write-through
+                this.tickers[symbol] = ticker;
                 tickerSymbols.push (symbol);
             }
             if (bidAskWatched) {
-                this.bidsasks[symbol] = ticker; // eslint-disable-line ccxt-safe/no-write-through
+                this.bidsasks[symbol] = ticker;
                 bidAskSymbols.push (symbol);
             }
         }
@@ -1105,7 +1105,7 @@ export default class etoro extends etoroRest {
         const feedback = this.id + ' ' + this.json (message);
         try {
             // the go printer maps this exact read to the typed ExceptionsWsExact table, a safeDict copy is untyped there
-            this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorCode, feedback); // eslint-disable-line ccxt-safe/no-raw-index
+            this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorCode, feedback);
             throw new ExchangeError (feedback);
         } catch (e) {
             const hashes = this.toArray (messageHashes);
