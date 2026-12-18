@@ -607,6 +607,22 @@
                 "output": { "category": "SPOT", "symbol": "BTCUSDT", "orderType": "limit", "qty": "0.001", "price": "50000", "timeInForce": "gtc", "side": "buy" }
             },
             {
+                "description": "uta coin-futures createOrder",
+                "method": "createOrder",
+                "url": "https://api.bitget.com/api/v3/trade/place-order",
+                "input": [
+                    "BTC/USD:BTC",
+                    "limit",
+                    "buy",
+                    10,
+                    50000,
+                    {
+                        "uta": true
+                    }
+                ],
+                "output": { "category": "COIN-FUTURES", "symbol": "BTCUSD_CM", "orderType": "limit", "qty": "10", "price": "50000", "timeInForce": "gtc", "side": "buy" }
+            },
+            {
                 "description": "uta swap createOrder with posSide param",
                 "method": "createOrder",
                 "url": "https://api.bitget.com/api/v3/trade/place-order",
