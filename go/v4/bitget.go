@@ -4032,11 +4032,9 @@ func (this *Bitget) fetchDefaultMarketsBody(ch chan AsyncResult[[]MarketInterfac
 				instrument, _ = spotInstruments[*key12].(map[string]any)
 			}
 			if instrument != nil {
-				// only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-				var assetType *string = this.SafeStringLower(instrument, "symbolType")
+				// only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
 				cmp13 := this.SafeStringLower(instrument, "isReality")
-				var isReality bool = (cmp13 != nil && *cmp13 == "yes")
-				parsedMarket["stock"] = (assetType != nil && *assetType == "stock") || ((assetType == nil) && (isReality))
+				parsedMarket["stock"] = (cmp13 != nil && *cmp13 == "yes")
 			}
 		}
 		result = append(result, parsedMarket)
@@ -4055,8 +4053,11 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 	var assetType *string = this.SafeStringLower(market, "symbolType")
 	var reality *string = this.SafeStringLower(market, "isReality")
 	var isReality bool = (reality != nil && *reality == "yes")
-	var stock bool = (assetType != nil && *assetType == "stock") || ((assetType == nil) && (isReality))
 	var category *string = this.SafeString(market, "category")
+	var stock bool = (assetType != nil && *assetType == "stock") || ((assetType == nil) && (isReality))
+	if category != nil && *category == "SPOT" {
+		stock = isReality
+	}
 	if category != nil {
 		v1, _ := market.(map[string]any)
 		var utaMarket map[string]any = this.ParseUtaMarket(v1, stock)
