@@ -2889,7 +2889,7 @@ func (this *Exchange) FetchUnifiedOrder(order Order, options ...FetchUnifiedOrde
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchUnifiedOrderAsync(OrderToMap(order), opts.Params)
+	r := <-this.FetchUnifiedOrderAsync(order, opts.Params)
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
@@ -3127,7 +3127,7 @@ func (this *Exchange) CancelUnifiedOrder(order Order, options ...CancelUnifiedOr
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CancelUnifiedOrderAsync(OrderToMap(order), opts.Params)
+	r := <-this.CancelUnifiedOrderAsync(order, opts.Params)
 	if r.Err != nil {
 		return Order{}, r.Err
 	}

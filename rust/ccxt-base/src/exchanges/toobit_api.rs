@@ -13,23 +13,23 @@ use crate::exchange::ExchangeRuntime;
 
 impl Toobit {
     /// Auto-generated wrapper for the `commonGetApiV1Time` implicit endpoint.
-    pub async fn common_get_api_v1_time(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("common_get_api_v1_time", optional_args).await
+    pub async fn common_get_api_v1_time(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("common_get_api_v1_time".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetApiV1Ping` implicit endpoint.
-    pub async fn common_get_api_v1_ping(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("common_get_api_v1_ping", optional_args).await
+    pub async fn common_get_api_v1_ping(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("common_get_api_v1_ping".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetApiV1ExchangeInfo` implicit endpoint.
-    pub async fn common_get_api_v1_exchange_info(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("common_get_api_v1_exchange_info", optional_args).await
+    pub async fn common_get_api_v1_exchange_info(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("common_get_api_v1_exchange_info".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1Depth` implicit endpoint.
-    pub async fn common_get_quote_v1_depth(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("common_get_quote_v1_depth", optional_args).await
+    pub async fn common_get_quote_v1_depth(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("common_get_quote_v1_depth".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1DepthMerged` implicit endpoint.
@@ -48,8 +48,8 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1IndexKlines` implicit endpoint.
-    pub async fn common_get_quote_v1_index_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("common_get_quote_v1_index_klines", optional_args).await
+    pub async fn common_get_quote_v1_index_klines(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("common_get_quote_v1_index_klines".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1IndexPriceComponents` implicit endpoint.
@@ -58,8 +58,8 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1MarkPriceKlines` implicit endpoint.
-    pub async fn common_get_quote_v1_mark_price_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("common_get_quote_v1_mark_price_klines", optional_args).await
+    pub async fn common_get_quote_v1_mark_price_klines(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("common_get_quote_v1_mark_price_klines".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1MarkPrice` implicit endpoint.
@@ -128,8 +128,8 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1SpotOrder` implicit endpoint.
-    pub async fn private_get_api_v1_spot_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_api_v1_spot_order", optional_args).await
+    pub async fn private_get_api_v1_spot_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_api_v1_spot_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1SpotOpenOrders` implicit endpoint.
@@ -173,8 +173,8 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1AccountDepositAddress` implicit endpoint.
-    pub async fn private_get_api_v1_account_deposit_address(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_api_v1_account_deposit_address", optional_args).await
+    pub async fn private_get_api_v1_account_deposit_address(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_api_v1_account_deposit_address".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1SubAccount` implicit endpoint.
@@ -198,8 +198,8 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesOrder` implicit endpoint.
-    pub async fn private_get_api_v1_futures_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_api_v1_futures_order", optional_args).await
+    pub async fn private_get_api_v1_futures_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_api_v1_futures_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesPositions` implicit endpoint.
@@ -228,8 +228,8 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesCommissionRate` implicit endpoint.
-    pub async fn private_get_api_v1_futures_commission_rate(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_api_v1_futures_commission_rate", optional_args).await
+    pub async fn private_get_api_v1_futures_commission_rate(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_api_v1_futures_commission_rate".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesTodayPnl` implicit endpoint.
@@ -353,33 +353,33 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1SpotOrderTest` implicit endpoint.
-    pub async fn private_post_api_v1_spot_order_test(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_spot_order_test", optional_args).await
+    pub async fn private_post_api_v1_spot_order_test(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_spot_order_test".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1SpotOrder` implicit endpoint.
-    pub async fn private_post_api_v1_spot_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_spot_order", optional_args).await
+    pub async fn private_post_api_v1_spot_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_spot_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1FuturesOrder` implicit endpoint.
-    pub async fn private_post_api_v1_futures_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_futures_order", optional_args).await
+    pub async fn private_post_api_v1_futures_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_futures_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1SpotBatchOrders` implicit endpoint.
-    pub async fn private_post_api_v1_spot_batch_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_spot_batch_orders", optional_args).await
+    pub async fn private_post_api_v1_spot_batch_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_spot_batch_orders".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1SubAccountTransfer` implicit endpoint.
-    pub async fn private_post_api_v1_sub_account_transfer(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_sub_account_transfer", optional_args).await
+    pub async fn private_post_api_v1_sub_account_transfer(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_sub_account_transfer".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1AccountWithdraw` implicit endpoint.
-    pub async fn private_post_api_v1_account_withdraw(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_account_withdraw", optional_args).await
+    pub async fn private_post_api_v1_account_withdraw(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_account_withdraw".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1FuturesMarginType` implicit endpoint.
@@ -388,13 +388,13 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1FuturesLeverage` implicit endpoint.
-    pub async fn private_post_api_v1_futures_leverage(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_futures_leverage", optional_args).await
+    pub async fn private_post_api_v1_futures_leverage(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_futures_leverage".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1FuturesBatchOrders` implicit endpoint.
-    pub async fn private_post_api_v1_futures_batch_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_futures_batch_orders", optional_args).await
+    pub async fn private_post_api_v1_futures_batch_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_futures_batch_orders".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1FuturesPositionTradingStop` implicit endpoint.
@@ -403,8 +403,8 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1FuturesPositionMargin` implicit endpoint.
-    pub async fn private_post_api_v1_futures_position_margin(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_futures_position_margin", optional_args).await
+    pub async fn private_post_api_v1_futures_position_margin(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_futures_position_margin".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1FuturesOrderUpdate` implicit endpoint.
@@ -433,8 +433,8 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1UserDataStream` implicit endpoint.
-    pub async fn private_post_api_v1_user_data_stream(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_api_v1_user_data_stream", optional_args).await
+    pub async fn private_post_api_v1_user_data_stream(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_api_v1_user_data_stream".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1ListenKey` implicit endpoint.
@@ -443,13 +443,13 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateDeleteApiV1SpotOrder` implicit endpoint.
-    pub async fn private_delete_api_v1_spot_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_delete_api_v1_spot_order", optional_args).await
+    pub async fn private_delete_api_v1_spot_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_delete_api_v1_spot_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteApiV1FuturesOrder` implicit endpoint.
-    pub async fn private_delete_api_v1_futures_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_delete_api_v1_futures_order", optional_args).await
+    pub async fn private_delete_api_v1_futures_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_delete_api_v1_futures_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteApiV1SpotOpenOrders` implicit endpoint.

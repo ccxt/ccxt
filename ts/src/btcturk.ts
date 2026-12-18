@@ -124,7 +124,6 @@ export default class btcturk extends Exchange {
                 '4h': 240,
                 '1d': '1 d',
                 '1w': '1 w',
-                '1y': '1 y',
             },
             'urls': {
                 'logo': 'https://github.com/user-attachments/assets/710711ff-1278-4e7a-9b03-b5503dd85b59',
