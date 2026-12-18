@@ -929,6 +929,27 @@ function selfTest(): void {
     assert.match(out, /public virtual string greet\(/);
     assert.match(out, /\.Contains\(/);
     assert.match(out, /\.Trim\(\)/);
+    const ws = createInMemoryIRProgram(`export default class demo extends Exchange {
+        watchRows(rows: ArrayCache, limit: Int): List {
+            let count: Int = limit;
+            if (this.newUpdates) {
+                count = rows.getLimit(undefined, limit);
+            }
+            return this.filterBySinceLimit(rows, undefined, count, 'timestamp', true);
+        }
+        watchOther(rows: ArrayCache, other: ArrayCache, limit: Int): List {
+            let count: Int = limit;
+            if (this.newUpdates) {
+                count = rows.getLimit(undefined, limit);
+            }
+            return this.filterBySinceLimit(other, undefined, count, 'timestamp', true);
+        }
+    }`, 'ts/src/pro/demo.ts');
+    const watches = printer.printModule(lowerSourceFile(ws.sourceFile, ws.checker, { strict: true, isWs: true }));
+    assert.equal(watches.split('.getLimitAndSnapshot(').length - 1, 1);
+    assert.ok(watches.includes('out __cacheRows0'));
+    assert.ok(watches.includes('(__cacheRows0 ?? rows)'));
+    assert.ok(watches.includes('rows.getLimit('));
     console.log('SELF-TEST PASSED');
 }
 

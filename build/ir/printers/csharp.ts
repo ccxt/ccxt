@@ -920,6 +920,7 @@ export class CSharpPrinter implements IRPrinter {
     private promiseBatches = new WeakMap<IRExpr, PromiseBatch>();
     private promisePushNames = new WeakMap<IRExpr, string>();
     private promiseProducers = new WeakMap<IRExpr, IRExpr>();
+    private readonly cacheReads = new Map<IRExpr, string>();
     private localUses?: Map<string, LocalFlow>;
     private readonly methodLocalUses = new WeakMap<IRMethod, Map<string, LocalFlow>>();
     private readonly guardedLists = new WeakSet<IRStmt>();
@@ -2433,6 +2434,7 @@ export class CSharpPrinter implements IRPrinter {
             lines.push(dl);
         }
 
+        this.planCacheReads(m, lines);
         for (const stmt of m.body) {
             this.printStmt(stmt, 2, lines);
         }
@@ -2440,6 +2442,55 @@ export class CSharpPrinter implements IRPrinter {
         lines.push(`${ind}}`);
         this.popScope();
         this.currentMethod = null;
+    }
+
+    // A C# receive loop can publish another row between getLimit and the
+    // subsequent filter. Pair only reads of the same local cache. Without
+    // newUpdates the count branch is skipped and the filter uses the live list.
+    private planCacheReads(m: IRMethod, lines: string[]): void {
+        this.cacheReads.clear();
+        if (!(this.isWs || this.isPrediction) || !m.name.startsWith('watch')) return;
+        const filters = new Set(['filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterBySymbolsSinceLimit', 'filterByOutcomeSinceLimit', 'filterByArray']);
+        let index = 0;
+        const plan = (body: IRStmt[]) => {
+            for (const [i, stmt] of body.entries()) {
+                if (stmt.kind !== 'ifStmt') continue;
+                const next = body[i + 1];
+                const guard = stmt.cond;
+                if (guard.kind !== 'propGet' || guard.target.kind !== 'thisRef' || guard.prop !== 'newUpdates') {
+                    plan(stmt.thenBody);
+                    if (stmt.elseBody) plan(stmt.elseBody);
+                    continue;
+                }
+                if (!next) continue;
+                // A watcher may consume the row list inside a symbol-specific
+                // branch or in the statement immediately after the guard.
+                const counts = new Map<string, IRExpr[]>();
+                walkIR(stmt.thenBody, node => {
+                    if (node.kind !== 'methodCall' || node.method !== 'getLimit' || node.receiver.kind !== 'varRef') return;
+                    const name = node.receiver.name;
+                    const reads = counts.get(name) ?? [];
+                    reads.push(node);
+                    counts.set(name, reads);
+                });
+                if (!counts.size) continue;
+                walkIR([...stmt.thenBody, next], node => {
+                    if (node.kind !== 'methodCall' || node.receiver.kind !== 'thisRef' || !filters.has(node.method)) return;
+                    const rows = node.args[0];
+                    if (rows?.kind !== 'varRef') return;
+                    const reads = counts.get(rows.name);
+                    if (!reads) return;
+                    let slot = this.cacheReads.get(reads[0]);
+                    if (!slot) {
+                        do { slot = `__cacheRows${index++}`; } while (this.localFlow(slot) || m.params.some(p => p.name === slot));
+                        lines.push(`${indentOf(2, this.indentUnit)}IList<object> ${slot} = null;`);
+                        for (const read of reads) this.cacheReads.set(read, slot);
+                    }
+                    this.cacheReads.set(rows, slot);
+                });
+            }
+        };
+        plan(m.body);
     }
 
     private printLeadingComments(comments: IRComments | undefined, ind: string, lines: string[]): void {
@@ -3406,7 +3457,9 @@ export class CSharpPrinter implements IRPrinter {
                 return expr.name;
             }
             const csName = csharpIdent(expr.name);
-            return this.paramShadowMap.get(csName) ?? csName;
+            const name = this.paramShadowMap.get(csName) ?? csName;
+            const rows = this.cacheReads.get(expr);
+            return rows ? `(${rows} ?? ${name})` : name;
         }
         case 'thisRef':
             return 'this';
@@ -4891,10 +4944,12 @@ export class CSharpPrinter implements IRPrinter {
         }
 
         // ArrayCache.getLimit(symbol, limit)
-        if (m === 'getLimit' && (recvType.includes('ArrayCache') || recvType === 'object')) {
-            const castRecv = recvType.includes('ArrayCache') ? recvCode : `((ccxt.pro.BaseCache)${recvCode})`;
+        if (m === 'getLimit' && (recvType.includes('ArrayCache') || recvType === 'object' || recvType === 'ccxt.pro.BaseCache')) {
+            const castRecv = recvType === 'object' ? `((ccxt.pro.BaseCache)${recvCode})` : recvCode;
             const sym = expr.args[0] ? this.coerceExpr(expr.args[0], 'string') : 'null';
             const lim = expr.args[1] ? this.coerceExpr(expr.args[1], 'Int64?') : 'null';
+            const rows = this.cacheReads.get(expr);
+            if (rows) return `${castRecv}.getLimitAndSnapshot(${sym}, ${lim}, out ${rows})`;
             return `${castRecv}.getLimit(${sym}, ${lim})`;
         }
 
