@@ -252,7 +252,6 @@
                 "description": "fetchConvertQuote RAY to USDT",
                 "method": "fetchConvertQuote",
                 "url": "https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R&outputMint=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&amount=1000000&slippageBps=50&txVersion=V0&referrerBps=10",
-
                 "input": [
                     "RAY",
                     "USDT",
@@ -301,7 +300,6 @@
                     }
                 ],
                 "output": null
-
             }
         ],
         "fetchTvl": [
@@ -671,7 +669,6 @@
                     "computeUnitPriceMicroLamports": "0",
                     "referrerWallet": "5CEbueQnq1Ym2uSSx2xXds3jQAqT1BDnkA59RZobSPAG"
                 }
-
             }
         ],
         "createConvertTrade": [

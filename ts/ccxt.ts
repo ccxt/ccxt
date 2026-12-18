@@ -117,7 +117,6 @@ import indodax from  './src/indodax.js'
 import interactivebrokers from  './src/interactivebrokers.js'
 import jupiter from  './src/jupiter.js'
 import kalshi from  './src/kalshi.js'
-
 import kraken from  './src/kraken.js'
 import krakenfutures from  './src/krakenfutures.js'
 import kucoin from  './src/kucoin.js'
@@ -320,7 +319,6 @@ const exchanges = {
     'interactivebrokers':     interactivebrokers,
     'jupiter':                jupiter,
     'kalshi':                 kalshi,
-
     'kraken':                 kraken,
     'krakenfutures':          krakenfutures,
     'kucoin':                 kucoin,
@@ -704,7 +702,6 @@ export {
     interactivebrokers,
     jupiter,
     kalshi,
-
     kraken,
     krakenfutures,
     kucoin,

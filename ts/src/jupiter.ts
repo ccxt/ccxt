@@ -161,7 +161,6 @@ export default class jupiter extends Exchange {
                 'builderFee': true,
                 'builder': '9tZHDmfx7ZdfjUiBtaziGEXUsBoCPEVepXFW4xRf4nG4',
                 'referralFee': 50,
-
             },
         });
     }
@@ -2108,7 +2107,6 @@ export default class jupiter extends Exchange {
      * @param {boolean} [params.builderFee] set to false to disable the default 0.50% referral fee for this quote or set options.builderFee to false for all quotes
      * @param {string} [params.referralAccount] override the Jupiter referral account
      * @param {int} [params.referralFee] referral fee in basis points (50-255, default 50)
-
      * @param {string} [params.inputMint] input token mint address override
      * @param {string} [params.outputMint] output token mint address override
      * @param {int} [params.fromDecimals] input token decimal places when its metadata is not cached
@@ -2146,7 +2144,6 @@ export default class jupiter extends Exchange {
             query['referralAccount'] = this.safeString (params, 'referralAccount', this.safeString (this.options, 'builder'));
             query['referralFee'] = this.safeInteger (params, 'referralFee', this.safeInteger (this.options, 'referralFee'));
         }
-
         query['inputMint'] = inputMint;
         query['outputMint'] = outputMint;
         const taker = this.safeString (query, 'taker', this.walletAddress);

@@ -228,7 +228,6 @@ export default class raydium extends Exchange {
                 'builderFee': true,
                 'referrerBps': 10,
                 'builder': 'GW5c84AyML7vjxwztpM4EeXfc2UaHFkomFgcVLdVqw7A',
-
             },
         });
     }
@@ -2809,7 +2808,6 @@ export default class raydium extends Exchange {
      * @param {string} [params.tradeType] base-in or base-out
      * @param {boolean} [params.builderFee] set to false to skip the default referral fee for this quote or set options.builderFee to false for all quotes
      * @param {int} [params.referrerBps] exact-input referral fee in basis points (default 10), requires Raydium referral authority
-
      * @param {int} [params.slippageBps] slippage tolerance in basis points
      * @param {string} [params.txVersion] V0 or LEGACY
      * @param {string} [params.inputMint] input token mint override
@@ -2837,7 +2835,6 @@ export default class raydium extends Exchange {
         const kind = (this.safeString (params, 'tradeType') === 'base-out') ? 'base-out' : 'base-in';
         const [ builderFee, quoteParams ] = this.handleOptionBoolAndParams (params, 'fetchConvertQuote', 'builderFee', true);
         const request = this.omit (quoteParams, [ 'tradeType', 'inputMint', 'outputMint', 'fromDecimals', 'toDecimals' ]);
-
         request['inputMint'] = inputMint;
         request['outputMint'] = outputMint;
         request['amount'] = rawAmount;
@@ -2850,7 +2847,6 @@ export default class raydium extends Exchange {
             if (builderFee) {
                 request['referrerBps'] = this.safeInteger (params, 'referrerBps', this.safeInteger (this.options, 'referrerBps'));
             }
-
             response = await this.transactionPublicGetComputeSwapBaseIn (request);
         }
         //
@@ -2982,7 +2978,6 @@ export default class raydium extends Exchange {
      * @param {string} [params.owner] alias for wallet
      * @param {boolean} [params.wrapSol] wrap native SOL for the input when signing internally, default true
      * @param {string} [params.referrerWallet] override the referral recipient when building internally
-
      * @returns {object} a [conversion structure](https://docs.ccxt.com/#/?id=conversion-structure) with the submitted signature
      */
     override async createConvertTrade (id: string, fromCode: string, toCode: string, amount: Num = undefined, params: Dict = {}): Promise<Conversion> {
@@ -3027,7 +3022,6 @@ export default class raydium extends Exchange {
                 buildParams['referrerWallet'] = referrerWallet;
             }
             const built = await this.buildConversionTransaction (buildParams);
-
             const unsignedTransaction = this.safeString (this.safeDict (built, 0), 'transaction');
             transaction = this.signSolanaTransaction (unsignedTransaction as string);
         }
@@ -3071,7 +3065,6 @@ export default class raydium extends Exchange {
      * @see https://docs.raydium.io/api-reference/route-api-v2/overview.md
      * @param {object} params transaction construction parameters
      * @param {string} [params.referrerWallet] referral recipient, defaults to options.builder for quotes with a positive referrerAmount
-
      * @param {object} params.swapResponse full raw response from fetchConvertQuote.info
      * @param {string} params.wallet wallet public key that will sign the transaction
      * @param {string} [params.txVersion] V0 or LEGACY
@@ -3094,7 +3087,6 @@ export default class raydium extends Exchange {
         if (Precise.stringGt (referrerAmount, '0')) {
             request['referrerWallet'] = this.safeString (params, 'referrerWallet', this.safeString (this.options, 'builder'));
         }
-
         request['txVersion'] = this.safeString (request, 'txVersion', 'V0');
         request['computeUnitPriceMicroLamports'] = this.safeString (request, 'computeUnitPriceMicroLamports', '0');
         //
