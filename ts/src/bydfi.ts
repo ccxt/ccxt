@@ -3561,9 +3561,12 @@ export default class bydfi extends Exchange {
         //     }
         //
         const transaction = this.parseTransfer (response, currency);
+        const responseCode = this.safeString (response, 'code');
+        const status = (responseCode === '10200') ? 'pending' : transaction['status'];
         return this.extend (transaction, {
             'amount': amount,
             'fromAccount': fromAccount,
+            'status': status,
             'toAccount': toAccount,
         });
     }
@@ -3983,6 +3986,13 @@ export default class bydfi extends Exchange {
         const success = this.safeBool (response, 'success');
         const responseCode = this.safeString (response, 'code');
         if ((success === false) || ((responseCode !== undefined) && (responseCode !== '200') && (responseCode !== '0'))) {
+            if ((responseCode === '10200') && (method === 'POST') && (code >= 200) && (code < 300)) {
+                // The transfer is still processing. Do not resubmit it.
+                const path = this.safeString (url.split ('?'), 0, '');
+                if (path.endsWith ('/api/v3/capital/transfer')) {
+                    return undefined;
+                }
+            }
             const feedback = this.id + ' ' + body;
             this.throwExactlyMatchedException (this.exceptions['exact'], responseCode, feedback);
             throw new ExchangeError (feedback);

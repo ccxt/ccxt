@@ -1524,6 +1524,64 @@
                     "toAccount": "swap",
                     "status": null
                 }
+            },
+            {
+                "description": "Transfer processing without transaction id",
+                "method": "transfer",
+                "input": [
+                    "USDT",
+                    1,
+                    "spot",
+                    "swap"
+                ],
+                "httpResponse": {
+                    "code": 10200,
+                    "msg": "transfer operation processing"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "code": 10200,
+                        "msg": "transfer operation processing"
+                    },
+                    "id": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "currency": "USDT",
+                    "amount": 1,
+                    "fromAccount": "spot",
+                    "toAccount": "swap",
+                    "status": "pending"
+                }
+            },
+            {
+                "description": "Transfer processing with transaction id",
+                "method": "transfer",
+                "input": [
+                    "USDT",
+                    1,
+                    "spot",
+                    "swap"
+                ],
+                "httpResponse": {
+                    "code": "10200",
+                    "msg": "transfer operation processing",
+                    "tranId": "x2"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "code": "10200",
+                        "msg": "transfer operation processing",
+                        "tranId": "x2"
+                    },
+                    "id": "x2",
+                    "timestamp": null,
+                    "datetime": null,
+                    "currency": "USDT",
+                    "amount": 1,
+                    "fromAccount": "spot",
+                    "toAccount": "swap",
+                    "status": "pending"
+                }
             }
         ],
         "fetchTransfer": [
