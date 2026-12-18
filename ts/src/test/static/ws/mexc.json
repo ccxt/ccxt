@@ -3,6 +3,42 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "unWatchTicker": [
+            {
+                "description": "spot unsubscribe finishes without an acknowledgement",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "url": "wss://wbs-api.mexc.com/ws",
+                "messages": [],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIPTION",
+                        "params": [
+                            "spot@public.aggre.bookTicker.v3.api.pb@100ms@BTCUSDT"
+                        ]
+                    }
+                ],
+                "parsedResponse": null
+            },
+            {
+                "description": "swap unsubscribe finishes without an acknowledgement",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://contract.mexc.com/edge",
+                "messages": [],
+                "sentMessages": [
+                    {
+                        "method": "unsub.ticker",
+                        "param": {
+                            "symbol": "BTC_USDT"
+                        }
+                    }
+                ],
+                "parsedResponse": null
+            }
+        ],
         "watchBidsAsks": [
             {
                 "description": "spot protobuf bookTicker",

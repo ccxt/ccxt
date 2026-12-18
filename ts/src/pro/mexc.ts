@@ -564,6 +564,20 @@ export default class mexc extends mexcRest {
         return await this.watch (url, messageHash, message, messageHash);
     }
 
+    /**
+     * @ignore
+     * @method
+     * @description queue an unsubscribe on the same connection and throttle as the original subscribe
+     */
+    queueUnsubscription (url: string, messageHash: string, request: Dict): void {
+        // MEXC has no handler that settles this hash. Supply the local acknowledgement
+        // up front for ports that drive watch () inline. In ports that return a future,
+        // handleUnsubscriptions settles it immediately after watch () registers it.
+        const client = this.client (url);
+        client.resolve (true, messageHash);
+        this.watch (url, messageHash, request, messageHash);
+    }
+
     sendSpotUnsubscription (channel: string, messageHash: string, params: Dict = {}): void {
         // synchronous on purpose: watch () queues the frame before the unWatch* call returns,
         // so the unsubscribe reaches mexc ahead of a resubscribe made right after it
@@ -572,7 +586,7 @@ export default class mexc extends mexcRest {
             'method': 'UNSUBSCRIPTION',
             'params': [ channel ],
         };
-        this.watch (url, messageHash, this.extend (request, params), messageHash);
+        this.queueUnsubscription (url, messageHash, this.extend (request, params));
     }
 
     sendSwapUnsubscription (channel: string, messageHash: string, requestParams: Dict, params: Dict = {}): void {
@@ -582,7 +596,7 @@ export default class mexc extends mexcRest {
             'method': channel,
             'param': requestParams,
         };
-        this.watch (url, messageHash, this.extend (request, params), messageHash);
+        this.queueUnsubscription (url, messageHash, this.extend (request, params));
     }
 
     async watchSwapPrivate (messageHash: string, params: Dict = {}): Promise<unknown> {
