@@ -27,6 +27,7 @@ public partial class BaseExchange
                 { "spot", null },
                 { "margin", null },
                 { "swap", null },
+                { "cfd", null },
                 { "future", null },
                 { "option", null },
                 { "index", null },
@@ -1669,7 +1670,7 @@ public partial class BaseExchange
         // reconstruct
         Dictionary<string, object> initialFeatures = this.features;
         this.features = new Dictionary<string, object>() {};
-        List<object> unifiedMarketTypes = new List<object>() { "spot", "swap", "future", "option" };
+        List<object> unifiedMarketTypes = new List<object>() { "spot", "swap", "cfd", "future", "option" };
         List<object> subTypes = new List<object>() { "linear", "inverse" };
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for (int i = 0; i < (unifiedMarketTypes?.Count ?? 0); i++)
