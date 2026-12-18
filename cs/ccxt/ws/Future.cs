@@ -13,15 +13,14 @@ public partial class BaseExchange
         public Task<object> task = null;
         public Future()
         {
-            this.tcs = new TaskCompletionSource<object>();
+            // A watch continuation must not block the thread dispatching messages.
+            this.tcs = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
             this.task = this.tcs.Task;
         }
 
         public void resolve(object data = null)
         {
-            // TrySetResult is atomically settle-once: losers of a concurrent
-            // resolve/reject race become no-ops, with no lock held while awaiter
-            // continuations run inline on the settling thread
+            // Only the first resolve or reject wins.
             this.tcs.TrySetResult(data);
         }
 
@@ -45,12 +44,8 @@ public partial class BaseExchange
             {
                 exception = new Exception($"Future rejected: {data?.ToString() ?? "null"} (Type: {data?.GetType().Name ?? "null"})\n");
             }
-            // TrySetException is atomically settle-once: a teardown or close-path
-            // reject racing a message-handler resolve becomes a no-op instead of
-            // throwing InvalidOperationException on the completed task
+            // Teardown can race a message-handler resolve.
             this.tcs.TrySetException(exception);
-            // this.tcs = new TaskCompletionSource<object>(); // reset
-            // this.task = this.tcs.Task;
         }
 
         public TaskAwaiter<object> GetAwaiter()

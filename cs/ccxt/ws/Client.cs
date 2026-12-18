@@ -3,11 +3,10 @@ using System.Text;
 namespace ccxt;
 
 using System;
+using System.Buffers;
 using System.Net.WebSockets;
-using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.IO.Compression;
 using System.Net;
 
@@ -19,41 +18,19 @@ public partial class BaseExchange
         public string url; // Replace with your WebSocket server URL
         public ClientWebSocket webSocket = new ClientWebSocket();
 
-        // ---- single owner ----
-        // futures / subscriptions / rejections / error / the connect latch are plain fields
-        // touched by one owner loop only; settlements run on the caller, so the hand-off is it.
-        private readonly Dictionary<string, Future> futuresState = new Dictionary<string, Future>();
-        private readonly Dictionary<string, object> subscriptionsState = new Dictionary<string, object>();
-        private readonly Dictionary<string, object> rejectionsState = new Dictionary<string, object>();
-        private bool isConnectedState = false;
-        private bool startedConnectingState = false;
-        private object errorState = null;
-        private Task connectTaskState = null;
-
-        public OwnedTable<Future> futures;
-        public OwnedTable<object> subscriptions;
-        public OwnedTable<object> rejections;
+        // Exposed as IDictionary<string, T> so generated callers can call Remove/Clear directly;
+        // compound transitions run under settleLock, with ConcurrentDictionary for concurrent access.
+        public readonly IDictionary<string, Future> futures = new ConcurrentDictionary<string, Future>();
+        public readonly IDictionary<string, object> subscriptions = new ConcurrentDictionary<string, object>();
+        public readonly IDictionary<string, object> rejections = new ConcurrentDictionary<string, object>();
+        private Task connectTask = null;
 
         public bool verbose = false;
-
-        public bool isConnected
-        {
-            get { return (bool)ask(() => this.isConnectedState); }
-            set { ask(() => { this.isConnectedState = value; return null; }); }
-        }
-
-        public bool startedConnecting
-        {
-            get { return (bool)ask(() => this.startedConnectingState); }
-            set { ask(() => { this.startedConnectingState = value; return null; }); }
-        }
+        public volatile bool isConnected = false;
+        public volatile bool startedConnecting = false;
 
         // mirrors js Client.error: null while live, the terminal error once retired.
-        public object error
-        {
-            get { return ask(() => this.errorState); }
-            set { ask(() => { this.errorState = value; return null; }); }
-        }
+        public volatile object error = null;
 
         private readonly CancellationTokenSource connectCancellation = new CancellationTokenSource();
 
@@ -105,9 +82,6 @@ public partial class BaseExchange
             this.onErrorCallback = onError;
             this.keepAlive = keepA;
             this.decompressBinary = decompressBinary;
-            this.futures = new OwnedTable<Future>(this.futuresState);
-            this.subscriptions = new OwnedTable<object>(this.subscriptionsState);
-            this.rejections = new OwnedTable<object>(this.rejectionsState);
             if (this.ping == null)
             {
                 // the exchange has no application-level ping, so let the runtime keep the
@@ -151,256 +125,20 @@ public partial class BaseExchange
         }
 
         // ---- settle state ----
-        // one process-wide lock guards the settle state of every client.
-        private static readonly object settleLock = new object();
+        // per-client lock guards this client's settle state without contending across connections.
+        private readonly object settleLock = new object();
 
-        static WebSocketClient()
-        {
-            Task.Factory.StartNew(sendLoop, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        }
-
-        private static object ask(Func<object> work)
-        {
-            lock (settleLock)
-            {
-                return work();
-            }
-        }
-
-
-
-        // public face of the settle dictionaries: every member runs under the settle lock. the js object
-        // shape is kept whole (generic and non-generic) so the generated tiers read it.
-        public sealed class OwnedTable<TValue> : IDictionary<string, TValue>, System.Collections.IDictionary where TValue : class
-        {
-            private readonly Dictionary<string, TValue> state;
-
-            public OwnedTable(Dictionary<string, TValue> state)
-            {
-                this.state = state;
-            }
-
-            public TValue this[string key]
-            {
-                get { return (TValue)ask(() => this.state[key]); }
-                set { ask(() => { this.state[key] = value; return null; }); }
-            }
-
-            public ICollection<string> Keys
-            {
-                get { return (ICollection<string>)ask(() => new List<string>(this.state.Keys)); }
-            }
-
-            public ICollection<TValue> Values
-            {
-                get { return (ICollection<TValue>)ask(() => new List<TValue>(this.state.Values)); }
-            }
-
-            public int Count
-            {
-                get { return (int)ask(() => this.state.Count); }
-            }
-
-            public bool IsReadOnly
-            {
-                get { return false; }
-            }
-
-            // concurrent-dictionary TryAdd semantics: false when the key is taken
-            public bool TryAdd(string key, TValue value)
-            {
-                return (bool)ask(() =>
-                {
-                    if (this.state.ContainsKey(key))
-                    {
-                        return false;
-                    }
-                    this.state[key] = value;
-                    return true;
-                });
-            }
-
-            // remove-and-return in one step, so an absent key stays distinguishable
-            // from a present key whose value is null
-            public TValue take(string key)
-            {
-                return (TValue)ask(() =>
-                {
-                    TValue value;
-                    if (!this.state.TryGetValue(key, out value))
-                    {
-                        return null;
-                    }
-                    this.state.Remove(key);
-                    return value;
-                });
-            }
-
-            public void Add(string key, TValue value)
-            {
-                ask(() => { this.state.Add(key, value); return null; });
-            }
-
-            public bool ContainsKey(string key)
-            {
-                return (bool)ask(() => this.state.ContainsKey(key));
-            }
-
-            public bool Remove(string key)
-            {
-                return (bool)ask(() => this.state.Remove(key));
-            }
-
-            public bool TryGetValue(string key, out TValue value)
-            {
-                var outcome = (object[])ask(() =>
-                {
-                    TValue found;
-                    if (this.state.TryGetValue(key, out found))
-                    {
-                        return new object[] { true, found };
-                    }
-                    return new object[] { false, null };
-                });
-                value = (TValue)outcome[1];
-                return (bool)outcome[0];
-            }
-
-            public void Add(KeyValuePair<string, TValue> item)
-            {
-                this.Add(item.Key, item.Value);
-            }
-
-            public bool Contains(KeyValuePair<string, TValue> item)
-            {
-                return this.ContainsKey(item.Key);
-            }
-
-            public void CopyTo(KeyValuePair<string, TValue>[] array, int arrayIndex)
-            {
-                var snapshot = (List<KeyValuePair<string, TValue>>)ask(() => new List<KeyValuePair<string, TValue>>(this.state));
-                snapshot.CopyTo(array, arrayIndex);
-            }
-
-            public bool Remove(KeyValuePair<string, TValue> item)
-            {
-                return this.Remove(item.Key);
-            }
-
-            public void Clear()
-            {
-                ask(() => { this.state.Clear(); return null; });
-            }
-
-            public IEnumerator<KeyValuePair<string, TValue>> GetEnumerator()
-            {
-                var snapshot = (List<KeyValuePair<string, TValue>>)ask(() => new List<KeyValuePair<string, TValue>>(this.state));
-                return snapshot.GetEnumerator();
-            }
-
-            IEnumerator IEnumerable.GetEnumerator()
-            {
-                return this.GetEnumerator();
-            }
-
-            // one owner-built snapshot serves the non-generic reads: the owner answers
-            // with a copy, so an enumerator over it never touches the live table
-            private Hashtable snapshotTable()
-            {
-                var snapshot = (List<KeyValuePair<string, TValue>>)ask(() => new List<KeyValuePair<string, TValue>>(this.state));
-                var table = new Hashtable();
-                foreach (var pair in snapshot)
-                {
-                    table[pair.Key] = pair.Value;
-                }
-                return table;
-            }
-
-            object System.Collections.IDictionary.this[object key]
-            {
-                get
-                {
-                    return ask(() =>
-                    {
-                        TValue found;
-                        if (this.state.TryGetValue((string)key, out found))
-                        {
-                            return found;
-                        }
-                        return null;
-                    });
-                }
-                set { ask(() => { this.state[(string)key] = (TValue)value; return null; }); }
-            }
-
-            System.Collections.ICollection System.Collections.IDictionary.Keys
-            {
-                get { return this.snapshotTable().Keys; }
-            }
-
-            System.Collections.ICollection System.Collections.IDictionary.Values
-            {
-                get { return this.snapshotTable().Values; }
-            }
-
-            bool System.Collections.IDictionary.IsFixedSize
-            {
-                get { return false; }
-            }
-
-            bool System.Collections.ICollection.IsSynchronized
-            {
-                get { return false; }
-            }
-
-            object System.Collections.ICollection.SyncRoot
-            {
-                get { return this; }
-            }
-
-            void System.Collections.ICollection.CopyTo(Array array, int index)
-            {
-                this.snapshotTable().CopyTo(array, index);
-            }
-
-            bool System.Collections.IDictionary.Contains(object key)
-            {
-                return (bool)ask(() => this.state.ContainsKey((string)key));
-            }
-
-            void System.Collections.IDictionary.Add(object key, object value)
-            {
-                ask(() => { this.state.Add((string)key, (TValue)value); return null; });
-            }
-
-            void System.Collections.IDictionary.Remove(object key)
-            {
-                ask(() => { this.state.Remove((string)key); return null; });
-            }
-
-            System.Collections.IDictionaryEnumerator System.Collections.IDictionary.GetEnumerator()
-            {
-                return this.snapshotTable().GetEnumerator();
-            }
-        }
-#nullable enable
-
-        // ---- settle api: every caller hands off, the owner answers ----
+        // ---- settle api ----
         public Future getFuture(string messageHash)
         {
             if (messageHash == null)
             {
                 return null;
             }
-            return (Future)ask(() =>
+            lock (this.settleLock)
             {
-                Future existing;
-                if (this.futuresState.TryGetValue(messageHash, out existing))
-                {
-                    return existing;
-                }
-                return null;
-            });
+                return this.futures.TryGetValue(messageHash, out Future existing) ? existing : null;
+            }
         }
 
         // the subscription value under a key; null when absent, null or an empty string
@@ -410,15 +148,14 @@ public partial class BaseExchange
             {
                 return null;
             }
-            return ask(() =>
+            lock (this.settleLock)
             {
-                object existing;
-                if (this.subscriptionsState.TryGetValue(messageHash, out existing) && existing != null && existing.ToString().Length > 0)
+                if (this.subscriptions.TryGetValue(messageHash, out object existing) && existing != null && existing.ToString().Length > 0)
                 {
                     return existing;
                 }
                 return null;
-            });
+            }
         }
 
         // claims the keys this call won; a key already claimed under the same
@@ -430,7 +167,7 @@ public partial class BaseExchange
                 return new List<string>();
             }
             var value = subscription ?? true;
-            return (List<string>)ask(() =>
+            lock (this.settleLock)
             {
                 var won = new List<string>();
                 foreach (var key in keys)
@@ -439,14 +176,14 @@ public partial class BaseExchange
                     {
                         continue;
                     }
-                    if (!this.subscriptionsState.ContainsKey(key))
+                    if (!this.subscriptions.ContainsKey(key))
                     {
-                        this.subscriptionsState[key] = value;
+                        this.subscriptions[key] = value;
                         won.Add(key);
                     }
                 }
                 return won;
-            });
+            }
         }
 
         public void releaseSubscriptions(List<string> keys)
@@ -455,99 +192,105 @@ public partial class BaseExchange
             {
                 return;
             }
-            ask(() =>
+            lock (this.settleLock)
             {
                 foreach (var key in keys)
                 {
                     if (key != null)
                     {
-                        this.subscriptionsState.Remove(key);
+                        this.subscriptions.Remove(key);
                     }
                 }
-                return null;
-            });
+            }
         }
 
         public Future future(object messageHash2)
         {
-            var messageHash = messageHash2.ToString();
-            // one hand-off answers three questions atomically: attach the waiter, take
+            var messageHash = messageHash2 as string ?? messageHash2.ToString();
+            Future pending;
+            object rejection = null;
+            // one lock acquisition answers three questions atomically: attach the waiter, take
             // the rejection recorded before it arrived, refuse a retired client
-            var outcome = (object[])ask(() =>
+            lock (this.settleLock)
             {
-                Future pending;
-                if (!this.futuresState.TryGetValue(messageHash, out pending))
+                if (!this.futures.TryGetValue(messageHash, out pending))
                 {
                     pending = new Future();
-                    this.futuresState[messageHash] = pending;
+                    this.futures[messageHash] = pending;
                 }
-                object rejection;
-                if (!this.rejectionsState.TryGetValue(messageHash, out rejection))
+                if (this.rejections.TryGetValue(messageHash, out rejection) && !this.rejections.Remove(messageHash))
                 {
                     rejection = null;
                 }
-                else
-                {
-                    this.rejectionsState.Remove(messageHash);
-                }
-                return new object[] { pending, rejection ?? this.errorState };
-            });
-            var future = (Future)outcome[0];
-            var rejection = outcome[1];
-            // settle on the caller: the TaskCompletionSource is not
-            // RunContinuationsAsynchronously so awaiter continuations run here
+                rejection ??= this.error;
+            }
             if (rejection != null)
             {
-                future.reject(rejection);
+                pending.reject(rejection);
             }
-            return future;
+            return pending;
         }
 
-        // settles made while this thread runs a frame handler wait until the handler returns
-        // (js resolves on a microtask): a waiter woken by the first of several hashes must not
-        // re-watch and pick up a sibling future the same frame is about to settle
-        [ThreadStatic]
-        private static List<Action> deferredSettles;
-
-        private static void settle(Action settleAction)
+        private struct DeferredSettlement
         {
-            if (deferredSettles != null)
+            public WebSocketClient Client;
+            public Future Future;
+            public object Value;
+            public bool IsReject;
+            public string Hash;
+        }
+
+        // Only synchronous dispatch shares a batch; no await may cross this thread-local scope.
+        [ThreadStatic]
+        private static List<DeferredSettlement> activeDeferred;
+
+        private static void flushDeferred(List<DeferredSettlement> batch)
+        {
+            try
             {
-                deferredSettles.Add(settleAction);
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    var item = batch[i];
+                    if (item.IsReject)
+                    {
+                        item.Future.reject(item.Value);
+                    }
+                    else
+                    {
+                        item.Future.resolve(item.Value);
+                    }
+                }
             }
-            else
+            finally
             {
-                settleAction();
+                batch.Clear();
             }
         }
 
-        /// <summary>Runs the frame handler; futures it settles complete after it returns.</summary>
+        // A re-watch must see all sibling hashes removed and the whole batch applied.
         public void dispatchMessage(object message)
         {
-            if (deferredSettles != null)
+            if (activeDeferred != null)
             {
                 this.handleMessage(this, message);
                 return;
             }
-            var queue = new List<Action>();
-            deferredSettles = queue;
+            var batch = new List<DeferredSettlement>();
+            activeDeferred = batch;
             try
             {
                 this.handleMessage(this, message);
             }
             finally
             {
-                deferredSettles = null;
-                foreach (var settleAction in queue)
-                {
-                    settleAction();
-                }
+                activeDeferred = null;
+                flushDeferred(batch);
             }
         }
 
         public Future reusableFuture(object messageHash)
         {
-            return this.future(messageHash);  // only used in go
+            return this.future(messageHash);
         }
 
         public async System.Threading.Tasks.Task<T> reusableFuture<T>(object messageHash)
@@ -565,20 +308,35 @@ public partial class BaseExchange
                 }
                 return;
             }
-            var messageHash = messageHash2.ToString();
-            var future = (Future)ask(() =>
+            var messageHash = messageHash2 as string ?? messageHash2.ToString();
+            Future future = null;
+            lock (this.settleLock)
             {
-                Future pending;
-                if (!this.futuresState.TryGetValue(messageHash, out pending))
+                if (this.futures.TryGetValue(messageHash, out future) && !this.futures.Remove(messageHash))
                 {
-                    return null;
+                    future = null;
                 }
-                this.futuresState.Remove(messageHash);
-                return pending;
-            });
-            if (future != null)
+            }
+            var batch = activeDeferred;
+            if (batch != null)
             {
-                settle(() => future.resolve(content));
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    var existing = batch[i];
+                    if (!existing.IsReject && ReferenceEquals(existing.Client, this) && string.Equals(existing.Hash, messageHash, StringComparison.Ordinal))
+                    {
+                        existing.Value = content;
+                        batch[i] = existing;
+                    }
+                }
+                if (future != null)
+                {
+                    batch.Add(new DeferredSettlement { Client = this, Future = future, Value = content, Hash = messageHash });
+                }
+            }
+            else if (future != null)
+            {
+                future.resolve(content);
             }
         }
 
@@ -586,78 +344,90 @@ public partial class BaseExchange
         {
             if (messageHash2 != null)
             {
-                var messageHash = messageHash2.ToString();
+                var messageHash = messageHash2 as string ?? messageHash2.ToString();
                 // a hash that already answered is remembered, so the future a late
                 // caller attaches below is rejected instead of waited on forever
-                var future = (Future)ask(() =>
+                Future future = null;
+                lock (this.settleLock)
                 {
-                    Future pending;
-                    if (!this.futuresState.TryGetValue(messageHash, out pending))
+                    if (!this.futures.TryGetValue(messageHash, out future) || !this.futures.Remove(messageHash))
                     {
-                        this.rejectionsState[messageHash] = content;
-                        return null;
+                        future = null;
+                        this.rejections[messageHash] = content;
                     }
-                    this.futuresState.Remove(messageHash);
-                    return pending;
-                });
+                }
                 if (future != null)
                 {
-                    settle(() => future.reject(content));
+                    this.rejectFuture(future, content);
                 }
             }
             else
             {
-                var settled = (List<Future>)ask(() =>
-                {
-                    var drained = new List<Future>(this.futuresState.Values);
-                    this.futuresState.Clear();
-                    return drained;
-                });
-                settle(() =>
-                {
-                    foreach (var future in settled)
-                    {
-                        future.reject(content);
-                    }
-                });
+                this.rejectAll(content, clearSubscriptions: false);
             }
         }
 
-        // mirrors js Client.reset: reject every pending future and clear the
-        // consumer state. settles on the caller, Future's
-        // TaskCompletionSource runs continuations inline.
+        // Reject every pending future and clear the consumer state.
         public void reset(object error)
         {
-            var settled = (List<Future>)ask(() =>
+            this.rejectAll(error, clearSubscriptions: true);
+        }
+
+        private void rejectAll(object error, bool clearSubscriptions)
+        {
+            List<Future> settled = null;
+            lock (this.settleLock)
             {
-                var drained = new List<Future>(this.futuresState.Values);
-                this.futuresState.Clear();
-                this.subscriptionsState.Clear();
-                return drained;
-            });
-            settle(() =>
+                if (this.futures.Count > 0)
+                {
+                    settled = new List<Future>(this.futures.Values);
+                    this.futures.Clear();
+                }
+                if (clearSubscriptions)
+                {
+                    this.subscriptions.Clear();
+                }
+            }
+            if (settled != null)
             {
                 foreach (var future in settled)
                 {
-                    future.reject(error);
+                    this.rejectFuture(future, error);
                 }
-            });
+            }
+        }
+
+        private void rejectFuture(Future future, object error)
+        {
+            var batch = activeDeferred;
+            if (batch != null)
+            {
+                batch.Add(new DeferredSettlement { Client = this, Future = future, Value = error, IsReject = true });
+            }
+            else
+            {
+                future.reject(error);
+            }
         }
 
         // mirrors js Client.onError: set the error marker, reset, notify the
-        // exchange. the owner elects one winner when the transport error, a
+        // exchange. the lock elects one winner when the transport error, a
         // late onClose and a user Close() race on separate threads.
         public void onError(object error)
         {
-            var elected = (bool)ask(() =>
+            bool elected;
+            lock (this.settleLock)
             {
-                if (this.errorState != null)
+                if (this.error != null)
                 {
-                    return false;
+                    elected = false;
                 }
-                this.errorState = error;
-                return true;
-            });
+                else
+                {
+                    this.error = error;
+                    elected = true;
+                }
+            }
             if (!elected)
             {
                 return;
@@ -679,35 +449,33 @@ public partial class BaseExchange
             this.isConnected = true;
             // Awaiters can resume inline in SetResult: publish the ready state first.
             this.connected.SetResult(true);
-            // this.clearConnectionTimeout();
-            Task.Run(async () =>
-            {
-                PingLoop();
-            });
+            _ = Task.Run(PingLoop);
         }
 
         public Task connect(int backoffDelay = 0)
         {
-            // the owner elects the dialer: the latch, the retire check and the dial
+            // the lock elects the dialer: the latch, the retire check and the dial
             // start are one step, so a Close() cannot land between them
-            var priorError = ask(() =>
+            object priorError = null;
+            lock (this.settleLock)
             {
-                if (this.startedConnectingState)
+                if (!this.startedConnecting)
                 {
-                    return null;
+                    this.startedConnecting = true;
+                    if (this.error != null)
+                    {
+                        priorError = this.error;
+                    }
+                    else
+                    {
+                        // run the dial on the thread pool: called inline it would capture the
+                        // caller's SynchronizationContext (a UI thread) and marshal onOpen and
+                        // the whole receive loop onto it
+                        var cancellationToken = this.connectCancellation.Token;
+                        this.connectTask = Task.Run(() => this.Connect(backoffDelay, cancellationToken));
+                    }
                 }
-                this.startedConnectingState = true;
-                if (this.errorState != null)
-                {
-                    return this.errorState;
-                }
-                // run the dial on the thread pool: called inline it would capture the
-                // caller's SynchronizationContext (a UI thread) and marshal onOpen and
-                // the whole receive loop onto it
-                var cancellationToken = this.connectCancellation.Token;
-                this.connectTaskState = Task.Run(() => this.Connect(backoffDelay, cancellationToken));
-                return null;
-            });
+            }
             if (priorError != null)
             {
                 var connectionError = priorError as Exception ?? new Exception(priorError.ToString());
@@ -788,19 +556,7 @@ public partial class BaseExchange
                             var pingResult = this.ping(this);
                             if (pingResult != null)
                             {
-                                // if (this.verbose)
-                                // {
-                                //     Console.WriteLine("Sending ping: " + pingResult);
-                                // }
-                                if (pingResult is string)
-                                {
-                                    await this.send((string)pingResult);
-                                }
-                                else
-                                {
-                                    await this.send(pingResult);
-
-                                }
+                                await this.send(pingResult);
                             }
                         }
                     }
@@ -827,7 +583,7 @@ public partial class BaseExchange
                     await Task.Delay(backoffDelay, cancellationToken);
                 }
 
-                // the owner elected this call as the only dialer for this client, so the
+                // settleLock elected this call as the only dialer for this client, so the
                 // socket is dialled by one path and no other dial can be in flight
                 if (this.webSocket.State == WebSocketState.Open)
                 {
@@ -855,53 +611,28 @@ public partial class BaseExchange
         }
 
 
-        //  one sender thread drains every client's frames in post order, so a socket never
-        //  has two SendAsync calls in flight and callers only await their own reply
-        private static readonly BlockingCollection<SendOp> sendQueue = new BlockingCollection<SendOp>();
-
-        private static void sendLoop()
-        {
-            foreach (var op in sendQueue.GetConsumingEnumerable())
-            {
-                try
-                {
-                    if (op.webSocket.State == WebSocketState.Open)
-                    {
-                        op.webSocket.SendAsync(op.segment, op.type, op.end, op.cancellation).GetAwaiter().GetResult();
-                    }
-                    op.reply.TrySetResult(true);
-                }
-                catch (Exception e)
-                {
-                    op.reply.TrySetException(e);
-                }
-            }
-        }
-
-        private sealed class SendOp
-        {
-            public readonly ClientWebSocket webSocket;
-            public readonly ArraySegment<byte> segment;
-            public readonly WebSocketMessageType type;
-            public readonly bool end;
-            public readonly CancellationToken cancellation;
-            public readonly TaskCompletionSource<bool> reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            public SendOp(ClientWebSocket webSocket, ArraySegment<byte> segment, WebSocketMessageType type, bool end, CancellationToken cancellation)
-            {
-                this.webSocket = webSocket;
-                this.segment = segment;
-                this.type = type;
-                this.end = end;
-                this.cancellation = cancellation;
-            }
-        }
+        // ClientWebSocket permits one send at a time. A slow socket must not block other clients.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClientWebSocket, SemaphoreSlim> sendLocks = new();
 
         protected static Task sendAsyncWrapper(ClientWebSocket webSocket, ArraySegment<byte> ArraySegment, WebSocketMessageType WebSocketMessageType, bool endOnMessage, CancellationToken CancellationToken)
         {
-            var op = new SendOp(webSocket, ArraySegment, WebSocketMessageType, endOnMessage, CancellationToken);
-            sendQueue.Add(op);
-            return op.reply.Task;
+            async Task sendLocked()
+            {
+                var gate = sendLocks.GetValue(webSocket, _ => new SemaphoreSlim(1, 1));
+                await gate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    if (webSocket.State == WebSocketState.Open)
+                    {
+                        await webSocket.SendAsync(ArraySegment, WebSocketMessageType, endOnMessage, CancellationToken).ConfigureAwait(false);
+                    }
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }
+            return sendLocked();
         }
 
         public async Task send(object message)
@@ -933,27 +664,6 @@ public partial class BaseExchange
                                 CancellationToken.None);
         }
 
-        // private static async Task Sending(ClientWebSocket webSocket)
-        // {
-        //    try
-        //    {
-        //        while (webSocket.State == WebSocketState.Open)
-        //        {
-        //            string message = Console.ReadLine();
-
-        //            if (!string.IsNullOrEmpty(message))
-        //            {
-        //                var bytes = Encoding.UTF8.GetBytes(message);
-        //                await sendAsyncWrapper(webSocket, new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
-        //            }
-        //        }
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        Console.WriteLine($"Sending error: {ex.Message}");
-        //    }
-        // }
-
         // any inbound frame proves the connection alive: .NET ClientWebSocket
         // neither surfaces incoming pong frames to user code nor exposes an API
         // to send unsolicited pings, so protocol-level pong tracking is
@@ -983,118 +693,260 @@ public partial class BaseExchange
             this.dispatchMessage(deserializedMessages);
         }
 
-        // private void TryHandleBinaryMessage(string message)
-        // {
+        private const int MaxDrainBatch = 1024;
+        private const int ReceiveBufferSize = 65536;
+        private static readonly object CloseMarker = new object();
 
-        //     this.handleMessage(this, deserializedMessages);
-        // }
+        private void onMessage(object payload)
+        {
+            if (payload is string text)
+            {
+                if (this.verbose)
+                {
+                    Console.WriteLine($"On message: {text}");
+                }
+                this.TryHandleMessage(text);
+                return;
+            }
+
+            var binary = (byte[])payload;
+            if (this.verbose)
+            {
+                Console.WriteLine($"On binary message: {binary.Length} bytes");
+            }
+            if (!this.decompressBinary)
+            {
+                this.markAlive();
+                this.dispatchMessage(binary);
+                return;
+            }
+            if (this.LooksLikeRawDeflate(binary))
+            {
+                var rawText = Encoding.UTF8.GetString(binary);
+                if (this.verbose)
+                {
+                    Console.WriteLine($"On raw binary message decompressed {rawText}");
+                }
+                this.TryHandleMessage(rawText);
+                return;
+            }
+
+            bool isZLib = binary.Length > 2 && binary[0] == 0x78 && (binary[1] == 0x01 || binary[1] == 0x5E || binary[1] == 0x9C || binary[1] == 0xDA);
+            bool isGZip = binary.Length > 1 && binary[0] == 0x1F && binary[1] == 0x8B;
+            if (!isZLib && !isGZip)
+            {
+                return;
+            }
+            int offset = isZLib ? 2 : 0;
+            using var compressed = new MemoryStream(binary, offset, binary.Length - offset);
+            using Stream decoder = isZLib ? new DeflateStream(compressed, CompressionMode.Decompress) : new GZipStream(compressed, CompressionMode.Decompress);
+            using var decompressed = new MemoryStream();
+            decoder.CopyTo(decompressed);
+            var message = Encoding.UTF8.GetString(decompressed.GetBuffer(), 0, (int)decompressed.Length);
+            if (this.verbose)
+            {
+                Console.WriteLine($"On {(isZLib ? "zlib" : "gzip")} binary message decompressed {message}");
+            }
+            this.TryHandleMessage(message);
+        }
 
         private async Task Receiving(ClientWebSocket webSocket)
         {
-            var buffer = new byte[10485760]; // 10MB, check best size later
+            var inboundLock = new object();
+            var inboundQueue = new Queue<object>();
+            using var itemsAvailable = new SemaphoreSlim(0, 1);
+            using var slotsAvailable = new SemaphoreSlim(MaxDrainBatch, MaxDrainBatch);
+            using var stopReader = new CancellationTokenSource();
+            bool wakeupSignaled = false;
+            bool readerDone = false;
+            Exception readerError = null;
+            var readerTask = Task.Run(async () =>
+            {
+                byte[] buffer = null;
+                MemoryStream memory = null;
+                try
+                {
+                    buffer = ArrayPool<byte>.Shared.Rent(ReceiveBufferSize);
+                    var segment = new ArraySegment<byte>(buffer, 0, ReceiveBufferSize);
+                    while (webSocket.State == WebSocketState.Open)
+                    {
+                        var result = await webSocket.ReceiveAsync(segment, stopReader.Token);
+                        object payload;
+                        if (result.MessageType == WebSocketMessageType.Close)
+                        {
+                            payload = CloseMarker;
+                        }
+                        else if (result.EndOfMessage)
+                        {
+                            if (result.MessageType == WebSocketMessageType.Text)
+                            {
+                                payload = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                            }
+                            else
+                            {
+                                var copy = new byte[result.Count];
+                                Buffer.BlockCopy(buffer, 0, copy, 0, result.Count);
+                                payload = copy;
+                            }
+                        }
+                        else
+                        {
+                            memory ??= new MemoryStream();
+                            memory.SetLength(0);
+                            memory.Write(buffer, 0, result.Count);
+                            do
+                            {
+                                result = await webSocket.ReceiveAsync(segment, stopReader.Token);
+                                if (result.MessageType == WebSocketMessageType.Close)
+                                {
+                                    break;
+                                }
+                                memory.Write(buffer, 0, result.Count);
+                            } while (!result.EndOfMessage);
+                            if (result.MessageType == WebSocketMessageType.Close)
+                            {
+                                payload = CloseMarker;
+                            }
+                            else if (result.MessageType == WebSocketMessageType.Text)
+                            {
+                                payload = Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
+                            }
+                            else
+                            {
+                                payload = memory.ToArray();
+                            }
+                        }
+                        await slotsAvailable.WaitAsync(stopReader.Token);
+                        lock (inboundLock)
+                        {
+                            inboundQueue.Enqueue(payload);
+                            if (!wakeupSignaled)
+                            {
+                                wakeupSignaled = true;
+                                itemsAvailable.Release();
+                            }
+                        }
+                        if (ReferenceEquals(payload, CloseMarker))
+                        {
+                            break;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (!stopReader.IsCancellationRequested)
+                    {
+                        lock (inboundLock)
+                        {
+                            readerError = ex;
+                        }
+                    }
+                }
+                finally
+                {
+                    if (buffer != null)
+                    {
+                        ArrayPool<byte>.Shared.Return(buffer);
+                    }
+                    memory?.Dispose();
+                    lock (inboundLock)
+                    {
+                        readerDone = true;
+                        if (!wakeupSignaled)
+                        {
+                            wakeupSignaled = true;
+                            itemsAvailable.Release();
+                        }
+                    }
+                }
+            });
+
             try
             {
-                while (webSocket.State == WebSocketState.Open)
+                var batch = new List<object>();
+                var deferred = new List<DeferredSettlement>();
+                bool needWait = true;
+                while (true)
                 {
-                    // var result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                    var memory = new MemoryStream();
-
-                    WebSocketReceiveResult result;
-                    do
+                    if (needWait)
                     {
-                        result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                        memory.Write(buffer, 0, result.Count);
-                    } while (!result.EndOfMessage);
-
-
-                    if (result.MessageType == WebSocketMessageType.Text)
-                    {
-                        // var message = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                        var message = Encoding.UTF8.GetString(memory.ToArray(), 0, (int)memory.Length);
-                        if (this.verbose)
-                        {
-                            Console.WriteLine($"On message: {message}");
-                        }
-                        this.TryHandleMessage(message);
+                        await itemsAvailable.WaitAsync();
                     }
-                    else if (result.MessageType == WebSocketMessageType.Binary)
+                    object first = null;
+                    lock (inboundLock)
                     {
-
-                        var msgBinary = buffer.Take(result.Count).ToArray();
-                        // Use memory.ToArray() to get the FULL message (all frames), not just the last chunk
-                        var msgBinaryMemory = memory.ToArray();
-                        // Handle binary message
-
-                        if (this.verbose)
+                        if (needWait)
                         {
-                            Console.WriteLine($"On binary message: {result}");
+                            wakeupSignaled = false;
                         }
-
-                        if (!this.decompressBinary)
+                        if (inboundQueue.Count > 0)
                         {
-                            this.markAlive(); // this arm bypasses TryHandleMessage, raw-binary frames are liveness too
-                            this.dispatchMessage(msgBinary);
-                            continue;
+                            first = inboundQueue.Dequeue();
+                            slotsAvailable.Release(1);
                         }
-
-                        if (this.LooksLikeRawDeflate(msgBinary))
+                        else if (readerDone)
                         {
-                            string decompressedString = System.Text.Encoding.UTF8.GetString(msgBinary);
-                            if (this.verbose)
+                            if (readerError != null)
                             {
-                                Console.WriteLine($"On raw binary message decompressed {decompressedString}");
+                                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(readerError).Throw();
                             }
-                            this.TryHandleMessage(decompressedString);
-                            continue;
-
+                            break;
                         }
-
-                        // detect zlib magic bytes: 0x78 0x01, 0x78 0x5E, 0x78 0x9C, 0x78 0xDA
-                        bool isZLib = msgBinaryMemory.Length > 2 && msgBinaryMemory[0] == 0x78 && (msgBinaryMemory[1] == 0x01 || msgBinaryMemory[1] == 0x5E || msgBinaryMemory[1] == 0x9C || msgBinaryMemory[1] == 0xDA);
-
-                        if (isZLib)
-                        {
-                            using (var compressedStream = new MemoryStream(msgBinaryMemory, 2, msgBinaryMemory.Length - 2))
-                            using (var decompressionStream = new DeflateStream(compressedStream, CompressionMode.Decompress))
-                            using (var decompressedStream = new MemoryStream())
-                            {
-                                decompressionStream.CopyTo(decompressedStream);
-                                string decompressedString = Encoding.UTF8.GetString(decompressedStream.ToArray());
-                                if (this.verbose)
-                                    Console.WriteLine($"On zlib binary message decompressed {decompressedString}");
-                                this.TryHandleMessage(decompressedString);
-                            }
-                            continue;
-                        }
-
-                        // assume GZip (magic bytes: 0x1F 0x8B)
-                        // use msgBinaryMemory (full reassembled message) not msgBinary (last chunk only)
-                        bool isGZip = msgBinaryMemory.Length > 1 && msgBinaryMemory[0] == 0x1F && msgBinaryMemory[1] == 0x8B;
-
-                        if (isGZip)
-                            using (var compressedStream = new MemoryStream(msgBinaryMemory))
-                            using (var decompressionStream = new GZipStream(compressedStream, CompressionMode.Decompress))
-                            using (var decompressedStream = new MemoryStream())
-                            {
-                                decompressionStream.CopyTo(decompressedStream);
-                                string decompressedString = Encoding.UTF8.GetString(decompressedStream.ToArray());
-                                if (this.verbose)
-                                    Console.WriteLine($"On gzip binary message decompressed {decompressedString}");
-                                this.TryHandleMessage(decompressedString);
-                            }
-                        // string json = System.Text.Encoding.UTF8.GetString(buffer, 0, result.Count);
                     }
-                    else if (result.MessageType == WebSocketMessageType.Close)
+                    if (first == null)
                     {
-                        this.onClose(this, null);
+                        needWait = true;
+                        continue;
+                    }
+                    if (ReferenceEquals(first, CloseMarker))
+                    {
+                        this.onClose?.Invoke(this, null);
                         await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
                         this.isConnected = false;
+                        break;
                     }
-                    // else if (result.MessageType == WebSocketMessageType.Pong)
-                    // {
-                    //     Console.WriteLine("On Pong message:");
-                    //     // Handle the Pong message as needed
-                    // }
+                    // Drain frames arriving during dispatch up to MaxDrainBatch, stopping before Close.
+                    needWait = false;
+                    activeDeferred = deferred;
+                    try
+                    {
+                        this.onMessage(first);
+                        int drained = 1;
+                        while (drained < MaxDrainBatch)
+                        {
+                            lock (inboundLock)
+                            {
+                                int remaining = Math.Min(inboundQueue.Count, MaxDrainBatch - drained);
+                                while (batch.Count < remaining && !ReferenceEquals(inboundQueue.Peek(), CloseMarker))
+                                {
+                                    batch.Add(inboundQueue.Dequeue());
+                                }
+                                if (batch.Count > 0)
+                                {
+                                    slotsAvailable.Release(batch.Count);
+                                }
+                                else if (inboundQueue.Count == 0 && !readerDone)
+                                {
+                                    needWait = true;
+                                }
+                            }
+                            if (batch.Count == 0)
+                            {
+                                break;
+                            }
+                            for (int i = 0; i < batch.Count; i++)
+                            {
+                                this.onMessage(batch[i]);
+                            }
+                            drained += batch.Count;
+                            batch.Clear();
+                        }
+                    }
+                    finally
+                    {
+                        activeDeferred = null;
+                        flushDeferred(deferred);
+                    }
                 }
             }
             catch (Exception ex)
@@ -1105,6 +957,11 @@ public partial class BaseExchange
                 }
                 this.isConnected = false;
                 this.onError(ex);
+            }
+            finally
+            {
+                stopReader.Cancel();
+                await readerTask;
             }
         }
 
@@ -1119,9 +976,13 @@ public partial class BaseExchange
 
         public async Task Close()
         {
-            // read the dial out of the owner, then retire: the cancelled token reaches
+            // read the dial out of the lock, then retire: the cancelled token reaches
             // a dial that is still in flight, and the latch keeps a new one from starting
-            var pendingConnect = (Task)ask(() => this.connectTaskState);
+            Task pendingConnect;
+            lock (this.settleLock)
+            {
+                pendingConnect = this.connectTask;
+            }
             this.connectCancellation.Cancel();
             this.onError(new ExchangeClosedByUser("Connection closed by the user"));
             if (pendingConnect != null)

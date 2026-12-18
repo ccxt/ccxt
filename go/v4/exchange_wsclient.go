@@ -136,7 +136,8 @@ func (this *WSClient) CreateConnection() error {
 	if err != nil {
 		return err
 	}
-	// the conn owner holds the handle from here on: writes and the close go through it
+	// Client holds the handle under connMu from here on; writes are serialized
+	// by writeMu and closes run outside both locks.
 	this.AdoptConnection(conn)
 
 	// handle connection pong here:
@@ -146,56 +147,90 @@ func (this *WSClient) CreateConnection() error {
 	})
 
 	// Start event handling goroutines
-	go this.handleOpen()
+	go this.OnOpen()
 	go this.handleMessages(conn)
 
 	return nil
 }
 
-// Handle WebSocket open event
-func (this *WSClient) handleOpen() {
-	this.OnOpen()
-}
+const wsMaxDrainBatch = 1024
 
-// Handle incoming WebSocket messages; conn is this loop's own reference to the
-// handle the conn owner adopted, the owner performs the close.
+// A single reader buffers frames while this loop dispatches them in wire order.
 func (this *WSClient) handleMessages(conn *websocket.Conn) {
+	inBatch := false
 	defer func() {
+		if inBatch {
+			this.finishDispatchBatch()
+		}
 		this.OnClose(nil)
 		this.ReleaseConnection(conn)
 	}()
 
-	for {
-		messageType, data, err := conn.ReadMessage()
-		if err != nil {
-			this.OnError(NetworkError(err))
-			return
+	inbound := make(chan any, wsMaxDrainBatch)
+	done := make(chan struct{})
+	defer close(done)
+	errCh := make(chan error, 1)
+	go func() {
+		defer close(inbound)
+		defer close(errCh)
+		for {
+			messageType, data, err := conn.ReadMessage()
+			if err != nil {
+				errCh <- err
+				return
+			}
+			// Send text frames as string and binary frames as []byte so OnMessage preserves frame type.
+			var msg any
+			switch messageType {
+			case websocket.TextMessage:
+				msg = string(data)
+			case websocket.BinaryMessage:
+				msg = data
+			default:
+				continue
+			}
+			select {
+			case inbound <- msg:
+			case <-done:
+				return
+			}
 		}
+	}()
 
-		// gorilla routes control frames to the Ping/Pong/Close handlers during
-		// the read, ReadMessage only ever returns Text or Binary, so the former
-		// Ping, Pong and Close arms here were unreachable dead code; the Ping
-		// arm also replied with an unsynchronized WriteMessage that would have
-		// raced Send's writes had it ever run, gorilla's default ping handler
-		// already answers with a concurrency safe WriteControl pong
-		switch messageType {
-		case websocket.TextMessage:
-			// the frame type travels with the payload, a text frame as a string and
-			// a binary frame as []byte, so OnMessage never has to guess it from the
-			// bytes, which a binary payload (protobuf, SBE) can pass for utf-8 text
-			this.OnMessage(string(data))
-		case websocket.BinaryMessage:
-			this.OnMessage(data)
+	for msg := range inbound {
+		inBatch = this.beginDispatchBatch()
+		this.OnMessage(msg)
+		// Drain ready frames without blocking, capped so continuous traffic cannot starve waiters.
+	drain:
+		for drained := 1; drained < wsMaxDrainBatch; drained++ {
+			select {
+			case queued, ok := <-inbound:
+				if !ok {
+					break drain
+				}
+				this.OnMessage(queued)
+			default:
+				break drain
+			}
 		}
+		if inBatch {
+			inBatch = false
+			this.finishDispatchBatch()
+		}
+	}
+	if err, ok := <-errCh; ok && err != nil {
+		this.OnError(NetworkError(err))
 	}
 }
 
-// ConnectWithBackoff performs the once-only dial decision on the client's dial owner;
-// estimate runs only when this call starts the socket, so counting real dials needs no lock.
+// ConnectWithBackoff serializes the once-only dial decision under dialMu;
+// estimate runs only when this call starts the socket, so counting real dials needs no extra lock.
 func (this *WSClient) ConnectWithBackoff(estimate func() int) (*Future, error) {
 	var dialErr error
 	delay := 0
-	this.Client.dialTable().run(func() {
+	func() {
+		this.dialMu.Lock()
+		defer this.dialMu.Unlock()
 		if this.StartedConnecting {
 			return
 		}
@@ -206,11 +241,13 @@ func (this *WSClient) ConnectWithBackoff(estimate func() int) (*Future, error) {
 		if delay <= 0 {
 			dialErr = this.CreateConnection()
 		}
-	})
+	}()
 	if delay > 0 {
 		go func() {
 			time.Sleep(time.Duration(delay) * time.Millisecond)
-			this.Client.dialTable().run(func() { _ = this.CreateConnection() })
+			this.dialMu.Lock()
+			defer this.dialMu.Unlock()
+			_ = this.CreateConnection()
 		}()
 	}
 	if dialErr != nil {
@@ -261,12 +298,6 @@ func (this *WSClient) OnPingInterval() {
 			} else {
 				var message any
 				if this.Ping != nil {
-					if pingFunc, ok := this.Ping.(func(*WSClient) any); ok {
-						message = pingFunc(this)
-					}
-					if pingFunc, ok := this.Ping.(func(any) any); ok { // todo: type Ping() function properly inside derived files
-						message = pingFunc(this)
-					}
 					if pingFunc, ok := this.Ping.(func(ClientInterface) any); ok {
 						message = pingFunc(this)
 					}
@@ -278,8 +309,8 @@ func (this *WSClient) OnPingInterval() {
 						}
 					}()
 				} else {
-					// the conn owner serializes this control frame with the message
-					// writes; no handle means the connection is already gone
+					// writePing serializes this control frame with message writes under writeMu;
+					// no handle means the connection is already gone
 					if this.HasConnection() {
 						if this.Verbose {
 							this.Log(time.Now(), "sending connection ping")
@@ -320,63 +351,11 @@ func (this *WSClient) Close() *Future {
 		if this.Disconnected == nil {
 			this.Disconnected = NewFuture()
 		}
-		// the conn owner closes the handle and drops it, so the next HasConnection
-		// reads false without a reader having to observe a nil
+		// closeConnection drops the handle under connMu and closes it outside the lock,
+		// so the next HasConnection reads false without blocking on an in-flight write
 		this.closeConnection()
 	}
 	return this.Disconnected.(*Future)
-}
-
-func (this *WSClient) Resolve(data any, subHash any) any {
-	return this.Client.Resolve(data, subHash)
-}
-
-func (this *WSClient) Future(messageHash string) <-chan AsyncResult[any] {
-	return this.Client.Future(messageHash)
-}
-
-func (this *WSClient) Reject(err any, messageHash ...any) {
-	this.Client.Reject(err, messageHash...)
-}
-
-func (this *WSClient) SendAsync(message any) <-chan AsyncResult[bool] {
-	return this.Client.SendAsync(message)
-}
-
-func (this *WSClient) Reset(err any) {
-	this.Client.Reset(err)
-}
-
-func (this *WSClient) OnPong() {
-	this.Client.OnPong()
-}
-
-func (this *WSClient) GetError() error {
-	return this.Client.GetError()
-}
-
-func (this *WSClient) SetError(err error) {
-	this.Client.SetError(err)
-}
-
-func (this *WSClient) GetUrl() string {
-	return this.Client.GetUrl()
-}
-
-func (this *WSClient) GetLastPong() *int64 {
-	return this.Client.GetLastPong()
-}
-func (this *WSClient) SetLastPong(lastPong any) {
-	this.Client.SetLastPong(lastPong)
-}
-func (this *WSClient) GetKeepAlive() int64 {
-	return this.Client.GetKeepAlive()
-}
-func (this *WSClient) SetKeepAlive(keepAlive *int64) {
-	this.Client.SetKeepAlive(keepAlive)
-}
-func (this *WSClient) GetFutures() map[string]*Future {
-	return this.Client.GetFutures()
 }
 
 // AsClient normalizes the two client implementations to the embedded *Client —

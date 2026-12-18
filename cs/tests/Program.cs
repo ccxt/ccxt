@@ -161,7 +161,7 @@ public class Tests
                 WsOrderBookCopyAtomicityTests();
                 // the client suites are timer-bound (keepalive windows, settle delays) and touch
                 // only their own WebSocketClient instances, so they overlap instead of serializing
-                await Task.WhenAll(WsClientKeepAliveLivenessTests(), WsClientKeepAliveTimeoutTests(), WsClientRetirementRaceTests(), baseTestInstance.testWsBackoffLifecycle(), WsDispatchOrderTests());
+                await Task.WhenAll(WsClientKeepAliveLivenessTests(), WsClientKeepAliveTimeoutTests(), WsClientRetirementRaceTests(), baseTestInstance.testWsBackoffLifecycle(), WsDispatchOrderTests(), baseTestInstance.testWsBacklogDrain());
                 Helper.Green("[C#] base WS tests passed");
             }
             else
