@@ -27,6 +27,7 @@ export default class gate extends Exchange {
                 'www': 'https://gate.com',
                 'api': {
                     'public': {
+                        'crossex': 'https://api.gateio.ws/api/v4',
                         'wallet': 'https://api.gateio.ws/api/v4',
                         'futures': 'https://api.gateio.ws/api/v4',
                         'margin': 'https://api.gateio.ws/api/v4',
@@ -38,6 +39,7 @@ export default class gate extends Exchange {
                     },
                     'private': {
                         'withdrawals': 'https://api.gateio.ws/api/v4',
+                        'crossex': 'https://api.gateio.ws/api/v4',
                         'wallet': 'https://api.gateio.ws/api/v4',
                         'futures': 'https://api.gateio.ws/api/v4',
                         'margin': 'https://api.gateio.ws/api/v4',
@@ -110,10 +112,12 @@ export default class gate extends Exchange {
                 'createTakeProfitOrder': true,
                 'createTriggerOrder': true,
                 'editOrder': true,
+                'editOrders': true,
                 'fetchBalance': true,
                 'fetchBorrowInterest': true,
                 'fetchBorrowRateHistories': false,
                 'fetchBorrowRateHistory': false,
+                'fetchCanceledOrders': true,
                 'fetchClosedOrders': true,
                 'fetchCrossBorrowRate': false,
                 'fetchCrossBorrowRates': false,
@@ -187,6 +191,14 @@ export default class gate extends Exchange {
             'api': {
                 'public': {
                     // all public endpoints 200r/10s per endpoint
+                    'crossex': {
+                        'get': {
+                            'rule/symbols': { 'cost': 1 } as Endpoint<List>,
+                            'rule/open_capacity': { 'cost': 1 } as Endpoint<List>,
+                            'rule/risk_limits': { 'cost': 1 } as Endpoint<List>,
+                            'transfers/coin': { 'cost': 1 } as Endpoint<List>,
+                        },
+                    },
                     'wallet': {
                         'get': {
                             'currency_chains': { 'cost': 1 } as Endpoint<List>,
@@ -302,6 +314,62 @@ export default class gate extends Exchange {
                 },
                 'private': {
                     // private endpoints default is 150r/10s per endpoint
+                    'crossex': {
+                        'get': {
+                            'transfers': { 'cost': 1 } as Endpoint<List>,
+                            'orders/{order_id}': { 'cost': 1 } as Endpoint<Dict>,
+                            'accounts': { 'cost': 1 } as Endpoint<Dict>,
+                            'positions/leverage': { 'cost': 1 } as Endpoint<Dict>,
+                            'margin_positions/leverage': { 'cost': 1 } as Endpoint<Dict>,
+                            'positions/margin_mode': { 'cost': 1 } as Endpoint<Dict>,
+                            'interest_rate': { 'cost': 1 } as Endpoint<List>,
+                            'fee': { 'cost': 1 } as Endpoint<List>,
+                            'positions': { 'cost': 1 } as Endpoint<List>,
+                            'security_positions': { 'cost': 1 } as Endpoint<List>,
+                            'margin_positions': { 'cost': 1 } as Endpoint<List>,
+                            'adl_rank': { 'cost': 1 } as Endpoint<List>,
+                            'open_orders': { 'cost': 1 } as Endpoint<List>,
+                            'history_orders': { 'cost': 1 } as Endpoint<List>,
+                            'history_positions': { 'cost': 1 } as Endpoint<List>,
+                            'history_margin_positions': { 'cost': 1 } as Endpoint<List>,
+                            'history_margin_interests': { 'cost': 1 } as Endpoint<List>,
+                            'history_trades': { 'cost': 1 } as Endpoint<List>,
+                            'account_book': { 'cost': 1 } as Endpoint<List>,
+                            'coin_discount_rate': { 'cost': 1 } as Endpoint<List>,
+                            'market/tickers': { 'cost': 20 } as Endpoint<List>,
+                            'market/funding_info': { 'cost': 20 } as Endpoint<List>,
+                            'prediction/rule/symbols': { 'cost': 1 } as Endpoint<Dict | List>,
+                            'fund_accounts': { 'cost': 1 } as Endpoint<Dict | List>,
+                            'fund_account_book': { 'cost': 1 } as Endpoint<Dict | List>,
+                            'prediction/orders/{order_id}': { 'cost': 1 } as Endpoint<Dict>,
+                            'prediction/open_orders': { 'cost': 1 } as Endpoint<Dict | List>,
+                            'prediction/history_orders': { 'cost': 1 } as Endpoint<Dict | List>,
+                            'prediction/history_trades': { 'cost': 1 } as Endpoint<Dict | List>,
+                            'prediction/positions': { 'cost': 1 } as Endpoint<Dict | List>,
+                            'prediction/history_positions': { 'cost': 1 } as Endpoint<Dict | List>,
+                        },
+                        'post': {
+                            'transfers': { 'cost': 20 } as Endpoint<Dict>,
+                            'orders': { 'cost': 2 } as Endpoint<Dict>,
+                            'batch_cancel_orders': { 'cost': 2 } as Endpoint<List>,
+                            'convert/quote': { 'cost': 20 } as Endpoint<Dict>,
+                            'convert/orders': { 'cost': 20 } as Endpoint<Dict>,
+                            'positions/leverage': { 'cost': 2 } as Endpoint<Dict>,
+                            'margin_positions/leverage': { 'cost': 2 } as Endpoint<Dict>,
+                            'position': { 'cost': 20 } as Endpoint<Dict>,
+                            'positions/margin_mode': { 'cost': 2 } as Endpoint<Dict>,
+                            'positions/margin': { 'cost': 2 } as Endpoint<Dict>,
+                            'prediction/orders': { 'cost': 2 } as Endpoint<Dict>,
+                        },
+                        'put': {
+                            'orders/{order_id}': { 'cost': 2 } as Endpoint<Dict>,
+                            'accounts': { 'cost': 12 } as Endpoint<Dict>,
+                        },
+                        'delete': {
+                            'orders/{order_id}': { 'cost': 2 } as Endpoint<Dict>,
+                            'prediction/orders/{order_id}': { 'cost': 2 } as Endpoint<Dict>,
+                        },
+                    },
                     'withdrawals': {
                         'post': {
                             'withdrawals': { 'cost': 20 } as Endpoint<Dict>, // 1r/s cost = 20 / 1 = 20
@@ -545,6 +613,7 @@ export default class gate extends Exchange {
                         },
                         'put': {
                             '{settle}/orders/{order_id}': { 'cost': 1 } as Endpoint<Dict>,
+                            '{settle}/price_orders/amend/{order_id}': { 'cost': 1 } as Endpoint<Dict | string>,
                             '{settle}/price_orders/{order_id}': { 'cost': 1 } as Endpoint<Dict>,
                         },
                         'delete': {
@@ -727,6 +796,7 @@ export default class gate extends Exchange {
                         'get': {
                             'get_user_def_bank': { 'cost': 1 } as Endpoint<Dict>,
                             'order/list': { 'cost': 1 } as Endpoint<Dict>,
+                            'stable_coin/order/detail': { 'cost': 1 } as Endpoint<Dict>,
                             'stable_coin/order/list': { 'cost': 1 } as Endpoint<Dict>,
                             'order/detail': { 'cost': 1 } as Endpoint<Dict>,
                             'bank/list': { 'cost': 1 } as Endpoint<List>,
@@ -1212,6 +1282,7 @@ export default class gate extends Exchange {
                     'TOO_BUSY': ExchangeNotAvailable,
                     'CROSS_ACCOUNT_NOT_FOUND': ExchangeError,
                     'RISK_LIMIT_TOO_LOW': BadRequest, // {"label":"RISK_LIMIT_TOO_LOW","detail":"limit 1000000"}
+                    'APIOrderNotSupportUpdateTouchOrder': NotSupported,
                     'AUTO_TRIGGER_PRICE_LESS_LAST': InvalidOrder,  // {"label":"AUTO_TRIGGER_PRICE_LESS_LAST","message":"invalid argument: Trigger.Price must < last_price"}
                     'AUTO_TRIGGER_PRICE_GREATE_LAST': InvalidOrder, // {"label":"AUTO_TRIGGER_PRICE_GREATE_LAST","message":"invalid argument: Trigger.Price must > last_price"}
                     'POSITION_HOLDING': BadRequest,
@@ -3748,6 +3819,7 @@ export default class gate extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
@@ -3910,6 +3982,7 @@ export default class gate extends Exchange {
      * @param {int} [params.count_total] *contract only* whether to return total number matched, default to 0(no return)
      * @param {bool} [params.unifiedAccount] set to true for fetching trades in a unified account
      * @param {bool} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
@@ -4500,6 +4573,7 @@ export default class gate extends Exchange {
      * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
      * @param {bool} [params.unifiedAccount] set to true for creating an order in the unified account
      * @param {string} [params.clientOrderId] the clientOrderId of the order
+     * @param {bool} [params.trigger] require a trigger price for this order
      * @returns {object|undefined} [An order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
@@ -4508,15 +4582,8 @@ export default class gate extends Exchange {
         }
         await this.loadUnifiedStatus ();
         const market = this.market (symbol);
-        const trigger = this.safeBool (params, 'trigger');
-        const triggerPrice = this.safeNumber2 (params, 'triggerPrice', 'stopPrice');
-        const stopLossPrice = this.safeNumber (params, 'stopLossPrice', triggerPrice);
-        const takeProfitPrice = this.safeString (params, 'takeProfitPrice');
-        const isStopLossOrder = stopLossPrice !== undefined;
-        const isTakeProfitOrder = takeProfitPrice !== undefined;
-        const isTpsl = isStopLossOrder || isTakeProfitOrder;
-        const nonTriggerOrder = !isTpsl && (trigger === undefined);
         const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, params);
+        const nonTriggerOrder = !('trigger' in orderRequest);
         // const response = await this[method] (this.deepExtend (request, params));
         //
         // spot
@@ -4627,8 +4694,8 @@ export default class gate extends Exchange {
             const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
             const extendedParams: Dict = this.extend (orderParams, params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
-            const triggerValue = this.safeStringN (orderParams, [ 'triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice' ]);
-            if (triggerValue !== undefined) {
+            const triggerValue = this.safeStringN (extendedParams, [ 'triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice' ]);
+            if ((triggerValue !== undefined) || this.safeBool (extendedParams, 'trigger', false)) {
                 throw new NotSupported (this.id + ' createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)');
             }
             extendedParams['textIsRequired'] = true; // the exchange requires a text parameter for each order here
@@ -4698,7 +4765,7 @@ export default class gate extends Exchange {
         }
         const market = this.market (symbol);
         const contract = market['contract'];
-        const trigger = this.safeBool (params, 'trigger');
+        const trigger = this.safeBool (params, 'trigger', false);
         const triggerPrice = this.safeNumber2 (params, 'triggerPrice', 'stopPrice');
         const stopLossPrice = this.safeNumber (params, 'stopLossPrice', triggerPrice);
         const takeProfitPrice = this.safeNumber (params, 'takeProfitPrice');
@@ -4719,7 +4786,13 @@ export default class gate extends Exchange {
         // this is because the other params will get extended into the request
         const clientOrderIdRaw: Str = this.safeString2 (paramsPostOnly, 'text', 'clientOrderId');
         let clientOrderId: Str = clientOrderIdRaw;
-        let query: Dict = this.omit (paramsPostOnly, [ 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'timeInForce', 'postOnly', 'clientOrderId' ]);
+        if (clientOrderIdRaw !== undefined) {
+            clientOrderId = this.gateClientOrderId (clientOrderIdRaw);
+        }
+        let query: Dict = this.omit (paramsPostOnly, [ 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'timeInForce', 'postOnly', 'clientOrderId', 'text', 'trigger', 'textIsRequired' ]);
+        if (trigger && !isTpsl) {
+            throw new ArgumentsRequired (this.id + ' createOrder() requires triggerPrice, stopLossPrice or takeProfitPrice for trigger orders');
+        }
         const isLimitOrder = (type === 'limit');
         const isMarketOrder = (type === 'market');
         if (isLimitOrder && price === undefined) {
@@ -4761,8 +4834,7 @@ export default class gate extends Exchange {
             sizeRequest = signedAmount;
         }
         let request: Dict = {};
-        const nonTriggerOrder = !isTpsl && (trigger === undefined);
-        if (nonTriggerOrder) {
+        if (!isTpsl) {
             if (contract === true) {
                 // contract order
                 request = {
@@ -4835,25 +4907,10 @@ export default class gate extends Exchange {
                     request['time_in_force'] = timeInForce;
                 }
             }
-            const textIsRequired = this.safeBool (query, 'textIsRequired', false);
-            if (clientOrderIdRaw !== undefined) {
-                // user-defined, must follow the rules if not empty
-                //     prefixed with t-
-                //     no longer than 28 bytes without t- prefix
-                //     can only include 0-9, A-Z, a-z, underscores (_), hyphens (-) or dots (.)
-                if (clientOrderIdRaw.length > 28) {
-                    throw new BadRequest (this.id + ' createOrder () clientOrderId or text param must be up to 28 characters');
-                }
-                query = this.omit (query, 'textIsRequired');
-                if (!clientOrderIdRaw.startsWith ('t')) {
-                    clientOrderId = 't-' + clientOrderIdRaw;
-                }
+            if (clientOrderId !== undefined) {
                 request['text'] = clientOrderId;
-            } else {
-                if (textIsRequired) {
-                    // batchOrders requires text in the request
-                    request['text'] = 't-' + this.uuid16 ();
-                }
+            } else if (this.safeBool (paramsPostOnly, 'textIsRequired', false)) {
+                request['text'] = 't-' + this.uuid16 ();
             }
         } else {
             if (market['option']) {
@@ -4893,31 +4950,29 @@ export default class gate extends Exchange {
                     'initial': initial,
                     'settle': market['settleId'],
                 };
-                if (trigger === undefined) {
-                    let rule: Int = undefined;
-                    let triggerOrderPrice: Str = undefined;
-                    if (isStopLossOrder) {
-                        // we let trigger orders be aliases for stopLoss orders because
-                        // gateio doesn't accept conventional trigger orders for spot markets
-                        rule = (side === 'buy') ? 1 : 2;
-                        triggerOrderPrice = this.priceToPrecision (symbol, stopLossPrice);
-                    } else if (isTakeProfitOrder) {
-                        rule = (side === 'buy') ? 2 : 1;
-                        triggerOrderPrice = this.priceToPrecision (symbol, takeProfitPrice);
-                    }
-                    const priceType = this.safeInteger (query, 'price_type', 0);
-                    if (priceType < 0 || priceType > 2) {
-                        throw new BadRequest (this.id + ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price');
-                    }
-                    query = this.omit (query, [ 'price_type' ]);
-                    request['trigger'] = {
-                        // 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
-                        'price_type': priceType, // 0 latest deal price, 1 mark price, 2 index price
-                        'price': this.priceToPrecision (symbol, triggerOrderPrice), // price or gap
-                        'rule': rule, // 1 means price_type >= price, 2 means price_type <= price
-                        // 'expiration': expiration, how many seconds to wait for the condition to be triggered before cancelling the order
-                    };
+                let rule: Int = undefined;
+                let triggerOrderPrice: Str = undefined;
+                if (isStopLossOrder) {
+                    // we let trigger orders be aliases for stopLoss orders because
+                    // gateio doesn't accept conventional trigger orders for spot markets
+                    rule = (side === 'buy') ? 1 : 2;
+                    triggerOrderPrice = this.priceToPrecision (symbol, stopLossPrice);
+                } else if (isTakeProfitOrder) {
+                    rule = (side === 'buy') ? 2 : 1;
+                    triggerOrderPrice = this.priceToPrecision (symbol, takeProfitPrice);
                 }
+                const priceType = this.safeInteger (query, 'price_type', 0);
+                if (priceType < 0 || priceType > 2) {
+                    throw new BadRequest (this.id + ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price');
+                }
+                query = this.omit (query, [ 'price_type' ]);
+                request['trigger'] = {
+                    // 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
+                    'price_type': priceType, // 0 latest deal price, 1 mark price, 2 index price
+                    'price': this.priceToPrecision (symbol, triggerOrderPrice), // price or gap
+                    'rule': rule, // 1 means price_type >= price, 2 means price_type <= price
+                    // 'expiration': expiration, how many seconds to wait for the condition to be triggered before cancelling the order
+                };
             } else {
                 // spot conditional order
                 const options: Dict = this.options['createOrder'];
@@ -4937,30 +4992,28 @@ export default class gate extends Exchange {
                     },
                     'market': market['id'],
                 };
-                if (trigger === undefined) {
-                    const defaultExpiration = this.safeInteger (options, 'expiration');
-                    const expiration = this.safeInteger (query, 'expiration', defaultExpiration);
-                    let rule: Str = undefined;
-                    let triggerOrderPrice: Str = undefined;
-                    if (isStopLossOrder) {
-                        // we let trigger orders be aliases for stopLoss orders because
-                        // gateio doesn't accept conventional trigger orders for spot markets
-                        rule = (side === 'buy') ? '>=' : '<=';
-                        triggerOrderPrice = this.priceToPrecision (symbol, stopLossPrice);
-                    } else if (isTakeProfitOrder) {
-                        rule = (side === 'buy') ? '<=' : '>=';
-                        triggerOrderPrice = this.priceToPrecision (symbol, takeProfitPrice);
-                    }
-                    const triggerRequest: Dict = {
-                        'price': this.priceToPrecision (symbol, triggerOrderPrice),
-                        'rule': rule, // >= triggered when market price larger than or equal to price field, <= triggered when market price less than or equal to price field
-                        'expiration': expiration, // required, how long (in seconds) to wait for the condition to be triggered before cancelling the order
-                    };
-                    if (clientOrderId !== undefined) {
-                        triggerRequest['text'] = clientOrderId;
-                    }
-                    request['trigger'] = triggerRequest;
+                const defaultExpiration = this.safeInteger (options, 'expiration');
+                const expiration = this.safeInteger (query, 'expiration', defaultExpiration);
+                let rule: Str = undefined;
+                let triggerOrderPrice: Str = undefined;
+                if (isStopLossOrder) {
+                    // we let trigger orders be aliases for stopLoss orders because
+                    // gateio doesn't accept conventional trigger orders for spot markets
+                    rule = (side === 'buy') ? '>=' : '<=';
+                    triggerOrderPrice = this.priceToPrecision (symbol, stopLossPrice);
+                } else if (isTakeProfitOrder) {
+                    rule = (side === 'buy') ? '<=' : '>=';
+                    triggerOrderPrice = this.priceToPrecision (symbol, takeProfitPrice);
                 }
+                const triggerRequest: Dict = {
+                    'price': this.priceToPrecision (symbol, triggerOrderPrice),
+                    'rule': rule, // >= triggered when market price larger than or equal to price field, <= triggered when market price less than or equal to price field
+                    'expiration': expiration, // required, how long (in seconds) to wait for the condition to be triggered before cancelling the order
+                };
+                if (clientOrderId !== undefined) {
+                    triggerRequest['text'] = clientOrderId;
+                }
+                request['trigger'] = triggerRequest;
             }
         }
         return this.extend (request, query);
@@ -4992,6 +5045,9 @@ export default class gate extends Exchange {
 
     editOrderRequest (id: string, symbol: Str, type:OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Dict {
         const market = this.market (symbol);
+        if (!market['spot'] && !market['swap']) {
+            throw new NotSupported (this.id + ' editOrder() only supports spot and swap markets');
+        }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('editOrder', market, params);
         let accountParsed: Str = undefined;
         if (marketType !== undefined) {
@@ -5035,7 +5091,7 @@ export default class gate extends Exchange {
     /**
      * @method
      * @name gate#editOrder
-     * @description edit a trade order, gate currently only supports the modification of the price or amount fields
+     * @description edit a spot or perpetual order
      * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
      * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
      * @param {string} id order id
@@ -5045,6 +5101,8 @@ export default class gate extends Exchange {
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] amend a pending perpetual take-profit or stop-loss order
+     * @param {float} [params.triggerPrice] new trigger price for a perpetual trigger order
      * @param {bool} [params.unifiedAccount] set to true for editing an order in a unified account
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -5054,7 +5112,27 @@ export default class gate extends Exchange {
         }
         await this.loadUnifiedStatus ();
         const market = this.market (symbol);
-        const extendedRequest = this.editOrderRequest (id, symbol, type, side, amount, price, params);
+        const triggerPrice = this.safeNumber2 (params, 'triggerPrice', 'trigger_price');
+        const trigger = this.safeBool2 (params, 'trigger', 'stop', false);
+        const query = this.omit (params, [ 'trigger', 'stop', 'triggerPrice', 'trigger_price' ]);
+        const extendedRequest = this.editOrderRequest (id, symbol, type, side, amount, price, query);
+        if (trigger || (triggerPrice !== undefined)) {
+            if (!market['swap']) {
+                throw new NotSupported (this.id + ' editOrder() only supports trigger orders on swap markets');
+            }
+            let triggerRequest = this.omit (extendedRequest, [ 'currency_pair', 'account' ]);
+            if (triggerPrice !== undefined) {
+                triggerRequest['trigger_price'] = this.priceToPrecision (symbol, triggerPrice);
+            }
+            if (this.isGateFuturesContractWithDecimalSize (market) && (amount !== undefined)) {
+                triggerRequest['amount'] = this.safeString (triggerRequest, 'size');
+                triggerRequest = this.omit (triggerRequest, 'size');
+            }
+            const response = await this.privateFuturesPutSettlePriceOrdersAmendOrderId (triggerRequest);
+            // Gate also returns the trigger order id directly on testnet.
+            const triggerOrder = this.safeDict ([ response ], 0, { 'id': response });
+            return this.parseOrder (triggerOrder, market);
+        }
         //
         //     {
         //         "id": "243233276443",
@@ -5094,13 +5172,93 @@ export default class gate extends Exchange {
         return this.parseOrder (swapOrder, market);
     }
 
+    /**
+     * @method
+     * @name gate#editOrders
+     * @description amend up to five spot orders or ten perpetual orders with the same settlement currency
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @param {object[]} orders orders with id, symbol, type, side, amount or price and optional params
+     * @param {object} [params] extra parameters applied to each order
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */
+    override async editOrders (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
+        const ordersLength = orders.length;
+        if (ordersLength === 0) {
+            throw new ArgumentsRequired (this.id + ' editOrders() requires at least one order');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        await this.loadUnifiedStatus ();
+        const firstMarket = this.market (this.safeString (orders[0], 'symbol'));
+        const spot = this.safeBool (firstMarket, 'spot');
+        const settle = this.safeString (firstMarket, 'settleId');
+        const maxOrders = spot ? 5 : 10;
+        if (ordersLength > maxOrders) {
+            throw new BadRequest (this.id + ' editOrders() accepts at most ' + maxOrders.toString () + ' orders');
+        }
+        const requests: Dict[] = [];
+        if (!spot) {
+            requests.push ({ 'settle': settle });
+        }
+        for (let i = 0; i < orders.length; i++) {
+            const order = this.safeDict (orders, i);
+            const symbol = this.safeString (order, 'symbol');
+            const market = this.market (symbol);
+            if ((this.safeBool (market, 'spot') !== spot) || (this.safeString (market, 'settleId') !== settle)) {
+                throw new BadRequest (this.id + ' editOrders() requires the same market type and settlement currency');
+            }
+            const id = this.safeString (order, 'id');
+            if (id === undefined) {
+                throw new ArgumentsRequired (this.id + ' editOrders() requires an id for each order');
+            }
+            const orderParams: Dict = this.extend (params, this.safeDict (order, 'params', {}));
+            const trigger = this.safeBool2 (orderParams, 'trigger', 'stop', false);
+            if (trigger || (this.safeString2 (orderParams, 'triggerPrice', 'trigger_price') !== undefined)) {
+                throw new NotSupported (this.id + ' editOrders() does not support trigger orders');
+            }
+            const amount = this.safeNumber (order, 'amount');
+            const price = this.safeNumber (order, 'price');
+            if (spot && (amount !== undefined) && (price !== undefined)) {
+                throw new BadRequest (this.id + ' editOrders() can only change one of amount or price per spot order');
+            }
+            const orderType = this.safeString (order, 'type') as OrderType;
+            const side = this.safeString (order, 'side') as OrderSide;
+            const request = this.editOrderRequest (id, symbol, orderType, side, amount, price, this.omit (orderParams, [ 'trigger', 'stop' ]));
+            if (spot) {
+                requests.push (request);
+            } else {
+                const item = this.omit (request, [ 'settle', 'currency_pair', 'account' ]);
+                if (amount !== undefined) {
+                    item['size'] = this.safeString (request, 'size');
+                }
+                requests.push (item);
+            }
+        }
+        const response = spot ? await this.privateSpotPostAmendBatchOrders (requests) : await this.privateFuturesPostSettleBatchAmendOrders (requests);
+        return this.parseGateBatchOrders (response, false);
+    }
+
     parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'open': 'open',
             '_new': 'open',
             'filled': 'closed',
             'cancelled': 'canceled',
-            'liquidated': 'closed',
+            'liquidated': 'canceled',
+            'liquidate_cancelled': 'canceled',
+            'depth_not_enough': 'canceled',
+            'trader_not_enough': 'canceled',
+            'price_protect_cancelled': 'canceled',
+            'small': 'rejected',
+            'poc': 'rejected',
+            'fok': 'canceled',
+            'stp': 'canceled',
+            'auto_deleveraged': 'canceled',
+            'reduce_only': 'canceled',
+            'position_closed': 'canceled',
+            'reduce_out': 'canceled',
             'ioc': 'canceled',
             'failed': 'canceled',
             'expired': 'canceled',
@@ -5350,7 +5508,8 @@ export default class gate extends Exchange {
             type = isMarketOrder ? 'market' : 'limit';
             side = Precise.stringGt (amount, '0') ? 'buy' : 'sell';
         }
-        const rawStatus = this.safeStringN (order, [ 'finish_as', 'status', 'open' ]);
+        const finishAs = this.safeString (order, 'finish_as');
+        const rawStatus = ((finishAs === undefined) || (finishAs === 'unknown') || (finishAs === '')) ? this.safeString (order, 'status') : finishAs;
         let timestampStr: Str = this.safeString (order, 'create_time_ms');
         if (timestampStr === undefined) {
             timestampStr = this.safeString2 (order, 'create_time', 'ctime');
@@ -5474,6 +5633,25 @@ export default class gate extends Exchange {
         }, market);
     }
 
+    /**
+     * @ignore
+     * @description normalize the Gate text field for order creation and lookup
+     */
+    gateClientOrderId (clientOrderId: string): string {
+        const text: string = clientOrderId.startsWith ('t-') ? clientOrderId : ('t-' + clientOrderId);
+        const textLength = text.length;
+        if (textLength > 30) {
+            throw new BadRequest (this.id + ' clientOrderId must be at most 28 bytes excluding the t- prefix');
+        }
+        const allowed = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-.';
+        for (let i = 2; i < textLength; i++) {
+            if (allowed.indexOf (text.slice (i, i + 1)) < 0) {
+                throw new BadRequest (this.id + ' clientOrderId can only contain ASCII letters, digits, underscores, hyphens and dots');
+            }
+        }
+        return text;
+    }
+
     fetchOrderRequest (id: string, symbol: Str = undefined, params: Dict = {}): [Dict, Dict] {
         let market: Market = undefined;
         if (symbol !== undefined) {
@@ -5484,11 +5662,7 @@ export default class gate extends Exchange {
         const clientOrderIdRaw = this.safeString2 (paramsOmitted, 'text', 'clientOrderId');
         let orderId = id;
         if (clientOrderIdRaw !== undefined) {
-            if (!clientOrderIdRaw.startsWith ('t')) {
-                orderId = 't-' + clientOrderIdRaw;
-            } else {
-                orderId = clientOrderIdRaw;
-            }
+            orderId = this.gateClientOrderId (clientOrderIdRaw);
         }
         const paramsOrder = (clientOrderIdRaw !== undefined) ? this.omit (paramsOmitted, [ 'text', 'clientOrderId' ]) : paramsOmitted;
         const [ type, query ] = this.handleMarketTypeAndParams ('fetchOrder', market, paramsOrder);
@@ -5609,13 +5783,46 @@ export default class gate extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async fetchClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        const orders = await this.fetchFinishedOrders ('fetchClosedOrders', symbol, since, limit, params);
+        return this.filterBy (orders, 'status', 'closed') as Order[];
+    }
+
+    /**
+     * @method
+     * @name gate#fetchCanceledOrders
+     * @description fetch canceled orders from Gate's finished order history
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest order timestamp in milliseconds
+     * @param {int} [limit] maximum number of finished orders to search
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] fetch trigger orders
+     * @param {int} [params.until] latest order timestamp in milliseconds
+     * @param {bool} [params.historical] use perpetual order history by time range
+     * @param {bool} [params.paginate] paginate results
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */
+    override async fetchCanceledOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        const orders = await this.fetchFinishedOrders ('fetchCanceledOrders', symbol, since, limit, params);
+        return this.filterBy (orders, 'status', 'canceled') as Order[];
+    }
+
+    /**
+     * @ignore
+     * @description Gate lists filled and canceled orders together
+     */
+    async fetchFinishedOrders (method: string, symbol: Str, since: Int, limit: Int, orderParams: Dict): Promise<Order[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         await this.loadUnifiedStatus ();
-        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchClosedOrders', 'paginate', false);
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (orderParams, method, 'paginate', false);
         if (paginate) {
             // see https://github.com/ccxt/ccxt/issues/22825
+            if (method === 'fetchCanceledOrders') {
+                return await this.fetchPaginatedCallDynamic ('fetchCanceledOrders', symbol, since, limit, paramsPaginate) as Order[];
+            }
             return await this.fetchPaginatedCallDynamic ('fetchClosedOrders', symbol, since, limit, paramsPaginate) as Order[];
         }
         const until = this.safeInteger (paramsPaginate, 'until');
@@ -5624,9 +5831,10 @@ export default class gate extends Exchange {
             market = this.market (symbol);
         }
         const symbolResolved: Str = (market !== undefined) ? market['symbol'] : symbol;
-        const type = this.handleMarketTypeAndParams ('fetchClosedOrders', market, paramsPaginate)[0];
-        const [ useHistorical, paramsHistorical ] = this.handleOptionBoolAndParams (paramsPaginate, 'fetchClosedOrders', 'historical', false);
-        if (!useHistorical && ((since === undefined && until === undefined) || (type !== 'swap'))) {
+        const type = this.handleMarketTypeAndParams (method, market, paramsPaginate)[0];
+        const [ useHistorical, paramsHistorical ] = this.handleOptionBoolAndParams (paramsPaginate, method, 'historical', false);
+        const trigger = this.safeBool2 (paramsHistorical, 'trigger', 'stop', false);
+        if (trigger || (type !== 'swap') || (!useHistorical && (since === undefined) && (until === undefined))) {
             return await this.fetchOrdersByStatus ('finished', symbolResolved, since, limit, paramsHistorical) as Order[];
         }
         const [ request, paramsRequest ] = this.prepareRequest (market, type, this.omit (paramsHistorical, 'type'));
@@ -6048,10 +6256,13 @@ export default class gate extends Exchange {
         if (market === undefined) {
             defaultSettle = 'usdt';
         } else {
-            defaultSettle = this.safeString (market, 'settle');
+            defaultSettle = this.safeString (market, 'settleId');
         }
         const settle = this.safeStringLower (params, 'settle', defaultSettle);
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrders', market, params);
+        if ((type !== 'spot') && (type !== 'swap')) {
+            throw new NotSupported (this.id + ' cancelOrders() only supports spot and swap markets');
+        }
         const isSpot = (type === 'spot');
         if (isSpot && (symbol === undefined)) {
             throw new ArgumentsRequired (this.id + ' cancelOrders requires a symbol argument for spot markets');
@@ -6077,7 +6288,7 @@ export default class gate extends Exchange {
             finalList.push (this.safeString (ids, i, ''));
         }
         const response = await this.privateFuturesPostSettleBatchCancelOrders (finalList);
-        return this.parseOrders (response);
+        return this.parseGateBatchOrders (response, true);
     }
 
     /**
@@ -6120,7 +6331,24 @@ export default class gate extends Exchange {
         //     }
         // ]
         //
-        return this.parseOrders (response);
+        return this.parseGateBatchOrders (response, true);
+    }
+
+    /**
+     * @ignore
+     * @description preserve batch result order and normalize successful cancellation acknowledgements
+     */
+    parseGateBatchOrders (response: List, canceled: boolean): Order[] {
+        const orders: Order[] = [];
+        for (let i = 0; i < response.length; i++) {
+            const item = this.safeDict (response, i, {});
+            const order: Dict = this.parseOrder (item);
+            if (canceled && this.safeBool (item, 'succeeded', false)) {
+                order['status'] = 'canceled';
+            }
+            orders.push (order as Order);
+        }
+        return orders;
     }
 
     /**
@@ -7225,6 +7453,26 @@ export default class gate extends Exchange {
         return this.milliseconds () - timeDifference;
     }
 
+    /**
+     * @ignore
+     * @description Gate requires unquoted int64 ids that can exceed JavaScript's safe integer range
+     */
+    gateAmendmentJson (request: Dict): string {
+        const orderId = this.safeString (request, 'order_id', '');
+        const digits = '0123456789';
+        if ((orderId === '') || orderId.startsWith ('0')) {
+            throw new InvalidOrder (this.id + ' requires a positive numeric order id');
+        }
+        for (let i = 0; i < orderId.length; i++) {
+            if (digits.indexOf (orderId.slice (i, i + 1)) < 0) {
+                throw new InvalidOrder (this.id + ' requires a numeric order id');
+            }
+        }
+        const fields = this.json (this.omit (request, 'order_id'));
+        const suffix = (fields === '{}') ? '}' : (',' + fields.slice (1));
+        return '{"order_id":' + orderId + suffix;
+    }
+
     override sign (path: string, api: string[] = [], method: string = 'GET', params: Dict = {}): Dict {
         const authentication = api[0]; // public, private
         const type = api[1]; // spot, margin, future, delivery
@@ -7233,9 +7481,9 @@ export default class gate extends Exchange {
         let bodyJson: Str = undefined;
         let signedHeaders: NullableDict = undefined;
         const containsSettle = path.indexOf ('settle') > -1;
-        if (containsSettle && (path.endsWith ('batch_cancel_orders'))) { // weird check to prevent $settle in php and converting {settle} to array(settle)
+        if (containsSettle && (path.endsWith ('batch_cancel_orders') || path.endsWith ('batch_amend_orders'))) { // weird check to prevent $settle in php and converting {settle} to array(settle)
             // special case where we need to extract the settle from the path
-            // but the body is an array of strings
+            // keep the settlement currency out of the batch body
             const settle = this.safeDict (params, 0);
             pathImploded = this.implodeParams (path, settle as Dict);
             // remove the first element from params
@@ -7260,6 +7508,13 @@ export default class gate extends Exchange {
         const baseUrl = this.safeString (this.urls['api'][authentication], type);
         if (baseUrl === undefined) {
             throw new NotSupported (this.id + ' does not have a testnet for the ' + type + ' market type.');
+        }
+        let timeUnit: Str = undefined;
+        if ((type === 'futures') && ((path === '{settle}/trades') || (path === '{settle}/my_trades') || (path === '{settle}/my_trades_timerange'))) {
+            timeUnit = this.safeString (query, 'timeUnit');
+            if (timeUnit !== undefined) {
+                query = this.omit (query, 'timeUnit');
+            }
         }
         let url: string = baseUrl + entirePath;
         if (authentication === 'public') {
@@ -7300,7 +7555,19 @@ export default class gate extends Exchange {
                     url += '?' + queryString;
                 }
                 query = this.omit (query, 'query');
-                bodyJson = this.json (query);
+                if (path.endsWith ('batch_amend_orders')) {
+                    const amendments: List = this.arraySlice (query, 0);
+                    const items: string[] = [];
+                    for (let i = 0; i < amendments.length; i++) {
+                        items.push (this.gateAmendmentJson (this.safeDict (amendments, i, {})));
+                    }
+                    bodyJson = '[' + items.join (',') + ']';
+                } else if (path.endsWith ('price_orders/amend/{order_id}')) {
+                    query['order_id'] = this.safeString (params, 'order_id');
+                    bodyJson = this.gateAmendmentJson (query);
+                } else {
+                    bodyJson = this.json (query);
+                }
             }
             const bodyPayload = (bodyJson === undefined) ? '' : bodyJson;
             const bodySignature = this.hash (this.encode (bodyPayload), sha512);
@@ -7325,6 +7592,9 @@ export default class gate extends Exchange {
                 headersResolved = {};
             }
             headersResolved['X-Gate-Size-Decimal'] = '1';
+            if (timeUnit !== undefined) {
+                headersResolved['timeUnit'] = timeUnit;
+            }
         }
         const bodyResolved: Str = bodyJson;
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };

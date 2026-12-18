@@ -10,6 +10,56 @@
         }
     },
     "methods": {
+        "editOrder": [
+            {
+                "description": "perpetual TP/SL amendment returns an object",
+                "method": "editOrder",
+                "input": ["123","BTC/USDT:USDT","limit","sell",1,50000,{"trigger":true,"triggerPrice":51000}],
+                "httpResponse": {"id":"2133862022557728768"},
+                "parsedResponse": {"id":"2133862022557728768","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":null,"symbol":"BTC/USDT:USDT","type":null,"timeInForce":null,"postOnly":false,"reduceOnly":null,"side":null,"price":null,"triggerPrice":null,"average":null,"amount":null,"cost":null,"filled":null,"remaining":null,"fee":null,"fees":[],"trades":[],"info":{"id":"2133862022557728768"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            },
+            {
+                "description": "perpetual TP/SL amendment returns a bare id",
+                "method": "editOrder",
+                "input": ["123","BTC/USDT:USDT","limit","sell",1,50000,{"trigger":true,"triggerPrice":51000}],
+                "httpResponse": "2133862022557728768",
+                "parsedResponse": {"id":"2133862022557728768","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":null,"symbol":"BTC/USDT:USDT","type":null,"timeInForce":null,"postOnly":false,"reduceOnly":null,"side":null,"price":null,"triggerPrice":null,"average":null,"amount":null,"cost":null,"filled":null,"remaining":null,"fee":null,"fees":[],"trades":[],"info":{"id":"2133862022557728768"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            }
+        ],
+        "editOrders": [
+            {
+                "description": "mixed batch amendment results",
+                "method": "editOrders",
+                "input": [[{"id":"111","symbol":"BTC/USDT:USDT","type":"limit","side":"buy","price":50000},{"id":"112","symbol":"BTC/USDT:USDT","type":"limit","side":"buy","price":50001}]],
+                "httpResponse": [{"id":"111","status":"open","contract":"BTC_USDT","finish_as":"open","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc","succeeded":true},{"id":"112","succeeded":false,"label":"ORDER_NOT_FOUND"}],
+                "parsedResponse": [{"id":"111","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"open","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"111","status":"open","contract":"BTC_USDT","finish_as":"open","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc","succeeded":true},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"clientOrderId":null,"info":{"id":"112","succeeded":false,"label":"ORDER_NOT_FOUND"},"status":"rejected","id":"112","fees":[],"timestamp":null,"datetime":null,"symbol":null,"type":null,"side":null,"lastTradeTimestamp":null,"lastUpdateTimestamp":null,"price":null,"amount":null,"cost":null,"average":null,"filled":null,"remaining":null,"timeInForce":null,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null,"fee":null}]
+            }
+        ],
+        "cancelOrders": [
+            {
+                "description": "mixed batch cancellation results",
+                "method": "cancelOrders",
+                "input": [["111","112"],"BTC/USDT:USDT"],
+                "httpResponse": [{"id":"111","contract":"BTC_USDT","succeeded":true},{"id":"112","succeeded":false,"label":"ORDER_NOT_FOUND"}],
+                "parsedResponse": [{"id":"111","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":null,"postOnly":false,"reduceOnly":null,"side":"sell","price":null,"triggerPrice":null,"average":null,"amount":null,"cost":null,"filled":null,"remaining":null,"fee":null,"fees":[],"trades":[],"info":{"id":"111","contract":"BTC_USDT","succeeded":true},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"clientOrderId":null,"info":{"id":"112","succeeded":false,"label":"ORDER_NOT_FOUND"},"status":"rejected","id":"112","fees":[],"timestamp":null,"datetime":null,"symbol":null,"type":null,"side":null,"lastTradeTimestamp":null,"lastUpdateTimestamp":null,"price":null,"amount":null,"cost":null,"average":null,"filled":null,"remaining":null,"timeInForce":null,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null,"fee":null}]
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "liquidation cancels the resting order",
+                "method": "fetchOrder",
+                "input": ["112","BTC/USDT:USDT"],
+                "httpResponse": {"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"liquidated","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},
+                "parsedResponse": {"id":"112","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"liquidated","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            },
+            {
+                "description": "post-only rejection",
+                "method": "fetchOrder",
+                "input": ["113","BTC/USDT"],
+                "httpResponse": {"id":"113","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"poc"},
+                "parsedResponse": {"id":"113","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"rejected","symbol":"BTC/USDT","type":"limit","timeInForce":null,"postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"113","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"poc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            }
+        ],
         "fetchFundingRateHistory": [
             {
                 "description": "paginate walks back from until over the returned t values; gate answers a from-to range with its newest rows, so fixed 8h windows got only the last day (3 of 6 rows)",
@@ -2320,7 +2370,122 @@
                 ]
             }
         ],
+        "fetchCanceledOrders": [
+            {
+                "description": "spot self trade prevention and insufficient depth",
+                "method": "fetchCanceledOrders",
+                "input": ["BTC/USDT"],
+                "httpResponse": [{"id":"113","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"stp"},{"id":"114","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"depth_not_enough"}],
+                "parsedResponse": [{"id":"113","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT","type":"limit","timeInForce":null,"postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"113","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"stp"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"id":"114","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT","type":"limit","timeInForce":null,"postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"114","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"depth_not_enough"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
+            {
+                "description": "exclude fills from perpetual cancellations",
+                "method": "fetchCanceledOrders",
+                "input": ["BTC/USDT:USDT"],
+                "httpResponse": [{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"}],
+                "parsedResponse": [{"id":"112","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
+            {
+                "description": "spot & trigger",
+                "method": "fetchCanceledOrders",
+                "input": [
+                  "BTC/USDT",
+                  null,
+                  null,
+                  {
+                    "trigger": true
+                  }
+                ],
+                "httpResponse": [
+                  {
+                    "market": "BTC_USDT",
+                    "user": "3368716",
+                    "trigger": {
+                      "price": "64444",
+                      "rule": "<=",
+                      "expiration": "86400"
+                    },
+                    "put": {
+                      "type": "limit",
+                      "side": "buy",
+                      "price": "61075.1",
+                      "amount": "0.00010000000000000000",
+                      "account": "normal",
+                      "time_in_force": "gtc",
+                      "auto_borrow": false,
+                      "auto_repay": false,
+                      "text": ""
+                    },
+                    "id": "916460068",
+                    "ctime": "1729176124",
+                    "ftime": "1729177584",
+                    "status": "canceled"
+                  }
+                ],
+                "parsedResponse": [
+                  {
+                    "id": "916460068",
+                    "clientOrderId": null,
+                    "timestamp": 1729176124000,
+                    "datetime": "2024-10-17T14:42:04.000Z",
+                    "lastTradeTimestamp": null,
+                    "status": "canceled",
+                    "symbol": "BTC/USDT",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": false,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 61075.1,
+                    "stopPrice": 64444,
+                    "triggerPrice": 64444,
+                    "average": null,
+                    "amount": 0.0001,
+                    "cost": 0,
+                    "filled": 0,
+                    "remaining": 0.0001,
+                    "fee": null,
+                    "fees": [],
+                    "trades": [],
+                    "info": {
+                        "market": "BTC_USDT",
+                        "user": "3368716",
+                        "trigger": {
+                            "price": "64444",
+                            "rule": "<=",
+                            "expiration": "86400"
+                        },
+                        "put": {
+                            "type": "limit",
+                            "side": "buy",
+                            "price": "61075.1",
+                            "amount": "0.00010000000000000000",
+                            "account": "normal",
+                            "time_in_force": "gtc",
+                            "auto_borrow": false,
+                            "auto_repay": false,
+                            "text": ""
+                        },
+                        "id": "916460068",
+                        "ctime": "1729176124",
+                        "ftime": "1729177584",
+                        "status": "canceled"
+                    },
+                    "lastUpdateTimestamp": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                  }
+                ]
+            }
+        ],
         "fetchClosedOrders": [
+            {
+                "description": "exclude canceled orders from perpetual history",
+                "method": "fetchClosedOrders",
+                "input": ["BTC/USDT:USDT"],
+                "httpResponse": [{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"}],
+                "parsedResponse": [{"id":"111","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"closed","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":50000,"amount":1,"cost":5,"filled":1,"remaining":0,"fee":null,"fees":[],"trades":[],"info":{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
             {
                 "description": "spot closed orders",
                 "disabledGO": true,
@@ -2439,98 +2604,6 @@
                         "takeProfitPrice": null,
                         "stopLossPrice": null
                     }
-                ]
-            },
-            {
-                "description": "spot & trigger",
-                "method": "fetchClosedOrders",
-                "input": [
-                  "BTC/USDT",
-                  null,
-                  null,
-                  {
-                    "trigger": true
-                  }
-                ],
-                "httpResponse": [
-                  {
-                    "market": "BTC_USDT",
-                    "user": "3368716",
-                    "trigger": {
-                      "price": "64444",
-                      "rule": "<=",
-                      "expiration": "86400"
-                    },
-                    "put": {
-                      "type": "limit",
-                      "side": "buy",
-                      "price": "61075.1",
-                      "amount": "0.00010000000000000000",
-                      "account": "normal",
-                      "time_in_force": "gtc",
-                      "auto_borrow": false,
-                      "auto_repay": false,
-                      "text": ""
-                    },
-                    "id": "916460068",
-                    "ctime": "1729176124",
-                    "ftime": "1729177584",
-                    "status": "canceled"
-                  }
-                ],
-                "parsedResponse": [
-                  {
-                    "id": "916460068",
-                    "clientOrderId": null,
-                    "timestamp": 1729176124000,
-                    "datetime": "2024-10-17T14:42:04.000Z",
-                    "lastTradeTimestamp": null,
-                    "status": "canceled",
-                    "symbol": "BTC/USDT",
-                    "type": "limit",
-                    "timeInForce": "GTC",
-                    "postOnly": false,
-                    "reduceOnly": null,
-                    "side": "buy",
-                    "price": 61075.1,
-                    "stopPrice": 64444,
-                    "triggerPrice": 64444,
-                    "average": null,
-                    "amount": 0.0001,
-                    "cost": 0,
-                    "filled": 0,
-                    "remaining": 0.0001,
-                    "fee": null,
-                    "fees": [],
-                    "trades": [],
-                    "info": {
-                        "market": "BTC_USDT",
-                        "user": "3368716",
-                        "trigger": {
-                            "price": "64444",
-                            "rule": "<=",
-                            "expiration": "86400"
-                        },
-                        "put": {
-                            "type": "limit",
-                            "side": "buy",
-                            "price": "61075.1",
-                            "amount": "0.00010000000000000000",
-                            "account": "normal",
-                            "time_in_force": "gtc",
-                            "auto_borrow": false,
-                            "auto_repay": false,
-                            "text": ""
-                        },
-                        "id": "916460068",
-                        "ctime": "1729176124",
-                        "ftime": "1729177584",
-                        "status": "canceled"
-                    },
-                    "lastUpdateTimestamp": null,
-                    "takeProfitPrice": null,
-                    "stopLossPrice": null
-                  }
                 ]
             },
             {
