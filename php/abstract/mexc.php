@@ -652,6 +652,12 @@ abstract class mexc extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function contract_public_get_funding_rate($params = array()) {
+        return $this->request('funding_rate', array('contract', 'public'), 'GET', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function contract_public_get_funding_rate_symbol($params = array()) {
         return $this->request('funding_rate/{symbol}', array('contract', 'public'), 'GET', $params, array("cost" => 2));
     }
@@ -2088,6 +2094,12 @@ abstract class mexc extends \ccxt\Exchange {
      */
     public function contractPublicGetFairPriceSymbol($params = array()) {
         return $this->request('fair_price/{symbol}', array('contract', 'public'), 'GET', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function contractPublicGetFundingRate($params = array()) {
+        return $this->request('funding_rate', array('contract', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return array<string, mixed>

@@ -1,7 +1,8 @@
 import backpackRest from '../backpack.js';
-import type { Balances, Bool, Dict, NullableDict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import type { Balances, Dict, Dictionary, NullableDict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class backpack extends backpackRest {
     describe(): Dict;
     /**
@@ -38,8 +39,8 @@ export default class backpack extends backpackRest {
      * @returns {object} unified tickers
      */
     subscribeWsTickers(methodName: string, symbols?: Strings, params?: Dict, bidAsk?: boolean, unwatch?: boolean): Promise<Tickers>;
-    watchPublic(topics: string[], messageHashes: string[], params?: Dict, unwatch?: boolean): Promise<any>;
-    watchPrivate(topics: string[], messageHashes: string[], params?: Dict, unwatch?: boolean): Promise<any>;
+    watchPublic(topics: string[], messageHashes: string[], params?: Dict, unwatch?: boolean): Promise<unknown>;
+    watchPrivate(topics: string[], messageHashes: string[], params?: Dict, unwatch?: boolean): Promise<unknown>;
     handleUnsubscriptions(url: string, messageHashes: string[], message: Dict): void;
     /**
      * @method
@@ -68,7 +69,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.channel] stockPrice or stockIndicativeQuote, matching the subscription
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name backpack#watchTickers
@@ -96,7 +97,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.channel] stockPrice or stockIndicativeQuote, matching the subscription
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleTicker(client: Client, message: Dict): void;
     parseWsTicker(ticker: Dict, market?: Market): Ticker;
     /**
@@ -135,7 +136,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.channel] stockPrice or stockIndicativeQuote, matching the subscription
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleBidAsk(client: Client, message: Dict): void;
     parseWsBidAsk(ticker: Dict, market?: Market): Ticker;
     /**
@@ -165,7 +166,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name backpack#watchOHLCVForSymbols
@@ -179,7 +180,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     /**
      * @method
      * @name backpack#unWatchOHLCVForSymbols
@@ -191,9 +192,9 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<any>;
+    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name backpack#watchTrades
@@ -219,7 +220,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name backpack#watchTradesForSymbols
@@ -245,7 +246,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     /**
@@ -285,7 +286,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name backpack#unWatchOrderBookForSymbols
@@ -297,11 +298,11 @@ export default class backpack extends backpackRest {
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
-    handleBidAsks(bookSide: any, bidAsks: any[]): void;
-    getCacheIndex(orderbook: NullableDict, cache: any[]): number;
+    handleBookDelta(orderbook: WsOrderBook, delta: Dict | List): void;
+    handleBidAsks(bookSide: OrderBookSide, bidAsks: List): void;
+    getCacheIndex(orderbook: NullableDict, cache: List): number;
     /**
      * @method
      * @name backpack#watchOrders
@@ -325,7 +326,7 @@ export default class backpack extends backpackRest {
      * @param {boolean} [params.stock] selects tokenized stock order subscriptions
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<unknown>;
     handleOrder(client: Client, message: Dict): void;
     /**
      * @ignore
@@ -356,7 +357,7 @@ export default class backpack extends backpackRest {
      * @param {boolean} [params.stock] accepts the tokenized stock view selector; explicit because this method has no symbol
      * @returns {object} unsubscription result
      */
-    unWatchBalance(params?: Dict): Promise<any>;
+    unWatchBalance(params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -391,9 +392,9 @@ export default class backpack extends backpackRest {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    unWatchPositions(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchPositions(symbols?: Strings, params?: Dict): Promise<unknown>;
     handlePositions(client: Client, message: Dict): void;
     parseWsPosition(position: Dict, market?: Market): Position;
     handleMessage(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
 }

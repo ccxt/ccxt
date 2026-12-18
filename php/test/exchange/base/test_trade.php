@@ -30,7 +30,7 @@ function test_trade($exchange, $skipped_properties, $method, $entry, $symbol, $n
         'price' => $exchange->parse_number('0.06917684'),
         'amount' => $exchange->parse_number('1.5'),
         'cost' => $exchange->parse_number('0.10376526'),
-        'fees' => [],
+        'fees' => array(),
         'fee' => array(
             'cost' => $exchange->parse_number('0.001'),
             'currency' => 'USDT',
@@ -38,25 +38,26 @@ function test_trade($exchange, $skipped_properties, $method, $entry, $symbol, $n
     );
     // todo: add takeOrMaker as mandatory (atm, many exchanges fail)
     // removed side because some public endpoints return trades without side
-    $empty_allowed_for = ['fees', 'fee', 'symbol', 'order', 'id', 'takerOrMaker'];
+    $empty_allowed_for = array('fees', 'fee', 'symbol', 'order', 'id', 'takerOrMaker');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry, $now);
     assert_symbol($exchange, $skipped_properties, $method, $entry, 'symbol', $symbol);
     //
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'side', ['buy', 'sell']);
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'side', array('buy', 'sell'));
     if ($is_public_trade) {
         // for public trades (fetchTrades & watchTrades), it must be either 'taker' or undefined
-        assert_in_array($exchange, $skipped_properties, $method, $entry, 'takerOrMaker', ['taker', null]);
+        assert_in_array($exchange, $skipped_properties, $method, $entry, 'takerOrMaker', array('taker', null));
     } else {
         // for private trades (fetchMyTrades & watchMyTrades), it can be any
-        assert_in_array($exchange, $skipped_properties, $method, $entry, 'takerOrMaker', ['taker', 'maker', null]);
+        assert_in_array($exchange, $skipped_properties, $method, $entry, 'takerOrMaker', array('taker', 'maker', null));
     }
     assert_fee_structure($exchange, $skipped_properties, $method, $entry, 'fee');
     if (!(is_array($skipped_properties) && array_key_exists('fees', $skipped_properties))) {
         // todo: remove undefined check and probably non-empty array check later
-        if ($entry['fees'] !== null) {
-            for ($i = 0; $i < count($entry['fees']); $i++) {
-                assert_fee_structure($exchange, $skipped_properties, $method, $entry['fees'], $i);
+        $fees = $exchange->safe_list($entry, 'fees');
+        if ($fees !== null) {
+            for ($i = 0; $i < count($fees); $i++) {
+                assert_fee_structure($exchange, $skipped_properties, $method, $fees, $i);
             }
         }
     }

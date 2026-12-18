@@ -4,15 +4,16 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from typing import Optional
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
+from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.precise import Precise
 
 
@@ -56,17 +57,17 @@ class poloniex(ccxt.async_support.poloniex):
             'options': {
                 'createMarketBuyOrderRequiresPrice': True,
                 'watchBalance': {
-                    'fetchBalanceSnapshot': True,  # or false
-                    'awaitBalanceSnapshot': True,  # whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot': True,
+                    'awaitBalanceSnapshot': True,
                 },
                 'tradesLimit': 1000,
                 'ordersLimit': 1000,
                 'OHLCVLimit': 1000,
                 'watchOrderBook': {
-                    'name': 'book_lv2',  # can also be 'book'
+                    'name': 'book_lv2',
                 },
-                'connectionsLimit': 2000,  # 2000 public, 2000 private, 4000 total, only for subscribe events, unsubscribe not restricted
-                'requestsLimit': 500,  # per second, only for subscribe events, unsubscribe not restricted
+                'connectionsLimit': 2000,
+                'requestsLimit': 500,
                 'timeframes': {
                     '1m': 'candles_minute_1',
                     '5m': 'candles_minute_5',
@@ -90,9 +91,9 @@ class poloniex(ccxt.async_support.poloniex):
             },
         })
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> Optional[dict]:
         """
- @ignore
+        @ignore
         authenticates the user to access private web socket channels
 
         https://api-docs.poloniex.com/spot/websocket/authentication
@@ -101,11 +102,14 @@ class poloniex(ccxt.async_support.poloniex):
         """
         self.check_required_credentials()
         timestamp = self.number_to_string(self.milliseconds())
-        url = self.safe_string(self.urls['api']['ws'], 'private', '')
+        url = self.urls['api']['ws']['private']
         messageHash = 'authenticated'
         client = self.client(url)
-        future = self.safe_value(client.subscriptions, messageHash)
-        if future is None:
+        subscribed = (messageHash in client.subscriptions)
+        future = client.subscriptions[messageHash] if subscribed else None
+        if messageHash in client.futures:
+            future = await client.future(messageHash)
+        elif not subscribed:
             accessPath = '/ws'
             requestString = 'GET\n' + accessPath + '\nsignTimestamp=' + timestamp
             signature = self.hmac(self.encode(requestString), self.encode(self.secret), hashlib.sha256, 'base64')
@@ -116,8 +120,8 @@ class poloniex(ccxt.async_support.poloniex):
                     'key': self.apiKey,
                     'signTimestamp': timestamp,
                     'signature': signature,
-                    'signatureMethod': 'HmacSHA256',  # optional
-                    'signatureVersion': '2',          # optional
+                    'signatureMethod': 'HmacSHA256',
+                    'signatureVersion': '2',
                 },
             }
             message = self.extend(request, params)
@@ -145,9 +149,9 @@ class poloniex(ccxt.async_support.poloniex):
             client.subscriptions[messageHash] = future
         return future
 
-    async def subscribe(self, name: str, messageHash: str, isPrivate: bool, symbols: Strings = None, params: dict = {}):
+    async def subscribe(self, name: str, messageHash: str, isPrivate: bool, symbols: Strings = None, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         Connects to a websocket channel
         :param str name: name of the channel
         :param str messageHash: unique identifier for the message
@@ -161,17 +165,13 @@ class poloniex(ccxt.async_support.poloniex):
             publicOrPrivate = 'private'
         url = self.safe_string(self.urls['api']['ws'], publicOrPrivate)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscribe = {
             'event': 'subscribe',
-            'channel': [
-                name,
-            ],
+            'channel': [name],
         }
-        marketIds = []
-        if self.is_empty(symbols):
-            marketIds.append('all')
-        else:
+        marketIds = ['all']
+        if not self.is_empty(symbols):
             if symbols is None:
                 raise ArgumentsRequired(self.id + ' subscribe() symbols is required')
             marketIds = self.market_ids(symbols)
@@ -184,9 +184,9 @@ class poloniex(ccxt.async_support.poloniex):
         request = self.extend(subscribe, params)
         return await self.watch(url, symbolsHash, request, symbolsHash)
 
-    async def un_subscribe(self, name: str, symbols: list[str], messageHashes: list[str], params: dict = {}):
+    async def un_subscribe(self, name: str, symbols: list[str], messageHashes: list[str], params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         unsubscribes from a public websocket channel
         :param str name: name of the channel
         :param str[] symbols: CCXT market symbols
@@ -197,22 +197,20 @@ class poloniex(ccxt.async_support.poloniex):
         url = self.urls['api']['ws']['public']
         request = {
             'event': 'unsubscribe',
-            'channel': [
-                name,
-            ],
+            'channel': [name],
             'symbols': self.market_ids(symbols),
         }
         return await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes)
 
     async def trade_request(self, name: str, params: dict = {}) -> list[Order]:
         """
- @ignore
+        @ignore
         Connects to a websocket channel
         :param str name: name of the channel
         :param dict [params]: extra parameters specific to the poloniex api
         :returns dict: data from the websocket stream
         """
-        url = self.safe_string(self.urls['api']['ws'], 'private', '')
+        url = self.urls['api']['ws']['private']
         messageHash = self.number_to_string(self.nonce())
         subscribe = {
             'id': messageHash,
@@ -223,7 +221,6 @@ class poloniex(ccxt.async_support.poloniex):
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
-
         https://api-docs.poloniex.com/spot/websocket/trade-request#create-order
 
         create a trade order
@@ -233,13 +230,13 @@ class poloniex(ccxt.async_support.poloniex):
         :param float amount: how much of currency you want to trade in units of base currency
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.timeInForce]: GTC(default), IOC, FOK
+        :param str [params.timeInForce]: GTC (default), IOC, FOK
         :param str [params.clientOrderId]: Maximum 64-character length.*
         :param float [params.cost]: *spot market buy only* the quote quantity that can be used as an alternative for the amount
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param str [params.amount]: quote units for the order
-        :param boolean [params.allowBorrow]: allow order to be placed by borrowing funds(Default: False)
+        :param boolean [params.allowBorrow]: allow order to be placed by borrowing funds (Default: False)
         :param str [params.stpMode]: self-trade prevention, defaults to expire_taker, none: enable self-trade; expire_taker: taker order will be canceled when self-trade happens
         :param str [params.slippageTolerance]: used to control the maximum slippage ratio, the value range is greater than 0 and less than 1
         :returns dict: an `order structure <https://github.com/ccxt/ccxt/wiki/Manual#order-structure>`
@@ -248,6 +245,7 @@ class poloniex(ccxt.async_support.poloniex):
             await self.load_markets()
         await self.authenticate()
         market = self.market(symbol)
+        precisionSymbol = market['symbol']
         uppercaseType = type.upper()
         if side is None:
             raise ArgumentsRequired(self.id + ' createOrderWs() side is required')
@@ -271,7 +269,7 @@ class poloniex(ccxt.async_support.poloniex):
                 quoteAmount = self.cost_to_precision(symbol, cost)
             elif createMarketBuyOrderRequiresPrice:
                 if price is None:
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend (quote quantity) in the amount argument')
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument')
                 else:
                     amountString = self.number_to_string(amount)
                     priceString = self.number_to_string(price)
@@ -281,7 +279,7 @@ class poloniex(ccxt.async_support.poloniex):
                 quoteAmount = self.cost_to_precision(symbol, amount)
             request['amount'] = quoteAmount
         else:
-            request['quantity'] = self.amount_to_precision(market['symbol'], amount)
+            request['quantity'] = self.amount_to_precision(precisionSymbol, amount)
             if price is not None:
                 request['price'] = self.price_to_precision(symbol, price)
         orders = await self.trade_request('createOrder', self.extend(request, paramsOmitted))
@@ -290,7 +288,6 @@ class poloniex(ccxt.async_support.poloniex):
 
     async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://api-docs.poloniex.com/spot/websocket/trade-request#cancel-multiple-orders
 
         cancel multiple orders
@@ -303,14 +300,13 @@ class poloniex(ccxt.async_support.poloniex):
         clientOrderId = self.safe_string(params, 'clientOrderId')
         if clientOrderId is not None:
             clientOrderIds = self.safe_list(params, 'clientOrderId', [])
-            params['clientOrderIds'] = self.array_concat(clientOrderIds, [clientOrderId])
+            params['clientOrderIds'] = (clientOrderIds + [clientOrderId])
         orders = await self.cancel_orders_ws([id], symbol, params)
         order = self.safe_dict(orders, 0)
         return order
 
     async def cancel_orders_ws(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://api-docs.poloniex.com/spot/websocket/trade-request#cancel-multiple-orders
 
         cancel multiple orders
@@ -330,11 +326,10 @@ class poloniex(ccxt.async_support.poloniex):
 
     async def cancel_all_orders_ws(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://api-docs.poloniex.com/spot/websocket/trade-request#cancel-all-orders
 
         cancel all open orders of a type. Only applicable to Option in Portfolio Margin mode, and MMP privilege is required.
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://github.com/ccxt/ccxt/wiki/Manual#order-structure>`
         """
@@ -379,7 +374,7 @@ class poloniex(ccxt.async_support.poloniex):
         """
         if self.markets is None:
             await self.load_markets()
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
+        timeframes = self.options['timeframes']
         channel = self.safe_string(timeframes, timeframe, timeframe)
         if channel is None:
             raise BadRequest(self.id + ' watchOHLCV cannot take a timeframe of ' + timeframe)
@@ -402,7 +397,7 @@ class poloniex(ccxt.async_support.poloniex):
         """
         if self.markets is None:
             await self.load_markets()
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
+        timeframes = self.options['timeframes']
         channel = self.safe_string(timeframes, timeframe, timeframe)
         if channel is None:
             raise BadRequest(self.id + ' unWatchOHLCV cannot take a timeframe of ' + timeframe)
@@ -424,7 +419,7 @@ class poloniex(ccxt.async_support.poloniex):
             await self.load_markets()
         symbolValue = self.symbol(symbol)
         tickers = await self.watch_tickers([symbolValue], params)
-        return self.safe_value(tickers, symbolValue)
+        return self.safe_dict(tickers, symbolValue)
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -475,13 +470,11 @@ class poloniex(ccxt.async_support.poloniex):
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, False, True, True)
         name = 'trades'
-        url = self.safe_string(self.urls['api']['ws'], 'public', '')
+        url = self.urls['api']['ws']['public']
         marketIds = self.market_ids(symbolsNormalized)
         subscribe = {
             'event': 'subscribe',
-            'channel': [
-                name,
-            ],
+            'channel': [name],
             'symbols': marketIds,
         }
         request = self.extend(subscribe, params)
@@ -530,7 +523,7 @@ class poloniex(ccxt.async_support.poloniex):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.poloniex.com/spot/websocket/market-data#book-level-2
 
@@ -541,7 +534,7 @@ class poloniex(ccxt.async_support.poloniex):
         """
         if self.markets is None:
             await self.load_markets()
-        watchOrderBookOptions = self.safe_dict(self.options, 'watchOrderBook')
+        watchOrderBookOptions = self.options['watchOrderBook']
         name = self.safe_string(watchOrderBookOptions, 'name', 'book_lv2')
         nameOption, paramsName = self.handle_option_string_and_params(params, 'watchOrderBook', 'name', name)
         orderbook = await self.subscribe(nameOption, nameOption, False, [symbol], paramsName)
@@ -613,10 +606,10 @@ class poloniex(ccxt.async_support.poloniex):
         # balance from a rest snapshot once per subscription - otherwise the
         # first resolves would only list the currencies that changed since
         # subscribing
-        url = self.safe_string(self.urls['api']['ws'], 'private', '')
+        url = self.urls['api']['ws']['private']
         client = self.client(url)
         self.set_balance_cache(client, name)
-        options = self.safe_dict(self.options, 'watchBalance')
+        options = self.options['watchBalance']
         fetchBalanceSnapshot = self.safe_bool(options, 'fetchBalanceSnapshot', False)
         awaitBalanceSnapshot = self.safe_bool(options, 'awaitBalanceSnapshot', True)
         if (fetchBalanceSnapshot) and (awaitBalanceSnapshot):
@@ -626,7 +619,7 @@ class poloniex(ccxt.async_support.poloniex):
     def set_balance_cache(self, client: Client, type: str):
         if type in client.subscriptions:
             return
-        options = self.safe_dict(self.options, 'watchBalance')
+        options = self.options['watchBalance']
         fetchBalanceSnapshot = self.safe_bool(options, 'fetchBalanceSnapshot', False)
         if fetchBalanceSnapshot:
             messageHash = type + ':fetchBalanceSnapshot'
@@ -640,18 +633,22 @@ class poloniex(ccxt.async_support.poloniex):
         # the object keeps its identity and deltas that arrived while the
         # snapshot was in flight are not overwritten; the free/used/total
         # aggregates are rebuilt from the merged currencies by safeBalance
-        reserved = ['info', 'timestamp', 'datetime', 'free', 'used', 'total']
+        hadInfo = ('info' in self.balance)
+        reserved = ['timestamp', 'datetime', 'free', 'used', 'total']
         keys = list(response.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            if self.in_array(key, reserved):
+            if (key in reserved):
                 continue
             if not (key in self.balance):
                 self.balance[key] = response[key]
-        if not ('info' in self.balance):
-            self.balance['info'] = response['info']
-            self.balance['timestamp'] = response['timestamp']
-            self.balance['datetime'] = response['datetime']
+        if not hadInfo:
+            snapshotTimestamp = self.safe_integer(response, 'timestamp')
+            if snapshotTimestamp is not None:
+                self.balance['timestamp'] = snapshotTimestamp
+            snapshotDatetime = self.safe_string(response, 'datetime')
+            if snapshotDatetime is not None:
+                self.balance['datetime'] = snapshotDatetime
         self.balance = self.safe_balance(self.balance)
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
@@ -659,7 +656,7 @@ class poloniex(ccxt.async_support.poloniex):
             future.resolve()
             client.resolve(self.balance, type)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #    {
         #        "symbol": "BTC_USDT",
@@ -706,22 +703,21 @@ class poloniex(ccxt.async_support.poloniex):
         #    }
         #
         dataList = self.safe_list(message, 'data')
-        data = self.safe_dict(dataList, 0)
+        data = self.safe_dict(dataList, 0, {})
         channel = self.safe_string(message, 'channel')
         marketId = self.safe_string(data, 'symbol')
         symbol = self.safe_symbol(marketId)
         market = self.safe_market(symbol)
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
+        timeframes = self.options['timeframes']
         timeframe = self.find_timeframe(channel, timeframes)
         parsed = self.parse_ws_ohlcv(data, market)
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = None if (timeframe is None) else self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        if symbol is not None:
-            if stored is None:
+        if (symbol is not None) and (timeframe is not None):
+            symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+            if not (timeframe in symbolOhlcvs):
                 limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-                stored = ArrayCacheByTimestamp(limit)
-                if symbol is not None and timeframe is not None:
-                    self.ohlcvs[symbol][timeframe] = stored
+                self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+                self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+            stored = self.ohlcvs[symbol][timeframe]
             stored.append(parsed)
             if channel is not None:
                 messageHash = channel + '::' + symbol
@@ -748,24 +744,24 @@ class poloniex(ccxt.async_support.poloniex):
         #
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
-            item = self.safe_dict(data, i)
+            item = self.safe_dict(data, i, {})
             marketId = self.safe_string(item, 'symbol')
             if marketId is not None:
                 trade = self.parse_ws_trade(item)
-                symbol = self.safe_string(trade, 'symbol')
+                symbol = trade['symbol']
+                if symbol is None:
+                    continue
                 type = 'trades'
-                messageHash = type + '::' + self.safe_string(trade, 'symbol', '')
-                tradesArray = None if (symbol is None) else self.safe_value(self.trades, symbol)
-                if tradesArray is None:
+                messageHash = type + '::' + symbol
+                if not (symbol in self.trades):
                     tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
-                    tradesArray = ArrayCache(tradesLimit)
-                    if symbol is not None:
-                        self.trades[symbol] = tradesArray
+                    self.trades[symbol] = ArrayCache(tradesLimit)
+                tradesArray = self.trades[symbol]
                 tradesArray.append(trade)
                 client.resolve(tradesArray, messageHash)
         return message
 
-    def parse_ws_trade(self, trade: object, market: Market = None) -> Trade:
+    def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         # handleTrade
         #
@@ -840,11 +836,10 @@ class poloniex(ccxt.async_support.poloniex):
             'PENDING_CANCEL': 'open',
             'PARTIALLY_CANCELED': 'open',
             'CANCELED': 'canceled',
-            # FAILED
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_ws_order_trade(self, trade: dict, market: Market = None):
+    def parse_ws_order_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         #    {
         #        "symbol": "BTC_USDT",
@@ -938,7 +933,7 @@ class poloniex(ccxt.async_support.poloniex):
         orders = self.orders
         marketIds = []
         for i in range(0, len(data)):
-            order = self.safe_dict(data, i)
+            order = self.safe_dict(data, i, {})
             marketId = self.safe_string(order, 'symbol')
             eventType = self.safe_string(order, 'eventType')
             if marketId is not None:
@@ -959,10 +954,9 @@ class poloniex(ccxt.async_support.poloniex):
                         orders.append(parsedOrder)
                         marketIds.append(marketId)
                         continue
-                    if previousOrder['trades'] is None:
-                        previousOrder['trades'] = []
+                    previousOrder['trades'] = self.safe_list(previousOrder, 'trades', [])
                     previousOrder['trades'].append(trade)
-                    previousOrder['lastTradeTimestamp'] = trade['timestamp']
+                    previousOrder['lastTradeTimestamp'] = self.safe_integer(trade, 'timestamp')
                     totalCost = '0'
                     totalAmount = '0'
                     previousOrderTrades = self.safe_list(previousOrder, 'trades', [])
@@ -975,24 +969,27 @@ class poloniex(ccxt.async_support.poloniex):
                     if Precise.string_gt(totalAmount, '0'):
                         previousOrder['average'] = self.parse_number(Precise.string_div(totalCost, totalAmount))
                     previousOrder['cost'] = self.parse_number(totalCost)
-                    if previousOrder['filled'] is not None:
+                    previousOrderFilledRaw = self.safe_string(previousOrder, 'filled')
+                    if previousOrderFilledRaw is not None:
                         tradeAmount = self.number_to_string(trade['amount'])
                         previousOrderFilled = self.number_to_string(previousOrder['filled'])
                         previousOrderFilled = Precise.string_add(previousOrderFilled, tradeAmount)
                         previousOrder['filled'] = previousOrderFilled
-                        if previousOrder['amount'] is not None:
+                        previousOrderAmountRaw = self.safe_string(previousOrder, 'amount')
+                        if previousOrderAmountRaw is not None:
                             previousOrderAmount = self.number_to_string(previousOrder['amount'])
                             previousOrder['remaining'] = self.parse_number(Precise.string_sub(previousOrderAmount, previousOrderFilled))
-                    if previousOrder['fee'] is None:
-                        previousOrder['fee'] = {
-                            'rate': None,
-                            'cost': 0,
-                            'currency': self.safe_string(trade['fee'], 'currency'),
-                        }
-                    if (previousOrder['fee']['cost'] is not None) and (self.safe_number(trade['fee'], 'cost') is not None):
-                        stringOrderCost = self.number_to_string(previousOrder['fee']['cost'])
+                    previousOrder['fee'] = self.safe_dict(previousOrder, 'fee', {
+                        'rate': None,
+                        'cost': 0,
+                        'currency': self.safe_string(trade['fee'], 'currency'),
+                    })
+                    if (self.safe_string(previousOrder['fee'], 'cost') is not None) and (self.safe_number(trade['fee'], 'cost') is not None):
+                        stringOrderCost = self.safe_string(previousOrder['fee'], 'cost')
                         stringTradeCost = self.number_to_string(self.safe_number(trade['fee'], 'cost'))
-                        previousOrder['fee']['cost'] = Precise.string_add(stringOrderCost, stringTradeCost)
+                        previousOrder['fee'] = self.extend(self.safe_dict(previousOrder, 'fee', {}), {
+                            'cost': Precise.string_add(stringOrderCost, stringTradeCost),
+                        })
                     rawState = self.safe_string(order, 'state')
                     state = self.parse_status(rawState)
                     previousOrder['status'] = state
@@ -1002,13 +999,13 @@ class poloniex(ccxt.async_support.poloniex):
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             market = self.market(marketId)
-            symbol = self.safe_string(market, 'symbol', '')
+            symbol = market['symbol']
             messageHash = 'orders::' + symbol
             client.resolve(orders, messageHash)
         client.resolve(orders, 'orders')
         return message
 
-    def parse_ws_order(self, order: object, market: Market = None):
+    def parse_ws_order(self, order: dict, market: Market = None) -> Order:
         #
         #    {
         #        "symbol": "BTC_USDT",
@@ -1103,11 +1100,10 @@ class poloniex(ccxt.async_support.poloniex):
         data = self.safe_list(message, 'data', [])
         newTickers = {}
         for i in range(0, len(data)):
-            item = data[i]
-            marketId = self.safe_string(item, 'symbol')
+            marketId = self.safe_string(data[i], 'symbol')
             if marketId is not None:
-                ticker = self.parse_ticker(item)
-                symbol = self.safe_string(ticker, 'symbol')
+                ticker = self.parse_ticker(self.safe_dict(data, i, {}))
+                symbol = ticker['symbol']
                 if symbol is not None:
                     self.tickers[symbol] = ticker
                 if symbol is not None:
@@ -1186,22 +1182,23 @@ class poloniex(ccxt.async_support.poloniex):
             subscription = self.safe_dict(client.subscriptions, messageHash, {})
             limit = self.safe_integer(subscription, 'limit')
             timestamp = self.safe_integer(item, 'ts')
-            asks = self.safe_list(item, 'asks')
-            bids = self.safe_list(item, 'bids')
+            asks = self.safe_list(item, 'asks', [])
+            bids = self.safe_list(item, 'bids', [])
             if snapshot or update:
-                orderbook = self.safe_value(self.orderbooks, symbol)
-                if snapshot and (orderbook is None):
-                    orderbook = self.order_book({}, limit)
-                    self.orderbooks[symbol] = orderbook
-                if orderbook is None:
-                    # a delta before the snapshot (or after the book was dropped) cannot be applied
-                    continue
+                if not (symbol in self.orderbooks):
+                    if not snapshot:
+                        # a delta before the snapshot (or after the book was dropped) cannot be applied
+                        continue
+                    self.orderbooks[symbol] = self.order_book({}, limit)
+                orderbook = self.orderbooks[symbol]
                 if snapshot:
                     # reset the existing orderbook in place instead of
                     # replacing it: a consumer awakened earlier keeps a
                     # reference to the old object and would be orphaned
                     # from later updates on a resync/reconnect otherwise
-                    orderbook.reset({})
+                    orderbook.reset({
+                        'symbol': symbol,
+                    })
                 if bids is not None:
                     for j in range(0, len(bids)):
                         bid = self.safe_list(bids, j)
@@ -1216,9 +1213,9 @@ class poloniex(ccxt.async_support.poloniex):
                         amount = self.safe_number(ask, 1)
                         asksSide = orderbook['asks']
                         asksSide.store(price, amount)
-                orderbook['symbol'] = symbol
-                orderbook['timestamp'] = timestamp
-                orderbook['datetime'] = self.iso8601(timestamp)
+                book = orderbook
+                book['timestamp'] = timestamp
+                book['datetime'] = self.iso8601(timestamp)
                 client.resolve(orderbook, messageHash)
 
     def handle_balance(self, client: Client, message: dict):
@@ -1321,15 +1318,15 @@ class poloniex(ccxt.async_support.poloniex):
             'cancelAllOrders': self.handle_order_request,
             'auth': self.handle_authenticate,
         }
-        method = self.safe_value(methods, type)
         if type == 'auth':
             self.handle_authenticate(client, message)
         elif type is None:
             self.handle_order_request(client, message)
-        elif method is not None:
+        elif type in methods:
             data = self.safe_list(message, 'data', [])
             dataLength = len(data)
             if dataLength > 0:
+                method = methods[type]
                 method(client, message)
 
     def handle_unsubscription(self, client: Client, message: dict):
@@ -1342,19 +1339,29 @@ class poloniex(ccxt.async_support.poloniex):
         #
         channel = self.safe_string(message, 'channel', '')
         marketIds = self.safe_list(message, 'symbols', [])
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
+        timeframes = self.options['timeframes']
         timeframe = self.find_timeframe(channel, timeframes)
         for i in range(0, len(marketIds)):
             symbol = self.safe_symbol(self.safe_string(marketIds, i))
             subMessageHash = channel + '::' + symbol
             if channel == 'trades':
-                self.clean_cache({'topic': 'trades', 'symbols': [symbol]})
-                self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+                self.clean_cache({
+                    'topic': 'trades',
+                    'symbols': [symbol],
+                })
+                unsubHash = 'unsubscribe:' + subMessageHash
+                self.clean_unsubscription(client, subMessageHash, unsubHash)
             elif timeframe is not None:
-                self.clean_cache({'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]]})
-                self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+                self.clean_cache({
+                    'topic': 'ohlcv',
+                    'symbolsAndTimeframes': [
+                        [symbol, timeframe],
+                    ],
+                })
+                unsubHash = 'unsubscribe:' + subMessageHash
+                self.clean_unsubscription(client, subMessageHash, unsubHash)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        message: 'Invalid channel value ["ordersss"]',

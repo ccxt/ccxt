@@ -1,5 +1,5 @@
 import Exchange from './abstract/tokocrypto.js';
-import type { Balances, Currency, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, NullableDict } from './base/types.js';
+import type { Balances, Currency, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, List, NullableDict, Bool } from './base/types.js';
 /**
  * @class tokocrypto
  * @augments Exchange
@@ -51,6 +51,7 @@ export default class tokocrypto extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    fetchBinanceTrades(request: Dict, since: Int, params?: Dict): Promise<List>;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
@@ -62,6 +63,7 @@ export default class tokocrypto extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    parseTickerRows(response: Dict | List): List;
     /**
      * @ignore
      * @method
@@ -90,6 +92,7 @@ export default class tokocrypto extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
+    parseTickerResponse(response: Dict | List, market: Market): Ticker;
     /**
      * @method
      * @name tokocrypto#fetchBidsAsks
@@ -100,7 +103,7 @@ export default class tokocrypto extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name tokocrypto#fetchOHLCV
@@ -116,6 +119,7 @@ export default class tokocrypto extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
+    parseMarketKlines(response: Dict): List;
     /**
      * @method
      * @name tokocrypto#fetchBalance
@@ -272,6 +276,6 @@ export default class tokocrypto extends Exchange {
      */
     withdraw(code: string, amount: number, address: string, params?: Dict): Promise<Transaction>;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
-    calculateRateLimiterCost(api: string[], method: string, path: string, params: any, config?: Dict): Int;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict | List, config?: Dict): Int;
 }

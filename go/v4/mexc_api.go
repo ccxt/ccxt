@@ -542,6 +542,11 @@ func (this *Mexc) ContractPublicGetFairPriceSymbol(args ...any) <-chan EndpointR
 	return EndpointTyped[map[string]any](this.RequestAsync("fair_price/{symbol}", []string{"contract", "public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
+// ContractPublicGetFundingRate returns a channel that yields a JSON object.
+func (this *Mexc) ContractPublicGetFundingRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("funding_rate", []string{"contract", "public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
 // ContractPublicGetFundingRateSymbol returns a channel that yields a JSON object.
 func (this *Mexc) ContractPublicGetFundingRateSymbol(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("funding_rate/{symbol}", []string{"contract", "public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))

@@ -5,16 +5,17 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.modetrade import ImplicitAPI
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LedgerEntry, Leverage, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFees, Transaction, FundingRateHistory
+from typing import Optional
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, Market, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import NetworkError
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import NetworkError
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -25,7 +26,7 @@ class modetrade(Exchange, ImplicitAPI):
         return self.deep_extend(super(modetrade, self).describe(), {
             'id': 'modetrade',
             'name': 'Mode Trade',
-            'countries': ['KY'],  # Cayman Islands
+            'countries': ['KY'],
             'rateLimit': 100,
             'version': 'v1',
             'certified': False,
@@ -118,7 +119,7 @@ class modetrade(Exchange, ImplicitAPI):
                 'setMargin': False,
                 'setPositionMode': False,
                 'transfer': False,
-                'withdraw': True,  # exchange have that endpoint disabled atm, but was once implemented in ccxt per old docs: https://kronosresearch.github.io/wootrade-documents/#token-withdraw
+                'withdraw': True,
             },
             'timeframes': {
                 '1m': '1m',
@@ -144,9 +145,7 @@ class modetrade(Exchange, ImplicitAPI):
                     'private': 'https://testnet-api-evm.orderly.org',
                 },
                 'www': 'https://trade.mode.network',
-                'doc': [
-                    'https://orderly.network/docs/build-on-omnichain/building-on-omnichain',
-                ],
+                'doc': ['https://orderly.network/docs/build-on-omnichain/building-on-omnichain'],
                 'referral': {
                     'url': 'https://trade.mode.network?ref=MODETRADE',
                     'discount': 0.2,
@@ -156,161 +155,447 @@ class modetrade(Exchange, ImplicitAPI):
                 'v1': {
                     'public': {
                         'get': {
-                            'public/volume/stats': {'cost': 1},
-                            'public/broker/name': {'cost': 1},
-                            'public/chain_info/{broker_id}': {'cost': 1},
-                            'public/system_info': {'cost': 1},
-                            'public/vault_balance': {'cost': 1},
-                            'public/insurancefund': {'cost': 1},
-                            'public/chain_info': {'cost': 1},
-                            'faucet/usdc': {'cost': 1},
-                            'public/account': {'cost': 1},
-                            'get_account': {'cost': 1},
-                            'registration_nonce': {'cost': 1},
-                            'get_orderly_key': {'cost': 1},
-                            'public/liquidation': {'cost': 1},
-                            'public/liquidated_positions': {'cost': 1},
-                            'public/config': {'cost': 1},
-                            'public/campaign/ranking': {'cost': 10},
-                            'public/campaign/stats': {'cost': 10},
-                            'public/campaign/user': {'cost': 10},
-                            'public/campaign/stats/details': {'cost': 10},
-                            'public/campaigns': {'cost': 10},
-                            'public/points/leaderboard': {'cost': 1},
-                            'client/points': {'cost': 1},
-                            'public/points/epoch': {'cost': 1},
-                            'public/points/epoch_dates': {'cost': 1},
-                            'public/referral/check_ref_code': {'cost': 1},
-                            'public/referral/verify_ref_code': {'cost': 1},
-                            'referral/admin_info': {'cost': 1},
-                            'referral/info': {'cost': 1},
-                            'referral/referee_info': {'cost': 1},
-                            'referral/referee_rebate_summary': {'cost': 1},
-                            'referral/referee_history': {'cost': 1},
-                            'referral/referral_history': {'cost': 1},
-                            'referral/rebate_summary': {'cost': 1},
-                            'client/distribution_history': {'cost': 1},
-                            'tv/config': {'cost': 1},
-                            'tv/history': {'cost': 1},
-                            'tv/symbol_info': {'cost': 1},
-                            'tv/kline_history': {'cost': 20},
-                            'public/funding_rate_history': {'cost': 1},
-                            'public/funding_rate/{symbol}': {'cost': 0.33},
-                            'public/funding_rates': {'cost': 1},
-                            'public/info': {'cost': 1},
-                            'public/info/{symbol}': {'cost': 1},
-                            'public/market_trades': {'cost': 1},
-                            'public/token': {'cost': 1},
-                            'public/futures': {'cost': 1},
-                            'public/futures/{symbol}': {'cost': 1},
+                            'public/volume/stats': {
+                                'cost': 1,
+                            },
+                            'public/broker/name': {
+                                'cost': 1,
+                            },
+                            'public/chain_info/{broker_id}': {
+                                'cost': 1,
+                            },
+                            'public/system_info': {
+                                'cost': 1,
+                            },
+                            'public/vault_balance': {
+                                'cost': 1,
+                            },
+                            'public/insurancefund': {
+                                'cost': 1,
+                            },
+                            'public/chain_info': {
+                                'cost': 1,
+                            },
+                            'faucet/usdc': {
+                                'cost': 1,
+                            },
+                            'public/account': {
+                                'cost': 1,
+                            },
+                            'get_account': {
+                                'cost': 1,
+                            },
+                            'registration_nonce': {
+                                'cost': 1,
+                            },
+                            'get_orderly_key': {
+                                'cost': 1,
+                            },
+                            'public/liquidation': {
+                                'cost': 1,
+                            },
+                            'public/liquidated_positions': {
+                                'cost': 1,
+                            },
+                            'public/config': {
+                                'cost': 1,
+                            },
+                            'public/campaign/ranking': {
+                                'cost': 10,
+                            },
+                            'public/campaign/stats': {
+                                'cost': 10,
+                            },
+                            'public/campaign/user': {
+                                'cost': 10,
+                            },
+                            'public/campaign/stats/details': {
+                                'cost': 10,
+                            },
+                            'public/campaigns': {
+                                'cost': 10,
+                            },
+                            'public/points/leaderboard': {
+                                'cost': 1,
+                            },
+                            'client/points': {
+                                'cost': 1,
+                            },
+                            'public/points/epoch': {
+                                'cost': 1,
+                            },
+                            'public/points/epoch_dates': {
+                                'cost': 1,
+                            },
+                            'public/referral/check_ref_code': {
+                                'cost': 1,
+                            },
+                            'public/referral/verify_ref_code': {
+                                'cost': 1,
+                            },
+                            'referral/admin_info': {
+                                'cost': 1,
+                            },
+                            'referral/info': {
+                                'cost': 1,
+                            },
+                            'referral/referee_info': {
+                                'cost': 1,
+                            },
+                            'referral/referee_rebate_summary': {
+                                'cost': 1,
+                            },
+                            'referral/referee_history': {
+                                'cost': 1,
+                            },
+                            'referral/referral_history': {
+                                'cost': 1,
+                            },
+                            'referral/rebate_summary': {
+                                'cost': 1,
+                            },
+                            'client/distribution_history': {
+                                'cost': 1,
+                            },
+                            'tv/config': {
+                                'cost': 1,
+                            },
+                            'tv/history': {
+                                'cost': 1,
+                            },
+                            'tv/symbol_info': {
+                                'cost': 1,
+                            },
+                            'tv/kline_history': {
+                                'cost': 20,
+                            },
+                            'public/funding_rate_history': {
+                                'cost': 1,
+                            },
+                            'public/funding_rate/{symbol}': {
+                                'cost': 0.33,
+                            },
+                            'public/funding_rates': {
+                                'cost': 1,
+                            },
+                            'public/info': {
+                                'cost': 1,
+                            },
+                            'public/info/{symbol}': {
+                                'cost': 1,
+                            },
+                            'public/market_trades': {
+                                'cost': 1,
+                            },
+                            'public/token': {
+                                'cost': 1,
+                            },
+                            'public/futures': {
+                                'cost': 1,
+                            },
+                            'public/futures/{symbol}': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'register_account': {'cost': 1},
-                            'public/query': {'cost': 1},
+                            'register_account': {
+                                'cost': 1,
+                            },
+                            'public/query': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'client/key_info': {'cost': 6},
-                            'client/orderly_key_ip_restriction': {'cost': 6},
-                            'order/{oid}': {'cost': 1},
-                            'client/order/{client_order_id}': {'cost': 1},
-                            'algo/order/{oid}': {'cost': 1},
-                            'algo/client/order/{client_order_id}': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'algo/orders': {'cost': 1},
-                            'trade/{tid}': {'cost': 1},
-                            'trades': {'cost': 1},
-                            'order/{oid}/trades': {'cost': 1},
-                            'client/liquidator_liquidations': {'cost': 1},
-                            'liquidations': {'cost': 1},
-                            'asset/history': {'cost': 60},
-                            'client/holding': {'cost': 1},
-                            'withdraw_nonce': {'cost': 1},
-                            'settle_nonce': {'cost': 1},
-                            'pnl_settlement/history': {'cost': 1},
-                            'internal_transfer_history': {'cost': 1},
-                            'volume/user/daily': {'cost': 60},
-                            'volume/user/stats': {'cost': 60},
-                            'client/statistics': {'cost': 60},
-                            'client/info': {'cost': 60},
-                            'client/statistics/daily': {'cost': 60},
-                            'positions': {'cost': 3.33},
-                            'position/{symbol}': {'cost': 3.33},
-                            'funding_fee/history': {'cost': 30},
-                            'notification/inbox/notifications': {'cost': 60},
-                            'notification/inbox/unread': {'cost': 60},
-                            'volume/broker/daily': {'cost': 60},
-                            'broker/fee_rate/default': {'cost': 10},
-                            'broker/user_info': {'cost': 10},
-                            'broker/daily_fee_revenue': {'cost': 1},
-                            'orderbook/{symbol}': {'cost': 1},
-                            'kline': {'cost': 1},
-                            'client/leverages': {'cost': 1},
-                            'client/margin_modes': {'cost': 1},
-                            'referral/multi_level/admin': {'cost': 10},
-                            'referral/multi_level/admin/info': {'cost': 1},
-                            'referral/multi_level/admin/referee_list': {'cost': 1},
-                            'referral/multi_level/admin/summary': {'cost': 1},
-                            'referral/multi_level/max_rebate_rate': {'cost': 10},
-                            'referral/multi_level/rebate_info': {'cost': 10},
-                            'referral/multi_level/referee_list': {'cost': 1},
-                            'referral/multi_level/statistics': {'cost': 1},
-                            'referral/multi_level/volume_prerequisite': {'cost': 1},
+                            'client/key_info': {
+                                'cost': 6,
+                            },
+                            'client/orderly_key_ip_restriction': {
+                                'cost': 6,
+                            },
+                            'order/{oid}': {
+                                'cost': 1,
+                            },
+                            'client/order/{client_order_id}': {
+                                'cost': 1,
+                            },
+                            'algo/order/{oid}': {
+                                'cost': 1,
+                            },
+                            'algo/client/order/{client_order_id}': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'algo/orders': {
+                                'cost': 1,
+                            },
+                            'trade/{tid}': {
+                                'cost': 1,
+                            },
+                            'trades': {
+                                'cost': 1,
+                            },
+                            'order/{oid}/trades': {
+                                'cost': 1,
+                            },
+                            'client/liquidator_liquidations': {
+                                'cost': 1,
+                            },
+                            'liquidations': {
+                                'cost': 1,
+                            },
+                            'asset/history': {
+                                'cost': 60,
+                            },
+                            'client/holding': {
+                                'cost': 1,
+                            },
+                            'withdraw_nonce': {
+                                'cost': 1,
+                            },
+                            'settle_nonce': {
+                                'cost': 1,
+                            },
+                            'pnl_settlement/history': {
+                                'cost': 1,
+                            },
+                            'internal_transfer_history': {
+                                'cost': 1,
+                            },
+                            'volume/user/daily': {
+                                'cost': 60,
+                            },
+                            'volume/user/stats': {
+                                'cost': 60,
+                            },
+                            'client/statistics': {
+                                'cost': 60,
+                            },
+                            'client/info': {
+                                'cost': 60,
+                            },
+                            'client/statistics/daily': {
+                                'cost': 60,
+                            },
+                            'positions': {
+                                'cost': 3.33,
+                            },
+                            'position/{symbol}': {
+                                'cost': 3.33,
+                            },
+                            'funding_fee/history': {
+                                'cost': 30,
+                            },
+                            'notification/inbox/notifications': {
+                                'cost': 60,
+                            },
+                            'notification/inbox/unread': {
+                                'cost': 60,
+                            },
+                            'volume/broker/daily': {
+                                'cost': 60,
+                            },
+                            'broker/fee_rate/default': {
+                                'cost': 10,
+                            },
+                            'broker/user_info': {
+                                'cost': 10,
+                            },
+                            'broker/daily_fee_revenue': {
+                                'cost': 1,
+                            },
+                            'orderbook/{symbol}': {
+                                'cost': 1,
+                            },
+                            'kline': {
+                                'cost': 1,
+                            },
+                            'client/leverages': {
+                                'cost': 1,
+                            },
+                            'client/margin_modes': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin/info': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin/referee_list': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin/summary': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/max_rebate_rate': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/rebate_info': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/referee_list': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/statistics': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/volume_prerequisite': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'orderly_key': {'cost': 1},
-                            'client/set_orderly_key_ip_restriction': {'cost': 6},
-                            'client/reset_orderly_key_ip_restriction': {'cost': 6},
-                            'order': {'cost': 1},
-                            'batch-order': {'cost': 10},
-                            'algo/order': {'cost': 1},
-                            'liquidation': {'cost': 1},
-                            'claim_insurance_fund': {'cost': 1},
-                            'withdraw_request': {'cost': 1},
-                            'settle_pnl': {'cost': 1},
-                            'internal_transfer': {'cost': 1},
-                            'notification/inbox/mark_read': {'cost': 60},
-                            'notification/inbox/mark_read_all': {'cost': 60},
-                            'client/leverage': {'cost': 120},
-                            'client/leverages': {'cost': 120},
-                            'client/margin_mode': {'cost': 1},
-                            'position_margin': {'cost': 1},
-                            'client/maintenance_config': {'cost': 60},
-                            'delegate_signer': {'cost': 10},
-                            'delegate_orderly_key': {'cost': 10},
-                            'delegate_settle_pnl': {'cost': 10},
-                            'delegate_withdraw_request': {'cost': 10},
-                            'broker/fee_rate/set': {'cost': 10},
-                            'broker/fee_rate/set_default': {'cost': 10},
-                            'broker/fee_rate/default': {'cost': 10},
-                            'referral/create': {'cost': 10},
-                            'referral/update': {'cost': 10},
-                            'referral/bind': {'cost': 10},
-                            'referral/edit_split': {'cost': 10},
-                            'referral/edit_referee_description': {'cost': 1},
-                            'referral/multi_level/admin': {'cost': 10},
-                            'referral/multi_level/admin/update': {'cost': 10},
-                            'referral/multi_level/admin/create/affiliate': {'cost': 1},
-                            'referral/multi_level/admin/reset/affiliate': {'cost': 10},
-                            'referral/multi_level/admin/update/affiliate': {'cost': 10},
-                            'referral/multi_level/claim_code': {'cost': 10},
-                            'referral/multi_level/rebate_rate/set_default': {'cost': 10},
-                            'referral/multi_level/rebate_rate/update': {'cost': 10},
+                            'orderly_key': {
+                                'cost': 1,
+                            },
+                            'client/set_orderly_key_ip_restriction': {
+                                'cost': 6,
+                            },
+                            'client/reset_orderly_key_ip_restriction': {
+                                'cost': 6,
+                            },
+                            'order': {
+                                'cost': 1,
+                            },
+                            'batch-order': {
+                                'cost': 10,
+                            },
+                            'algo/order': {
+                                'cost': 1,
+                            },
+                            'liquidation': {
+                                'cost': 1,
+                            },
+                            'claim_insurance_fund': {
+                                'cost': 1,
+                            },
+                            'withdraw_request': {
+                                'cost': 1,
+                            },
+                            'settle_pnl': {
+                                'cost': 1,
+                            },
+                            'internal_transfer': {
+                                'cost': 1,
+                            },
+                            'notification/inbox/mark_read': {
+                                'cost': 60,
+                            },
+                            'notification/inbox/mark_read_all': {
+                                'cost': 60,
+                            },
+                            'client/leverage': {
+                                'cost': 120,
+                            },
+                            'client/leverages': {
+                                'cost': 120,
+                            },
+                            'client/margin_mode': {
+                                'cost': 1,
+                            },
+                            'position_margin': {
+                                'cost': 1,
+                            },
+                            'client/maintenance_config': {
+                                'cost': 60,
+                            },
+                            'delegate_signer': {
+                                'cost': 10,
+                            },
+                            'delegate_orderly_key': {
+                                'cost': 10,
+                            },
+                            'delegate_settle_pnl': {
+                                'cost': 10,
+                            },
+                            'delegate_withdraw_request': {
+                                'cost': 10,
+                            },
+                            'broker/fee_rate/set': {
+                                'cost': 10,
+                            },
+                            'broker/fee_rate/set_default': {
+                                'cost': 10,
+                            },
+                            'broker/fee_rate/default': {
+                                'cost': 10,
+                            },
+                            'referral/create': {
+                                'cost': 10,
+                            },
+                            'referral/update': {
+                                'cost': 10,
+                            },
+                            'referral/bind': {
+                                'cost': 10,
+                            },
+                            'referral/edit_split': {
+                                'cost': 10,
+                            },
+                            'referral/edit_referee_description': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin/update': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin/create/affiliate': {
+                                'cost': 1,
+                            },
+                            'referral/multi_level/admin/reset/affiliate': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/admin/update/affiliate': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/claim_code': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/rebate_rate/set_default': {
+                                'cost': 10,
+                            },
+                            'referral/multi_level/rebate_rate/update': {
+                                'cost': 10,
+                            },
                         },
                         'put': {
-                            'order': {'cost': 1},
-                            'algo/order': {'cost': 1},
+                            'order': {
+                                'cost': 1,
+                            },
+                            'algo/order': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'order': {'cost': 1},
-                            'algo/order': {'cost': 1},
-                            'client/order': {'cost': 1},
-                            'algo/client/order': {'cost': 1},
-                            'algo/orders': {'cost': 1},
-                            'orders': {'cost': 1},
-                            'batch-order': {'cost': 1},
-                            'client/batch-order': {'cost': 1},
+                            'order': {
+                                'cost': 1,
+                            },
+                            'algo/order': {
+                                'cost': 1,
+                            },
+                            'client/order': {
+                                'cost': 1,
+                            },
+                            'algo/client/order': {
+                                'cost': 1,
+                            },
+                            'algo/orders': {
+                                'cost': 1,
+                            },
+                            'orders': {
+                                'cost': 1,
+                            },
+                            'batch-order': {
+                                'cost': 1,
+                            },
+                            'client/batch-order': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -342,8 +627,8 @@ class modetrade(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo by triggerPrice
-                        'takeProfitPrice': False,  # todo by triggerPrice
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -432,33 +717,32 @@ class modetrade(Exchange, ImplicitAPI):
             'commonCurrencies': {},
             'exceptions': {
                 'exact': {
-                    '-1000': ExchangeError,  # UNKNOWN The data does not exist
-                    '-1001': AuthenticationError,  # INVALID_SIGNATURE The api key or secret is in wrong format.
-                    '-1002': AuthenticationError,  # UNAUTHORIZED API key or secret is invalid, it may because key have insufficient permission or the key is expired/revoked.
-                    '-1003': RateLimitExceeded,  # TOO_MANY_REQUEST Rate limit exceed.
-                    '-1004': BadRequest,  # UNKNOWN_PARAM An unknown parameter was sent.
-                    '-1005': BadRequest,  # INVALID_PARAM Some parameters are in wrong format for api.
-                    '-1006': InvalidOrder,  # RESOURCE_NOT_FOUND The data is not found in server. For example, when client try canceling a CANCELLED order, will raise this error.
-                    '-1007': BadRequest,  # DUPLICATE_REQUEST The data is already exists or your request is duplicated.
-                    '-1008': InvalidOrder,  # QUANTITY_TOO_HIGH The quantity of settlement is too high than you can request.
-                    '-1009': InsufficientFunds,  # CAN_NOT_WITHDRAWAL Can not request withdrawal settlement, you need to deposit other arrears first.
-                    '-1011': NetworkError,  # RPC_NOT_CONNECT Can not place/cancel orders, it may because internal network error. Please try again in a few seconds.
-                    '-1012': BadRequest,  # RPC_REJECT The place/cancel order request is rejected by internal module, it may because the account is in liquidation or other internal errors. Please try again in a few seconds.
-                    '-1101': InsufficientFunds,  # RISK_TOO_HIGH The risk exposure for client is too high, it may cause by sending too big order or the leverage is too low. please refer to client info to check the current exposure.
-                    '-1102': InvalidOrder,  # MIN_NOTIONAL The order value (price * size) is too small.
-                    '-1103': InvalidOrder,  # PRICE_FILTER The order price is not following the tick size rule for the symbol.
-                    '-1104': InvalidOrder,  # SIZE_FILTER The order quantity is not following the step size rule for the symbol.
-                    '-1105': InvalidOrder,  # PERCENTAGE_FILTER Price is X% too high or X% too low from the mid price.
-                    '-1201': BadRequest,  # LIQUIDATION_REQUEST_RATIO_TOO_SMALL total notional < 10000, least req ratio should = 1
-                    '-1202': BadRequest,  # LIQUIDATION_STATUS_ERROR No need to liquidation because user margin is enough.
-                    '29': BadRequest,  # {"success":false,"code":29,"message":"Verify contract is invalid"}
-                    '9': AuthenticationError,  # {"success":false,"code":9,"message":"Address and signature do not match"}
-                    '3': AuthenticationError,  # {"success":false,"code":3,"message":"Signature error"}
-                    '2': BadRequest,  # {"success":false,"code":2,"message":"Timestamp expired"}
-                    '15': BadRequest,  # {"success":false,"code":15,"message":"BrokerId is not exist"}
+                    '-1000': ExchangeError,
+                    '-1001': AuthenticationError,
+                    '-1002': AuthenticationError,
+                    '-1003': RateLimitExceeded,
+                    '-1004': BadRequest,
+                    '-1005': BadRequest,
+                    '-1006': InvalidOrder,
+                    '-1007': BadRequest,
+                    '-1008': InvalidOrder,
+                    '-1009': InsufficientFunds,
+                    '-1011': NetworkError,
+                    '-1012': BadRequest,
+                    '-1101': InsufficientFunds,
+                    '-1102': InvalidOrder,
+                    '-1103': InvalidOrder,
+                    '-1104': InvalidOrder,
+                    '-1105': InvalidOrder,
+                    '-1201': BadRequest,
+                    '-1202': BadRequest,
+                    '29': BadRequest,
+                    '9': AuthenticationError,
+                    '3': AuthenticationError,
+                    '2': BadRequest,
+                    '15': BadRequest,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
             'precisionMode': TICK_SIZE,
         })
@@ -762,7 +1046,7 @@ class modetrade(Exchange, ImplicitAPI):
             'info': rawCurrency,
         })
 
-    def parse_token_and_fee_temp(self, item: dict, feeTokenKey: str, feeAmountKey: str):
+    def parse_token_and_fee_temp(self, item: dict, feeTokenKey: str, feeAmountKey: str) -> Optional[dict]:
         feeCost = self.safe_string(item, feeAmountKey)
         fee = None
         if feeCost is not None:
@@ -807,11 +1091,11 @@ class modetrade(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(trade, 'executed_timestamp')
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string(trade, 'executed_price')
         amount = self.safe_string(trade, 'executed_quantity')
         order_id = self.safe_string(trade, 'order_id')
-        fee = self.parse_token_and_fee_temp(trade, 'fee_asset', 'fee')
+        fee = self.parse_token_and_fee_temp(self.extend({}, trade), 'fee_asset', 'fee')
         cost = Precise.string_mul(price, amount)
         side = self.safe_string_lower(trade, 'side')
         takerOrMaker = None
@@ -1019,7 +1303,7 @@ class modetrade(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if self.markets is None:
@@ -1031,7 +1315,7 @@ class modetrade(Exchange, ImplicitAPI):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
             request['symbol'] = market['id']
         if since is not None:
             request['start_t'] = since
@@ -1152,7 +1436,9 @@ class modetrade(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         timestamp = self.safe_integer(response, 'timestamp')
-        ticker = self.extend({'timestamp': timestamp}, data)
+        ticker = self.extend({
+            'timestamp': timestamp,
+        }, data)
         return self.parse_ticker(ticker, market)
 
     def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -1192,7 +1478,9 @@ class modetrade(Exchange, ImplicitAPI):
             marketId = self.safe_string(row, 'symbol', '')
             if (self.markets_by_id is None) or not (marketId in self.markets_by_id):
                 continue  # the endpoint returns entries for markets missing from public/info, e.g. pre-TGE symbols
-            ticker = self.extend({'timestamp': timestamp}, row)
+            ticker = self.extend({
+                'timestamp': timestamp,
+            }, row)
             result.append(self.parse_ticker(ticker))
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
@@ -1242,7 +1530,9 @@ class modetrade(Exchange, ImplicitAPI):
         response = self.v1PublicGetPublicFuturesSymbol(self.extend(request, params))
         data = self.safe_dict(response, 'data', {})
         timestamp = self.safe_integer(response, 'timestamp')
-        interest = self.extend({'timestamp': timestamp}, data)
+        interest = self.extend({
+            'timestamp': timestamp,
+        }, data)
         return self.parse_open_interest(interest, market)
 
     def fetch_open_interests(self, symbols: Strings = None, params: dict = {}) -> OpenInterests:
@@ -1268,7 +1558,9 @@ class modetrade(Exchange, ImplicitAPI):
             marketId = self.safe_string(row, 'symbol', '')
             if (self.markets_by_id is None) or not (marketId in self.markets_by_id):
                 continue  # the endpoint returns entries for markets missing from public/info, e.g. pre-TGE symbols
-            interest = self.extend({'timestamp': timestamp}, row)
+            interest = self.extend({
+                'timestamp': timestamp,
+            }, row)
             result.append(self.parse_open_interest(interest))
         return self.index_by(self.filter_by_array(result, 'symbol', symbolsNormalized, False), 'symbol')
 
@@ -1306,7 +1598,7 @@ class modetrade(Exchange, ImplicitAPI):
 
     def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-funding-fee-history
 
@@ -1314,7 +1606,7 @@ class modetrade(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch funding history for
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -1422,7 +1714,7 @@ class modetrade(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://orderly.network/docs/build-on-omnichain/restful-api/private/orderbook-snapshot
 
@@ -1461,7 +1753,7 @@ class modetrade(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(data, 'timestamp')
         return self.parse_order_book(data, symbol, timestamp, 'bids', 'asks', 'price', 'quantity')
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 'start_timestamp'),
             self.safe_number(ohlcv, 'open'),
@@ -1473,14 +1765,13 @@ class modetrade(Exchange, ImplicitAPI):
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/public/get-kline
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: max=1000, max=100 when since is defined and is less than(now - (999 * (timeframe in ms)))
+        :param int [limit]: max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
@@ -1569,7 +1860,7 @@ class modetrade(Exchange, ImplicitAPI):
         clientOrderId = self.omit_zero(self.safe_string_2(order, 'client_order_id', 'clientOrderId'))  # Somehow, this always returns 0 for limit order
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string_2(order, 'order_price', 'price')
         amount = self.safe_string_2(order, 'order_quantity', 'quantity')  # This is base amount
         cost = self.safe_string_2(order, 'order_amount', 'amount')  # This is quote amount
@@ -1610,7 +1901,7 @@ class modetrade(Exchange, ImplicitAPI):
             'symbol': symbol,
             'type': self.parse_order_type(orderType),
             'timeInForce': self.parse_time_in_force(orderType),
-            'postOnly': None,  # TO_DO
+            'postOnly': None,
             'reduceOnly': self.safe_bool(order, 'reduce_only'),
             'side': side,
             'price': price,
@@ -1620,7 +1911,7 @@ class modetrade(Exchange, ImplicitAPI):
             'average': average,
             'amount': amount,
             'filled': filled,
-            'remaining': remaining,  # TO_DO
+            'remaining': remaining,
             'cost': cost,
             'trades': transactions,
             'fee': {
@@ -1673,17 +1964,19 @@ class modetrade(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' requires a side argument')
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
-        """
- @ignore
-        helper function to build the request
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much you want to trade in units of the base currency
-        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: request to be sent to the exchange
-        """
+        # *
+        # @method
+        # @ignore
+        # @name modetrade#createOrderRequest
+        # @description helper function to build the request
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much you want to trade in units of the base currency
+        # @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @returns {object} request to be sent to the exchange
+        #
         reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only')
         orderType = type.upper()
         market = self.market(symbol)
@@ -1695,16 +1988,16 @@ class modetrade(Exchange, ImplicitAPI):
             'side': orderSide,
         }
         triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
-        stopLoss = self.safe_value(params, 'stopLoss')
-        takeProfit = self.safe_value(params, 'takeProfit')
-        hasStopLoss = stopLoss is not None
-        hasTakeProfit = takeProfit is not None
+        stopLoss = self.safe_dict(params, 'stopLoss')
+        takeProfit = self.safe_dict(params, 'takeProfit')
+        hasStopLoss = (stopLoss is not None) or (self.safe_string(params, 'stopLoss') is not None)
+        hasTakeProfit = (takeProfit is not None) or (self.safe_string(params, 'takeProfit') is not None)
         algoType = self.safe_string(params, 'algoType')
         paramsChildOrders = self.safe_list(params, 'childOrders')
         isConditional = triggerPrice is not None or hasStopLoss or hasTakeProfit or (paramsChildOrders is not None)
         isMarket = orderType == 'MARKET'
         timeInForce = self.safe_string_lower(params, 'timeInForce')
-        postOnly = self.is_post_only(isMarket, None, params)
+        postOnly = self.is_post_only(isMarket, False, params)
         orderQtyKey = 'order_quantity'
         if isConditional:
             orderQtyKey = 'quantity'
@@ -1737,7 +2030,7 @@ class modetrade(Exchange, ImplicitAPI):
             request['trigger_price'] = self.price_to_precision(symbol, triggerPrice)
             request['algo_type'] = 'STOP'
         elif hasStopLoss or hasTakeProfit:
-            request['algo_type'] = 'TP_SL'
+            request['algo_type'] = 'BRACKET'
             outterOrder = {
                 'symbol': market['id'],
                 'reduce_only': False,
@@ -1749,28 +2042,50 @@ class modetrade(Exchange, ImplicitAPI):
             if orderSide == 'BUY':
                 closeSide = 'SELL'
             if hasStopLoss:
-                stopLossPrice = self.safe_number_2(stopLoss, 'triggerPrice', 'price', stopLoss)
+                stopLossScalar = self.safe_number(params, 'stopLoss')  # the shorthand form passes the trigger directly
+                stopLossLimit = self.safe_number(stopLoss, 'price')
+                stopLossTrigger = self.safe_number(stopLoss, 'triggerPrice', self.safe_number(stopLoss, 'price', stopLossScalar))
                 stopLossOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': self.price_to_precision(symbol, stopLossPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'STOP_LOSS',
+                    'trigger_price': self.price_to_precision(symbol, stopLossTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': True,
                 }
+                if stopLossLimit is not None:
+                    stopLossOrder['type'] = 'LIMIT'
+                    stopLossOrder['price'] = self.price_to_precision(symbol, stopLossLimit)
                 childOrders.append(stopLossOrder)
             if hasTakeProfit:
-                takeProfitPrice = self.safe_number_2(takeProfit, 'triggerPrice', 'price', takeProfit)
+                takeProfitScalar = self.safe_number(params, 'takeProfit')
+                takeProfitLimit = self.safe_number(takeProfit, 'price')
+                takeProfitTrigger = self.safe_number(takeProfit, 'triggerPrice', self.safe_number(takeProfit, 'price', takeProfitScalar))
                 takeProfitOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': self.price_to_precision(symbol, takeProfitPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'TAKE_PROFIT',
+                    'trigger_price': self.price_to_precision(symbol, takeProfitTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': True,
                 }
+                if takeProfitLimit is not None:
+                    takeProfitOrder['type'] = 'LIMIT'
+                    takeProfitOrder['price'] = self.price_to_precision(symbol, takeProfitLimit)
                 childOrders.append(takeProfitOrder)
             outterOrder['child_orders'] = childOrders
             request['child_orders'] = [outterOrder]
-        paramsOmitted = self.omit(params, ['reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit'])
+        paramsOmitted = self.omit(params, [
+            'reduceOnly',
+            'reduce_only',
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLoss',
+            'takeProfit',
+        ])
         return self.extend(request, paramsOmitted)
 
     def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
@@ -1787,9 +2102,9 @@ class modetrade(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: The price a trigger order is triggered at
-        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
-        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
         :param str [params.algoType]: 'STOP' or 'TP_SL' or 'POSITIONAL_TP_SL'
         :param bool [params.reduceOnly]: True or False whether the order is reduce-only
@@ -1803,14 +2118,28 @@ class modetrade(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         request = self.create_order_request(symbol, type, side, amount, price, params)
+        response = self.submit_order(request, params)
+        data = self.safe_dict(response, 'data', {})
+        rows = self.safe_list(data, 'rows')
+        orderData = data
+        if rows is not None:
+            # an order with an attached stop loss or take profit answers with
+            # one row per leg, the first one is the entry order being created
+            orderData = self.safe_dict(rows, 0, {})
+        parsedInput = self.extend(orderData, {
+            'timestamp': self.safe_integer(response, 'timestamp'),
+        })
+        order = self.parse_order(parsedInput, market)
+        order['type'] = type
+        return order
+
+    def submit_order(self, request: dict, params: dict = {}) -> dict:
         triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
-        stopLoss = self.safe_value(params, 'stopLoss')
-        takeProfit = self.safe_value(params, 'takeProfit')
+        hasStopLoss = (self.safe_dict(params, 'stopLoss') is not None) or (self.safe_string(params, 'stopLoss') is not None)
+        hasTakeProfit = (self.safe_dict(params, 'takeProfit') is not None) or (self.safe_string(params, 'takeProfit') is not None)
         childOrders = self.safe_list(params, 'childOrders')
-        isConditional = triggerPrice is not None or stopLoss is not None or takeProfit is not None or (childOrders is not None)
-        response: dict
+        isConditional = triggerPrice is not None or hasStopLoss or hasTakeProfit or (childOrders is not None)
         if isConditional:
-            response = self.v1PrivatePostAlgoOrder(request)
             #
             # {
             #     "success": true,
@@ -1823,8 +2152,8 @@ class modetrade(Exchange, ImplicitAPI):
             #     }
             # }
             #
+            return self.v1PrivatePostAlgoOrder(request)
         else:
-            response = self.v1PrivatePostOrder(request)
             #
             # {
             #     "success": true,
@@ -1840,11 +2169,7 @@ class modetrade(Exchange, ImplicitAPI):
             #     }
             # }
             #
-        data = self.safe_dict(response, 'data', {})
-        data['timestamp'] = self.safe_integer(response, 'timestamp')
-        order = self.parse_order(data, market)
-        order['type'] = type
-        return order
+            return self.v1PrivatePostOrder(request)
 
     def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -1866,8 +2191,8 @@ class modetrade(Exchange, ImplicitAPI):
                 raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
             type = self.safe_string(rawOrder, 'type', '')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             triggerPrice = self.safe_string_2(orderParams, 'triggerPrice', 'stopPrice')
             stopLoss = self.safe_dict(orderParams, 'stopLoss')
@@ -1943,10 +2268,20 @@ class modetrade(Exchange, ImplicitAPI):
             request[priceKey] = self.price_to_precision(symbol, price)
         if amount is not None:
             request[orderQtyKey] = self.amount_to_precision(symbol, amount)
-        paramsOmitted = self.omit(params, ['stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent'])
-        response: dict
+        paramsOmitted = self.omit(params, [
+            'stopPrice',
+            'triggerPrice',
+            'takeProfitPrice',
+            'stopLossPrice',
+            'trailingTriggerPrice',
+            'trailingAmount',
+            'trailingPercent',
+        ])
         if isConditional:
-            response = self.v1PrivatePutAlgoOrder(self.extend(request, paramsOmitted))
+            algoResponse = self.v1PrivatePutAlgoOrder(self.extend(request, paramsOmitted))
+            algoData = self.safe_dict(algoResponse, 'data', {})
+            algoData['timestamp'] = self.safe_integer(algoResponse, 'timestamp')
+            return self.parse_order(algoData, market)
         else:
             request['symbol'] = market['id']
             if side is not None:
@@ -1954,7 +2289,7 @@ class modetrade(Exchange, ImplicitAPI):
             orderType = type.upper()
             timeInForce = self.safe_string_lower(paramsOmitted, 'timeInForce')
             isMarket = orderType == 'MARKET'
-            postOnly = self.is_post_only(isMarket, None, paramsOmitted)
+            postOnly = self.is_post_only(isMarket, False, paramsOmitted)
             if postOnly:
                 request['order_type'] = 'POST_ONLY'
             elif timeInForce == 'fok':
@@ -1970,22 +2305,21 @@ class modetrade(Exchange, ImplicitAPI):
             # request['side'] = side.toUpperCase ();
             # request['symbol'] = market['id'];
             response = self.v1PrivatePutOrder(self.extend(request, paramsOrder))
-        #
-        # {
-        #     "success": true,
-        #     "timestamp": 1702989203989,
-        #     "data": {
-        #       "status": "EDIT_SENT"
-        #     }
-        # }
-        #
-        data = self.safe_dict(response, 'data', {})
-        data['timestamp'] = self.safe_integer(response, 'timestamp')
-        return self.parse_order(data, market)
+            #
+            # {
+            #     "success": true,
+            #     "timestamp": 1702989203989,
+            #     "data": {
+            #       "status": "EDIT_SENT"
+            #     }
+            # }
+            #
+            data = self.safe_dict(response, 'data', {})
+            data['timestamp'] = self.safe_integer(response, 'timestamp')
+            return self.parse_order(data, market)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order-by-client_order_id
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order
@@ -2013,23 +2347,7 @@ class modetrade(Exchange, ImplicitAPI):
         }
         clientOrderIdUnified = self.safe_string_2(paramsOmitted, 'clOrdID', 'clientOrderId')
         clientOrderIdExchangeSpecific = self.safe_string(paramsOmitted, 'client_order_id', clientOrderIdUnified)
-        isByClientOrder = clientOrderIdExchangeSpecific is not None
-        paramsClientOrder = self.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id'])
-        response: dict
-        if trigger:
-            if isByClientOrder:
-                request['client_order_id'] = clientOrderIdExchangeSpecific
-                response = self.v1PrivateDeleteAlgoClientOrder(self.extend(request, paramsClientOrder))
-            else:
-                request['order_id'] = id
-                response = self.v1PrivateDeleteAlgoOrder(self.extend(request, paramsOmitted))
-        else:
-            if isByClientOrder:
-                request['client_order_id'] = clientOrderIdExchangeSpecific
-                response = self.v1PrivateDeleteClientOrder(self.extend(request, paramsClientOrder))
-            else:
-                request['order_id'] = id
-                response = self.v1PrivateDeleteOrder(self.extend(request, paramsOmitted))
+        response = self.request_order_cancellation(id, clientOrderIdExchangeSpecific, trigger is True, request, paramsOmitted)
         #
         # {
         #     "success": true,
@@ -2045,8 +2363,10 @@ class modetrade(Exchange, ImplicitAPI):
         #     "status": "CANCEL_SENT"
         # }
         #
-        extendParams = {'symbol': symbol}
-        if isByClientOrder:
+        extendParams = {
+            'symbol': symbol,
+        }
+        if clientOrderIdExchangeSpecific is not None:
             extendParams['client_order_id'] = clientOrderIdExchangeSpecific
         else:
             extendParams['id'] = id
@@ -2054,6 +2374,18 @@ class modetrade(Exchange, ImplicitAPI):
             return self.extend(self.parse_order(response), extendParams)
         data = self.safe_dict(response, 'data', {})
         return self.extend(self.parse_order(data), extendParams)
+
+    def request_order_cancellation(self, id: str, clientOrderId: Str, trigger: bool, request: dict, params: dict = {}) -> dict:
+        if clientOrderId is not None:
+            request['client_order_id'] = clientOrderId
+            paramsClientOrder = self.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id'])
+            if trigger is True:
+                return self.v1PrivateDeleteAlgoClientOrder(self.extend(request, paramsClientOrder))
+            return self.v1PrivateDeleteClientOrder(self.extend(request, paramsClientOrder))
+        request['order_id'] = id
+        if trigger is True:
+            return self.v1PrivateDeleteAlgoOrder(self.extend(request, params))
+        return self.v1PrivateDeleteOrder(self.extend(request, params))
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2073,13 +2405,15 @@ class modetrade(Exchange, ImplicitAPI):
         clientOrderIds = self.safe_list_n(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids'])
         paramsOmitted = self.omit(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids'])
         request = {}
-        response: dict
         if clientOrderIds is not None:
             request['client_order_ids'] = ','.join(clientOrderIds)
-            response = self.v1PrivateDeleteClientBatchOrder(self.extend(request, paramsOmitted))
-        else:
-            request['order_ids'] = ','.join(ids)
-            response = self.v1PrivateDeleteBatchOrder(self.extend(request, paramsOmitted))
+            clientResponse = self.v1PrivateDeleteClientBatchOrder(self.extend(request, paramsOmitted))
+            return [
+                self.safe_order({
+                    'info': clientResponse,
+                }),
+            ]
+        request['order_ids'] = ','.join(ids)
         #
         # {
         #     "success": true,
@@ -2089,13 +2423,15 @@ class modetrade(Exchange, ImplicitAPI):
         #     }
         # }
         #
-        return [self.safe_order({
-            'info': response,
-        })]
+        response = self.v1PrivateDeleteBatchOrder(self.extend(request, paramsOmitted))
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-algo-orders
         https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-orders
 
@@ -2113,11 +2449,6 @@ class modetrade(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        response = None
-        if trigger is True:
-            response = self.v1PrivateDeleteAlgoOrders(self.extend(request, paramsOmitted))
-        else:
-            response = self.v1PrivateDeleteOrders(self.extend(request, paramsOmitted))
         # trigger
         # {
         #     "success": true,
@@ -2133,15 +2464,21 @@ class modetrade(Exchange, ImplicitAPI):
         #     }
         # }
         #
+        if trigger is True:
+            algoResponse = self.v1PrivateDeleteAlgoOrders(self.extend(request, paramsOmitted))
+            return [
+                self.safe_order({
+                    'info': algoResponse,
+                }),
+            ]
         return [
             self.safe_order({
-                'info': response,
+                'info': self.v1PrivateDeleteOrders(self.extend(request, paramsOmitted)),
             }),
         ]
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-order_id
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-client_order_id
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-order_id
@@ -2161,24 +2498,9 @@ class modetrade(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        request = {}
         clientOrderId = self.safe_string_n(params, ['clOrdID', 'clientOrderId', 'client_order_id'])
         paramsOmitted = self.omit(params, ['stop', 'trigger', 'clOrdID', 'clientOrderId', 'client_order_id'])
-        response: dict
-        if trigger:
-            if clientOrderId is not None and clientOrderId != '':
-                request['client_order_id'] = clientOrderId
-                response = self.v1PrivateGetAlgoClientOrderClientOrderId(self.extend(request, paramsOmitted))
-            else:
-                request['oid'] = id
-                response = self.v1PrivateGetAlgoOrderOid(self.extend(request, paramsOmitted))
-        else:
-            if (clientOrderId is not None) and (clientOrderId != ''):
-                request['client_order_id'] = clientOrderId
-                response = self.v1PrivateGetClientOrderClientOrderId(self.extend(request, paramsOmitted))
-            else:
-                request['oid'] = id
-                response = self.v1PrivateGetOrderOid(self.extend(request, paramsOmitted))
+        response = self.request_order_details(id, clientOrderId, trigger is True, paramsOmitted)
         #
         # {
         #     "success": true,
@@ -2207,7 +2529,19 @@ class modetrade(Exchange, ImplicitAPI):
         # }
         #
         orders = self.safe_dict(response, 'data', response)
-        return self.parse_order(orders, market)
+        return self.parse_order(self.extend({}, orders), market)
+
+    def request_order_details(self, id: str, clientOrderId: Str, trigger: bool, params: dict = {}) -> dict:
+        request = {}
+        if (clientOrderId is not None) and (clientOrderId != ''):
+            request['client_order_id'] = clientOrderId
+            if trigger is True:
+                return self.v1PrivateGetAlgoClientOrderClientOrderId(self.extend(request, params))
+            return self.v1PrivateGetClientOrderClientOrderId(self.extend(request, params))
+        request['oid'] = id
+        if trigger is True:
+            return self.v1PrivateGetAlgoOrderOid(self.extend(request, params))
+        return self.v1PrivateGetOrderOid(self.extend(request, params))
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -2218,10 +2552,10 @@ class modetrade(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger(or the legacy params.stop) is True
+        :param int [limit]: the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger (or the legacy params.stop) is True
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a stop/algo order
-        :param boolean [params.is_triggered]: whether the order has been triggered(False by default)
+        :param boolean [params.is_triggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
         :param int params['until']: timestamp in ms of the latest order to fetch
@@ -2249,11 +2583,12 @@ class modetrade(Exchange, ImplicitAPI):
         if isTrigger:
             request['algo_type'] = 'STOP'
         requestUntil, paramsUntil = self.handle_until_option('end_t', request, paramsOmitted)
-        response: dict
         if isTrigger:
-            response = self.v1PrivateGetAlgoOrders(self.extend(requestUntil, paramsUntil))
-        else:
-            response = self.v1PrivateGetOrders(self.extend(requestUntil, paramsUntil))
+            algoResponse = self.v1PrivateGetAlgoOrders(self.extend(requestUntil, paramsUntil))
+            algoData = self.safe_dict(algoResponse, 'data', algoResponse)
+            algoOrders = self.safe_list(algoData, 'rows', [])
+            return self.parse_orders(algoOrders, market, since, limit)
+        response = self.v1PrivateGetOrders(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "success": true,
@@ -2301,10 +2636,10 @@ class modetrade(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger(or the legacy params.stop) is True
+        :param int [limit]: the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger (or the legacy params.stop) is True
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a stop/algo order
-        :param boolean [params.is_triggered]: whether the order has been triggered(False by default)
+        :param boolean [params.is_triggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param int params['until']: timestamp in ms of the latest order to fetch
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
@@ -2312,7 +2647,9 @@ class modetrade(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        extendedParams = self.extend(params, {'status': 'INCOMPLETE'})
+        extendedParams = self.extend(params, {
+            'status': 'INCOMPLETE',
+        })
         return self.fetch_orders(symbol, since, limit, extendedParams)
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -2324,10 +2661,10 @@ class modetrade(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger(or the legacy params.stop) is True
+        :param int [limit]: the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger (or the legacy params.stop) is True
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: whether the order is a stop/algo order
-        :param boolean [params.is_triggered]: whether the order has been triggered(False by default)
+        :param boolean [params.is_triggered]: whether the order has been triggered (False by default)
         :param str [params.side]: 'buy' or 'sell'
         :param int params['until']: timestamp in ms of the latest order to fetch
         :param boolean [params.paginate]: set to True if you want to fetch orders with pagination
@@ -2335,7 +2672,9 @@ class modetrade(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        extendedParams = self.extend(params, {'status': 'COMPLETED'})
+        extendedParams = self.extend(params, {
+            'status': 'COMPLETED',
+        })
         return self.fetch_orders(symbol, since, limit, extendedParams)
 
     def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -2387,7 +2726,6 @@ class modetrade(Exchange, ImplicitAPI):
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-trades
 
         fetch all trades made by the user
@@ -2589,12 +2927,12 @@ class modetrade(Exchange, ImplicitAPI):
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
-            'BALANCE': 'transaction',  # Funds moved in/out wallet
-            'COLLATERAL': 'transfer',  # Funds moved between portfolios
-            'DEPOSIT': 'transaction',  # Funds deposited from the chain
-            'WITHDRAW': 'transaction',  # Funds withdrawn to the chain
+            'BALANCE': 'transaction',
+            'COLLATERAL': 'transfer',
+            'DEPOSIT': 'transaction',
+            'WITHDRAW': 'transaction',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -2662,7 +3000,7 @@ class modetrade(Exchange, ImplicitAPI):
             'comment': None,
             'internal': None,
             'fee': fee,
-            'network': None,  # raw rows carry only a chain id, no mapping to unified network codes exists yet
+            'network': None,
         }
 
     def parse_transaction_status(self, status: Str) -> Str:
@@ -2758,17 +3096,17 @@ class modetrade(Exchange, ImplicitAPI):
         #
         return self.safe_number(self.safe_dict(response, 'data', {}), 'withdraw_nonce')
 
-    def hash_message(self, message: object) -> str:
+    def hash_message(self, message: str | bytes) -> str:
         return '0x' + self.hash(message, 'keccak', 'hex')
 
     def sign_hash(self, hash: str, privateKey: str) -> str:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
-    def sign_message(self, message: object, privateKey: str) -> str:
+    def sign_message(self, message: str | bytes, privateKey: str) -> str:
         return self.sign_hash(self.hash_message(message), privateKey[-64:])
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
@@ -2808,13 +3146,34 @@ class modetrade(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'Withdraw': [
-                {'name': 'brokerId', 'type': 'string'},
-                {'name': 'chainId', 'type': 'uint256'},
-                {'name': 'receiver', 'type': 'address'},
-                {'name': 'token', 'type': 'string'},
-                {'name': 'amount', 'type': 'uint256'},
-                {'name': 'withdrawNonce', 'type': 'uint64'},
-                {'name': 'timestamp', 'type': 'uint64'},
+                {
+                    'name': 'brokerId',
+                    'type': 'string',
+                },
+                {
+                    'name': 'chainId',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'receiver',
+                    'type': 'address',
+                },
+                {
+                    'name': 'token',
+                    'type': 'string',
+                },
+                {
+                    'name': 'amount',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'withdrawNonce',
+                    'type': 'uint64',
+                },
+                {
+                    'name': 'timestamp',
+                    'type': 'uint64',
+                },
             ],
         }
         withdrawRequest = {
@@ -2902,7 +3261,7 @@ class modetrade(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_leverage(data, market)
 
-    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -2994,7 +3353,6 @@ class modetrade(Exchange, ImplicitAPI):
 
     def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
-
         https://orderly.network/docs/build-on-omnichain/restful-api/private/get-one-position-info
 
         fetch data on an open position
@@ -3104,7 +3462,7 @@ class modetrade(Exchange, ImplicitAPI):
         pathWithParams = self.implode_params(path, params)
         apiUrl = self.safe_string(self.urls['api'], access)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + version + '/'
         paramsSorted = self.keysort(self.omit(params, self.extract_params(path)))
         if access == 'public':
@@ -3123,7 +3481,9 @@ class modetrade(Exchange, ImplicitAPI):
                         ordersList = self.safe_list(paramsSorted, 'orders', [])
                         taggedOrders = []
                         for i in range(0, len(ordersList)):
-                            taggedOrders.append(self.extend(self.safe_dict(ordersList, i, {}), {'order_tag': brokerId}))
+                            taggedOrders.append(self.extend(self.safe_dict(ordersList, i, {}), {
+                                'order_tag': brokerId,
+                            }))
                         paramsSorted['orders'] = taggedOrders
                     else:
                         paramsSorted['order_tag'] = brokerId
@@ -3158,10 +3518,20 @@ class modetrade(Exchange, ImplicitAPI):
                 secret = parts[1]
             signature = self.eddsa(self.encode(auth), self.base58_to_binary(secret), 'ed25519')
             signedHeaders['orderly-signature'] = self.urlencode_base64(self.base64_to_binary(signature))
-            return {'url': url, 'method': method, 'body': signedBody, 'headers': signedHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': signedBody,
+                'headers': signedHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #

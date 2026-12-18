@@ -913,13 +913,8 @@ class tokocrypto extends tokocrypto$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100, max 5000, see https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#order-book
         }
-        let response;
-        if (this.isNativeMarket(market)) {
-            response = await this.publicGetOpenV1MarketDepth(this.extend(request, params));
-        }
-        else {
-            response = await this.binanceGetDepth(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = (this.isNativeMarket(market)) ? await this.publicGetOpenV1MarketDepth(query) : await this.binanceGetDepth(query);
         //
         // future
         //
@@ -1163,19 +1158,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit; // default = 500, maximum = 1000
         }
-        const defaultMethod = 'binanceGetTrades';
-        const method = this.safeString(this.options, 'fetchTradesMethod', defaultMethod);
-        let response = undefined;
-        if ((method === 'binanceGetAggTrades') && (since !== undefined)) {
-            request['startTime'] = since;
-            // https://github.com/ccxt/ccxt/issues/6400
-            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
-            request['endTime'] = this.sum(since, 3600000);
-            response = await this.binanceGetAggTrades(this.extend(request, params));
-        }
-        else {
-            response = await this.binanceGetTrades(this.extend(request, params));
-        }
+        const response = await this.fetchBinanceTrades(request, since, params);
         //
         // Caveats:
         // - default limit (500) applies only if no other parameters set, trades up
@@ -1216,6 +1199,20 @@ class tokocrypto extends tokocrypto$1["default"] {
         //
         const responseList = this.toArray(response);
         return this.parseTrades(responseList, market, since, limit);
+    }
+    async fetchBinanceTrades(request, since, params = {}) {
+        const method = this.safeString(this.options, 'fetchTradesMethod', 'binanceGetTrades');
+        if ((method === 'binanceGetAggTrades') && (since !== undefined)) {
+            // https://github.com/ccxt/ccxt/issues/6400
+            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
+            const timeRange = {
+                'startTime': since,
+                'endTime': this.sum(since, 3600000),
+            };
+            const rangedRequest = this.extend(request, timeRange);
+            return await this.binanceGetAggTrades(this.extend(rangedRequest, params));
+        }
+        return await this.binanceGetTrades(this.extend(request, params));
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -1319,13 +1316,14 @@ class tokocrypto extends tokocrypto$1["default"] {
         // result omits the native markets instead of raising for them, unlike
         // the single symbol fetchTicker
         const response = await this.binanceGetTicker24hr(params);
-        if (!Array.isArray(response)) {
-            // a user-supplied symbol param makes the endpoint answer a single
-            // ticker object, the unified fetchTickers contract returns a
-            // symbol-keyed dict either way
-            return this.parseTickers([response], symbols);
-        }
-        return this.parseTickers(response, symbols);
+        return this.parseTickers(this.parseTickerRows(response), symbols);
+    }
+    parseTickerRows(response) {
+        // a user-supplied symbol param makes the endpoint answer a single
+        // ticker object, the unified fetchTickers contract returns a
+        // symbol-keyed dict either way
+        const rows = (Array.isArray(response)) ? response : [response];
+        return rows;
     }
     /**
      * @ignore
@@ -1379,11 +1377,14 @@ class tokocrypto extends tokocrypto$1["default"] {
             'symbol': this.getMarketIdByType(market),
         };
         const response = await this.binanceGetTicker24hr(this.extend(request, params));
+        return this.parseTickerResponse(response, market);
+    }
+    parseTickerResponse(response, market) {
         if (Array.isArray(response)) {
             const firstTicker = this.safeDict(response, 0, {});
             return this.parseTicker(firstTicker, market);
         }
-        return this.parseTicker(response, market);
+        return this.parseTicker(this.extend({}, response), market);
     }
     /**
      * @method
@@ -1492,13 +1493,6 @@ class tokocrypto extends tokocrypto$1["default"] {
         if (until !== undefined) {
             request['endTime'] = until;
         }
-        let response = undefined;
-        if (this.isNativeMarket(market)) {
-            response = await this.publicGetOpenV1MarketKlines(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.binanceGetKlines(this.extend(request, paramsOmitted));
-        }
         //
         // binanceGetKlines
         //
@@ -1532,21 +1526,20 @@ class tokocrypto extends tokocrypto$1["default"] {
         //         "timestamp": 1659492212507
         //     }
         //
-        let data = [];
-        if (Array.isArray(response)) {
-            data = response;
+        if (this.isNativeMarket(market)) {
+            const response = await this.publicGetOpenV1MarketKlines(this.extend(request, paramsOmitted));
+            return this.parseOHLCVs(this.parseMarketKlines(response), market, timeframe, since, limitValue);
         }
-        else {
-            const dataList = this.safeList(response, 'data');
-            if (dataList !== undefined) {
-                data = dataList;
-            }
-            else {
-                const dataDict = this.safeDict(response, 'data', {});
-                data = this.safeList(dataDict, 'list', []);
-            }
-        }
+        const data = await this.binanceGetKlines(this.extend(request, paramsOmitted));
         return this.parseOHLCVs(data, market, timeframe, since, limitValue);
+    }
+    parseMarketKlines(response) {
+        const dataList = this.safeList(response, 'data');
+        if (dataList !== undefined) {
+            return dataList;
+        }
+        const dataDict = this.safeDict(response, 'data', {});
+        return this.safeList(dataDict, 'list', []);
     }
     /**
      * @method
@@ -1850,7 +1843,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         }
         const initialUppercaseType = typeResolved.toUpperCase();
         let uppercaseType = initialUppercaseType;
-        const triggerPrice = this.safeValue2(params, 'triggerPrice', 'stopPrice');
+        const triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
         let paramsRequest = this.omit(paramsPostOnly, ['clientId', 'clientOrderId', 'timeInForce']);
         if (triggerPrice !== undefined) {
             paramsRequest = this.omit(paramsRequest, ['triggerPrice', 'stopPrice']);
@@ -1864,7 +1857,7 @@ class tokocrypto extends tokocrypto$1["default"] {
                 uppercaseType = 'STOP_LOSS_LIMIT';
             }
         }
-        const validOrderTypes = this.safeValue(market['info'], 'orderTypes');
+        const validOrderTypes = this.safeList(market['info'], 'orderTypes', []);
         if (!this.inArray(uppercaseType, validOrderTypes)) {
             if (initialUppercaseType !== uppercaseType) {
                 throw new errors.InvalidOrder(this.id + ' triggerPrice parameter is not allowed for ' + symbol + ' ' + typeResolved + ' orders');
@@ -1961,7 +1954,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         else if ((uppercaseType === 'STOP_LOSS') || (uppercaseType === 'TAKE_PROFIT')) {
             triggerPriceIsRequired = true;
             quantityIsRequired = true;
-            if ((this.safeBool(market, 'linear', false)) || (this.safeBool(market, 'inverse', false))) {
+            if ((market['linear']) || (market['inverse'])) {
                 priceIsRequired = true;
             }
         }
@@ -2331,7 +2324,7 @@ class tokocrypto extends tokocrypto$1["default"] {
             'asset': currency['id'],
             // 'network': 'ETH', // 'BSC', 'XMR', you can get network and isDefault in networkList in the response of sapiGetCapitalConfigDetail
         };
-        const networks = this.safeDict(this.options, 'networks', {});
+        const networks = this.options['networks'];
         let network = this.safeStringUpper(params, 'network'); // this line allows the user to specify either ERC20 or ETH
         network = this.safeString(networks, network, network); // handle ERC20>ETH alias
         const paramsOmitted = (network !== undefined) ? this.omit(params, 'network') : params;
@@ -2568,8 +2561,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         if ((txid !== undefined) && (txid.indexOf('Internal transfer ') >= 0)) {
             txid = txid.slice(18);
         }
-        const currencyId = this.safeString2(transaction, 'coin', 'fiatCurrency');
-        const code = this.safeCurrencyCode(currencyId, currency);
+        const code = this.safeCurrencyCode(this.safeString2(transaction, 'coin', 'fiatCurrency'), currency);
         let timestamp = undefined;
         const insertTime = this.safeInteger(transaction, 'insertTime');
         const createTime = this.safeInteger2(transaction, 'createTime', 'timestamp');
@@ -2601,8 +2593,7 @@ class tokocrypto extends tokocrypto$1["default"] {
         }
         let id = this.safeString(transaction, 'id');
         if (id === undefined) {
-            const data = this.safeDict(transaction, 'data', {});
-            id = this.safeString(data, 'withdrawId');
+            id = this.safeString(this.safeDict(transaction, 'data', {}), 'withdrawId');
             type = 'withdrawal';
         }
         return {

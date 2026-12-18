@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 public final class MinMax extends TypedMap {
     public Double min;
     public Double max;
@@ -12,8 +10,7 @@ public final class MinMax extends TypedMap {
     @SuppressWarnings("unchecked")
     public MinMax(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.min = TypeHelper.safeFloat(data, "min");
-        this.max = TypeHelper.safeFloat(data, "max");
+        this.min = TypeHelper.safeFloat(this.raw, "min");
+        this.max = TypeHelper.safeFloat(this.raw, "max");
     }
 }

@@ -2076,6 +2076,13 @@ public partial class okxus : okx
         return await this.callAsync<Dictionary<string, object>> ("privateGetAffiliateInviteeList",parameters);
     }
 
+    /// <summary>Calls the privateGetAffiliateInviteeRelation endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateGetAffiliateInviteeRelation (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateGetAffiliateInviteeRelation",parameters);
+    }
+
     /// <summary>Calls the privateGetAffiliateLinkList endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> privateGetAffiliateLinkList (object parameters = null)

@@ -7,115 +7,118 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void helperTestNetworkCodeToId(object networksMap)
+    public void helperTestNetworkCodeToId(object networksMap)
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+            ["options"] = new Dictionary<string, object> {
+                ["networks"] = networksMap,
+            },
+        });
+        exchange.currencies = exchange.mapToSafeMap(new Dictionary<string, object>());
+        // unified code and its alias resolve to the same id, regardless of which one options.networks uses
+        Assert((exchange.networkCodeToId("ERC20") == "Ether"));
+        Assert((exchange.networkCodeToId("ETH") == "Ether"));
+        Assert((exchange.networkCodeToId("ERC20", "ETH") == "Ether"));
+        Assert((exchange.networkCodeToId("ETH", "USDC") == "Ether"));
+        Assert((exchange.networkCodeToId("TRC20") == "Tron"));
+        Assert((exchange.networkCodeToId("TRX") == "Tron"));
+        Assert((exchange.networkCodeToId("TRX", "TRX") == "Tron"));
+        Assert((exchange.networkCodeToId("BEP20") == "Bsc"));
+        Assert((exchange.networkCodeToId("BSC") == "Bsc"));
+        // BTC and BRC20 are distinct networks, not aliases
+        Assert((exchange.networkCodeToId("BTC") == "Bitcoin"));
+        Assert((exchange.networkCodeToId("BRC20") == "Brc_20"));
+        Assert((exchange.networkCodeToId("BTC", "USDC") == "Bitcoin"));
+        // backward-supported aliases
+        Assert((exchange.networkCodeToId("ARB") == "Arb"));
+        Assert((exchange.networkCodeToId("ARBONE") == "Arb"));
+        // unknown network code passes through
+        Assert((exchange.networkCodeToId("Xyz") == "Xyz"));
+        Assert((exchange.networkCodeToId("Xyz", "SAMPLECOIN") == "Xyz"));
+    }
+
+    public void helperTestNetworkIdToCode(object networksMap)
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+            ["options"] = new Dictionary<string, object> {
+                ["networks"] = networksMap,
+            },
+        });
+        exchange.currencies = exchange.mapToSafeMap(new Dictionary<string, object>());
+        // always the unified code, never an alias, regardless of currency
+        Assert((exchange.networkIdToCode("Ether") == "ERC20"));
+        Assert((exchange.networkIdToCode("Ether", "USDC") == "ERC20"));
+        Assert((exchange.networkIdToCode("Ether", "ETH") == "ERC20"));
+        Assert((exchange.networkIdToCode("Tron") == "TRC20"));
+        Assert((exchange.networkIdToCode("Tron", "TRX") == "TRC20"));
+        Assert((exchange.networkIdToCode("Bsc") == "BEP20"));
+        Assert((exchange.networkIdToCode("Bsc", "BNB") == "BEP20"));
+        Assert((exchange.networkIdToCode("Arb") == "ARBITRUM"));
+        Assert((exchange.networkIdToCode("Bitcoin") == "BTC"));
+        Assert((exchange.networkIdToCode("Bitcoin", "BTC") == "BTC"));
+        Assert((exchange.networkIdToCode("Brc_20") == "BRC20"));
+        // ids missing from options.networks still get unified when they spell an alias
+        Assert((exchange.networkIdToCode("ETH") == "ERC20"));
+        Assert((exchange.networkIdToCode("CRONOS") == "CRC20"));
+        Assert((exchange.networkIdToCode("Xyz") == "Xyz"));
+        Assert((exchange.networkIdToCode("Xyz", "SAMPLECOIN") == "Xyz"));
+    }
+
+    public void helperTestNetworkAliases()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+            ["options"] = new Dictionary<string, object> {
+                ["networks"] = new Dictionary<string, object>(),
+            },
+        });
+        exchange.currencies = exchange.mapToSafeMap(new Dictionary<string, object>());
+        Dictionary<string, object> aliases = new Dictionary<string, object> {
+            ["ETH"] = "ERC20",
+            ["TRX"] = "TRC20",
+            ["BSC"] = "BEP20",
+            ["BSC20"] = "BEP20",
+            ["CRONOS"] = "CRC20",
+            ["ARB"] = "ARBITRUM",
+            ["ARBONE"] = "ARBITRUM",
+            ["ARBNOVA"] = "ARBITRUM_NOVA",
+        };
+        List<object> keys = new List<object>(aliases.Keys);
+        for (int i = 0; i < (keys?.Count ?? 0); i++)
         {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-                { "options", new Dictionary<string, object>() {
-                    { "networks", networksMap },
-                } },
-            });
-            exchange.currencies = exchange.mapToSafeMap(new Dictionary<string, object>() {}); // go fix + c# uninitialized prop fix
-            // unified code and its alias resolve to the same id, regardless of which one options.networks uses
-            Assert(isEqual(exchange.networkCodeToId("ERC20"), "Ether"));
-            Assert(isEqual(exchange.networkCodeToId("ETH"), "Ether"));
-            Assert(isEqual(exchange.networkCodeToId("ERC20", "ETH"), "Ether"));
-            Assert(isEqual(exchange.networkCodeToId("ETH", "USDC"), "Ether"));
-            Assert(isEqual(exchange.networkCodeToId("TRC20"), "Tron"));
-            Assert(isEqual(exchange.networkCodeToId("TRX"), "Tron"));
-            Assert(isEqual(exchange.networkCodeToId("TRX", "TRX"), "Tron"));
-            Assert(isEqual(exchange.networkCodeToId("BEP20"), "Bsc"));
-            Assert(isEqual(exchange.networkCodeToId("BSC"), "Bsc"));
-            // BTC and BRC20 are distinct networks, not aliases
-            Assert(isEqual(exchange.networkCodeToId("BTC"), "Bitcoin"));
-            Assert(isEqual(exchange.networkCodeToId("BRC20"), "Brc_20"));
-            Assert(isEqual(exchange.networkCodeToId("BTC", "USDC"), "Bitcoin"));
-            // backward-supported aliases
-            Assert(isEqual(exchange.networkCodeToId("ARB"), "Arb"));
-            Assert(isEqual(exchange.networkCodeToId("ARBONE"), "Arb"));
-            // unknown network code passes through
-            Assert(isEqual(exchange.networkCodeToId("Xyz"), "Xyz"));
-            Assert(isEqual(exchange.networkCodeToId("Xyz", "SAMPLECOIN"), "Xyz"));
+            Assert(EqualityComparer<object>.Default.Equals(exchange.safeString(exchange.networkAliases, keys?.ElementAtOrDefault(i)), (keys?.ElementAtOrDefault(i) is string key1 && aliases?.TryGetValue(key1, out var item2) == true ? item2 : null)));
+            // unified codes are never aliases themselves
+            Assert(!(((keys?.ElementAtOrDefault(i) is string key3 && aliases?.TryGetValue(key3, out var item4) == true ? item4 : null) is string key5 && (exchange.networkAliases as IDictionary<string, object>)?.ContainsKey(key5) == true)));
         }
-        public void helperTestNetworkIdToCode(object networksMap)
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-                { "options", new Dictionary<string, object>() {
-                    { "networks", networksMap },
-                } },
-            });
-            exchange.currencies = exchange.mapToSafeMap(new Dictionary<string, object>() {}); // go fix + c# uninitialized prop fix
-            // always the unified code, never an alias, regardless of currency
-            Assert(isEqual(exchange.networkIdToCode("Ether"), "ERC20"));
-            Assert(isEqual(exchange.networkIdToCode("Ether", "USDC"), "ERC20"));
-            Assert(isEqual(exchange.networkIdToCode("Ether", "ETH"), "ERC20"));
-            Assert(isEqual(exchange.networkIdToCode("Tron"), "TRC20"));
-            Assert(isEqual(exchange.networkIdToCode("Tron", "TRX"), "TRC20"));
-            Assert(isEqual(exchange.networkIdToCode("Bsc"), "BEP20"));
-            Assert(isEqual(exchange.networkIdToCode("Bsc", "BNB"), "BEP20"));
-            Assert(isEqual(exchange.networkIdToCode("Arb"), "ARBITRUM"));
-            Assert(isEqual(exchange.networkIdToCode("Bitcoin"), "BTC"));
-            Assert(isEqual(exchange.networkIdToCode("Bitcoin", "BTC"), "BTC"));
-            Assert(isEqual(exchange.networkIdToCode("Brc_20"), "BRC20"));
-            // ids missing from options.networks still get unified when they spell an alias
-            Assert(isEqual(exchange.networkIdToCode("ETH"), "ERC20"));
-            Assert(isEqual(exchange.networkIdToCode("CRONOS"), "CRC20"));
-            Assert(isEqual(exchange.networkIdToCode("Xyz"), "Xyz"));
-            Assert(isEqual(exchange.networkIdToCode("Xyz", "SAMPLECOIN"), "Xyz"));
-        }
-        public void helperTestNetworkAliases()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-                { "options", new Dictionary<string, object>() {
-                    { "networks", new Dictionary<string, object>() {} },
-                } },
-            });
-            exchange.currencies = exchange.mapToSafeMap(new Dictionary<string, object>() {}); // go fix + c# uninitialized prop fix
-            Dictionary<string, object> aliases = new Dictionary<string, object>() {
-                { "ETH", "ERC20" },
-                { "TRX", "TRC20" },
-                { "BSC", "BEP20" },
-                { "BSC20", "BEP20" },
-                { "CRONOS", "CRC20" },
-                { "ARB", "ARBITRUM" },
-                { "ARBONE", "ARBITRUM" },
-                { "ARBNOVA", "ARBITRUM_NOVA" },
-            };
-            List<object> keys = new List<object>(((IDictionary<string,object>)aliases).Keys);
-            for (int i = 0; i < keys.Count; i++)
-            {
-                Assert(isEqual(exchange.safeString(exchange.networkAliases, keys[i]), getValue(aliases, keys[i])));
-                // unified codes are never aliases themselves
-                Assert(!(inOp(exchange.networkAliases, getValue(aliases, keys[i]))));
-            }
-            Assert(!(inOp(exchange.networkAliases, "BTC")));
-            Assert(isEqual(exchange.networkIdToCode("ETH"), "ERC20"));
-        }
-        public void testNetworkMethods()
-        {
-            // keyed by alias vs keyed by unified code: both must behave identically
-            Dictionary<string, object> dict1 = new Dictionary<string, object>() {
-                { "BTC", "Bitcoin" },
-                { "BRC20", "Brc_20" },
-                { "ETH", "Ether" },
-                { "TRX", "Tron" },
-                { "BSC", "Bsc" },
-                { "ARB", "Arb" },
-            };
-            Dictionary<string, object> dict2 = new Dictionary<string, object>() {
-                { "BTC", "Bitcoin" },
-                { "BRC20", "Brc_20" },
-                { "ERC20", "Ether" },
-                { "TRC20", "Tron" },
-                { "BEP20", "Bsc" },
-                { "ARBITRUM", "Arb" },
-            };
-            helperTestNetworkCodeToId(dict1);
-            helperTestNetworkCodeToId(dict2);
-            helperTestNetworkIdToCode(dict1);
-            helperTestNetworkIdToCode(dict2);
-            helperTestNetworkAliases();
-        }
+        Assert(!(((exchange.networkAliases as IDictionary<string, object>)?.ContainsKey("BTC") == true)));
+        Assert((exchange.networkIdToCode("ETH") == "ERC20"));
+    }
+
+    public void testNetworkMethods()
+    {
+        // keyed by alias vs keyed by unified code: both must behave identically
+        Dictionary<string, object> dict1 = new Dictionary<string, object> {
+            ["BTC"] = "Bitcoin",
+            ["BRC20"] = "Brc_20",
+            ["ETH"] = "Ether",
+            ["TRX"] = "Tron",
+            ["BSC"] = "Bsc",
+            ["ARB"] = "Arb",
+        };
+        Dictionary<string, object> dict2 = new Dictionary<string, object> {
+            ["BTC"] = "Bitcoin",
+            ["BRC20"] = "Brc_20",
+            ["ERC20"] = "Ether",
+            ["TRC20"] = "Tron",
+            ["BEP20"] = "Bsc",
+            ["ARBITRUM"] = "Arb",
+        };
+        helperTestNetworkCodeToId(dict1);
+        helperTestNetworkCodeToId(dict2);
+        helperTestNetworkIdToCode(dict1);
+        helperTestNetworkIdToCode(dict2);
+        helperTestNetworkAliases();
+    }
 }

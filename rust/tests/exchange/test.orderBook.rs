@@ -2,86 +2,74 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testOrderBook(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut orderbook: Value, mut symbol: Value) {
-    // prediction-market structures are keyed by an outcome handle, not a `symbol`
-    if matches!(exchange.safe_bool(get_value(&exchange, &Value::Str("has".into())), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
-        skippedProperties = exchange.extend(Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::Bool(true));
-            m
-        }), &[skippedProperties.clone()]);
+pub fn testOrderBook(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, orderbook: Option<&Dict>, symbol: Option<&str>) {
+    let mut __skippedProperties_owned: Dict;
+    let mut skippedProperties = skippedProperties;
+    if (exchange.safe_bool_opt(&exchange.has(), "prediction", &[Value::Bool(false)]) == Some(true)) {
+        __skippedProperties_owned = if let Value::Dict(d) = exchange.extend(Value::Map(IndexMap::from([("symbol".to_string(), Value::Bool(true))])), &[Value::from(skippedProperties)]) { d } else { Default::default() };
+        skippedProperties = Some(&__skippedProperties_owned);
     }
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("ETH/BTC".into()));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![exchange.parse_number(Value::Str("1.24".into()), &[]), exchange.parse_number(Value::Str("0.453".into()), &[])]), Value::from(vec![exchange.parse_number(Value::Str("1.25".into()), &[]), exchange.parse_number(Value::Str("0.157".into()), &[])])]));
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![exchange.parse_number(Value::Str("1.23".into()), &[]), exchange.parse_number(Value::Str("0.123".into()), &[])]), Value::from(vec![exchange.parse_number(Value::Str("1.22".into()), &[]), exchange.parse_number(Value::Str("0.543".into()), &[])])]));
-            m.insert("timestamp".to_string(), Value::Int(1504224000000));
-            m.insert("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into()));
-            m.insert("nonce".to_string(), Value::Int(134234234));
-        m
-    });
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("nonce".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), orderbook.clone(), format.clone(), emptyAllowedFor.clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), orderbook.clone()]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), orderbook.clone(), Value::Str("symbol".into()).clone(), symbol.clone()]);
-    let mut logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), orderbook.clone());
-    // todo: check non-emtpy arrays for bids/asks for toptier exchanges
-    let mut bids: Value = orderbook.as_map().and_then(|__m| __m.get("bids")).cloned().unwrap_or(Value::Null);
-    let mut bidsLength: i64 = get_array_length(&bids).as_i64().unwrap_or_default();
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1625: bool = true;
-        while { if !__for_first_1625 { i += 1; } __for_first_1625 = false; i < bidsLength } {
-        let mut currentBidString: Option<String> = exchange.safe_string_opt(get_value(&bids, &Value::Int(i)), Value::Int(0), &[]);
-        if !(in_op(&skippedProperties, &Value::Str("compareToNextItem".into()))) {
-            let mut nextI: Value = Value::Int((i + 1));
-            if (bidsLength as f64) > nextI.as_f64().unwrap_or(f64::NAN) {
-                let mut nextBidString: Option<String> = exchange.safe_string_opt(get_value(&bids, &nextI), Value::Int(0), &[]);
-                assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringGt(&currentBidString, &nextBidString))));
+    let format = Arc::new(IndexMap::from([("symbol".to_string(), Value::Str("ETH/BTC".into())), ("asks".to_string(), Value::Array(vec![Value::Array(vec![exchange.parse_number("1.24", &[]), exchange.parse_number("0.453", &[])]), Value::Array(vec![exchange.parse_number("1.25", &[]), exchange.parse_number("0.157", &[])])])), ("bids".to_string(), Value::Array(vec![Value::Array(vec![exchange.parse_number("1.23", &[]), exchange.parse_number("0.123", &[])]), Value::Array(vec![exchange.parse_number("1.22", &[]), exchange.parse_number("0.543", &[])])])), ("timestamp".to_string(), Value::Int(1504224000000i64)), ("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into())), ("nonce".to_string(), Value::Int(134234234i64))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("nonce".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(orderbook), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(orderbook)]);
+    shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(orderbook), Value::Str("symbol".into()), Value::from(symbol)]);
+    let logText = shared::log_template(exchange, Value::from(method), Value::from(orderbook));
+    let bids = if let Value::Arr(__a) = exchange.safe_list(orderbook, Value::Str("bids".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    let bidsLength = (bids.len() as i64);
+    for i in 0i64..bidsLength {
+        let currentBidString = exchange.safe_string_opt(bids.get(i as usize).unwrap_or(&NULL), 0i64, &[]);
+        if !(skippedProperties.is_some_and(|d| d.contains_key("compareToNextItem"))) {
+            let nextI = (i + 1i64);
+            if (bidsLength > nextI) {
+                let nextBidString = exchange.safe_string_opt(bids.get(nextI as usize).unwrap_or(&NULL), 0i64, &[]);
+                assert!(Truthy::truthy(&Precise::stringGt(&currentBidString, &nextBidString)));
             }
         }
-        if !(in_op(&skippedProperties, &Value::Str("compareToZero".into()))) {
-            // compare price & volume to zero
-            crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), get_value(&bids, &Value::Int(i)).clone(), Value::Int(0).clone(), Value::Str("0".into()).clone()]);
-            crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), get_value(&bids, &Value::Int(i)).clone(), Value::Int(1).clone(), Value::Str("0".into()).clone()]);
+        if !(skippedProperties.is_some_and(|d| d.contains_key("compareToZero"))) {
+            shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), (&bids).read(&Value::Int(i)), Value::Int(0i64), Value::Str("0".into())]);
+            shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), (&bids).read(&Value::Int(i)), Value::Int(1i64), Value::Str("0".into())]);
         }
     }
-    }
-    let mut asks: Value = orderbook.as_map().and_then(|__m| __m.get("asks")).cloned().unwrap_or(Value::Null);
-    let mut asksLength: i64 = get_array_length(&asks).as_i64().unwrap_or_default();
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1626: bool = true;
-        while { if !__for_first_1626 { i += 1; } __for_first_1626 = false; i < asksLength } {
-        let mut currentAskString: Option<String> = exchange.safe_string_opt(get_value(&asks, &Value::Int(i)), Value::Int(0), &[]);
-        if !(in_op(&skippedProperties, &Value::Str("compareToNextItem".into()))) {
-            let mut nextI: Value = Value::Int((i + 1));
-            if (asksLength as f64) > nextI.as_f64().unwrap_or(f64::NAN) {
-                let mut nextAskString: Option<String> = exchange.safe_string_opt(get_value(&asks, &nextI), Value::Int(0), &[]);
-                assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringLt(&currentAskString, &nextAskString))));
+    let asks = if let Value::Arr(__a) = exchange.safe_list(orderbook, Value::Str("asks".into()), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+    let asksLength = (asks.len() as i64);
+    for i in 0i64..asksLength {
+        let currentAskString = exchange.safe_string_opt(asks.get(i as usize).unwrap_or(&NULL), 0i64, &[]);
+        if !(skippedProperties.is_some_and(|d| d.contains_key("compareToNextItem"))) {
+            let nextI = (i + 1i64);
+            if (asksLength > nextI) {
+                let nextAskString = exchange.safe_string_opt(asks.get(nextI as usize).unwrap_or(&NULL), 0i64, &[]);
+                assert!(Truthy::truthy(&Precise::stringLt(&currentAskString, &nextAskString)));
             }
         }
-        if !(in_op(&skippedProperties, &Value::Str("compareToZero".into()))) {
-            // compare price & volume to zero
-            crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), get_value(&asks, &Value::Int(i)).clone(), Value::Int(0).clone(), Value::Str("0".into()).clone()]);
-            crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), get_value(&asks, &Value::Int(i)).clone(), Value::Int(1).clone(), Value::Str("0".into()).clone()]);
+        if !(skippedProperties.is_some_and(|d| d.contains_key("compareToZero"))) {
+            shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), (&asks).read(&Value::Int(i)), Value::Int(0i64), Value::Str("0".into())]);
+            shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), (&asks).read(&Value::Int(i)), Value::Int(1i64), Value::Str("0".into())]);
         }
     }
-    }
-    if !(in_op(&skippedProperties, &Value::Str("spread".into()))) {
-        if (bidsLength > 0) && (asksLength > 0) {
-            let mut firstBid: Option<String> = exchange.safe_string_opt(get_value(&bids, &Value::Int(0)), Value::Int(0), &[]);
-            let mut firstAsk: Option<String> = exchange.safe_string_opt(get_value(&asks, &Value::Int(0)), Value::Int(0), &[]);
-            // check bid-ask spread
-            assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringLt(&firstBid, &firstAsk))));
+    if !(skippedProperties.is_some_and(|d| d.contains_key("spread"))) {
+        if ((bidsLength > 0i64) && (asksLength > 0i64)) {
+            let firstBid = exchange.safe_string_opt(bids.get(0i64 as usize).unwrap_or(&NULL), 0i64, &[]);
+            let firstAsk = exchange.safe_string_opt(asks.get(0i64 as usize).unwrap_or(&NULL), 0i64, &[]);
+            assert!(Truthy::truthy(&Precise::stringLt(&firstBid, &firstAsk)));
         }
     }
 }

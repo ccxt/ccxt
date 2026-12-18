@@ -10,6 +10,12 @@ async function main() {
         let volume = 0;
         let fees = 0;
         let totalTrades = 0;
+        const volumeByWallet = {};
+        const now = Date.now();
+        const day = 24 * 60 * 60 * 1000;
+        let trades24h = 0;
+        let trades7d = 0;
+        let trades30d = 0;
         let cursor = undefined;
         while (true) {
             const request = { 'builder_code': builderCode };
@@ -19,19 +25,39 @@ async function main() {
             const attributed = await exchange.clobPublicGetBuilderTrades(request);
             const data = attributed['data'] ?? [];
             for (const trade of data) {
-                volume += parseFloat(trade['sizeUsdc']);
+                const size = parseFloat(trade['sizeUsdc']);
+                volume += size;
                 fees += parseFloat(trade['builderFee']);
+                const wallet = trade['maker'].toLowerCase();
+                volumeByWallet[wallet] = (volumeByWallet[wallet] ?? 0) + size;
+                const age = now - parseInt(trade['matchTime']) * 1000;
+                if (age <= day) {
+                    trades24h += 1;
+                }
+                if (age <= 7 * day) {
+                    trades7d += 1;
+                }
+                if (age <= 30 * day) {
+                    trades30d += 1;
+                }
             }
             totalTrades += data.length;
             console.log('fetched page of', data.length, 'trades, next_cursor:', attributed['next_cursor']);
             cursor = attributed['next_cursor'];
-            // 'LTE=' (base64 "-1") marks the final page of the CLOB cursor pagination
             if (data.length === 0 || cursor === undefined || cursor === '' || cursor === 'LTE=') {
                 break;
             }
         }
         console.log('Total trades', totalTrades, 'Total volume (USDC)', volume);
         console.log('Total fees (USDC)', fees);
+        const wallets = Object.keys(volumeByWallet).sort((a, b) => volumeByWallet[b] - volumeByWallet[a]);
+        console.log('Distinct wallets', wallets.length);
+        console.log('Volume per wallet (USDC)');
+        for (const wallet of wallets) {
+            console.log('  ', wallet, volumeByWallet[wallet].toFixed(2));
+        }
+        console.log('Average trade size (USDC)', (totalTrades > 0) ? (volume / totalTrades).toFixed(2) : 0);
+        console.log('Trades last 24h', trades24h, 'last 7d', trades7d, 'last 30d', trades30d);
     }
     finally {
         await exchange.close();

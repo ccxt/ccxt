@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 public final class DepositWithdrawFeeNetwork extends TypedMap {
     public Double fee;
     public Boolean percentage;
@@ -12,8 +10,7 @@ public final class DepositWithdrawFeeNetwork extends TypedMap {
     @SuppressWarnings("unchecked")
     public DepositWithdrawFeeNetwork(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.fee = TypeHelper.safeFloat(data, "fee");
-        this.percentage = TypeHelper.safeBool(data, "percentage");
+        this.fee = TypeHelper.safeFloat(this.raw, "fee");
+        this.percentage = this.raw.get("percentage") instanceof Boolean b ? b : null;
     }
 }

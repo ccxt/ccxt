@@ -1,7 +1,8 @@
 import lunoRest from '../luno.js';
-import type { Int, Trade, OrderBook, IndexType, Dict, Market, Str } from '../base/types.js';
+import type { Int, Trade, OrderBook, IndexType, Dict, Market, Str, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class luno extends lunoRest {
     describe(): Dict;
     /**
@@ -31,17 +32,10 @@ export default class luno extends lunoRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict, subscription: Dict): void;
-    customParseOrderBook(orderbook: Dict, symbol: Str, timestamp?: Int, bidsKey?: Str, asksKey?: IndexType, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): {
-        symbol: Str;
-        bids: any[];
-        asks: any[];
-        timestamp: Int;
-        datetime: string | undefined;
-        nonce: undefined;
-    };
-    parseOrderBookBidsAsks(bidasks: any, priceKey?: IndexType, amountKey?: IndexType, thirdKey?: IndexType): any[];
-    customParseBidAsk(bidask: any, priceKey?: IndexType, amountKey?: IndexType, thirdKey?: IndexType): import("../base/types.js").Num[];
-    handleBookDelta(orderbook: WsOrderBook, message: any): void;
+    customParseOrderBook(orderbook: Dict, symbol: Str, timestamp?: Int, bidsKey?: Str, asksKey?: IndexType, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): Dict;
+    parseOrderBookBidsAsks(bidasks: Dict | List, priceKey?: IndexType, amountKey?: IndexType, thirdKey?: IndexType): List[];
+    customParseBidAsk(bidask: Dict | List, priceKey?: IndexType, amountKey?: IndexType, thirdKey?: IndexType): List;
+    handleBookDelta(orderbook: WsOrderBook, message: unknown): void;
     /**
      * @ignore
      * @method
@@ -52,17 +46,18 @@ export default class luno extends lunoRest {
      * @param {string} tradedAmount the traded amount in base currency, as a string
      * @returns {boolean} true if the order was found in this side, false otherwise
      */
-    reduceOrderVolume(orderSide: any, orderId: string, tradedAmount: string): boolean;
+    reduceOrderVolume(orderSide: OrderBookSide, orderId: string, tradedAmount: string): boolean;
     /**
      * @ignore
      * @method
-     * @name luno#isOrderBookDeltaInSequence
+     * @name luno#handleOrderBookSequence
      * @description checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
      * @param {object} client the websocket client the frame arrived on
      * @param {object} message the delta frame
      * @param {string} symbol unified market symbol of the book
+     * @param {object} orderbook the stored book for this symbol
      * @returns {boolean} true if the delta can be applied to the stored book, false if it must be discarded
      */
-    isOrderBookDeltaInSequence(client: Client, message: Dict, symbol: string): boolean;
+    handleOrderBookSequence(client: Client, message: Dict, symbol: string, orderbook: WsOrderBook): boolean;
     handleMessage(client: Client, message: Dict): void;
 }

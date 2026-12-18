@@ -4,8 +4,9 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByTimestamp
-from ccxt.base.types import Bool, Int, OrderBook, Ticker, Trade
+from ccxt.base.types import Int, OrderBook, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 
@@ -17,11 +18,11 @@ class bittrade(ccxt.async_support.bittrade):
             'has': {
                 'ws': True,
                 'watchOrderBook': True,
-                'watchTickers': False,  # for now
+                'watchTickers': False,
                 'watchTicker': True,
                 'watchTrades': True,
                 'watchTradesForSymbols': False,
-                'watchBalance': False,  # for now
+                'watchBalance': False,
                 'watchOHLCV': True,
             },
             'urls': {
@@ -37,7 +38,7 @@ class bittrade(ccxt.async_support.bittrade):
             'options': {
                 'tradesLimit': 1000,
                 'OHLCVLimit': 1000,
-                'api': 'api',  # or api-aws for clients hosted on AWS
+                'api': 'api',
                 'ws': {
                     'gunzip': True,
                 },
@@ -46,7 +47,7 @@ class bittrade(ccxt.async_support.bittrade):
 
     def request_id(self) -> int:
         self.lock_id()
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+        requestId = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = requestId
         self.unlock_id()
         return requestId
@@ -65,10 +66,10 @@ class bittrade(ccxt.async_support.bittrade):
         marketId = self.safe_string(market, 'id', '')
         messageHash = 'market.' + marketId + '.detail'
         api = self.safe_string(self.options, 'api', 'api')
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        apiWsUrls = self.safe_dict(wsUrls, api, {})
-        hostname = {'hostname': self.hostname}
+        apiWsUrls = self.safe_dict(self.urls['api']['ws'], api, {})
+        hostname = {
+            'hostname': self.hostname,
+        }
         url = self.implode_params(apiWsUrls['public'], hostname)
         requestId = self.request_id()
         request = {
@@ -112,8 +113,8 @@ class bittrade(ccxt.async_support.bittrade):
         timestamp = self.safe_integer(message, 'ts')
         ticker['timestamp'] = timestamp
         ticker['datetime'] = self.iso8601(timestamp)
-        symbol = ticker['symbol']
-        self.tickers[symbol] = ticker
+        symbol = self.safe_string(ticker, 'symbol')
+        self.tickers[(symbol)] = ticker
         client.resolve(ticker, ch)
         return message
 
@@ -129,15 +130,15 @@ class bittrade(ccxt.async_support.bittrade):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         # only supports a limit of 150 at this time
         marketId = self.safe_string(market, 'id', '')
         messageHash = 'market.' + marketId + '.trade.detail'
         api = self.safe_string(self.options, 'api', 'api')
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        apiWsUrls = self.safe_dict(wsUrls, api, {})
-        hostname = {'hostname': self.hostname}
+        apiWsUrls = self.safe_dict(self.urls['api']['ws'], api, {})
+        hostname = {
+            'hostname': self.hostname,
+        }
         url = self.implode_params(apiWsUrls['public'], hostname)
         requestId = self.request_id()
         request = {
@@ -185,14 +186,13 @@ class bittrade(ccxt.async_support.bittrade):
         parts = ch.split('.')
         marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
-        tradesCache = self.safe_value(self.trades, symbol)
-        if tradesCache is None:
+        symbol = self.safe_string(market, 'symbol', '')
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            tradesCache = ArrayCache(limit)
-            self.trades[symbol] = tradesCache
+            self.trades[symbol] = ArrayCache(limit)
+        tradesCache = self.trades[symbol]
         for i in range(0, len(data)):
-            trade = self.parse_trade(data[i], market)
+            trade = self.parse_trade(self.safe_dict(data, i, {}), market)
             tradesCache.append(trade)
         client.resolve(tradesCache, ch)
         return message
@@ -210,15 +210,15 @@ class bittrade(ccxt.async_support.bittrade):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         marketId = self.safe_string(market, 'id', '')
         messageHash = 'market.' + marketId + '.kline.' + interval
         api = self.safe_string(self.options, 'api', 'api')
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        apiWsUrls = self.safe_dict(wsUrls, api, {})
-        hostname = {'hostname': self.hostname}
+        apiWsUrls = self.safe_dict(self.urls['api']['ws'], api, {})
+        hostname = {
+            'hostname': self.hostname,
+        }
         url = self.implode_params(apiWsUrls['public'], hostname)
         requestId = self.request_id()
         request = {
@@ -261,23 +261,25 @@ class bittrade(ccxt.async_support.bittrade):
         parts = ch.split('.')
         marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         interval = self.safe_string(parts, 3)
         timeframe = self.find_timeframe(interval)
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.ohlcvs[symbol], timeframe)
-        if stored is None:
+        if timeframe is None:
+            return
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][timeframe] = stored
-        tick = self.safe_dict(message, 'tick')
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        tick = self.safe_dict(message, 'tick', {})
         parsed = self.parse_ohlcv(tick, market)
+        stored = self.ohlcvs[symbol][timeframe]
         stored.append(parsed)
         client.resolve(stored, ch)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -288,16 +290,16 @@ class bittrade(ccxt.async_support.bittrade):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         # only supports a limit of 150 at this time
         limitValue = 150
         marketId = self.safe_string(market, 'id', '')
         messageHash = 'market.' + marketId + '.mbp.150'
         api = self.safe_string(self.options, 'api', 'api')
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        apiWsUrls = self.safe_dict(wsUrls, api, {})
-        hostname = {'hostname': self.hostname}
+        apiWsUrls = self.safe_dict(self.urls['api']['ws'], api, {})
+        hostname = {
+            'hostname': self.hostname,
+        }
         url = self.implode_params(apiWsUrls['public'], hostname)
         requestId = self.request_id()
         request = {
@@ -310,7 +312,7 @@ class bittrade(ccxt.async_support.bittrade):
             'symbol': symbolValue,
             'limit': limitValue,
             'params': params,
-            'method': self.handle_order_book_subscription,
+            'method': 'handleOrderBookSubscription',
         }
         orderbook = await self.watch(url, messageHash, self.extend(request, params), messageHash, subscription)
         return orderbook.limit()
@@ -340,10 +342,12 @@ class bittrade(ccxt.async_support.bittrade):
         symbol = self.safe_string(subscription, 'symbol')
         messageHash = self.safe_string(subscription, 'messageHash')
         timestamp = self.safe_integer(message, 'ts')
-        orderbook = self.safe_value(self.orderbooks, symbol)
-        if orderbook is None:
+        if symbol is None:
+            return
+        if not (symbol in self.orderbooks):
             # the book was removed (unwatch/cleanCache) before the snapshot arrived
             return
+        orderbook = self.orderbooks[symbol]
         data = self.safe_dict(message, 'data')
         snapshot = self.parse_order_book(data, symbol)
         snapshot['nonce'] = self.safe_integer(data, 'seqNum')
@@ -353,21 +357,22 @@ class bittrade(ccxt.async_support.bittrade):
         # unroll the accumulated deltas
         messages = orderbook.cache
         for i in range(0, len(messages)):
-            self.handle_order_book_message(client, messages[i], orderbook)
+            messageItem = self.safe_dict(messages, i, {})
+            self.handle_order_book_message(client, messageItem, orderbook)
         self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
 
-    async def watch_order_book_snapshot(self, client: Client, message: dict, subscription: dict):
+    async def watch_order_book_snapshot(self, client: Client, message: dict, subscription: dict) -> Optional[OrderBook]:
         messageHash = self.safe_string(subscription, 'messageHash')
         try:
             symbol = self.safe_string(subscription, 'symbol')
             limit = self.safe_integer(subscription, 'limit')
             params = self.safe_dict(subscription, 'params')
             api = self.safe_string(self.options, 'api', 'api')
-            apiUrls = self.safe_dict(self.urls, 'api', {})
-            wsUrls = self.safe_dict(apiUrls, 'ws', {})
-            apiWsUrls = self.safe_dict(wsUrls, api, {})
-            hostname = {'hostname': self.hostname}
+            apiWsUrls = self.safe_dict(self.urls['api']['ws'], api, {})
+            hostname = {
+                'hostname': self.hostname,
+            }
             url = self.implode_params(apiWsUrls['public'], hostname)
             requestId = self.request_id()
             request = {
@@ -382,21 +387,21 @@ class bittrade(ccxt.async_support.bittrade):
                 'symbol': symbol,
                 'limit': limit,
                 'params': params,
-                'method': self.handle_order_book_snapshot,
+                'method': 'handleOrderBookSnapshot',
             }
             orderbook = await self.watch(url, str(requestId), request, str(requestId), snapshotSubscription)
             return orderbook.limit()
         except Exception as e:
-            del client.subscriptions[messageHash]
+            del client.subscriptions[(messageHash)]
             client.reject(e, messageHash)
         return None
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         price = self.safe_float(delta, 0)
         amount = self.safe_float(delta, 1)
         bookside.store(price, amount)
 
-    def handle_order_book_message(self, client: Client, message: dict, orderbook: object):
+    def handle_order_book_message(self, client: Client, message: dict, orderbook: object) -> object:
         #
         #     {
         #         "ch": "market.btcusdt.mbp.150",
@@ -426,8 +431,9 @@ class bittrade(ccxt.async_support.bittrade):
         if (nonce is not None) and (prevSeqNum <= nonce) and (seqNum > nonce):
             asks = self.safe_list(tick, 'asks', [])
             bids = self.safe_list(tick, 'bids', [])
-            self.handle_deltas(orderbook['asks'], asks)
-            self.handle_deltas(orderbook['bids'], bids)
+            sides = orderbook
+            self.handle_deltas(sides['asks'], asks)
+            self.handle_deltas(sides['bids'], bids)
             orderbook['nonce'] = seqNum
             timestamp = self.safe_integer(message, 'ts')
             orderbook['timestamp'] = timestamp
@@ -464,10 +470,10 @@ class bittrade(ccxt.async_support.bittrade):
         parts = ch.split('.')
         marketId = self.safe_string(parts, 1)
         symbol = self.safe_symbol(marketId)
-        orderbook = self.safe_value(self.orderbooks, symbol)
-        if orderbook is None:
+        if not (symbol in self.orderbooks):
             # no active subscription holds a book for this symbol, drop the delta
             return
+        orderbook = self.orderbooks[symbol]
         if self.safe_integer(orderbook, 'nonce') is None:
             orderbook.cache.append(message)
         else:
@@ -498,17 +504,20 @@ class bittrade(ccxt.async_support.bittrade):
         #
         id = self.safe_string(message, 'id')
         if id is None:
-            return message
+            return
         subscriptionsById = self.index_by(client.subscriptions, 'id')
         subscription = self.safe_dict(subscriptionsById, id)
         if subscription is not None:
-            method = self.safe_value(subscription, 'method')
-            if method is not None:
-                return method(client, message, subscription)
+            method = self.safe_string(subscription, 'method')
+            if method == 'handleOrderBookSnapshot':
+                self.handle_order_book_snapshot(client, message, subscription)
+                return
+            elif method == 'handleOrderBookSubscription':
+                self.handle_order_book_subscription(client, message, subscription)
+                return
             # clean up
             if id in client.subscriptions:
                 del client.subscriptions[id]
-        return message
 
     def handle_system_status(self, client: Client, message: dict) -> dict:
         #
@@ -551,27 +560,27 @@ class bittrade(ccxt.async_support.bittrade):
         type = self.safe_string(parts, 0)
         if type == 'market':
             methodName = self.safe_string(parts, 2)
-            methods = {
-                'mbp': self.handle_order_book,
-                'detail': self.handle_ticker,
-                'trade': self.handle_trades,
-                'kline': self.handle_ohlcv,
-                # ...
-            }
-            method = self.safe_value(methods, methodName)
-            if method is not None:
-                method(client, message)
+            if methodName == 'mbp':
+                self.handle_order_book(client, message)
+            elif methodName == 'detail':
+                self.handle_ticker(client, message)
+            elif methodName == 'trade':
+                self.handle_trades(client, message)
+            elif methodName == 'kline':
+                self.handle_ohlcv(client, message)
 
     async def pong(self, client: Client, message: dict):
         #
         #     { ping: 1583491673714 }
         #
-        await client.send({'pong': self.safe_integer(message, 'ping')})
+        await client.send({
+            'pong': self.safe_integer(message, 'ping'),
+        })
 
     def handle_ping(self, client: Client, message: dict):
         self.spawn(self.pong, client, message)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "ts": 1586323747018,

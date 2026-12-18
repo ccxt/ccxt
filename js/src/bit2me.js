@@ -428,8 +428,11 @@ export default class bit2me extends Exchange {
         const quoteId = this.safeString(parts, 1);
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const status = this.safeString(market, 'marketEnabled');
-        const fees = this.fees;
+        const tradingFees = this.fees['trading'];
         return this.safeMarketStructure({
             'id': id,
             'symbol': base + '/' + quote,
@@ -454,8 +457,8 @@ export default class bit2me extends Exchange {
             'expiryDatetime': undefined,
             'strike': undefined,
             'optionType': undefined,
-            'taker': fees['trading']['taker'],
-            'maker': fees['trading']['maker'],
+            'taker': this.safeNumber(tradingFees, 'taker'),
+            'maker': this.safeNumber(tradingFees, 'maker'),
             'precision': {
                 'amount': this.parseNumber(this.parsePrecision(this.safeString(market, 'amountPrecision'))),
                 'price': this.parseNumber(this.parsePrecision(this.safeString(market, 'pricePrecision'))),
@@ -494,8 +497,9 @@ export default class bit2me extends Exchange {
      */
     async fetchCurrencies(params = {}) {
         const [includeTestnet, query] = this.handleOptionBoolAndParams(params, 'fetchCurrencies', 'includeTestnet', false);
+        const includeTestnetValue = (includeTestnet) ? 'true' : 'false';
         const request = {
-            'includeTestnet': (includeTestnet) ? 'true' : 'false',
+            'includeTestnet': includeTestnetValue,
         };
         const promises = [
             this.publicGetV2CurrencyAssets(this.extend(request, query)),
@@ -552,8 +556,10 @@ export default class bit2me extends Exchange {
             // an operation that is not listed for an asset is not available for it
             const actions = this.safeList(assetSettings, 'actions', []);
             const currency = this.parseCurrency(this.extend(asset, { 'actions': actions }));
-            const code = currency['code'];
-            result[code] = currency;
+            const code = this.safeString(currency, 'code');
+            if (code !== undefined) {
+                result[code] = currency;
+            }
         }
         return result;
     }
@@ -595,6 +601,7 @@ export default class bit2me extends Exchange {
                 },
             };
         }
+        const currencyType = (assetType === 'fiat') ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure({
             'info': rawCurrency,
             'id': id,
@@ -606,7 +613,7 @@ export default class bit2me extends Exchange {
             'networks': networks,
             'fee': undefined,
             'precision': precision,
-            'type': (assetType === 'fiat') ? 'fiat' : 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': undefined,
@@ -793,7 +800,7 @@ export default class bit2me extends Exchange {
         const reversed = [];
         const length = response.length;
         for (let i = 0; i < length; i++) {
-            reversed.push(response[length - 1 - i]);
+            reversed.push(this.safeList(response, length - 1 - i, []));
         }
         return this.parseTrades(reversed, market, since, limit);
     }
@@ -922,8 +929,12 @@ export default class bit2me extends Exchange {
         else {
             // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
             const duration = this.parseTimeframe(timeframe) * 1000;
-            const end = (until !== undefined) ? until : this.milliseconds();
-            request['startTime'] = end - requestLimit * duration;
+            if (until !== undefined) {
+                request['startTime'] = until - requestLimit * duration;
+            }
+            else {
+                request['startTime'] = this.milliseconds() - requestLimit * duration;
+            }
         }
         if (until !== undefined) {
             request['endTime'] = until;
@@ -1022,6 +1033,9 @@ export default class bit2me extends Exchange {
         const market = this.market(symbol);
         const request = this.createOrderRequest(symbol, type, side, amount, price, params);
         const response = await this.privatePostV1TradingOrder(request);
+        return this.parseCreateOrderResponse(response, market);
+    }
+    parseCreateOrderResponse(response, market) {
         //
         // oco, the take profit limit leg first and the stop loss stop-limit leg second, linked by orderGroupId
         //
@@ -1060,7 +1074,7 @@ export default class bit2me extends Exchange {
         //         "userId": "2bf436fc-43e6-459a-b647-6b446f72ad96"
         //     }
         //
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend({}, response), market);
     }
     /**
      * @ignore
@@ -1115,7 +1129,12 @@ export default class bit2me extends Exchange {
             request['stopPrice'] = this.priceToPrecision(symbol, stopLossPrice);
             let stopLossLimit = stopLimitPrice;
             if (stopLossLimit === undefined) {
-                stopLossLimit = (price !== undefined) ? this.numberToString(price) : stopLossPrice;
+                if (price !== undefined) {
+                    stopLossLimit = this.numberToString(price);
+                }
+                else {
+                    stopLossLimit = stopLossPrice;
+                }
             }
             request['stopLimitPrice'] = this.priceToPrecision(symbol, stopLossLimit);
         }
@@ -1123,15 +1142,13 @@ export default class bit2me extends Exchange {
             if (triggerPrice !== undefined) {
                 throw new InvalidOrder(this.id + ' createOrder() does not support stop-market orders, use a limit price to place a stop-limit order');
             }
-            let quoteAmount = undefined;
             if (cost !== undefined) {
-                quoteAmount = cost;
+                request['amount'] = this.costToPrecision(symbol, cost);
+                request['amountInQuote'] = true;
             }
             else if ((side === 'buy') && (price !== undefined)) {
                 // the unified convention for market buy orders, the cost to spend is amount * price
-                quoteAmount = Precise.stringMul(this.numberToString(amount), this.numberToString(price));
-            }
-            if (quoteAmount !== undefined) {
+                const quoteAmount = Precise.stringMul(this.numberToString(amount), this.numberToString(price));
                 request['amount'] = this.costToPrecision(symbol, quoteAmount);
                 request['amountInQuote'] = true;
             }
@@ -1329,9 +1346,13 @@ export default class bit2me extends Exchange {
         // startTime and endTime must always be sent together
         if ((since !== undefined) || (until !== undefined)) {
             const start = (since !== undefined) ? since : 0;
-            const end = (until !== undefined) ? until : this.milliseconds();
             request['startTime'] = this.iso8601(start);
-            request['endTime'] = this.iso8601(end);
+            if (until !== undefined) {
+                request['endTime'] = this.iso8601(until);
+            }
+            else {
+                request['endTime'] = this.iso8601(this.milliseconds());
+            }
         }
         const response = await this.privateGetV1TradingOrder(this.extend(request, query));
         //
@@ -1545,9 +1566,13 @@ export default class bit2me extends Exchange {
         // startTime and endTime must always be sent together
         if ((since !== undefined) || (until !== undefined)) {
             const start = (since !== undefined) ? since : 0;
-            const end = (until !== undefined) ? until : this.milliseconds();
             request['startTime'] = this.iso8601(start);
-            request['endTime'] = this.iso8601(end);
+            if (until !== undefined) {
+                request['endTime'] = this.iso8601(until);
+            }
+            else {
+                request['endTime'] = this.iso8601(this.milliseconds());
+            }
         }
         const response = await this.privateGetV1TradingTrade(this.extend(request, query));
         //
@@ -1644,23 +1669,20 @@ export default class bit2me extends Exchange {
     async transfer(code, amount, fromAccount, toAccount, params = {}) {
         await this.loadMarkets();
         const currency = this.currency(code);
-        const accountsByType = this.safeDict(this.options, 'accountsByType', {});
+        const accountsByType = this.options['accountsByType'];
         const fromId = this.safeString(accountsByType, fromAccount, fromAccount);
         const toId = this.safeString(accountsByType, toAccount, toAccount);
         const request = {
             'currency': currency['id'],
             'amount': this.currencyToPrecision(code, amount),
         };
-        let response = undefined;
-        if ((fromId === 'wallet') && (toId === 'trading')) {
-            response = await this.privatePostV1TradingWalletDeposit(this.extend(request, params));
-        }
-        else if ((fromId === 'trading') && (toId === 'wallet')) {
-            response = await this.privatePostV1TradingWalletWithdraw(this.extend(request, params));
-        }
-        else {
+        const deposit = (fromId === 'wallet') && (toId === 'trading');
+        const withdraw = (fromId === 'trading') && (toId === 'wallet');
+        if (!deposit && !withdraw) {
             throw new BadRequest(this.id + ' transfer() only supports transfers between the funding account (bit2me wallet) and the spot account (trading wallet)');
         }
+        const query = this.extend(request, params);
+        const response = deposit ? await this.privatePostV1TradingWalletDeposit(query) : await this.privatePostV1TradingWalletWithdraw(query);
         //
         //     {
         //         "balance": 1350.5,
@@ -1757,7 +1779,7 @@ export default class bit2me extends Exchange {
         //
         const currencyId = this.safeString(transfer, 'currency');
         const movementType = this.safeString(transfer, 'movementType');
-        const accountsById = this.safeDict(this.options, 'accountsById', {});
+        const accountsById = this.options['accountsById'];
         let fromAccount = undefined;
         let toAccount = undefined;
         let id = undefined;

@@ -10,25 +10,25 @@ abstract class hyperliquid extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>|string>
      */
-    public function public_post_info($params = array()) {
+    public function public_post_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('info', array('public'), 'POST', $params, array("cost" => 10, "byType" => array("l2Book" => 2, "allMids" => 2, "clearinghouseState" => 2, "orderStatus" => 2, "spotClearinghouseState" => 2, "exchangeStatus" => 2, "candleSnapshot" => 4)));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_exchange($params = array()) {
+    public function private_post_exchange($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchange', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>|string>
      */
-    public function publicPostInfo($params = array()) {
+    public function publicPostInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('info', array('public'), 'POST', $params, array("cost" => 10, "byType" => array("l2Book" => 2, "allMids" => 2, "clearinghouseState" => 2, "orderStatus" => 2, "spotClearinghouseState" => 2, "exchangeStatus" => 2, "candleSnapshot" => 4)));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostExchange($params = array()) {
+    public function privatePostExchange($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchange', array('private'), 'POST', $params, array("cost" => 1));
     }
 }

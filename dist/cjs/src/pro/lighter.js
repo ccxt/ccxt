@@ -108,8 +108,8 @@ class lighter extends lighter$1["default"] {
     }
     async subscribePrivate(messageHash, params = {}) {
         await this.preLoadLighterLibrary();
-        params['auth'] = this.createAuth(params);
-        return await this.subscribePublic(messageHash, params);
+        const request = this.extend(params, { 'auth': this.createAuth(params) });
+        return await this.subscribePublic(messageHash, request);
     }
     handleDelta(bookside, delta) {
         const price = this.safeFloat(delta, 'price');
@@ -162,7 +162,7 @@ class lighter extends lighter$1["default"] {
         const parts = channel.split(':');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const timestamp = this.safeInteger(message, 'timestamp');
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook();
@@ -285,7 +285,7 @@ class lighter extends lighter$1["default"] {
                 const marketId = marketIds[i];
                 const market = this.safeMarket(marketId);
                 const symbol = market['symbol'];
-                const ticker = this.parseTicker(data[marketId], market);
+                const ticker = this.parseTicker(this.safeDict(data, marketId, {}), market);
                 this.tickers[symbol] = ticker;
                 client.resolve(ticker, this.getMessageHash('ticker', symbol));
                 client.resolve(ticker, this.getMessageHash('ticker'));
@@ -315,7 +315,7 @@ class lighter extends lighter$1["default"] {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new errors.NotSupported(this.id + ' watchTicker() is only supported for swap markets');
         }
         const request = {
@@ -339,7 +339,7 @@ class lighter extends lighter$1["default"] {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new errors.NotSupported(this.id + ' unWatchTicker() is only supported for swap markets');
         }
         const request = {
@@ -569,17 +569,18 @@ class lighter extends lighter$1["default"] {
         const parts = channel.split(':');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        const symbol = this.safeString(market, 'symbol', '');
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            // keyed by trade id so a trade resent by the exchange (e.g. in the
+            // subscribed/trade snapshot after a resubscribe) is not stored twice
+            this.trades[symbol] = new Cache.ArrayCacheBySymbolById(limit);
         }
+        const stored = this.trades[symbol];
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const iReversed = this.parseToInt(dataLength - 1 - i);
-            const trade = this.parseWsTrade(data[iReversed], market);
+            const trade = this.parseWsTrade(this.safeDict(data, iReversed, {}), market);
             stored.append(trade);
         }
         const messageHash = this.getMessageHash('trade', symbol);
@@ -601,12 +602,17 @@ class lighter extends lighter$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const symbolValue = market['symbol'];
         const request = {
             'channel': 'trade/' + this.safeString(market, 'id', ''),
         };
-        const messageHash = this.getMessageHash('trade', this.safeString(market, 'symbol'));
+        const messageHash = this.getMessageHash('trade', symbolValue);
         const trades = await this.subscribePublic(messageHash, this.extend(request, params));
-        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+        let limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit(symbolValue, limit);
+        }
+        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
     /**
      * @method
@@ -625,7 +631,7 @@ class lighter extends lighter$1["default"] {
         const request = {
             'channel': 'trade/' + this.safeString(market, 'id', ''),
         };
-        const subMessageHash = this.getMessageHash('trade', this.safeString(market, 'symbol'));
+        const subMessageHash = this.getMessageHash('trade', market['symbol']);
         const messageHash = 'unsubscribe:' + subMessageHash;
         return await this.unsubscribe(messageHash, this.extend(request, params));
     }
@@ -781,7 +787,7 @@ class lighter extends lighter$1["default"] {
                 tradeRaw['accountIndex'] = accountIndex;
                 const trade = this.parseWsOrderTrade(tradeRaw, market);
                 stored.append(trade);
-                const symbol = this.safeString(trade, 'symbol');
+                const symbol = trade['symbol'];
                 if (symbol !== undefined) {
                     const symbolSpecificMessageHash = this.getMessageHash('myTrades', symbol);
                     client.resolve(stored, symbolSpecificMessageHash);
@@ -811,7 +817,7 @@ class lighter extends lighter$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
             messageHash = this.getMessageHash('myTrades', symbolResolved);
         }
         const request = {
@@ -944,17 +950,16 @@ class lighter extends lighter$1["default"] {
         const parts = channel.split(':');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        let stored = this.safeValue(this.liquidations, symbol);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'liquidationsLimit', 1000);
-            this.liquidations = new Cache.ArrayCache(limit);
-            stored = this.liquidations;
-        }
+        const symbol = this.safeString(market, 'symbol');
+        // watchLiquidations returns the batch directly, without filtering other symbols.
+        const limit = this.safeInteger(this.options, 'liquidationsLimit', 1000);
+        this.liquidations = new Cache.ArrayCache(limit);
+        const stored = this.liquidations;
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const iReversed = this.parseToInt(dataLength - 1 - i);
-            const liquidation = this.parseWsLiquidation(data[iReversed], market);
+            const raw = this.safeDict(data, iReversed, {});
+            const liquidation = this.parseWsLiquidation(raw, market);
             stored.append(liquidation);
         }
         const messageHash = this.getMessageHash('liquidations', symbol);
@@ -1075,7 +1080,7 @@ class lighter extends lighter$1["default"] {
             const assetIds = Object.keys(assets);
             for (let i = 0; i < assetIds.length; i++) {
                 const assetId = assetIds[i];
-                const asset = this.safeDict(assets, assetId);
+                const asset = this.safeDict(assets, assetId, {});
                 const codeId = this.safeString(asset, 'symbol');
                 const code = this.safeCurrencyCode(codeId);
                 const account = this.account();
@@ -1121,7 +1126,7 @@ class lighter extends lighter$1["default"] {
         const request = {};
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            messageHash = this.getMessageHash('orders', this.safeString(market, 'symbol'));
+            messageHash = this.getMessageHash('orders', market['symbol']);
             request['channel'] = 'account_orders/' + this.safeString(market, 'id', '') + '/' + this.numberToString(accountIndex);
         }
         else {
@@ -1153,7 +1158,7 @@ class lighter extends lighter$1["default"] {
         const request = {};
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            subMessageHash = this.getMessageHash('orders', this.safeString(market, 'symbol'));
+            subMessageHash = this.getMessageHash('orders', market['symbol']);
             request['channel'] = 'account_orders/' + this.safeString(market, 'id', '') + '/' + this.numberToString(accountIndex);
         }
         else {
@@ -1164,10 +1169,11 @@ class lighter extends lighter$1["default"] {
         return await this.unsubscribe(messageHash, this.extend(request, paramsAccountIndex));
     }
     requestId(url) {
-        const options = this.safeDict(this.options, 'requestId', this.createSafeDictionary());
+        const options = this.safeDict(this.options, 'requestId', {});
         const previousValue = this.safeInteger(options, url, 0);
         const newValue = this.sum(previousValue, 1);
-        this.options['requestId'][url] = newValue;
+        options[url] = newValue;
+        this.options['requestId'] = options;
         return newValue;
     }
     /**
@@ -1212,7 +1218,7 @@ class lighter extends lighter$1["default"] {
             'id': requestId,
         };
         const rawMessage = await this.watch(url, messageHash, message, messageHash, subscription);
-        return this.parseOrder(this.deepExtend(rawMessage, order), market);
+        return this.parseOrder(this.extend({}, this.deepExtend(rawMessage, order)), market);
     }
     /**
      * @method
@@ -1247,7 +1253,7 @@ class lighter extends lighter$1["default"] {
             'id': requestId,
         };
         const rawMessage = await this.watch(url, messageHash, message, messageHash, subscription);
-        return this.parseOrder(rawMessage, market);
+        return this.parseOrder(this.extend({}, rawMessage), market);
     }
     /**
      * @method
@@ -1286,7 +1292,7 @@ class lighter extends lighter$1["default"] {
         //
         //     {"code":200,"id":"1786459718284","predicted_execution_time_ms":1786459719662,"tx_hash":"9959d3feb30d0a89fcfd4532f071ac99a98ee1202aa2a7f2c1299932b1e540b6ecdabd2b92616a14","type":"jsonapi/sendtx"}
         //
-        const id = this.safeString(message, 'id');
+        const id = this.safeString(message, 'id', '');
         client.resolve(message, 'jsonapi/sendtx:' + id);
     }
     handleOrders(client, message) {
@@ -1326,7 +1332,7 @@ class lighter extends lighter$1["default"] {
             const market = this.safeMarket(marketId);
             const orders = this.safeList(data, marketId, []);
             for (let j = 0; j < orders.length; j++) {
-                const order = this.parseOrder(orders[j], market);
+                const order = this.parseOrder(this.safeDict(orders, j, {}), market);
                 stored.append(order);
                 const symbol = order['symbol'];
                 if (symbol !== undefined) {
@@ -1403,7 +1409,8 @@ class lighter extends lighter$1["default"] {
             const id = this.safeString(message, 'id');
             let handled = false;
             if (id !== undefined) {
-                const subscriptionKeys = Object.keys(client.subscriptions);
+                const subscriptionsByHash = client.subscriptions;
+                const subscriptionKeys = Object.keys(subscriptionsByHash);
                 for (let i = 0; i < subscriptionKeys.length; i++) {
                     const subscriptionHash = subscriptionKeys[i];
                     const subscriptionId = this.safeString(client.subscriptions[subscriptionHash], 'id');
@@ -1537,12 +1544,13 @@ class lighter extends lighter$1["default"] {
             // it here would make the next watchTicker re-subscribe a channel the venue still
             // considers subscribed, and its "30003 Already Subscribed" frame carries no id,
             // so handleErrorMessage rejects every future on the socket
-            const subscriptionHashes = Object.keys(client.subscriptions);
+            const subscriptionsByHash = client.subscriptions;
+            const subscriptionHashes = Object.keys(subscriptionsByHash);
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const subscriptionHash = subscriptionHashes[i];
                 if (subscriptionHash.startsWith('ticker')) {
-                    const subscription = this.safeDict(client.subscriptions, subscriptionHash);
-                    const subscriptionParams = this.safeDict(subscription, 'params');
+                    const subscription = this.safeDict(client.subscriptions, subscriptionHash, {});
+                    const subscriptionParams = this.safeDict(subscription, 'params', {});
                     const subscribedChannel = this.safeString(subscriptionParams, 'channel');
                     if (subscribedChannel === 'market_stats/all') {
                         delete client.subscriptions[subscriptionHash];

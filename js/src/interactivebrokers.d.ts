@@ -1,5 +1,5 @@
 import Exchange from './abstract/interactivebrokers.js';
-import type { Account, Balances, Dict, Int, LastPrice, LastPrices, List, Market, Num, NullableDict, OHLCV, OpenInterest, OpenInterests, Order, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, int } from './base/types.js';
+import type { Account, Balances, Dict, Dictionary, Int, LastPrice, LastPrices, List, Market, Num, NullableDict, OHLCV, OpenInterest, OpenInterests, Order, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, int, Bool } from './base/types.js';
 /**
  * @class interactivebrokers
  * @augments Exchange
@@ -85,7 +85,7 @@ export default class interactivebrokers extends Exchange {
      * @ignore
      * @returns {undefined}
      */
-    ibkrGatewayRegainLoop(): Promise<any>;
+    ibkrGatewayRegainLoop(): Promise<undefined>;
     /**
      * @method
      * @name interactivebrokers#ibkrGatewayStartKeepAlive
@@ -102,7 +102,7 @@ export default class interactivebrokers extends Exchange {
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-session-token
      * @returns {undefined}
      */
-    ibkrGatewayKeepAlive(): Promise<any>;
+    ibkrGatewayKeepAlive(): Promise<undefined>;
     /**
      * @method
      * @name interactivebrokers#ibkrHasFreshSessionToken
@@ -120,7 +120,7 @@ export default class interactivebrokers extends Exchange {
      * @param {string} [params.accountId] the account id to use
      * @returns {Array} the account id and the params without accountId
      */
-    loadAccountId(params?: Dict): Promise<List>;
+    loadAccountId(params?: Dict): Promise<[string, Dict]>;
     /**
      * @method
      * @name interactivebrokers#fetchBalance
@@ -135,7 +135,7 @@ export default class interactivebrokers extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     /**
      * @method
      * @name interactivebrokers#ibkrBalanceCode
@@ -152,8 +152,8 @@ export default class interactivebrokers extends Exchange {
      * @ignore
      * @returns {undefined}
      */
-    beforeClose(): any;
-    loadMarkets(reload?: boolean, params?: Dict): Promise<import("./base/types.js").Dictionary<Market>>;
+    beforeClose(): unknown;
+    loadMarkets(reload?: unknown, params?: Dict): Promise<Dictionary<Market>>;
     /**
      * @method
      * @name interactivebrokers#fetchMarkets
@@ -179,7 +179,7 @@ export default class interactivebrokers extends Exchange {
      * @returns {object[]} the markets with unique symbols
      */
     ibkrDisambiguateContractSymbols(markets: Market[]): Market[];
-    fetchSecWithDetails(plainEntries: Dict): Promise<Dict[]>;
+    fetchSecWithDetails(plainEntries: Dict): Promise<List>;
     fetchForexMarkets(params?: Dict): Promise<Market[]>;
     fetchCryptoMarkets(params?: Dict): Promise<Market[]>;
     /**
@@ -225,7 +225,8 @@ export default class interactivebrokers extends Exchange {
      */
     fetchBondMarkets(params?: Dict): Promise<Market[]>;
     fetchStockMarkets(params?: Dict): Promise<Market[]>;
-    marketsEndpointCall(request: Dict, ep: string, defaultValue?: any): Promise<any>;
+    marketsEndpointCall(request: Dict, ep: string, defaultValue?: Dict | List | undefined): Promise<Dict | List | undefined>;
+    ibkrRequestMarkets(request: Dict, ep: string): Promise<Dict | List | undefined>;
     parseMarket(market: Dict): Market;
     /**
      * @method
@@ -246,12 +247,12 @@ export default class interactivebrokers extends Exchange {
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
      * @param {string[]} symbols unified market symbols
      * @param {string} fields comma-separated snapshot field ids
+     * @param {string[]} readyFields the snapshot is ready once every item has at least one of these fields
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string[]} [readyFields] the snapshot is ready once every item has at least one of these fields, default [ '31', '84', '86' ]
      * @returns {object[]} the raw snapshot items
      */
-    ibkrFetchSnapshot(symbols: string[], fields: string, params?: Dict, readyFields?: Strings): Promise<List>;
-    ibkrSnapshotReady(response: List, readyFields?: Strings): boolean;
+    ibkrFetchSnapshot(symbols: string[], fields: string, readyFields: string[], params?: Dict): Promise<List>;
+    ibkrSnapshotReady(response: List, fieldIds: string[]): boolean;
     /**
      * @method
      * @name interactivebrokers#fetchBidsAsks
@@ -323,7 +324,7 @@ export default class interactivebrokers extends Exchange {
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     ibkrPeriod(duration: int, limit: int): string;
     ibkrFormatTime(timestamp: int): string;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name interactivebrokers#fetchAccounts
@@ -414,7 +415,8 @@ export default class interactivebrokers extends Exchange {
      * @param {string} methodName the calling method name
      * @returns {object} the accepted order entry
      */
-    ibkrHandleOrderReplies(response: any, methodName: string): Promise<Dict>;
+    ibkrHandleOrderReplies(response: Dict | List, methodName: string): Promise<Dict>;
+    ibkrParseOrderReply(response: Dict | List, errorPrefix: string): Dict;
     /**
      * @method
      * @name interactivebrokers#editOrder
@@ -453,6 +455,7 @@ export default class interactivebrokers extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    ibkrFetchOrderStatus(id: string, params?: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name interactivebrokers#fetchOrders
@@ -604,6 +607,7 @@ export default class interactivebrokers extends Exchange {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     fetchPositionsForSymbol(symbol: string, params?: Dict): Promise<Position[]>;
+    parsePositionsForSymbol(response: List | Dict, market: Market): Position[];
     parsePosition(position: Dict, market?: Market): Position;
     ibkrEncrypt(value: string): string;
     ibkrBaseString(method: string, url: string, params: Dict, prepend?: string): string;
@@ -616,9 +620,18 @@ export default class interactivebrokers extends Exchange {
      * @ignore
      * @param {string} path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
      * @param {object} params the request params, the path params are read from here
-     * @returns {Array} the imploded path, e.g. 'v1/api/iserver/account/U1234567/orders', and the names of the path params
+     * @returns {string} the imploded path, e.g. 'v1/api/iserver/account/U1234567/orders'
      */
-    ibkrImplodePath(path: string, params: Dict): List;
+    ibkrImplodePath(path: string, params: Dict): string;
+    /**
+     * @method
+     * @name interactivebrokers#ibkrPathParams
+     * @description the names of the ':name' path parameters of a webapi endpoint
+     * @ignore
+     * @param {string} path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
+     * @returns {string[]} the names of the path params, e.g. [ 'accountId' ]
+     */
+    ibkrPathParams(path: string): string[];
     /**
      * @method
      * @name interactivebrokers#ibkrGatewayBaseUrl
@@ -656,6 +669,6 @@ export default class interactivebrokers extends Exchange {
      * @returns {boolean} true for the session/authentication endpoints
      */
     ibkrIsAuthRequest(path: string): boolean;
-    request(path: string, api?: string[], method?: any, params?: Dict, config?: Dict): Promise<any>;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    request(path: string, api?: string[], method?: unknown, params?: Dict, config?: Dict): Promise<unknown>;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

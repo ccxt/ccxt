@@ -64,7 +64,7 @@ retrieves data on all markets for alpaca
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>Array&lt;object&gt;</code> - an array of objects representing market data
 
-**See**: https://docs.alpaca.markets/reference/get-v2-assets  
+**See**: https://docs.alpaca.markets/reference/get-v2-assets-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -86,8 +86,8 @@ get the list of most recent trades for a particular symbol
 
 **See**
 
-- https://docs.alpaca.markets/reference/cryptotrades
-- https://docs.alpaca.markets/reference/cryptolatesttrades
+- https://docs.alpaca.markets/reference/cryptotrades-1
+- https://docs.alpaca.markets/reference/cryptolatesttrades-1
 
 
 | Param | Type | Required | Description |
@@ -113,7 +113,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
-**See**: https://docs.alpaca.markets/reference/cryptolatestorderbooks  
+**See**: https://docs.alpaca.markets/reference/cryptolatestorderbooks-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -138,8 +138,8 @@ fetches historical candlestick data containing the open, high, low, and close pr
 
 **See**
 
-- https://docs.alpaca.markets/reference/cryptobars
-- https://docs.alpaca.markets/reference/cryptolatestbars
+- https://docs.alpaca.markets/reference/cryptobars-1
+- https://docs.alpaca.markets/reference/cryptolatestbars-1
 
 
 | Param | Type | Required | Description |
@@ -308,7 +308,7 @@ cancels an open order
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>object</code> - An [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.alpaca.markets/reference/deleteorderbyorderid  
+**See**: https://docs.alpaca.markets/reference/deleteorderbyorderid-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -330,7 +330,7 @@ cancel all open orders in a market
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.alpaca.markets/reference/deleteallorders  
+**See**: https://docs.alpaca.markets/reference/deleteallorders-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -351,7 +351,7 @@ fetches information on an order made by the user
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>object</code> - An [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.alpaca.markets/reference/getorderbyorderid  
+**See**: https://docs.alpaca.markets/reference/getorderbyorderid-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -373,7 +373,7 @@ fetches information on multiple orders made by the user
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.alpaca.markets/reference/getallorders  
+**See**: https://docs.alpaca.markets/reference/getallorders-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -398,7 +398,7 @@ fetch all unfilled currently open orders
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.alpaca.markets/reference/getallorders  
+**See**: https://docs.alpaca.markets/reference/getallorders-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -423,7 +423,7 @@ fetches information on multiple closed orders made by the user
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.alpaca.markets/reference/getallorders  
+**See**: https://docs.alpaca.markets/reference/getallorders-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -523,7 +523,7 @@ make a withdrawal
 **Kind**: instance method of [<code>alpaca</code>](#alpaca)  
 **Returns**: <code>object</code> - a [transaction structure](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://docs.alpaca.markets/reference/createcryptotransferforaccount  
+**See**: https://docs.alpaca.markets/reference/createcryptotransferforaccount-1  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |

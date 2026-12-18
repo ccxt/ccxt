@@ -382,6 +382,7 @@ class indodax extends indodax$1["default"] {
             }
             const isMaintenance = this.safeInteger(market, 'is_maintenance');
             const inMaintenance = (isMaintenance !== undefined) && (isMaintenance !== 0);
+            const active = inMaintenance ? false : true;
             result.push({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -397,7 +398,7 @@ class indodax extends indodax$1["default"] {
                 'swap': false,
                 'future': false,
                 'option': false,
-                'active': inMaintenance ? false : true,
+                'active': active,
                 'contract': false,
                 'linear': undefined,
                 'inverse': undefined,
@@ -639,10 +640,9 @@ class indodax extends indodax$1["default"] {
         const parsedTickers = {};
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const rawTicker = tickers[key];
             const marketId = key.replace('_', '');
             const market = this.safeMarket(marketId);
-            const parsed = this.parseTicker(rawTicker, market);
+            const parsed = this.parseTicker(this.safeDict(tickers, key, {}), market);
             parsedTickers[marketId] = parsed;
         }
         return this.filterByArrayTickers(parsedTickers, 'symbol', symbols);
@@ -839,7 +839,6 @@ class indodax extends indodax$1["default"] {
             filled = this.safeString(order, 'receive_' + baseId);
         }
         const timestamp = this.safeInteger(order, 'submit_time');
-        const fee = undefined;
         const id = this.safeString(order, 'order_id');
         return this.safeOrder({
             'info': order,
@@ -861,7 +860,7 @@ class indodax extends indodax$1["default"] {
             'filled': filled,
             'remaining': remaining,
             'status': status,
-            'fee': fee,
+            'fee': undefined,
             'trades': undefined,
         });
     }
@@ -916,13 +915,10 @@ class indodax extends indodax$1["default"] {
         }
         const response = await this.privatePostOpenOrders(this.extend(request, params));
         const openOrdersResult = this.safeDict(response, 'return', {});
-        const rawOrders = openOrdersResult['orders'];
         // { success: 1, return: { orders: null }} if no orders
-        if ((rawOrders === undefined) || (rawOrders === null)) {
-            return [];
-        }
         // { success: 1, return: { orders: [ ... objects ] }} for orders fetched by symbol
         if (symbol !== undefined) {
+            const rawOrders = this.safeList(openOrdersResult, 'orders', []);
             return this.parseOrders(rawOrders, market, since, limit);
         }
         // { success: 1, return: { orders: { marketid: [ ... objects ] }}} if all orders are fetched
@@ -996,6 +992,8 @@ class indodax extends indodax$1["default"] {
         if (isMarketBuy) {
             paramsOmitted = this.omit(params, 'cost');
         }
+        const quoteId = this.safeString(market, 'quoteId', '');
+        const baseId = this.safeString(market, 'baseId', '');
         if (type === 'market') {
             if (side === 'buy') {
                 let quoteAmount = undefined;
@@ -1012,7 +1010,7 @@ class indodax extends indodax$1["default"] {
                     const costRequest = Precise["default"].stringMul(amountString, priceString);
                     quoteAmount = this.costToPrecision(symbol, costRequest);
                 }
-                request[market['quoteId']] = quoteAmount;
+                request[quoteId] = quoteAmount;
             }
             else {
                 quantityIsRequired = true;
@@ -1022,7 +1020,7 @@ class indodax extends indodax$1["default"] {
             priceIsRequired = true;
             quantityIsRequired = true;
             if (side === 'buy') {
-                request[market['quoteId']] = this.parseToNumeric(this.costToPrecision(symbol, Precise["default"].stringMul(this.numberToString(amount), this.numberToString(price))));
+                request[quoteId] = this.parseToNumeric(this.costToPrecision(symbol, Precise["default"].stringMul(this.numberToString(amount), this.numberToString(price))));
             }
         }
         if (priceIsRequired) {
@@ -1032,7 +1030,7 @@ class indodax extends indodax$1["default"] {
             request['price'] = price;
         }
         if (quantityIsRequired) {
-            request[market['baseId']] = this.amountToPrecision(symbol, amount);
+            request[baseId] = this.amountToPrecision(symbol, amount);
         }
         const result = await this.privatePostTrade(this.extend(request, paramsOmitted));
         const data = this.safeDict(result, 'return', {});
@@ -1090,7 +1088,7 @@ class indodax extends indodax$1["default"] {
         //    }
         //
         const data = this.safeDict(response, 'return');
-        return this.parseOrder(data);
+        return this.parseOrder(this.extend({}, data));
     }
     /**
      * @method
@@ -1185,7 +1183,8 @@ class indodax extends indodax$1["default"] {
         if (since !== undefined) {
             const startTime = this.yyyymmdd(since);
             request['start'] = startTime;
-            request['end'] = this.yyyymmdd(this.milliseconds());
+            const endMs = this.milliseconds();
+            request['end'] = this.yyyymmdd(endMs);
         }
         const response = await this.privatePostTransHistory(this.extend(request, params));
         //
@@ -1377,6 +1376,7 @@ class indodax extends indodax$1["default"] {
                 'rate': undefined,
             };
         }
+        const transactionType = (depositId === undefined) ? 'withdraw' : 'deposit';
         return {
             'id': this.safeString2(transaction, 'withdraw_id', 'deposit_id'),
             'txid': this.safeString2(transaction, 'txid', 'tx'),
@@ -1387,7 +1387,7 @@ class indodax extends indodax$1["default"] {
             'address': this.safeString(transaction, 'withdraw_address'),
             'addressTo': undefined,
             'amount': this.safeNumberN(transaction, ['amount', 'withdraw_amount', 'deposit_amount']),
-            'type': (depositId === undefined) ? 'withdraw' : 'deposit',
+            'type': transactionType,
             'currency': this.safeCurrencyCode(undefined, currency),
             'status': this.parseTransactionStatus(status),
             'updated': undefined,
@@ -1473,7 +1473,7 @@ class indodax extends indodax$1["default"] {
                         throw new errors.ExchangeError(this.id + ' fetchDepositAddresses() missing networkId');
                     }
                     if (networkId.indexOf(',') >= 0) {
-                        network = [];
+                        const networkCodes = [];
                         if (networkId === undefined) {
                             throw new errors.ExchangeError(this.id + ' fetchDepositAddresses() missing networkId');
                         }
@@ -1481,9 +1481,10 @@ class indodax extends indodax$1["default"] {
                         for (let j = 0; j < networkIds.length; j++) {
                             const _netIdTmp = this.networkIdToCode(networkIds[j], code);
                             if (_netIdTmp !== undefined) {
-                                network.push(_netIdTmp.toUpperCase());
+                                networkCodes.push(_netIdTmp.toUpperCase());
                             }
                         }
+                        network = networkCodes;
                     }
                     else {
                         const _netIdTmp = this.networkIdToCode(networkId, code);
@@ -1548,28 +1549,29 @@ class indodax extends indodax$1["default"] {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
-        if (response === undefined) {
+        if ((response === undefined) || (response === null)) {
             return undefined;
         }
         // { success: 0, error: "invalid order." }
         // or
         // [{ data, ... }, { ... }, ... ]
         // {"success":"1","status":"approved","withdraw_currency":"strm","withdraw_address":"0x2b9A8cd5535D99b419aEfFBF1ae8D90a7eBdb24E","withdraw_amount":"2165.05767839","fee":"21.11000000","amount_after_fee":"2143.94767839","submit_time":"1730759489","withdraw_id":"strm-3423","txid":""}
-        if (Array.isArray(response)) {
-            return undefined; // public endpoints may return []-arrays
+        if (Array.isArray(response) || !this.isDictionary(response)) {
+            return undefined; // public endpoints may return []-arrays or non-JSON text
         }
-        const error = this.safeString(response, 'error', '');
-        const status = this.safeString(response, 'success');
+        const data = response;
+        const error = this.safeString(data, 'error', '');
+        const status = this.safeString(data, 'success');
         if ((status === undefined) && (error === '')) {
             return undefined; // no 'success' property on public responses
         }
         if (status === 'approved') {
             return undefined;
         }
-        if (this.safeInteger(response, 'success', 0) === 1) {
+        if (this.safeInteger(data, 'success', 0) === 1) {
             // { success: 1, return: { orders: [] }}
-            if (!('return' in response)) {
-                throw new errors.ExchangeError(this.id + ': malformed response: ' + this.json(response));
+            if (!('return' in data)) {
+                throw new errors.ExchangeError(this.id + ': malformed response: ' + this.json(data));
             }
             else {
                 return undefined;

@@ -2,39 +2,32 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testToArray() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let mut obj1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("b".to_string(), Value::Int(3));
-            m.insert("c".to_string(), Value::Int(2));
-        m
-    });
-    let mut obj2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Str("x".into()));
-            m.insert("b".to_string(), Value::Int(2));
-        m
-    });
-    let mut result1: Value = exchange.to_array(obj1);
-    let mut result2: Value = exchange.to_array(obj2);
-    // we can't guarantee order of values in GO lang
-    // testSharedMethods.assertDeepEqual (exchange, undefined, 'testToArray', exchange.toArray (obj1), [ 1, 3, 2 ]);
-    // testSharedMethods.assertDeepEqual (exchange, undefined, 'testToArray', exchange.toArray (obj2), [ 'x', 2 ]);
-    //
-    assert!(ccxt::runtime::is_true(&((Value::Int(result1.len() as i64).as_f64() == Some(3.0)))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(result2.len() as i64).as_f64() == Some(2.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_true(&exchange.in_array(Value::Int(1), result1.clone())) && is_true(&exchange.in_array(Value::Int(3), result1.clone())) && is_true(&exchange.in_array(Value::Int(2), result1.clone()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_true(&exchange.in_array(Value::Str("x".into()), result2.clone())) && is_true(&exchange.in_array(Value::Int(2), result2.clone()))))));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let obj1 = Arc::new(IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(3i64)), ("c".to_string(), Value::Int(2i64))]));
+    let obj2 = Arc::new(IndexMap::from([("a".to_string(), Value::Str("x".into())), ("b".to_string(), Value::Int(2i64))]));
+    let result1 = exchange.to_array(obj1);
+    let result2 = exchange.to_array(obj2);
+    assert!(((result1.len() as i64) == 3i64));
+    assert!(((result2.len() as i64) == 2i64));
+    assert!(((exchange.in_array(1i64, &result1) && exchange.in_array(3i64, &result1)) && exchange.in_array(2i64, &result1)));
+    assert!((exchange.in_array("x", &result2) && exchange.in_array(2i64, &result2)));
 }

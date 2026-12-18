@@ -4,7 +4,7 @@ import Client from '../base/ws/Client.js';
 export default class woofipro extends woofiproRest {
     describe(): Dict;
     requestId(url: string): int;
-    watchPublic(messageHash: string, message: Dict): Promise<any>;
+    watchPublic(messageHash: string, message: Dict): Promise<unknown>;
     /**
      * @method
      * @name woofipro#watchOrderBook
@@ -81,9 +81,9 @@ export default class woofipro extends woofiproRest {
     handleTrade(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     handleAuth(client: Client, message: Dict): void;
-    authenticate(params?: Dict): Promise<any>;
-    watchPrivate(messageHash: string, message: Dict, params?: Dict): Promise<any>;
-    watchPrivateMultiple(messageHashes: string[], message: Dict, params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
+    watchPrivate(messageHash: string, message: Dict, params?: Dict): Promise<unknown>;
+    watchPrivateMultiple(messageHashes: string[], message: Dict, params?: Dict): Promise<Position[]>;
     /**
      * @method
      * @name woofipro#watchOrders
@@ -114,7 +114,7 @@ export default class woofipro extends woofiproRest {
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     parseWsOrder(order: Dict, market?: Market): Order;
     handleOrderUpdate(client: Client, message: Dict): void;
-    handleOrder(client: Client, message: Dict, topic: Str): void;
+    handleOrder(client: Client, message: Dict, topic: string): void;
     handleMyTrade(client: Client, message: Dict): void;
     /**
      * @method

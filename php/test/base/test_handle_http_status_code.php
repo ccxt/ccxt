@@ -29,42 +29,42 @@ function test_handle_http_status_code() {
     $caught = false;
     try {
         $exchange->handle_http_status_code(429, 'reason', 'url', 'GET', 'body');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'status 429 should have thrown');
     $caught = false;
     try {
         $exchange->handle_http_status_code(418, 'reason', 'url', 'GET', 'body');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'status 418 should have thrown');
     $caught = false;
     try {
         $exchange->handle_http_status_code(401, 'reason', 'url', 'GET', 'body');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'status 401 should have thrown');
     $caught = false;
     try {
         $exchange->handle_http_status_code(408, 'reason', 'url', 'GET', 'body');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'status 408 should have thrown');
     $caught = false;
     try {
         $exchange->handle_http_status_code(500, 'reason', 'url', 'GET', 'body');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'status 500 should have thrown');
     $caught = false;
     try {
         $exchange->handle_http_status_code(422, 'reason', 'url', 'GET', 'body');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'status 422 should have thrown');
@@ -85,7 +85,7 @@ function test_handle_http_status_code() {
     // a derived handleErrors that wants to surface it must throw on its own
     $skip = $exchange->handle_errors(406, 'Not Acceptable', 'url', 'GET', array(), '{"success":false}', array(
         'success' => false,
-    ), array(), '');
+    ), array(), null);
     assert($skip === null, 'the base handleErrors stub should return undefined');
     $exchange->handle_http_status_code(406, 'Not Acceptable', 'url', 'GET', '{"success":false}');
 }

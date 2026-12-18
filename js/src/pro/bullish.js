@@ -95,7 +95,7 @@ export default class bullish extends bullishRest {
             'params': request,
             'id': id,
         };
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'public');
+        const wsUrl = this.urls['api']['ws']['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' watchPublic() has no public websocket url');
         }
@@ -115,7 +115,7 @@ export default class bullish extends bullishRest {
      * @returns {any} status of the unwatch request
      */
     async unsubscribePublic(url, topic, messageHash, symbol, request = {}, params = {}) {
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'public');
+        const wsUrl = this.urls['api']['ws']['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' unsubscribePublic() has no public websocket url');
         }
@@ -168,7 +168,9 @@ export default class bullish extends bullishRest {
         const cookies = {
             'JWT_COOKIE': token,
         };
-        this.options['ws']['cookies'] = cookies;
+        const wsDict = this.safeDict(this.options, 'ws', {});
+        wsDict['cookies'] = cookies;
+        this.options['ws'] = wsDict;
         const id = this.requestId().toString();
         const message = {
             'jsonrpc': '2.0',
@@ -198,7 +200,9 @@ export default class bullish extends bullishRest {
         const cookies = {
             'JWT_COOKIE': token,
         };
-        this.options['ws']['cookies'] = cookies;
+        const wsDict = this.safeDict(this.options, 'ws', {});
+        wsDict['cookies'] = cookies;
+        this.options['ws'] = wsDict;
         const tradingAccountId = this.safeString(params, 'tradingAccountId');
         let paramsOmitted = params;
         let requestParams = request;
@@ -245,7 +249,7 @@ export default class bullish extends bullishRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'trades::' + this.safeString(market, 'symbol', '');
+        const messageHash = 'trades::' + market['symbol'];
         const url = '/trading-api/v1/market-data/trades';
         const request = {
             'topic': 'anonymousTrades',
@@ -272,8 +276,8 @@ export default class bullish extends bullishRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketSymbol = this.safeString(market, 'symbol', '');
-        const marketId = this.safeString(market, 'id', '');
+        const marketSymbol = market['symbol'];
+        const marketId = market['id'];
         const messageHash = 'trades::' + marketSymbol;
         const url = '/trading-api/v1/market-data/trades';
         const request = {
@@ -316,18 +320,19 @@ export default class bullish extends bullishRest {
         const market = this.market(symbol);
         const rawTrades = this.safeList(data, 'trades', []);
         const trades = this.parseTrades(rawTrades, market);
-        if (!(symbol in this.trades)) {
+        const tradesBySymbol = this.trades;
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            const tradesArrayCache = new ArrayCache(limit);
-            this.trades[symbol] = tradesArrayCache;
+            tradesBySymbol[symbol] = new ArrayCache(limit);
+            this.trades = tradesBySymbol;
         }
-        const tradesArray = this.trades[symbol];
+        const tradesArray = tradesBySymbol[symbol];
         const tradesList = this.toArray(trades);
         for (let i = 0; i < tradesList.length; i++) {
             tradesArray.append(tradesList[i]);
         }
         this.trades[symbol] = tradesArray;
-        const messageHash = 'trades::' + this.safeString(market, 'symbol', '');
+        const messageHash = 'trades::' + market['symbol'];
         client.resolve(tradesArray, messageHash);
     }
     /**
@@ -344,8 +349,8 @@ export default class bullish extends bullishRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'public');
+        const symbolValue = market['symbol'];
+        const wsUrl = this.urls['api']['ws']['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' watchTicker() has no public websocket url');
         }
@@ -401,7 +406,7 @@ export default class bullish extends bullishRest {
         const data = this.safeDict(message, 'data', {});
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         let parsed = this.parseTicker(data, market);
         if (updateType === 'update') {
             const ticker = this.safeDict(this.tickers, symbol, {});
@@ -409,7 +414,7 @@ export default class bullish extends bullishRest {
         }
         this.tickers[symbol] = parsed;
         const messageHash = 'ticker::' + symbol;
-        client.resolve(this.tickers[symbol], messageHash);
+        client.resolve(parsed, messageHash);
     }
     /**
      * @method
@@ -427,7 +432,7 @@ export default class bullish extends bullishRest {
         }
         const market = this.market(symbol);
         const url = '/trading-api/v1/market-data/orderbook';
-        const messageHash = 'orderbook::' + this.safeString(market, 'symbol', '');
+        const messageHash = 'orderbook::' + market['symbol'];
         const request = {
             'topic': 'l2Orderbook', // 'l2Orderbook' returns only snapshots while 'l1Orderbook' returns only updates
             'symbol': market['id'],
@@ -449,8 +454,8 @@ export default class bullish extends bullishRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketSymbol = this.safeString(market, 'symbol', '');
-        const marketId = this.safeString(market, 'id', '');
+        const marketSymbol = market['symbol'];
+        const marketId = market['id'];
         const messageHash = 'orderbook::' + marketSymbol;
         const url = '/trading-api/v1/market-data/orderbook';
         const request = {
@@ -487,10 +492,12 @@ export default class bullish extends bullishRest {
         const symbol = this.safeSymbol(marketId);
         const messageHash = 'orderbook::' + symbol;
         const timestamp = this.safeInteger(data, 'timestamp');
-        if (!(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook();
+        const orderbooks = this.orderbooks;
+        if (!(symbol in orderbooks)) {
+            orderbooks[symbol] = this.orderBook();
+            this.orderbooks = orderbooks;
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook = orderbooks[symbol];
         const bids = this.separateBidsOrAsks(this.safeList(data, 'bids', []));
         const asks = this.separateBidsOrAsks(this.safeList(data, 'asks', []));
         const snapshot = {
@@ -499,8 +506,9 @@ export default class bullish extends bullishRest {
         };
         const parsed = this.parseOrderBook(snapshot, symbol, timestamp);
         const sequenceNumberRange = this.safeList(data, 'sequenceNumberRange', []);
-        if (sequenceNumberRange.length > 0) {
-            const lastIndex = sequenceNumberRange.length - 1;
+        const sequenceNumberRangeLength = sequenceNumberRange.length;
+        if (sequenceNumberRangeLength > 0) {
+            const lastIndex = sequenceNumberRangeLength - 1;
             parsed['nonce'] = this.safeInteger(sequenceNumberRange, lastIndex);
         }
         orderbook.reset(parsed);
@@ -642,9 +650,9 @@ export default class bullish extends bullishRest {
             const orders = this.orders;
             const symbols = {};
             for (let i = 0; i < rawOrders.length; i++) {
-                const parsedOrder = this.parseOrder(rawOrders[i]);
+                const parsedOrder = this.parseOrder(this.safeDict(rawOrders, i, {}));
                 orders.append(parsedOrder);
-                const symbol = this.safeString(parsedOrder, 'symbol');
+                const symbol = parsedOrder['symbol'];
                 if (symbol !== undefined) {
                     symbols[symbol] = true;
                 }
@@ -772,9 +780,9 @@ export default class bullish extends bullishRest {
             const trades = this.myTrades;
             const symbols = {};
             for (let i = 0; i < rawTrades.length; i++) {
-                const parsedTrade = this.parseTrade(rawTrades[i]);
+                const parsedTrade = this.parseTrade(this.safeDict(rawTrades, i, {}));
                 trades.append(parsedTrade);
-                const symbol = this.safeString(parsedTrade, 'symbol');
+                const symbol = parsedTrade['symbol'];
                 if (symbol !== undefined) {
                     symbols[symbol] = true;
                 }
@@ -868,11 +876,12 @@ export default class bullish extends bullishRest {
             const data = this.safeList(message, 'data', []);
             const parsed = this.parseBalanceList(data);
             const parsedKeys = Object.keys(parsed);
+            const balance = this.safeDict(this.balance, tradingAccountId, {});
             for (let i = 0; i < parsedKeys.length; i++) {
                 const parsedKey = parsedKeys[i];
-                this.balance[tradingAccountId][parsedKey] = parsed[parsedKey];
+                balance[parsedKey] = parsed[parsedKey];
             }
-            this.balance[tradingAccountId] = this.safeBalance(this.balance[tradingAccountId]);
+            this.balance[tradingAccountId] = this.safeBalance(balance);
         }
         else {
             const data = this.safeDict(message, 'data', {});
@@ -881,16 +890,18 @@ export default class bullish extends bullishRest {
             account['total'] = this.safeString(data, 'availableQuantity');
             account['used'] = this.safeString(data, 'lockedQuantity');
             const code = this.safeCurrencyCode(assetId);
+            const deltaBalance = this.safeDict(this.balance, tradingAccountId, {});
+            deltaBalance['info'] = message;
             if ((tradingAccountId !== undefined) && (code !== undefined)) {
-                this.balance[tradingAccountId][code] = account;
+                deltaBalance[code] = account;
             }
-            this.balance[tradingAccountId]['info'] = message;
-            this.balance[tradingAccountId] = this.safeBalance(this.balance[tradingAccountId]);
+            this.balance[tradingAccountId] = this.safeBalance(deltaBalance);
         }
         const messageHash = 'balance';
         const tradingAccountIdHash = '::' + tradingAccountId;
-        client.resolve(this.balance[tradingAccountId], messageHash);
-        client.resolve(this.balance[tradingAccountId], messageHash + tradingAccountIdHash);
+        const accountBalance = this.safeDict(this.balance, tradingAccountId);
+        client.resolve(accountBalance, messageHash);
+        client.resolve(accountBalance, messageHash + tradingAccountIdHash);
     }
     /**
      * @method
@@ -910,10 +921,7 @@ export default class bullish extends bullishRest {
         const subscribeHash = 'positions';
         let messageHash = subscribeHash;
         const hasSymbols = (symbols !== undefined) && !this.isEmpty(symbols);
-        let symbolsNormalized = symbols;
-        if (hasSymbols) {
-            symbolsNormalized = this.marketSymbols(symbols);
-        }
+        const symbolsNormalized = this.marketSymbols(symbols);
         if (hasSymbols && (symbolsNormalized !== undefined)) {
             messageHash += '::' + symbolsNormalized.join(',');
         }
@@ -964,7 +972,7 @@ export default class bullish extends bullishRest {
         const positions = this.positions;
         const newPositions = [];
         for (let i = 0; i < rawPositions.length; i++) {
-            const position = this.parsePosition(rawPositions[i]);
+            const position = this.parsePosition(this.safeDict(rawPositions, i, {}));
             positions.append(position);
             newPositions.push(position);
         }
@@ -1005,6 +1013,7 @@ export default class bullish extends bullishRest {
         catch (e) {
             client.reject(e);
         }
+        return false;
     }
     handleUnSubscriptionError(client, message) {
         //

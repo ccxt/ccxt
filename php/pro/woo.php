@@ -6,10 +6,10 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\NotSupported;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
-use ccxt\NotSupported;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -66,8 +66,8 @@ class woo extends \ccxt\async\woo {
                 'ordersLimit' => 1000,
                 'requestId' => array(),
                 'watchPositions' => array(
-                    'fetchPositionsSnapshot' => true, // or false
-                    'awaitPositionsSnapshot' => true, // whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot' => true,
+                    'awaitPositionsSnapshot' => true,
                 ),
             ),
             'streaming' => array(
@@ -87,14 +87,14 @@ class woo extends \ccxt\async\woo {
     public function request_id(string $url): int {
         $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
-        $newValue = $this->sum($previousValue, 1);
+        $newValue = ($previousValue + 1);
         $entry = array();
         $entry[$url] = $newValue;
         $this->options['requestId'] = $this->extend($this->safe_dict($this->options, 'requestId', array()), $entry);
         return $newValue;
     }
 
-    public function watch_public(string $messageHash, array $message) {
+    public function watch_public(string $messageHash, array $message): PromiseInterface {
         return Async\async(self::do_watch_public(...))($messageHash, $message);
     }
 
@@ -103,7 +103,7 @@ class woo extends \ccxt\async\woo {
         if (($this->uid !== null) && ($this->uid !== '')) {
             $urlUid = '/' . $this->uid;
         }
-        $apiUrl = $this->safe_string($this->urls['api']['ws'], 'public', '');
+        $apiUrl = $this->urls['api']['ws']['public'];
         $url = $apiUrl . $urlUid;
         $requestId = $this->request_id($url);
         $subscribe = array(
@@ -122,7 +122,7 @@ class woo extends \ccxt\async\woo {
         if (($this->uid !== null) && ($this->uid !== '')) {
             $urlUid = '/' . $this->uid;
         }
-        $apiUrl = $this->safe_string($this->urls['api']['ws'], 'public', '');
+        $apiUrl = $this->urls['api']['ws']['public'];
         $url = $apiUrl . $urlUid;
         $requestId = $this->request_id($url);
         $unsubHash = 'unsubscribe::' . $subHash;
@@ -132,12 +132,12 @@ class woo extends \ccxt\async\woo {
             'topic' => $subHash,
         );
         $subscription = array(
-            'id' => (string) $requestId,
+            'id' => ((string) $requestId),
             'unsubscribe' => true,
-            'symbols' => array( $symbol ),
+            'symbols' => array($symbol),
             'topic' => $topic,
-            'subMessageHashes' => array( $subHash ),
-            'unsubMessageHashes' => array( $unsubHash ),
+            'subMessageHashes' => array($subHash),
+            'unsubMessageHashes' => array($unsubHash),
         );
         $symbolsAndTimeframes = $this->safe_list($params, 'symbolsAndTimeframes');
         $paramsOmitted = ($symbolsAndTimeframes !== null) ? $this->omit($params, 'symbolsAndTimeframes') : $params;
@@ -153,16 +153,15 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.woox.io/#orderbookupdate
-         * @see https://docs.woox.io/#$orderbook
+         * @see https://docs.woox.io/#orderbook
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] either (default) 'orderbook' or 'orderbookupdate', default is 'orderbook'
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.method] either (default) 'orderbook' or 'orderbookupdate', default is 'orderbook'
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -175,7 +174,7 @@ class woo extends \ccxt\async\woo {
         if (($this->uid !== null) && ($this->uid !== '')) {
             $urlUid = '/' . $this->uid;
         }
-        $apiUrl = $this->safe_string($this->urls['api']['ws'], 'public', '');
+        $apiUrl = $this->urls['api']['ws']['public'];
         $url = $apiUrl . $urlUid;
         $requestId = $this->request_id($url);
         $request = array(
@@ -184,7 +183,7 @@ class woo extends \ccxt\async\woo {
             'id' => $requestId,
         );
         $subscription = array(
-            'id' => (string) $requestId,
+            'id' => ((string) $requestId),
             'name' => $method,
             'symbol' => $market['symbol'],
             'limit' => $limit,
@@ -208,9 +207,9 @@ class woo extends \ccxt\async\woo {
          * @see https://docs.woox.io/#orderbookupdate
          * @see https://docs.woox.io/#orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -223,7 +222,7 @@ class woo extends \ccxt\async\woo {
         return Async\await($this->unwatch_public($subHash, $market['symbol'], $topic, $paramsMethod));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "topic": "PERP_BTC_USDT@orderbookupdate",
@@ -255,11 +254,17 @@ class woo extends \ccxt\async\woo {
             return;
         }
         $method = $this->safe_string(explode('@', $topic), 1);
-        if ($method === 'orderbookupdate') {
-            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            if ($method === 'orderbookupdate') {
                 return;
             }
-            $orderbook = $this->orderbooks[$symbol];
+            $defaultLimit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
+            $subscription = $this->safe_dict($client->subscriptions, $topic);
+            $limit = $this->safe_integer($subscription, 'limit', $defaultLimit);
+            $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+        }
+        $orderbook = $this->orderbooks[$symbol];
+        if ($method === 'orderbookupdate') {
             $timestamp = $this->safe_integer($orderbook, 'timestamp');
             if ($timestamp === null) {
                 $orderbook->cache[] = $message;
@@ -282,13 +287,6 @@ class woo extends \ccxt\async\woo {
                 }
             }
         } else {
-            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-                $defaultLimit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
-                $subscription = $this->safe_dict($client->subscriptions, $topic);
-                $limit = $this->safe_integer($subscription, 'limit', $defaultLimit);
-                $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
-            }
-            $orderbook = $this->orderbooks[$symbol];
             $timestamp = $this->safe_integer($message, 'ts');
             $snapshot = $this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks');
             $orderbook->reset($snapshot);
@@ -296,7 +294,7 @@ class woo extends \ccxt\async\woo {
         }
     }
 
-    public function handle_order_book_subscription(Client $client, array $message, array $subscription) {
+    public function handle_order_book_subscription(Client $client, array $message, array $subscription): void {
         $defaultLimit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
         $limit = $this->safe_integer($subscription, 'limit', $defaultLimit);
         $symbol = $this->safe_string($subscription, 'symbol'); // watchOrderBook
@@ -314,27 +312,30 @@ class woo extends \ccxt\async\woo {
         $this->spawn(array($this, 'fetch_order_book_snapshot'), $client, $message, $subscription);
     }
 
-    public function fetch_order_book_snapshot(Client $client, array $message, array $subscription) {
+    public function fetch_order_book_snapshot(Client $client, array $message, array $subscription): PromiseInterface {
         return Async\async(self::do_fetch_order_book_snapshot(...))($client, $message, $subscription);
     }
 
     private function do_fetch_order_book_snapshot(Client $client, array $message, array $subscription) {
-        $symbol = $this->safe_string($subscription, 'symbol');
+        $symbol = $this->safe_string($subscription, 'symbol', '');
+        if ($symbol === '') {
+            return;
+        }
         $messageHash = $this->safe_string($message, 'topic');
         try {
             $defaultLimit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
             $limit = $this->safe_integer($subscription, 'limit', $defaultLimit);
             $params = $this->safe_dict($subscription, 'params');
             $snapshot = Async\await($this->fetch_rest_order_book_safe($symbol, $limit, $params));
-            if ($this->safe_dict($this->orderbooks, $symbol) === null) {
+            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 // if the orderbook is dropped before the snapshot is received
                 return;
             }
-            $orderbook = $this->safe_value($this->orderbooks, $symbol);
+            $orderbook = $this->orderbooks[$symbol];
             $orderbook->reset($snapshot);
             $messages = $orderbook->cache;
             for ($i = 0; $i < count($messages); $i++) {
-                $messageItem = $messages[$i];
+                $messageItem = $this->safe_dict($messages, $i, array());
                 $ts = $this->safe_integer($messageItem, 'ts');
                 if ($ts === null) {
                     continue;
@@ -346,9 +347,7 @@ class woo extends \ccxt\async\woo {
                     $this->handle_order_book_message($client, $messageItem, $orderbook);
                 }
             }
-            if ($symbol !== null) {
-                $this->orderbooks[$symbol] = $orderbook;
-            }
+            $this->orderbooks[$symbol] = $orderbook;
             $client->resolve($orderbook, $messageHash);
         } catch (Exception $e) {
             if ($messageHash !== null) {
@@ -358,7 +357,7 @@ class woo extends \ccxt\async\woo {
         }
     }
 
-    public function handle_order_book_message(Client $client, array $message, mixed $orderbook) {
+    public function handle_order_book_message(Client $client, array $message, mixed $orderbook): mixed {
         $data = $this->safe_dict($message, 'data');
         $this->handle_deltas($orderbook['asks'], $this->safe_list($data, 'asks', array()));
         $this->handle_deltas($orderbook['bids'], $this->safe_list($data, 'bids', array()));
@@ -368,13 +367,13 @@ class woo extends \ccxt\async\woo {
         return $orderbook;
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $price = $this->safe_float_2($delta, 'price', 0);
         $amount = $this->safe_float_2($delta, 'quantity', 1);
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, array $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -386,10 +385,10 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -412,10 +411,10 @@ class woo extends \ccxt\async\woo {
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -501,13 +500,12 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
-         * @see https://docs.woox.io/#24h-$tickers
+         * @see https://docs.woox.io/#24h-tickers
          *
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -524,19 +522,18 @@ class woo extends \ccxt\async\woo {
         return $this->filter_by_array($tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function un_watch_tickers(?array $symbols = null, $params = array()) {
+    public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_tickers(...))($symbols, $params);
     }
 
     private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.woox.io/#24h-tickers
          *
          * stops watching a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          * @param {string[]} $symbols unified symbol of the market to stop fetching the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -549,7 +546,7 @@ class woo extends \ccxt\async\woo {
         return Async\await($this->unwatch_public($subHash, null, $topic, $params));
     }
 
-    public function handle_tickers(Client $client, array $message) {
+    public function handle_tickers(Client $client, array $message): void {
         //
         //     {
         //         "topic":"tickers",
@@ -586,7 +583,9 @@ class woo extends \ccxt\async\woo {
         for ($i = 0; $i < count($data); $i++) {
             $marketId = $this->safe_string($data[$i], 'symbol');
             $market = $this->safe_market($marketId);
-            $ticker = $this->parse_ws_ticker($this->extend($data[$i], array( 'date' => $timestamp )), $market);
+            $ticker = $this->parse_ws_ticker($this->extend($data[$i], array(
+                'date' => $timestamp,
+            )), $market);
             $this->tickers[$market['symbol']] = $ticker;
             $result[] = $ticker;
         }
@@ -599,13 +598,12 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.woox.io/#bbos
          *
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -631,13 +629,12 @@ class woo extends \ccxt\async\woo {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.woox.io/#bbos
          *
-         * unWatches best bid & ask for $symbols
+         * unWatches best bid & ask for symbols
          * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for (not used by woo)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -650,7 +647,7 @@ class woo extends \ccxt\async\woo {
         return Async\await($this->unwatch_public($subHash, null, $topic, $params));
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         //     {
         //         "topic": "bbos",
@@ -675,9 +672,10 @@ class woo extends \ccxt\async\woo {
             if ($ticker === null) {
                 continue;
             }
-            $ticker['ts'] = $timestamp;
-            $parsedTicker = $this->parse_ws_bid_ask($ticker);
-            $symbol = $this->safe_string($parsedTicker, 'symbol');
+            $parsedTicker = $this->parse_ws_bid_ask($this->extend($ticker, array(
+                'ts' => $timestamp,
+            )));
+            $symbol = $parsedTicker['symbol'];
             if ($symbol !== null) {
                 $this->bidsasks[$symbol] = $parsedTicker;
             }
@@ -711,11 +709,11 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.woox.io/#k-line
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -752,14 +750,14 @@ class woo extends \ccxt\async\woo {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.woox.io/#k-line
          *
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $symbol unified symbol of the market
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
+         * @param {array} [$params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -771,11 +769,13 @@ class woo extends \ccxt\async\woo {
         $topic = 'ohlcv';
         $name = 'kline';
         $subHash = $marketId . '@' . $name . '_' . $interval;
-        $params['symbolsAndTimeframes'] = array( array( $market['symbol'], $timeframe ) );
+        $params['symbolsAndTimeframes'] = array(
+            array($market['symbol'], $timeframe),
+        );
         return Async\await($this->unwatch_public($subHash, $market['symbol'], $topic, $params));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "topic":"SPOT_BTC_USDT@kline_1m",
@@ -801,6 +801,9 @@ class woo extends \ccxt\async\woo {
         $symbol = $market['symbol'];
         $interval = $this->safe_string($data, 'type');
         $timeframe = $this->find_timeframe($interval);
+        if ($timeframe === null) {
+            return;
+        }
         $parsed = array(
             $this->safe_integer($data, 'startTime'),
             $this->safe_float($data, 'open'),
@@ -809,15 +812,13 @@ class woo extends \ccxt\async\woo {
             $this->safe_float($data, 'close'),
             $this->safe_float($data, 'volume'),
         );
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            if ($symbol !== null && $timeframe !== null) {
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
-            }
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $stored->append($parsed);
         $client->resolve($stored, $topic);
     }
@@ -828,21 +829,21 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
          * @see https://docs.woox.io/#trade
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $topic = $marketId . '@trade';
         $request = array(
@@ -868,9 +869,9 @@ class woo extends \ccxt\async\woo {
          *
          * @see https://docs.woox.io/#trade
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -882,7 +883,7 @@ class woo extends \ccxt\async\woo {
         return Async\await($this->unwatch_public($subHash, $market['symbol'], $topic, $params));
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         // {
         //     "topic":"SPOT_ADA_USDT@trade",
@@ -901,15 +902,16 @@ class woo extends \ccxt\async\woo {
         $data = $this->safe_dict($message, 'data');
         $marketId = $this->safe_string($data, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        $trade = $this->parse_ws_trade($this->extend($data, array( 'timestamp' => $timestamp )), $market);
-        $tradesArray = $this->safe_value($this->trades, $symbol);
-        if ($tradesArray === null) {
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $trade = $this->parse_ws_trade($this->extend($data, array(
+            'timestamp' => $timestamp,
+        )), $market);
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $tradesArray = new ArrayCache($limit);
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $tradesArray = $this->trades[$symbol];
         $tradesArray->append($trade);
-        $this->trades[$symbol] = $tradesArray;
         $client->resolve($tradesArray, $topic);
     }
 
@@ -992,7 +994,7 @@ class woo extends \ccxt\async\woo {
         ), $marketResolved);
     }
 
-    public function check_required_uid($error = true): bool {
+    public function check_required_uid(bool $error = true): bool {
         if (($this->uid === null) || ($this->uid === '')) {
             if ($error) {
                 throw new AuthenticationError($this->id . ' requires `uid` credential (woox calls it `application_id`)');
@@ -1003,21 +1005,21 @@ class woo extends \ccxt\async\woo {
         return true;
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
     private function do_authenticate($params = array()) {
         $this->check_required_credentials();
-        $apiUrl = $this->safe_string($this->urls['api']['ws'], 'private', '');
+        $apiUrl = $this->urls['api']['ws']['private'];
         $url = $apiUrl . '/' . $this->uid;
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $event = 'auth';
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_dict($client->subscriptions, $messageHash);
         if ($authenticated === null) {
-            $ts = (string) $this->nonce();
+            $ts = ((string) $this->nonce());
             $auth = '|' . $ts;
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
             $request = array(
@@ -1034,13 +1036,13 @@ class woo extends \ccxt\async\woo {
         return Async\await($future);
     }
 
-    public function watch_private(string $messageHash, array $message, $params = array()) {
+    public function watch_private(string $messageHash, array $message, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private(...))($messageHash, $message, $params);
     }
 
     private function do_watch_private(string $messageHash, array $message, $params = array()) {
         Async\await($this->authenticate($params));
-        $apiUrl = $this->safe_string($this->urls['api']['ws'], 'private', '');
+        $apiUrl = $this->urls['api']['ws']['private'];
         $url = $apiUrl . '/' . $this->uid;
         $requestId = $this->request_id($url);
         $subscribe = array(
@@ -1050,13 +1052,13 @@ class woo extends \ccxt\async\woo {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash, $subscribe));
     }
 
-    public function watch_private_multiple(array $messageHashes, array $message, $params = array()) {
+    public function watch_private_multiple(array $messageHashes, array $message, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private_multiple(...))($messageHashes, $message, $params);
     }
 
     private function do_watch_private_multiple(array $messageHashes, array $message, $params = array()) {
         Async\await($this->authenticate($params));
-        $apiUrl = $this->safe_string($this->urls['api']['ws'], 'private', '');
+        $apiUrl = $this->urls['api']['ws']['private'];
         $url = $apiUrl . '/' . $this->uid;
         $requestId = $this->request_id($url);
         $subscribe = array(
@@ -1072,17 +1074,16 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.woox.io/#executionreport
          * @see https://docs.woox.io/#algoexecutionreportv2
          *
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] true if $trigger order
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] true if trigger order
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1092,7 +1093,7 @@ class woo extends \ccxt\async\woo {
         if ($trigger) {
             $topic = 'algoexecutionreportv2';
         }
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $messageHash = $topic;
         $symbolResolved = null;
         if ($symbol !== null) {
@@ -1118,17 +1119,16 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.woox.io/#executionreport
          * @see https://docs.woox.io/#algoexecutionreportv2
          *
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] true if $trigger order
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {bool} [$params.trigger] true if trigger order
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1138,7 +1138,7 @@ class woo extends \ccxt\async\woo {
         if ($trigger) {
             $topic = 'algoexecutionreportv2';
         }
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $messageHash = 'myTrades';
         $symbolResolved = null;
         if ($symbol !== null) {
@@ -1229,7 +1229,7 @@ class woo extends \ccxt\async\woo {
         $orderId = $this->safe_string_2($order, 'orderId', 'algoOrderId');
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->market($marketId);
-        $symbol = $this->safe_string($marketResolved, 'symbol');
+        $symbol = $marketResolved['symbol'];
         $timestamp = $this->safe_integer($order, 'timestamp');
         $fee = array(
             'cost' => $this->safe_string($order, 'totalFee'),
@@ -1277,7 +1277,7 @@ class woo extends \ccxt\async\woo {
         ));
     }
 
-    public function handle_order_update(Client $client, array $message) {
+    public function handle_order_update(Client $client, array $message): void {
         //
         //     {
         //         "topic": "executionreport",
@@ -1307,19 +1307,19 @@ class woo extends \ccxt\async\woo {
         //         }
         //     }
         //
-        $topic = $this->safe_string($message, 'topic');
-        $data = $this->safe_value($message, 'data');
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
+        $topic = $this->safe_string($message, 'topic', '');
+        $dataList = $this->safe_list($message, 'data');
+        if ($dataList !== null) {
             // algoexecutionreportv2
-            for ($i = 0; $i < count($data); $i++) {
-                $order = $data[$i];
-                $tradeId = $this->omit_zero($this->safe_string($data, 'tradeId'));
+            for ($i = 0; $i < count($dataList); $i++) {
+                $tradeId = $this->omit_zero($this->safe_string($dataList, 'tradeId'));
                 if ($tradeId !== null) {
-                    $this->handle_my_trade($client, $order);
+                    $this->handle_my_trade($client, $this->safe_dict($dataList, $i, array()));
                 }
-                $this->handle_order($client, $order, $topic);
+                $this->handle_order($client, $this->safe_dict($dataList, $i, array()), $topic);
             }
         } else {
+            $data = $this->safe_dict($message, 'data', array());
             // executionreport
             $tradeId = $this->omit_zero($this->safe_string($data, 'tradeId'));
             if ($tradeId !== null) {
@@ -1329,10 +1329,10 @@ class woo extends \ccxt\async\woo {
         }
     }
 
-    public function handle_order(Client $client, array $message, ?string $topic) {
+    public function handle_order(Client $client, array $message, string $topic): void {
         $parsed = $this->parse_ws_order($message);
-        $symbol = $this->safe_string($parsed, 'symbol');
-        $orderId = $this->safe_string($parsed, 'id');
+        $symbol = $parsed['symbol'];
+        $orderId = $parsed['id'];
         if ($symbol !== null) {
             if ($this->orders === null) {
                 $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
@@ -1342,15 +1342,15 @@ class woo extends \ccxt\async\woo {
             $orders = $this->safe_dict($cachedOrders->hashmap, $symbol, array());
             $order = $this->safe_dict($orders, $orderId);
             if ($order !== null) {
-                $fee = $this->safe_value($order, 'fee');
+                $fee = $this->safe_dict($order, 'fee');
                 if ($fee !== null) {
                     $parsed['fee'] = $fee;
                 }
                 $fees = $this->safe_list($order, 'fees');
                 if ($fees !== null) {
-                    $parsed['fees'] = $fees;
+                    ($parsed)['fees'] = $fees;
                 }
-                $parsed['trades'] = $this->safe_value($order, 'trades');
+                $parsed['trades'] = $this->safe_list($order, 'trades');
                 $parsed['timestamp'] = $this->safe_integer($order, 'timestamp');
                 $parsed['datetime'] = $this->safe_string($order, 'datetime');
             }
@@ -1361,7 +1361,7 @@ class woo extends \ccxt\async\woo {
         }
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //    {
         //     "msgType": 0,  // execution report
@@ -1412,11 +1412,10 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.woox.io/#position-push
          *
          * watch all open positions
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] timestamp in ms of the earliest position to fetch
          * @param {int} [$limit] the maximum number of positions to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1441,7 +1440,7 @@ class woo extends \ccxt\async\woo {
         } else {
             $messageHashes[] = 'positions';
         }
-        $apiUrl = $this->safe_string($this->urls['api']['ws'], 'private', '');
+        $apiUrl = $this->urls['api']['ws']['private'];
         $url = $apiUrl . '/' . $this->uid;
         $client = $this->client($url);
         $this->set_positions_cache($client, $symbolsNormalized);
@@ -1462,7 +1461,7 @@ class woo extends \ccxt\async\woo {
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, mixed $type, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, ?array $type, ?array $symbols = null): void {
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', false);
         if ($fetchPositionsSnapshot === true) {
             $messageHash = 'fetchPositionsSnapshot';
@@ -1475,7 +1474,7 @@ class woo extends \ccxt\async\woo {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash) {
+    public function load_positions_snapshot(Client $client, string $messageHash): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash);
     }
 
@@ -1498,7 +1497,7 @@ class woo extends \ccxt\async\woo {
         }
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //    {
         //        "topic":"position",
@@ -1526,7 +1525,7 @@ class woo extends \ccxt\async\woo {
         //
         $data = $this->safe_dict($message, 'data', array());
         $rawPositions = $this->safe_dict($data, 'positions', array());
-        $postitionsIds = is_array($rawPositions) ? array_keys($rawPositions) : array();
+        $postitionsIds = (is_array($rawPositions) ? array_keys($rawPositions) : array());
         if ($this->positions === null) {
             $this->positions = new ArrayCacheBySymbolBySide();
         }
@@ -1535,8 +1534,7 @@ class woo extends \ccxt\async\woo {
         for ($i = 0; $i < count($postitionsIds); $i++) {
             $marketId = $postitionsIds[$i];
             $market = $this->safe_market($marketId);
-            $rawPosition = $rawPositions[$marketId];
-            $position = $this->parse_position($rawPosition, $market);
+            $position = $this->parse_position($this->safe_dict($rawPositions, $marketId, array()), $market);
             $newPositions[] = $position;
             $cache->append($position);
             $marketSymbol = $this->safe_string($market, 'symbol', '');
@@ -1552,12 +1550,11 @@ class woo extends \ccxt\async\woo {
 
     private function do_watch_balance($params = array()) {
         /**
-         *
          * @see https://docs.woox.io/#balance
          *
          * watch balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1572,7 +1569,7 @@ class woo extends \ccxt\async\woo {
         return Async\await($this->watch_private($messageHash, $message));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //   {
         //       "topic": "balance",
@@ -1603,7 +1600,7 @@ class woo extends \ccxt\async\woo {
         //
         $data = $this->safe_dict($message, 'data');
         $balances = $this->safe_dict($data, 'balances', array());
-        $keys = is_array($balances) ? array_keys($balances) : array();
+        $keys = (is_array($balances) ? array_keys($balances) : array());
         $ts = $this->safe_integer($message, 'ts');
         $this->balance['info'] = $data;
         $this->balance['timestamp'] = $ts;
@@ -1636,9 +1633,9 @@ class woo extends \ccxt\async\woo {
          *
          * @see https://docs.woox.io/#estfundingrate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1654,7 +1651,7 @@ class woo extends \ccxt\async\woo {
         return Async\await($this->watch_public($topic, $message));
     }
 
-    public function handle_funding_rate(Client $client, array $message) {
+    public function handle_funding_rate(Client $client, array $message): void {
         //
         //     {
         //         "topic": "PERP_BTC_USDT@estfundingrate",
@@ -1668,7 +1665,7 @@ class woo extends \ccxt\async\woo {
         //
         $data = $this->safe_dict($message, 'data', array());
         $fundingRate = $this->parse_funding_rate($data);
-        $symbol = $this->safe_string($fundingRate, 'symbol');
+        $symbol = $fundingRate['symbol'];
         if ($symbol !== null) {
             $this->fundingRates[$symbol] = $fundingRate;
         }
@@ -1676,11 +1673,11 @@ class woo extends \ccxt\async\woo {
         $client->resolve($fundingRate, $messageHash);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         // {"id":"1","event":"subscribe","success":false,"ts":1710780997216,"errorMsg":"Auth is needed."}
         //
-        if (!(is_array($message) && array_key_exists('success' ?? '', $message))) {
+        if (!(is_array($message) && array_key_exists('success', $message))) {
             return false;
         }
         $success = $this->safe_bool($message, 'success', false);
@@ -1708,7 +1705,7 @@ class woo extends \ccxt\async\woo {
         }
     }
 
-    public function handle_un_subscription(Client $client, array $message) {
+    public function handle_un_subscription(Client $client, array $message): void {
         //
         //     {
         //         "id": "2",
@@ -1724,14 +1721,14 @@ class woo extends \ccxt\async\woo {
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
         $unsubMessageHashes = $this->safe_list($subscription, 'unsubMessageHashes', array());
         for ($i = 0; $i < count($subMessageHashes); $i++) {
-            $subHash = $subMessageHashes[$i];
-            $unsubHash = $unsubMessageHashes[$i];
+            $subHash = $this->safe_string($subMessageHashes, $i);
+            $unsubHash = $this->safe_string($unsubMessageHashes, $i);
             $this->clean_unsubscription($client, $subHash, $unsubHash);
         }
         $this->clean_cache($subscription);
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -1754,56 +1751,44 @@ class woo extends \ccxt\async\woo {
             'bbos' => array($this, 'handle_bid_ask'),
             'estfundingrate' => array($this, 'handle_funding_rate'),
         );
-        $event = $this->safe_string($message, 'event');
-        $method = $this->safe_value($methods, $event);
-        if ($method !== null) {
-            $method($client, $message);
-            return;
+        $name = $this->safe_string($message, 'event', '');
+        if (!(is_array($methods) && array_key_exists($name ?? '', $methods))) {
+            $name = $this->safe_string($message, 'topic', '');
         }
-        $topic = $this->safe_string($message, 'topic');
-        if ($topic !== null) {
-            $method = $this->safe_value($methods, $topic);
-            if ($method !== null) {
-                $method($client, $message);
+        if (!(is_array($methods) && array_key_exists($name ?? '', $methods))) {
+            $splitTopic = explode('@', $name);
+            $splitLength = count($splitTopic);
+            if ($splitLength !== 2) {
                 return;
             }
-            $splitTopic = explode('@', $topic);
-            $splitLength = count($splitTopic);
-            if ($splitLength === 2) {
-                $name = $this->safe_string($splitTopic, 1);
-                if ($name === null) {
-                    return;
-                }
-                $method = $this->safe_value($methods, $name);
-                if ($method !== null) {
-                    $method($client, $message);
-                    return;
-                }
-                $splitName = explode('_', $name);
-                $splitNameLength = count($splitTopic);
-                if ($splitNameLength === 2) {
-                    $method = $this->safe_value($methods, $this->safe_string($splitName, 0));
-                    if ($method !== null) {
-                        $method($client, $message);
-                    }
-                }
+            $name = $this->safe_string($splitTopic, 1, '');
+            if (!(is_array($methods) && array_key_exists($name ?? '', $methods))) {
+                $name = $this->safe_string(explode('_', $name), 0, '');
             }
+        }
+        if (is_array($methods) && array_key_exists($name ?? '', $methods)) {
+            $method = $methods[$name];
+            $method($client, $message);
         }
     }
 
     public function ping(Client $client): array {
-        return array( 'event' => 'ping' );
+        return array(
+            'event' => 'ping',
+        );
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
     private function do_pong(Client $client, array $message) {
-        Async\await($client->send(array( 'event' => 'pong' )));
+        Async\await($client->send(array(
+            'event' => 'pong',
+        )));
     }
 
-    public function handle_ping(Client $client, array $message) {
+    public function handle_ping(Client $client, array $message): void {
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 
@@ -1827,14 +1812,13 @@ class woo extends \ccxt\async\woo {
         $id = $this->safe_string($message, 'id');
         $subscriptionsById = $this->index_by($client->subscriptions, 'id');
         $subscription = $this->safe_dict($subscriptionsById, $id, array());
-        $method = $this->safe_value($subscription, 'method');
-        if ($method !== null) {
-            $method($client, $message, $subscription);
+        if (is_array($subscription) && array_key_exists('method', $subscription)) {
+            $this->handle_order_book_subscription($client, $message, $subscription);
         }
         return $message;
     }
 
-    public function handle_auth(Client $client, array $message) {
+    public function handle_auth(Client $client, array $message): void {
         //
         //     {
         //         "event": "auth",
@@ -1846,7 +1830,7 @@ class woo extends \ccxt\async\woo {
         $success = $this->safe_bool($message, 'success', false);
         if ($success) {
             // client.resolve (message, messageHash);
-            $future = $this->safe_value($client->futures, 'authenticated');
+            $future = $client->futures[$messageHash];
             $future->resolve(true);
         } else {
             $error = new AuthenticationError($this->json($message));

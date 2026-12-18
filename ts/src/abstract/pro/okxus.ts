@@ -1189,6 +1189,10 @@ abstract class okx extends _okx {
         return this.request ('affiliate/invitee/list', [ 'private' ], 'GET', params, { 'cost': 3.3333333333333335 });
     }
 
+    override privateGetAffiliateInviteeRelation (params = {}): Promise<Dict> {
+        return this.request ('affiliate/invitee/relation', [ 'private' ], 'GET', params, { 'cost': 3.3333333333333335 });
+    }
+
     override privateGetAffiliateLinkList (params = {}): Promise<Dict> {
         return this.request ('affiliate/link/list', [ 'private' ], 'GET', params, { 'cost': 3.3333333333333335 });
     }

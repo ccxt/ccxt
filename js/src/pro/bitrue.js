@@ -8,6 +8,7 @@
 import bitrueRest from '../bitrue.js';
 import { AuthenticationError, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
+import Precise from '../base/Precise.js';
 //  ---------------------------------------------------------------------------
 export default class bitrue extends bitrueRest {
     describe() {
@@ -203,7 +204,7 @@ export default class bitrue extends bitrueRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         const url = await this.authenticate();
         const messageHash = 'orders';
@@ -323,23 +324,22 @@ export default class bitrue extends bitrueRest {
         }
         const market = this.market(symbol);
         const messageHash = 'orderbook:' + symbol;
-        const wsUrls = this.safeDict(this.urls['api'], 'ws', {});
         let url = undefined;
         let channel = undefined;
         let cbId = undefined;
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             const baseIdLower = this.safeStringLower(market, 'baseId', '');
             const quoteIdLower = this.safeStringLower(market, 'quoteId', '');
             const wsId = 'e_' + baseIdLower + quoteIdLower;
             channel = 'market_' + wsId + '_depth_step0';
             cbId = wsId;
-            url = wsUrls['futurePublic'];
+            url = this.urls['api']['ws']['futurePublic'];
         }
         else {
             const marketIdLowercase = this.safeStringLower(market, 'id', '');
             channel = 'market_' + marketIdLowercase + '_simple_depth_step0';
             cbId = marketIdLowercase;
-            url = wsUrls['public'];
+            url = this.urls['api']['ws']['public'];
         }
         const message = {
             'event': 'sub',
@@ -390,7 +390,7 @@ export default class bitrue extends bitrueRest {
         const isFutures = (channelKind === 'e');
         let market = undefined;
         if (isFutures) {
-            const wsBaseQuote = this.safeStringLower(parts, 2);
+            const wsBaseQuote = this.safeStringLower(parts, 2, '');
             market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
         }
         else {
@@ -403,28 +403,26 @@ export default class bitrue extends bitrueRest {
         }
         const timestamp = this.safeInteger(message, 'ts');
         const tick = this.safeDict(message, 'tick', {});
-        let parseable = tick;
-        if (isFutures) {
-            const rawAsks = this.safeList(tick, 'asks', []);
-            const rawBuys = this.safeList(tick, 'buys', []);
-            parseable = {
-                'asks': this.parseContractBidsAsks(rawAsks, symbol),
-                'buys': this.parseContractBidsAsks(rawBuys, symbol),
-            };
-        }
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook();
         }
         const orderbook = this.orderbooks[symbol];
-        const snapshot = this.parseOrderBook(parseable, symbol, timestamp, 'buys', 'asks');
-        orderbook.reset(snapshot);
+        if (isFutures) {
+            const rawAsks = this.safeList(tick, 'asks', []);
+            const rawBuys = this.safeList(tick, 'buys', []);
+            orderbook.reset(this.parseOrderBook({
+                'asks': this.parseContractBidsAsks(rawAsks, symbol),
+                'buys': this.parseContractBidsAsks(rawBuys, symbol),
+            }, symbol, timestamp, 'buys', 'asks'));
+        }
+        else {
+            orderbook.reset(this.parseOrderBook(tick, symbol, timestamp, 'buys', 'asks'));
+        }
         const messageHash = 'orderbook:' + symbol;
         client.resolve(orderbook, messageHash);
     }
     findSwapMarketByWsBaseQuote(wsBaseQuote) {
-        // typed Str, not string: callers pass safeStringLower's result, a *string in go,
-        // and only a nullable type makes the go transpiler compare with ccxt.IsEqual (which
-        // dereferences it) instead of a plain == that never matches, leaving every swap frame unparsed
+        // callers pass safeStringLower (parts, 2, ''), a plain string in every port
         if (this.markets === undefined) {
             return undefined;
         }
@@ -432,7 +430,7 @@ export default class bitrue extends bitrueRest {
         const symbols = Object.keys(markets);
         for (let i = 0; i < symbols.length; i++) {
             const symbolId = symbols[i];
-            const candidate = this.safeValue(markets, symbolId);
+            const candidate = this.safeDict(markets, symbolId);
             if (!this.safeBool(candidate, 'swap', false)) {
                 continue;
             }
@@ -463,7 +461,7 @@ export default class bitrue extends bitrueRest {
             return undefined;
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'contract', false)) {
+        if (!market['contract']) {
             return rawQuantity;
         }
         const contractSize = this.safeNumber(market, 'contractSize', 1);
@@ -506,7 +504,8 @@ export default class bitrue extends bitrueRest {
         // bitrue does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         this.cleanCache(subscription);
-        this.cleanUnsubscription(client, subHash, 'unsubscribe:' + subHash);
+        const unsubHash = 'unsubscribe:' + subHash;
+        this.cleanUnsubscription(client, subHash, unsubHash);
         return true;
     }
     /**
@@ -525,8 +524,8 @@ export default class bitrue extends bitrueRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
-        if (!this.safeBool(market, 'swap', false)) {
+        const symbolValue = market['symbol'];
+        if (!market['swap']) {
             throw new NotSupported(this.id + ' watchTrades is only supported for swap markets');
         }
         const baseIdLower = this.safeStringLower(market, 'baseId', '');
@@ -534,8 +533,7 @@ export default class bitrue extends bitrueRest {
         const wsId = 'e_' + baseIdLower + quoteIdLower;
         const channel = 'market_' + wsId + '_trade_ticker';
         const messageHash = 'trades:' + symbolValue;
-        const wsUrls = this.safeDict(this.urls['api'], 'ws', {});
-        const url = wsUrls['futurePublic'];
+        const url = this.urls['api']['ws']['futurePublic'];
         const message = {
             'event': 'sub',
             'params': {
@@ -569,8 +567,8 @@ export default class bitrue extends bitrueRest {
         if (market['swap'] !== true) {
             throw new NotSupported(this.id + ' unWatchTrades is only supported for swap markets');
         }
-        const baseIdLower = this.safeStringLower(market, 'baseId');
-        const quoteIdLower = this.safeStringLower(market, 'quoteId');
+        const baseIdLower = this.safeStringLower(market, 'baseId', '');
+        const quoteIdLower = this.safeStringLower(market, 'quoteId', '');
         const wsId = 'e_' + baseIdLower + quoteIdLower;
         const channel = 'market_' + wsId + '_trade_ticker';
         const subscription = {
@@ -602,7 +600,7 @@ export default class bitrue extends bitrueRest {
         //
         const channel = this.safeString(message, 'channel');
         const parts = channel.split('_');
-        const wsBaseQuote = this.safeStringLower(parts, 2);
+        const wsBaseQuote = this.safeStringLower(parts, 2, '');
         const market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
         const symbol = this.safeString(market, 'symbol');
         if (symbol === undefined) {
@@ -616,21 +614,20 @@ export default class bitrue extends bitrueRest {
         }
         const tick = this.safeDict(message, 'tick', {});
         const data = this.safeList(tick, 'data', []);
-        let appended = false;
-        let stored = this.safeValue(this.trades, symbol);
-        for (let i = 0; i < data.length; i++) {
-            if (stored === undefined) {
-                const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-                stored = new ArrayCache(limit);
-                this.trades[symbol] = stored;
-            }
+        const dataLength = data.length;
+        if (dataLength === 0) {
+            return;
+        }
+        if (!(symbol in this.trades)) {
+            const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
+            this.trades[symbol] = new ArrayCache(limit);
+        }
+        const stored = this.trades[symbol];
+        for (let i = 0; i < dataLength; i++) {
             const trade = this.parseWsTrade(data[i], market);
             stored.append(trade);
-            appended = true;
         }
-        if (appended) {
-            client.resolve(stored, messageHash);
-        }
+        client.resolve(stored, messageHash);
     }
     parseWsTrade(trade, market = undefined) {
         const symbol = this.safeString(market, 'symbol', '');
@@ -672,10 +669,10 @@ export default class bitrue extends bitrueRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported(this.id + ' watchOHLCV is only supported for swap markets');
         }
-        const futuresTimeframes = this.safeDict(this.options, 'futuresTimeframes', {});
+        const futuresTimeframes = this.options['futuresTimeframes'];
         const interval = this.safeString(futuresTimeframes, timeframe);
         if (interval === undefined) {
             throw new NotSupported(this.id + ' watchOHLCV does not support timeframe ' + timeframe);
@@ -685,8 +682,7 @@ export default class bitrue extends bitrueRest {
         const wsId = 'e_' + baseIdLower + quoteIdLower;
         const channel = 'market_' + wsId + '_kline_' + interval;
         const messageHash = 'ohlcv:' + symbol + ':' + timeframe;
-        const wsUrls = this.safeDict(this.urls['api'], 'ws', {});
-        const url = wsUrls['futurePublic'];
+        const url = this.urls['api']['ws']['futurePublic'];
         const message = {
             'event': 'sub',
             'params': {
@@ -721,13 +717,13 @@ export default class bitrue extends bitrueRest {
         if (market['swap'] !== true) {
             throw new NotSupported(this.id + ' unWatchOHLCV is only supported for swap markets');
         }
-        const futuresTimeframes = this.safeDict(this.options, 'futuresTimeframes', {});
+        const futuresTimeframes = this.options['futuresTimeframes'];
         const interval = this.safeString(futuresTimeframes, timeframe);
         if (interval === undefined) {
             throw new NotSupported(this.id + ' unWatchOHLCV does not support timeframe ' + timeframe);
         }
-        const baseIdLower = this.safeStringLower(market, 'baseId');
-        const quoteIdLower = this.safeStringLower(market, 'quoteId');
+        const baseIdLower = this.safeStringLower(market, 'baseId', '');
+        const quoteIdLower = this.safeStringLower(market, 'quoteId', '');
         const wsId = 'e_' + baseIdLower + quoteIdLower;
         const channel = 'market_' + wsId + '_kline_' + interval;
         const subscription = {
@@ -757,14 +753,14 @@ export default class bitrue extends bitrueRest {
         //
         const channel = this.safeString(message, 'channel');
         const parts = channel.split('_');
-        const wsBaseQuote = this.safeStringLower(parts, 2);
+        const wsBaseQuote = this.safeStringLower(parts, 2, '');
         const market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
         const symbol = this.safeString(market, 'symbol');
         if (symbol === undefined) {
             return;
         }
         const wsInterval = this.safeString(parts, 4);
-        const futuresTimeframes = this.safeDict(this.options, 'futuresTimeframes', {});
+        const futuresTimeframes = this.options['futuresTimeframes'];
         const timeframe = this.findTimeframe(wsInterval, futuresTimeframes);
         if (timeframe === undefined) {
             return;
@@ -815,7 +811,7 @@ export default class bitrue extends bitrueRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported(this.id + ' watchTicker is only supported for swap markets');
         }
         const baseIdLower = this.safeStringLower(market, 'baseId', '');
@@ -823,8 +819,7 @@ export default class bitrue extends bitrueRest {
         const wsId = 'e_' + baseIdLower + quoteIdLower;
         const channel = 'market_' + wsId + '_ticker';
         const messageHash = 'ticker:' + symbol;
-        const wsUrls = this.safeDict(this.urls['api'], 'ws', {});
-        const url = wsUrls['futurePublic'];
+        const url = this.urls['api']['ws']['futurePublic'];
         const message = {
             'event': 'sub',
             'params': {
@@ -854,7 +849,7 @@ export default class bitrue extends bitrueRest {
         //
         const channel = this.safeString(message, 'channel');
         const parts = channel.split('_');
-        const wsBaseQuote = this.safeStringLower(parts, 2);
+        const wsBaseQuote = this.safeStringLower(parts, 2, '');
         const market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
         const symbol = this.safeString(market, 'symbol');
         if (symbol === undefined) {
@@ -877,8 +872,8 @@ export default class bitrue extends bitrueRest {
         const baseVolume = this.convertFromRawQuantity(symbol, rawVol);
         const quoteVolume = this.convertFromRawQuantity(symbol, rawAmount);
         const close = this.safeNumber(tick, 'close');
-        const rose = this.safeNumber(tick, 'rose');
-        const percentage = (rose === undefined) ? undefined : rose * 100;
+        const rose = this.safeString(tick, 'rose');
+        const percentage = Precise.stringMul(rose, '100');
         return this.safeTicker({
             'info': tick,
             'symbol': symbol,
@@ -957,13 +952,11 @@ export default class bitrue extends bitrueRest {
         }
         else {
             const event = this.safeString(message, 'e');
-            const handlers = {
-                'BALANCE': this.handleBalance,
-                'ORDER': this.handleOrder,
-            };
-            const handler = this.safeValue(handlers, event);
-            if (handler !== undefined) {
-                handler.call(this, client, message);
+            if (event === 'BALANCE') {
+                this.handleBalance(client, message);
+            }
+            else if (event === 'ORDER') {
+                this.handleOrder(client, message);
             }
         }
     }
@@ -1008,8 +1001,7 @@ export default class bitrue extends bitrueRest {
                     throw new AuthenticationError(this.id + ' authenticate() received an empty listenKey');
                 }
                 this.options['listenKey'] = key;
-                const wsUrls = this.safeDict(this.urls['api'], 'ws', {});
-                const wsUrl = this.safeString(wsUrls, 'private');
+                const wsUrl = this.urls['api']['ws']['private'];
                 if (wsUrl === undefined) {
                     throw new ExchangeError(this.id + ' authenticate() has no private websocket url');
                 }

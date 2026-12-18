@@ -18,7 +18,7 @@ async function testFetchLeverageTiers(exchange, skippedProperties, symbol) {
     const tierKeys = Object.keys(tiers);
     testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, tierKeys, symbol);
     for (let i = 0; i < tierKeys.length; i++) {
-        const tiersForSymbol = tiers[tierKeys[i]];
+        const tiersForSymbol = exchange.safeList(tiers, tierKeys[i], []);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, tiersForSymbol, symbol);
         for (let j = 0; j < tiersForSymbol.length; j++) {
             testLeverageTier(exchange, skippedProperties, method, tiersForSymbol[j]);

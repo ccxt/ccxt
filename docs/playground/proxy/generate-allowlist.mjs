@@ -84,10 +84,31 @@ for (const [ns, ids] of namespaces) {
 const domains = new Set();
 for (const h of hosts) domains.add("." + registrable(h));
 
-// Nothing else is added here: the AI assistant posts to PLAYGROUND_AI_URL, which
-// is expected to be deployment-local and reached directly (NO_PROXY), not out
-// through this allowlist. Point it at a remote endpoint and you must add that
-// host here too.
+// The AI assistant posts to PLAYGROUND_AI_URL, which is expected to be
+// deployment-local and reached directly (NO_PROXY), not out through this
+// allowlist. Point it at a remote endpoint and you must add that host here too.
 
-process.stdout.write([...domains].sort().join("\n") + "\n");
+// PostHog (README.md, "Analytics"): the app server's events, exceptions and logs and
+// the browser relay (app/cx-relay) leave through this proxy. Only when the build
+// passes POSTHOG_HOST, which the deploy does only when analytics is on, and only the
+// exact ingestion host and its assets host, never a *.posthog.com wildcard. Runs share
+// the container's egress, so a run can reach these two hosts too: they accept writes
+// with a project token only, and nothing secret lives in the container.
+const posthogHosts = [];
+const posthogMatch = (process.env.POSTHOG_HOST ?? "").trim().match(/^https:\/\/([a-z0-9.-]+\.posthog\.com)\/?$/i);
+if (process.env.POSTHOG_HOST && !posthogMatch) {
+  throw new Error(`POSTHOG_HOST must look like https://eu.i.posthog.com, got ${process.env.POSTHOG_HOST}`);
+}
+if (posthogMatch) {
+  const host = posthogMatch[1].toLowerCase();
+  posthogHosts.push(host);
+  // eu.i.posthog.com -> eu-assets.i.posthog.com (posthog-js loads its extensions from there)
+  const assets = host.replace(/^(\w+)\.i\.posthog\.com$/, "$1-assets.i.posthog.com");
+  if (assets !== host) posthogHosts.push(assets);
+  for (const d of domains) {
+    if (d === ".posthog.com" || d === ".i.posthog.com") throw new Error(`unexpected ${d} wildcard`);
+  }
+}
+
+process.stdout.write([...[...domains].sort(), ...posthogHosts].join("\n") + "\n");
 process.stderr.write(`allowlist: ${hosts.size} hosts -> ${domains.size} domain rules\n`);

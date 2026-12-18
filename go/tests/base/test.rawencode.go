@@ -8,18 +8,10 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestRawencode() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	// todo: add sort
-	// todo: add nulls
-	var dict2 map[string]any = map[string]any{
-		"a": 1,
-		"b": "+&",
-	}
-	// as key-order not preserved, expect mixed orde
-	var expected2a string = "a=1&b=+&"
-	var expected2b string = "b=+&&a=1"
-	var result2 string = exchange.Rawencode(dict2)
-	assert((result2 == expected2a) || (result2 == expected2b), "rawencode: expected "+expected2a+" or "+expected2b+" but got "+result2)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	dict2 := map[string]any{"a": 1, "b": "+&"}
+	expected2a := "a=1&b=+&"
+	expected2b := "b=+&&a=1"
+	result2 := exchange.Rawencode(dict2)
+	Assert((result2 == expected2a) || (result2 == expected2b), "rawencode: expected "+expected2a+" or "+expected2b+" but got "+result2)
 }

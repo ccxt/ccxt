@@ -14,7 +14,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    subscribePublic(name: string, symbol: string, messageHash: string, params?: {}): Promise<any>;
+    subscribePublic(name: string, symbol: string, messageHash: string, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -25,7 +25,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    subscribePrivate(name: string, messageHash: string, params?: {}): Promise<any>;
+    subscribePrivate(name: string, messageHash: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bit2me#watchOrderBook
@@ -36,7 +36,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures](https://docs.ccxt.com/#/?id=order-book-structure) indexed by market symbols
      */
-    watchOrderBook(symbol: string, limit?: Int, params?: {}): Promise<OrderBook>;
+    watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
     /**
      * @method
@@ -49,7 +49,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    watchTrades(symbol: string, since?: Int, limit?: Int, params?: {}): Promise<Trade[]>;
+    watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     /**
@@ -63,7 +63,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: {}): Promise<Order[]>;
+    watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     handleOrder(client: Client, message: Dict): void;
     parseWsOrder(order: Dict, market?: Market): Order;
     /**
@@ -77,7 +77,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: {}): Promise<Trade[]>;
+    watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     handleMyTrade(client: Client, message: Dict): void;
     /**
      * @method
@@ -87,7 +87,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    watchBalance(params?: {}): Promise<Balances>;
+    watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
     /**
      * @method
@@ -105,7 +105,7 @@ export default class bit2me extends bit2meRest {
      * @param {string} [params.clientOrderId] a unique identifier for the order
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    createOrderWs(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: {}): Promise<Order>;
+    createOrderWs(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
     /**
      * @ignore
      * @method
@@ -116,7 +116,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} result the value to resolve with
      * @param {object} [error] when set the command is rejected with it instead
      */
-    settleRequest(client: Client, messageHash: string, result: any, error?: any): void;
+    settleRequest(client: Client, messageHash: string, result: Order | Order[] | undefined, error?: unknown): void;
     handleCreateOrder(client: Client, message: Dict): void;
     /**
      * @method
@@ -128,7 +128,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    cancelOrderWs(id: string, symbol?: Str, params?: {}): Promise<Order>;
+    cancelOrderWs(id: string, symbol?: Str, params?: Dict): Promise<Order>;
     handleCancelOrder(client: Client, message: Dict): void;
     /**
      * @method
@@ -140,7 +140,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure), orders the exchange refused to cancel keep an undefined status and carry the reason in info
      */
-    cancelOrdersWs(ids: string[], symbol?: Str, params?: {}): Promise<Order[]>;
+    cancelOrdersWs(ids: string[], symbol?: Str, params?: Dict): Promise<Order[]>;
     handleCancelOrders(client: Client, message: Dict): void;
     /**
      * @method
@@ -152,7 +152,7 @@ export default class bit2me extends bit2meRest {
      * @param {string} [params.side] 'buy' or 'sell', to cancel only that side
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    cancelAllOrdersWs(symbol?: Str, params?: {}): Promise<Order[]>;
+    cancelAllOrdersWs(symbol?: Str, params?: Dict): Promise<Order[]>;
     handleCancelAllOrders(client: Client, message: Dict): void;
     /**
      * @ignore
@@ -162,9 +162,9 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the authentication message
      */
-    authenticate(params?: {}): Promise<any>;
+    authenticate(params?: Dict): Promise<Dict>;
     handleAuthenticate(client: Client, message: Dict): void;
     handleSubscriptionStatus(client: Client, message: Dict): Dict;
-    handleErrorMessage(client: Client, message: Dict): void;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
 }

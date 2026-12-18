@@ -7,10 +7,10 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\coinbaseexchange as Exchange;
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use ccxt\InvalidAddress;
+use ccxt\AuthenticationError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -22,7 +22,7 @@ class coinbaseexchange extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinbaseexchange',
             'name' => 'Coinbase Exchange',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             'rateLimit' => 100,
             'userAgent' => $this->userAgents['chrome'],
             'pro' => true,
@@ -62,7 +62,7 @@ class coinbaseexchange extends Exchange {
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
                 'fetchCurrencies' => true,
-                'fetchDepositAddress' => false, // the exchange does not have this method, only createDepositAddress, see https://github.com/ccxt/ccxt/pull/7405
+                'fetchDepositAddress' => false,
                 'fetchDeposits' => true,
                 'fetchDepositsWithdrawals' => true,
                 'fetchFundingHistory' => false,
@@ -166,119 +166,325 @@ class coinbaseexchange extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'currencies' => array( 'cost' => 1 ),
-                        'products' => array( 'cost' => 1 ),
-                        'products/{id}' => array( 'cost' => 1 ),
-                        'products/{id}/book' => array( 'cost' => 1 ),
-                        'products/{id}/candles' => array( 'cost' => 1 ),
-                        'products/{id}/stats' => array( 'cost' => 1 ),
-                        'products/{id}/ticker' => array( 'cost' => 1 ),
-                        'products/{id}/trades' => array( 'cost' => 1 ),
-                        'time' => array( 'cost' => 1 ),
-                        'products/spark-lines' => array( 'cost' => 1 ),
-                        'products/volume-summary' => array( 'cost' => 1 ),
-                        'wrapped-assets' => array( 'cost' => 1 ),
-                        'wrapped-assets/{wrapped_asset_id}' => array( 'cost' => 1 ),
-                        'wrapped-assets/{wrapped_asset_id}/conversion-rate' => array( 'cost' => 1 ),
+                        'currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'products' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{id}/book' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{id}/candles' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{id}/stats' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{id}/ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'products/{id}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'time' => array(
+                            'cost' => 1,
+                        ),
+                        'products/spark-lines' => array(
+                            'cost' => 1,
+                        ),
+                        'products/volume-summary' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets/{wrapped_asset_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets/{wrapped_asset_id}/conversion-rate' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'address-book' => array( 'cost' => 1 ),
-                        'address-book/counterparty' => array( 'cost' => 1 ),
-                        'accounts' => array( 'cost' => 1 ),
-                        'accounts/{id}' => array( 'cost' => 1 ),
-                        'accounts/{id}/holds' => array( 'cost' => 1 ),
-                        'accounts/{id}/ledger' => array( 'cost' => 1 ),
-                        'accounts/{id}/transfers' => array( 'cost' => 1 ),
-                        'coinbase-accounts' => array( 'cost' => 1 ),
-                        'fills' => array( 'cost' => 1 ),
-                        'funding' => array( 'cost' => 1 ),
-                        'fees' => array( 'cost' => 1 ),
-                        'margin/profile_information' => array( 'cost' => 1 ),
-                        'margin/buying_power' => array( 'cost' => 1 ),
-                        'margin/withdrawal_power' => array( 'cost' => 1 ),
-                        'margin/withdrawal_power_all' => array( 'cost' => 1 ),
-                        'margin/exit_plan' => array( 'cost' => 1 ),
-                        'margin/liquidation_history' => array( 'cost' => 1 ),
-                        'margin/position_refresh_amounts' => array( 'cost' => 1 ),
-                        'margin/status' => array( 'cost' => 1 ),
-                        'oracle' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/{id}' => array( 'cost' => 1 ),
-                        'orders/client:{client_oid}' => array( 'cost' => 1 ),
-                        'otc/orders' => array( 'cost' => 1 ),
-                        'payment-methods' => array( 'cost' => 1 ),
-                        'position' => array( 'cost' => 1 ),
-                        'profiles' => array( 'cost' => 1 ),
-                        'profiles/{id}' => array( 'cost' => 1 ),
-                        'reports/{report_id}' => array( 'cost' => 1 ),
-                        'transfers' => array( 'cost' => 1 ),
-                        'transfers/{transfer_id}' => array( 'cost' => 1 ),
-                        'travel-rules' => array( 'cost' => 1 ),
-                        'users/self/exchange-limits' => array( 'cost' => 1 ),
-                        'users/self/hold-balances' => array( 'cost' => 1 ),
-                        'users/self/trailing-volume' => array( 'cost' => 1 ),
-                        'users/{user_id}/trading-volumes' => array( 'cost' => 1 ),
-                        'withdrawals/fee-estimate' => array( 'cost' => 1 ),
-                        'conversions/{conversion_id}' => array( 'cost' => 1 ),
-                        'conversions' => array( 'cost' => 1 ),
-                        'conversions/fees' => array( 'cost' => 1 ),
-                        'loans/lending-overview' => array( 'cost' => 1 ),
-                        'loans/lending-overview-xm' => array( 'cost' => 1 ),
-                        'loans/loan-preview' => array( 'cost' => 1 ),
-                        'loans/loan-preview-xm' => array( 'cost' => 1 ),
-                        'loans/repayment-preview' => array( 'cost' => 1 ),
-                        'loans/repayment-preview-xm' => array( 'cost' => 1 ),
-                        'loans/interest/{loan_id}' => array( 'cost' => 1 ),
-                        'loans/interest/history/{loan_id}' => array( 'cost' => 1 ),
-                        'loans/interest' => array( 'cost' => 1 ),
-                        'loans/assets' => array( 'cost' => 1 ),
-                        'loans' => array( 'cost' => 1 ),
-                        'loans/options' => array( 'cost' => 1 ),
-                        'wrapped-assets/redeem' => array( 'cost' => 1 ),
-                        'wrapped-assets/redeem/{redeem_id}' => array( 'cost' => 1 ),
-                        'wrapped-assets/stake-wrap' => array( 'cost' => 1 ),
-                        'wrapped-assets/stake-wrap/{stake_wrap_id}' => array( 'cost' => 1 ),
+                        'address-book' => array(
+                            'cost' => 1,
+                        ),
+                        'address-book/counterparty' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/{id}/holds' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/{id}/ledger' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/{id}/transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'coinbase-accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'fills' => array(
+                            'cost' => 1,
+                        ),
+                        'funding' => array(
+                            'cost' => 1,
+                        ),
+                        'fees' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/profile_information' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/buying_power' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/withdrawal_power' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/withdrawal_power_all' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/exit_plan' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/liquidation_history' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/position_refresh_amounts' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/status' => array(
+                            'cost' => 1,
+                        ),
+                        'oracle' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/client:{client_oid}' => array(
+                            'cost' => 1,
+                        ),
+                        'otc/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'payment-methods' => array(
+                            'cost' => 1,
+                        ),
+                        'position' => array(
+                            'cost' => 1,
+                        ),
+                        'profiles' => array(
+                            'cost' => 1,
+                        ),
+                        'profiles/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'reports/{report_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers/{transfer_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'travel-rules' => array(
+                            'cost' => 1,
+                        ),
+                        'users/self/exchange-limits' => array(
+                            'cost' => 1,
+                        ),
+                        'users/self/hold-balances' => array(
+                            'cost' => 1,
+                        ),
+                        'users/self/trailing-volume' => array(
+                            'cost' => 1,
+                        ),
+                        'users/{user_id}/trading-volumes' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/fee-estimate' => array(
+                            'cost' => 1,
+                        ),
+                        'conversions/{conversion_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'conversions' => array(
+                            'cost' => 1,
+                        ),
+                        'conversions/fees' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/lending-overview' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/lending-overview-xm' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/loan-preview' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/loan-preview-xm' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/repayment-preview' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/repayment-preview-xm' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/interest/{loan_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/interest/history/{loan_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/interest' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/assets' => array(
+                            'cost' => 1,
+                        ),
+                        'loans' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/options' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets/redeem' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets/redeem/{redeem_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets/stake-wrap' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets/stake-wrap/{stake_wrap_id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'conversions' => array( 'cost' => 1 ),
-                        'deposits/coinbase-account' => array( 'cost' => 1 ),
-                        'deposits/payment-method' => array( 'cost' => 1 ),
-                        'coinbase-accounts/{id}/addresses' => array( 'cost' => 1 ),
-                        'address-book' => array( 'cost' => 1 ),
-                        'funding/repay' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'position/close' => array( 'cost' => 1 ),
-                        'profiles' => array( 'cost' => 1 ),
-                        'profiles/margin-transfer' => array( 'cost' => 1 ),
-                        'profiles/transfer' => array( 'cost' => 1 ),
-                        'reports' => array( 'cost' => 1 ),
-                        'withdrawals/coinbase' => array( 'cost' => 1 ),
-                        'withdrawals/coinbase-account' => array( 'cost' => 1 ),
-                        'withdrawals/counterparty' => array( 'cost' => 1 ),
-                        'withdrawals/crypto' => array( 'cost' => 1 ),
-                        'withdrawals/payment-method' => array( 'cost' => 1 ),
-                        'transfers/{transfer_id}/travel-rules' => array( 'cost' => 1 ),
-                        'travel-rules' => array( 'cost' => 1 ),
-                        'users/{user_id}/settlement-preferences' => array( 'cost' => 1 ),
-                        'wrapped-assets/redeem' => array( 'cost' => 1 ),
-                        'wrapped-assets/stake-wrap' => array( 'cost' => 1 ),
-                        'loans/open' => array( 'cost' => 1 ),
-                        'loans/repay-interest' => array( 'cost' => 1 ),
-                        'loans/repay-principal' => array( 'cost' => 1 ),
+                        'conversions' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits/coinbase-account' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits/payment-method' => array(
+                            'cost' => 1,
+                        ),
+                        'coinbase-accounts/{id}/addresses' => array(
+                            'cost' => 1,
+                        ),
+                        'address-book' => array(
+                            'cost' => 1,
+                        ),
+                        'funding/repay' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'position/close' => array(
+                            'cost' => 1,
+                        ),
+                        'profiles' => array(
+                            'cost' => 1,
+                        ),
+                        'profiles/margin-transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'profiles/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'reports' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/coinbase' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/coinbase-account' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/counterparty' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/crypto' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/payment-method' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers/{transfer_id}/travel-rules' => array(
+                            'cost' => 1,
+                        ),
+                        'travel-rules' => array(
+                            'cost' => 1,
+                        ),
+                        'users/{user_id}/settlement-preferences' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets/redeem' => array(
+                            'cost' => 1,
+                        ),
+                        'wrapped-assets/stake-wrap' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/open' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/repay-interest' => array(
+                            'cost' => 1,
+                        ),
+                        'loans/repay-principal' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/client:{client_oid}' => array( 'cost' => 1 ),
-                        'orders/{id}' => array( 'cost' => 1 ),
-                        'address-book/{id}' => array( 'cost' => 1 ),
-                        'travel-rules/{id}' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/client:{client_oid}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'address-book/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'travel-rules/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'profiles/{id}/deactivate' => array( 'cost' => 1 ),
-                        'profiles/{id}' => array( 'cost' => 1 ),
-                        'address-book/{id}' => array( 'cost' => 1 ),
+                        'profiles/{id}/deactivate' => array(
+                            'cost' => 1,
+                        ),
+                        'profiles/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'address-book/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -288,10 +494,10 @@ class coinbaseexchange extends Exchange {
             'precisionMode' => TICK_SIZE,
             'fees' => array(
                 'trading' => array(
-                    'tierBased' => true, // complicated tier system per coin
+                    'tierBased' => true,
                     'percentage' => true,
-                    'maker' => $this->parse_number('0.004'), // highest fee of all tiers
-                    'taker' => $this->parse_number('0.006'), // highest fee of all tiers
+                    'maker' => $this->parse_number('0.004'),
+                    'taker' => $this->parse_number('0.006'),
                 ),
                 'funding' => array(
                     'tierBased' => false,
@@ -322,8 +528,8 @@ class coinbaseexchange extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -337,7 +543,7 @@ class coinbaseexchange extends Exchange {
                         'marketBuyByCost' => false,
                         'marketBuyRequiresPrice' => false,
                         'selfTradePrevention' => false,
-                        'iceberg' => true, // todo: implement
+                        'iceberg' => true,
                     ),
                     'createOrders' => null,
                     'fetchMyTrades' => array(
@@ -464,7 +670,6 @@ class coinbaseexchange extends Exchange {
                     'XRP' => 'ripple',
                     // XMR unsupported
                     'DASH' => 'dash',
-                    // akash, aleo,  axelar, bitcoincash, berachain, deso, ethereumclassic, unichain, flow, flare, dfinity, story,kusama,  mina, ronin, oasis, bittensor, celestia, noble, vara, vechain, zcash, horizen, zetachain
                 ),
             ),
             'exceptions' => array(
@@ -486,7 +691,7 @@ class coinbaseexchange extends Exchange {
                     'price too precise' => '\\ccxt\\InvalidOrder',
                     'under maintenance' => '\\ccxt\\OnMaintenance',
                     'size is too small' => '\\ccxt\\InvalidOrder',
-                    'Cancel only mode' => '\\ccxt\\OnMaintenance', // https://github.com/ccxt/ccxt/issues/7690
+                    'Cancel only mode' => '\\ccxt\\OnMaintenance',
                 ),
             ),
         ));
@@ -618,7 +823,7 @@ class coinbaseexchange extends Exchange {
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproducts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->publicGetProducts($params));
         //
@@ -674,7 +879,7 @@ class coinbaseexchange extends Exchange {
         for ($i = 0; $i < count($rawMarkets); $i++) {
             $market = $rawMarkets[$i];
             $id = $this->safe_string($market, 'id');
-            $parts = explode('-', $id);
+            $parts = explode('-', ($id));
             $baseId = $parts[0];
             $quoteId = $parts[1];
             // BTCAUCTION-USD vs BTC-USD conflict workaround, see the output sample above
@@ -745,12 +950,12 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_accounts($params = array()) {
         /**
-         * fetch all the $accounts associated with a profile
+         * fetch all the accounts associated with a profile
          *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -801,7 +1006,9 @@ class coinbaseexchange extends Exchange {
     }
 
     public function parse_balance_list(array $response): array {
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $rawBalances = $this->to_array($response);
         for ($i = 0; $i < count($rawBalances); $i++) {
             $balance = $this->safe_dict($rawBalances, $i);
@@ -829,7 +1036,7 @@ class coinbaseexchange extends Exchange {
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -844,14 +1051,13 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductbook
          *
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -861,7 +1067,7 @@ class coinbaseexchange extends Exchange {
         // level 3 - full order book (non aggregated)
         $request = array(
             'id' => $this->market_id($symbol),
-            'level' => 2, // 1 best bidask, 2 aggregated, 3 full
+            'level' => 2,
         );
         $response = Async\await($this->publicGetProductsIdBook($this->extend($request, $params)));
         //
@@ -884,7 +1090,7 @@ class coinbaseexchange extends Exchange {
         return $orderbook;
     }
 
-    public function parse_ticker(mixed $ticker, ?array $market = null): array {
+    public function parse_ticker(array $ticker, ?array $market = null): array {
         //
         // fetchTickers
         //
@@ -928,18 +1134,14 @@ class coinbaseexchange extends Exchange {
         $open = null;
         $volume = null;
         $symbol = $this->safe_string($market, 'symbol');
-        if ((gettype($ticker) === 'array' && array_keys($ticker) === array_keys(array_keys($ticker)))) {
-            $last = $this->safe_string($ticker, 4);
-        } else {
-            $timestamp = $this->parse8601($this->safe_string($ticker, 'time'));
-            $bid = $this->safe_string($ticker, 'bid');
-            $ask = $this->safe_string($ticker, 'ask');
-            $high = $this->safe_string($ticker, 'high');
-            $low = $this->safe_string($ticker, 'low');
-            $open = $this->safe_string($ticker, 'open');
-            $last = $this->safe_string_2($ticker, 'price', 'last');
-            $volume = $this->safe_string($ticker, 'volume');
-        }
+        $timestamp = $this->parse8601($this->safe_string($ticker, 'time'));
+        $bid = $this->safe_string($ticker, 'bid');
+        $ask = $this->safe_string($ticker, 'ask');
+        $high = $this->safe_string($ticker, 'high');
+        $low = $this->safe_string($ticker, 'low');
+        $open = $this->safe_string($ticker, 'open');
+        $last = $this->safe_string_2($ticker, 'price', 'last');
+        $volume = $this->safe_string($ticker, 'volume');
         return $this->safe_ticker(array(
             'symbol' => $symbol,
             'timestamp' => $timestamp,
@@ -964,19 +1166,53 @@ class coinbaseexchange extends Exchange {
         ), $market);
     }
 
+    public function parse_ticker_list(array $ticker, ?array $market = null): array {
+        //
+        //      [
+        //         1639472400, // timestamp
+        //         4.26, // low
+        //         4.38, // high
+        //         4.35, // open
+        //         4.27 // close
+        //      ]
+        //
+        return $this->safe_ticker(array(
+            'symbol' => $this->safe_string($market, 'symbol'),
+            'timestamp' => null,
+            'datetime' => null,
+            'high' => null,
+            'low' => null,
+            'bid' => null,
+            'bidVolume' => null,
+            'ask' => null,
+            'askVolume' => null,
+            'vwap' => null,
+            'open' => null,
+            'close' => $this->safe_string($ticker, 4),
+            'last' => $this->safe_string($ticker, 4),
+            'previousClose' => null,
+            'change' => null,
+            'percentage' => null,
+            'average' => null,
+            'baseVolume' => null,
+            'quoteVolume' => null,
+            'info' => $ticker,
+        ), $market);
+    }
+
     public function fetch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_tickers(...))($symbols, $params);
     }
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproduct
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1005,14 +1241,14 @@ class coinbaseexchange extends Exchange {
         //     }
         //
         $result = array();
-        $marketIds = is_array($response) ? array_keys($response) : array();
+        $marketIds = (is_array($response) ? array_keys($response) : array());
         $delimiter = '-';
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $entry = $this->safe_list($response, $marketId, array());
             $market = $this->safe_market($marketId, null, $delimiter);
-            $symbol = $market['symbol'];
-            $result[$symbol] = $this->parse_ticker($this->safe_list($entry, 0, array()), $market);
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $result[$symbol] = $this->parse_ticker_list($this->safe_list($entry, 0, array()), $market);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
@@ -1023,13 +1259,12 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductticker
          *
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1040,12 +1275,8 @@ class coinbaseexchange extends Exchange {
         );
         // publicGetProductsIdTicker or publicGetProductsIdStats
         $method = $this->safe_string($this->options, 'fetchTickerMethod', 'publicGetProductsIdTicker');
-        $response = null;
-        if ($method === 'publicGetProductsIdStats') {
-            $response = Async\await($this->publicGetProductsIdStats($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->publicGetProductsIdTicker($this->extend($request, $params)));
-        }
+        $requestParams = $this->extend($request, $params);
+        $response = ($method === 'publicGetProductsIdStats') ? Async\await($this->publicGetProductsIdStats($requestParams)) : Async\await($this->publicGetProductsIdTicker($requestParams));
         //
         // publicGetProductsIdTicker
         //
@@ -1131,7 +1362,7 @@ class coinbaseexchange extends Exchange {
         }
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string($trade, 'size');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         return $this->safe_trade(array(
             'id' => $id,
             'order' => $orderId,
@@ -1155,17 +1386,16 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getfills
          *
          * fetch all trades made by the user
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch trades for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch trades for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1191,7 +1421,7 @@ class coinbaseexchange extends Exchange {
         if ($until !== null) {
             $request['end_date'] = $this->iso8601($until);
         }
-        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array( 'until' )) : $paramsPaginate;
+        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array('until')) : $paramsPaginate;
         $response = Async\await($this->privateGetFills($this->extend($request, $paramsUntil)));
         return $this->parse_trades($response, $market, $since, $limit);
     }
@@ -1202,22 +1432,21 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproducttrades
          *
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $request = array(
-            'id' => $market['id'], // fixes issue #2
+            'id' => $market['id'],
         );
         if ($limit !== null) {
             $request['limit'] = $limit; // default 100
@@ -1248,7 +1477,7 @@ class coinbaseexchange extends Exchange {
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getfees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1306,17 +1535,16 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductcandles
          *
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch trades for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] the latest time in ms to fetch trades for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1337,9 +1565,12 @@ class coinbaseexchange extends Exchange {
             $request['granularity'] = $timeframe;
         }
         $until = $this->safe_integer_2($paramsPaginate, 'until', 'end');
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         // https://docs.pro.coinbase.com/#get-historic-rates max = 300
-        $cappedLimit = $this->parse_to_int(($limit === null) ? 300 : min($limit, 300));
+        $cappedLimit = 300;
+        if ($limit !== null) {
+            $cappedLimit = $this->parse_to_int(min($limit, 300));
+        }
         $limitResolved = ($since !== null) ? $cappedLimit : $limit;
         if ($since !== null) {
             $request['start'] = $this->iso8601($since);
@@ -1347,9 +1578,9 @@ class coinbaseexchange extends Exchange {
                 if ($parsedTimeframe !== null) {
                     $parsedTimeframeMilliseconds = $parsedTimeframe * 1000;
                     if ($this->is_round_number(fmod($since, $parsedTimeframeMilliseconds))) {
-                        $request['end'] = $this->iso8601($this->sum(($cappedLimit * $parsedTimeframeMilliseconds) - $parsedTimeframeMilliseconds, $since));
+                        $request['end'] = $this->iso8601(((($cappedLimit * $parsedTimeframeMilliseconds) - $parsedTimeframeMilliseconds) + $since));
                     } else {
-                        $request['end'] = $this->iso8601($this->sum($cappedLimit * $parsedTimeframeMilliseconds, $since));
+                        $request['end'] = $this->iso8601((($cappedLimit * $parsedTimeframeMilliseconds) + $since));
                     }
                 }
             } else {
@@ -1396,7 +1627,7 @@ class coinbaseexchange extends Exchange {
             'canceled' => 'canceled',
             'canceling' => 'open',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -1480,30 +1711,29 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getorder
          *
          * fetches information on an order made by the user
-         * @param {string} $id the order $id
+         * @param {string} $id the order id
          * @param {string} $symbol not used by coinbaseexchange fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $request = array();
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_oid');
-        $response = null;
         if ($clientOrderId === null) {
             $request['id'] = $id;
             $response = Async\await($this->privateGetOrdersId($this->extend($request, $params)));
+            return $this->parse_order($response);
         } else {
             $request['client_oid'] = $clientOrderId;
-            $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'client_oid' ));
+            $paramsOmitted = $this->omit($params, array('clientOrderId', 'client_oid'));
             $response = Async\await($this->privateGetOrdersClientClientOid($this->extend($request, $paramsOmitted)));
+            return $this->parse_order($response);
         }
-        return $this->parse_order($response);
     }
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1513,12 +1743,12 @@ class coinbaseexchange extends Exchange {
     private function do_fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch all the trades made from a single order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1540,16 +1770,15 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getorders
          *
          * fetches information on multiple orders made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch open orders for
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch open orders for
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'status' => 'all',
@@ -1563,17 +1792,16 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getorders
          *
          * fetch all unfilled currently open orders
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch open orders for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch open orders for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1598,7 +1826,7 @@ class coinbaseexchange extends Exchange {
         if ($until !== null) {
             $request['end_date'] = $this->iso8601($until);
         }
-        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array( 'until' )) : $paramsPaginate;
+        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array('until')) : $paramsPaginate;
         $response = Async\await($this->privateGetOrders($this->extend($request, $paramsUntil)));
         return $this->parse_orders($response, $market, $since, $limit);
     }
@@ -1609,16 +1837,15 @@ class coinbaseexchange extends Exchange {
 
     private function do_fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getorders
          *
          * fetches information on multiple closed orders made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch open orders for
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch open orders for
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'status' => 'done',
@@ -1632,17 +1859,16 @@ class coinbaseexchange extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postorders
          *
          * create a trade order
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1654,25 +1880,12 @@ class coinbaseexchange extends Exchange {
             'type' => $type,
             'side' => $side,
             'product_id' => $market['id'],
-            // 'size': this.amountToPrecision (symbol, amount),
-            // 'stp': 'dc', // self-trade prevention, dc = decrease and cancel, co = cancel oldest, cn = cancel newest, cb = cancel both
-            // 'stop': 'loss', // "loss" = stop loss below price, "entry" = take profit above price
-            // 'stop_price': this.priceToPrecision (symbol, price),
-            // limit order params ---------------------------------------------
-            // 'price': this.priceToPrecision (symbol, price),
-            // 'size': this.amountToPrecision (symbol, amount),
-            // 'time_in_force': 'GTC', // GTC, GTT, IOC, or FOK
-            // 'cancel_after' [optional]* min, hour, day, requires time_in_force to be GTT
-            // 'post_only': false, // invalid when time_in_force is IOC or FOK
-            // market order params --------------------------------------------
-            // 'size': this.amountToPrecision (symbol, amount),
-            // 'funds': this.costToPrecision (symbol, amount),
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_oid');
         if ($clientOrderId !== null) {
             $request['client_oid'] = $clientOrderId;
         }
-        $triggerPrice = $this->safe_number_n($params, array( 'stopPrice', 'stop_price', 'triggerPrice' ));
+        $triggerPrice = $this->safe_number_n($params, array('stopPrice', 'stop_price', 'triggerPrice'));
         if ($triggerPrice !== null) {
             $request['stop_price'] = $this->price_to_precision($symbol, $triggerPrice);
         }
@@ -1684,12 +1897,22 @@ class coinbaseexchange extends Exchange {
         if ($postOnly) {
             $request['post_only'] = true;
         }
-        $paramsOmitted = $this->omit($params, array( 'timeInForce', 'time_in_force', 'stopPrice', 'stop_price', 'clientOrderId', 'client_oid', 'postOnly', 'post_only', 'triggerPrice' ));
+        $paramsOmitted = $this->omit($params, array(
+            'timeInForce',
+            'time_in_force',
+            'stopPrice',
+            'stop_price',
+            'clientOrderId',
+            'client_oid',
+            'postOnly',
+            'post_only',
+            'triggerPrice',
+        ));
         $costParam = $this->safe_number_2($paramsOmitted, 'cost', 'funds');
         $omitCost = ($type === 'market') && ($costParam !== null);
         $paramsCost = $paramsOmitted;
         if ($omitCost) {
-            $paramsCost = $this->omit($paramsOmitted, array( 'cost', 'funds' ));
+            $paramsCost = $this->omit($paramsOmitted, array('cost', 'funds'));
         }
         if ($type === 'limit') {
             $request['price'] = $this->price_to_precision($symbol, $price);
@@ -1698,7 +1921,7 @@ class coinbaseexchange extends Exchange {
             if ($costParam !== null) {
                 $request['funds'] = $this->cost_to_precision($symbol, $costParam);
             } elseif ($price !== null) {
-                $request['funds'] = $this->cost_to_precision($symbol, $amount * $price);
+                $request['funds'] = $this->cost_to_precision($symbol, Precise::string_mul($this->number_to_string($amount), $this->number_to_string($price)));
             } else {
                 $request['size'] = $this->amount_to_precision($symbol, $amount);
             }
@@ -1732,40 +1955,41 @@ class coinbaseexchange extends Exchange {
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_deleteorder
          *
          * cancels an open order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'product_id': market['id'], // the request will be more performant if you include it
-        );
+        $request = array();
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_oid');
         if ($clientOrderId === null) {
             $request['id'] = $id;
         } else {
             $request['client_oid'] = $clientOrderId;
         }
-        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clientOrderId', 'client_oid' )) : $params;
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'client_oid'));
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['product_id'] = $market['symbol']; // the request will be more performant if you include it
         }
-        $response = null;
         if ($clientOrderId === null) {
             $response = Async\await($this->privateDeleteOrdersId($this->extend($request, $paramsOmitted)));
+            return $this->safe_order(array(
+                'info' => $response,
+            ));
         } else {
             $response = Async\await($this->privateDeleteOrdersClientClientOid($this->extend($request, $paramsOmitted)));
+            return $this->safe_order(array(
+                'info' => $response,
+            ));
         }
-        return $this->safe_order(array( 'info' => $response ));
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -1774,13 +1998,12 @@ class coinbaseexchange extends Exchange {
 
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_deleteorders
          *
          * cancel all open orders
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1792,7 +2015,11 @@ class coinbaseexchange extends Exchange {
             $request['product_id'] = $market['symbol']; // the request will be more performant if you include it
         }
         $response = Async\await($this->privateDeleteOrders($this->extend($request, $params)));
-        return array( $this->safe_order(array( 'info' => $response )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $response,
+            )),
+        );
     }
 
     public function fetch_payment_methods($params = array()): PromiseInterface {
@@ -1814,12 +2041,12 @@ class coinbaseexchange extends Exchange {
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postwithdrawpaymentmethod
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postwithdrawcoinbaseaccount
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -1831,33 +2058,40 @@ class coinbaseexchange extends Exchange {
             'currency' => $currency['id'],
             'amount' => $amount,
         );
-        $response = null;
-        if (is_array($paramsWithdrawTag) && array_key_exists('payment_method_id' ?? '', $paramsWithdrawTag)) {
-            $response = Async\await($this->privatePostWithdrawalsPaymentMethod($this->extend($request, $paramsWithdrawTag)));
-        } elseif (is_array($paramsWithdrawTag) && array_key_exists('coinbase_account_id' ?? '', $paramsWithdrawTag)) {
-            $response = Async\await($this->privatePostWithdrawalsCoinbaseAccount($this->extend($request, $paramsWithdrawTag)));
+        $response = Async\await($this->submit_withdrawal($request, $address, $tagWithdrawTag, $paramsWithdrawTag));
+        if ($response === null) {
+            throw new ExchangeError($this->id . ' withdraw() error: ' . $this->json($response));
+        }
+        return $this->parse_transaction($response, $currency);
+    }
+
+    public function submit_withdrawal(array $request, string $address, ?string $tagWithdrawTag, array $paramsWithdrawTag): PromiseInterface {
+        return Async\async(self::do_submit_withdrawal(...))($request, $address, $tagWithdrawTag, $paramsWithdrawTag);
+    }
+
+    private function do_submit_withdrawal(array $request, string $address, ?string $tagWithdrawTag, array $paramsWithdrawTag) {
+        if (is_array($paramsWithdrawTag) && array_key_exists('payment_method_id', $paramsWithdrawTag)) {
+            return Async\await($this->privatePostWithdrawalsPaymentMethod($this->extend($request, $paramsWithdrawTag)));
+        } elseif (is_array($paramsWithdrawTag) && array_key_exists('coinbase_account_id', $paramsWithdrawTag)) {
+            return Async\await($this->privatePostWithdrawalsCoinbaseAccount($this->extend($request, $paramsWithdrawTag)));
         } else {
             $request['crypto_address'] = $address;
             if ($tagWithdrawTag !== null) {
                 $request['destination_tag'] = $tagWithdrawTag;
             }
-            $response = Async\await($this->privatePostWithdrawalsCrypto($this->extend($request, $paramsWithdrawTag)));
+            return Async\await($this->privatePostWithdrawalsCrypto($this->extend($request, $paramsWithdrawTag)));
         }
-        if ($response === null) {
-            throw new ExchangeError($this->id . ' withdraw() error => ' . $this->json($response));
-        }
-        return $this->parse_transaction($response, $currency);
     }
 
     public function parse_ledger_entry_type(?string $type): ?string {
         $types = array(
-            'transfer' => 'transfer', // Funds moved between portfolios
-            'match' => 'trade',       // Funds moved as a result of a trade
-            'fee' => 'fee',           // Fee as a result of a trade
-            'rebate' => 'rebate',     // Fee rebate
-            'conversion' => 'trade',  // Funds converted between fiat currency and a stablecoin
+            'transfer' => 'transfer',
+            'match' => 'trade',
+            'fee' => 'fee',
+            'rebate' => 'rebate',
+            'conversion' => 'trade',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -1943,12 +2177,12 @@ class coinbaseexchange extends Exchange {
          *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccountledger
          *
-         * @param {string} $code unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger $entries to return, default is null
+         * @param {string} $code unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch trades for
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {int} [$params.until] the latest time in ms to fetch trades for
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         // https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccountledger
         if ($code === null) {
@@ -1966,12 +2200,6 @@ class coinbaseexchange extends Exchange {
         }
         $request = array(
             'id' => $account['id'],
-            // 'start_date': this.iso8601 (since),
-            // 'end_date': this.iso8601 (this.milliseconds ()),
-            // 'before': 'cursor', // sets start cursor to before date
-            // 'after': 'cursor', // sets end cursor to after date
-            // 'limit': limit, // default 100
-            // 'profile_id': 'string'
         );
         if ($since !== null) {
             $request['start_date'] = $this->iso8601($since);
@@ -1983,13 +2211,16 @@ class coinbaseexchange extends Exchange {
         if ($until !== null) {
             $request['end_date'] = $this->iso8601($until);
         }
-        $paramsUntil = ($until !== null) ? $this->omit($params, array( 'until' )) : $params;
+        $paramsUntil = $this->omit($params, array('until'));
         $response = Async\await($this->privateGetAccountsIdLedger($this->extend($request, $paramsUntil)));
         $entries = $this->to_array($response);
+        $entriesWithCurrency = array();
         for ($i = 0; $i < count($entries); $i++) {
-            $entries[$i]['currency'] = $code;
+            $entriesWithCurrency[] = $this->extend($entries[$i], array(
+                'currency' => $code,
+            ));
         }
-        return $this->parse_ledger($entries, $currency, $since, $limit);
+        return $this->parse_ledger($entriesWithCurrency, $currency, $since, $limit);
     }
 
     public function fetch_deposits_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2003,12 +2234,12 @@ class coinbaseexchange extends Exchange {
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_gettransfers
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounttransfers
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->id] $account $id, when defined, the endpoint used is '/accounts/{$account_id}/transfers/' instead of '/transfers/'
-         * @return {array} a list of ~@link https://docs.ccxt.com/?$id=transaction-structure transaction structure~
+         * @param {string} [$params.id] account id, when defined, the endpoint used is '/accounts/{account_id}/transfers/' instead of '/transfers/'
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2034,6 +2265,7 @@ class coinbaseexchange extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
+        $response = null;
         if ($id === null) {
             $transfers = Async\await($this->privateGetTransfers($this->extend($request, $params)));
             //
@@ -2064,12 +2296,14 @@ class coinbaseexchange extends Exchange {
             //        }
             //    ]
             //
-            $response = $this->to_array($transfers);
-            for ($i = 0; $i < count($response); $i++) {
-                $account_id = $this->safe_string($response[$i], 'account_id');
+            $transferRows = $this->to_array($transfers);
+            $response = array();
+            for ($i = 0; $i < count($transferRows); $i++) {
+                $row = $this->extend(array(), $transferRows[$i]);
+                $account_id = $this->safe_string($row, 'account_id');
                 $account = $this->safe_dict($this->accountsById, $account_id);
-                $codeInner = $this->safe_string($account, 'code');
-                $response[$i]['currency'] = $codeInner;
+                $row['currency'] = $this->safe_string($account, 'code');
+                $response[] = $row;
             }
         } else {
             $accountTransfers = Async\await($this->privateGetAccountsIdTransfers($this->extend($request, $params)));
@@ -2099,9 +2333,12 @@ class coinbaseexchange extends Exchange {
             //        }
             //    ]
             //
-            $response = $this->to_array($accountTransfers);
-            for ($i = 0; $i < count($response); $i++) {
-                $response[$i]['currency'] = $code;
+            $transferRows = $this->to_array($accountTransfers);
+            $response = array();
+            for ($i = 0; $i < count($transferRows); $i++) {
+                $row = $this->extend(array(), $transferRows[$i]);
+                $row['currency'] = $code;
+                $response[] = $row;
             }
         }
         return $this->parse_transactions($response, $currency, $since, $limit);
@@ -2118,13 +2355,15 @@ class coinbaseexchange extends Exchange {
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_gettransfers
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounttransfers
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
-        return Async\await($this->fetch_deposits_withdrawals($code, $since, $limit, $this->extend(array( 'type' => 'deposit' ), $params)));
+        return Async\await($this->fetch_deposits_withdrawals($code, $since, $limit, $this->extend(array(
+            'type' => 'deposit',
+        ), $params)));
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2138,13 +2377,15 @@ class coinbaseexchange extends Exchange {
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_gettransfers
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounttransfers
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
-        return Async\await($this->fetch_deposits_withdrawals($code, $since, $limit, $this->extend(array( 'type' => 'withdraw' ), $params)));
+        return Async\await($this->fetch_deposits_withdrawals($code, $since, $limit, $this->extend(array(
+            'type' => 'withdraw',
+        ), $params)));
     }
 
     public function parse_transaction_status(array $transaction): string {
@@ -2251,13 +2492,13 @@ class coinbaseexchange extends Exchange {
 
     private function do_create_deposit_address(string $code, $params = array()) {
         /**
-         * create a $currency deposit $address
+         * create a currency deposit address
          *
          * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postcoinbaseaccountaddresses
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit $address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2274,7 +2515,7 @@ class coinbaseexchange extends Exchange {
         $account = $this->safe_dict($accountsByCurrencyId, $currencyId);
         if ($account === null) {
             // eslint-disable-next-line quotes
-            throw new InvalidAddress($this->id . " createDepositAddress() could not find currency code " . $code . " with id = " . $currencyId . " in $this->options['coinbaseAccountsByCurrencyId']");
+            throw new InvalidAddress($this->id . ' createDepositAddress() could not find currency code ' . $code . ' with id = ' . $currencyId . ' in this.options[\'coinbaseAccountsByCurrencyId\']');
         }
         $request = array(
             'id' => $account['id'],
@@ -2309,7 +2550,7 @@ class coinbaseexchange extends Exchange {
         $url = $this->implode_hostname($apiUrl) . $request;
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
+            $nonce = ((string) $this->nonce());
             $payload = '';
             if ($method !== 'GET') {
                 if (count($query) > 0) {
@@ -2333,13 +2574,18 @@ class coinbaseexchange extends Exchange {
                 'Content-Type' => 'application/json',
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($code === 400) || ($code === 404)) {
             if (str_starts_with($body, '{')) {
-                $message = $this->safe_string($response, 'message');
+                $message = $this->safe_string($response, 'message', '');
                 $feedback = $this->id . ' ' . $message;
                 $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
@@ -2350,16 +2596,15 @@ class coinbaseexchange extends Exchange {
         return null;
     }
 
-    public function request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    public function request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()): PromiseInterface {
         return Async\async(self::do_request(...))($path, $api, $method, $params, $config);
     }
 
     private function do_request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
         $response = $this->do_fetch2($path, $api, $method, $params, $config);
-        if (gettype($response) !== 'string') {
-            if (is_array($response) && array_key_exists('message' ?? '', $response)) {
-                throw new ExchangeError($this->id . ' ' . $this->json($response));
-            }
+        $message = $this->safe_string($response, 'message');
+        if ($message !== null) {
+            throw new ExchangeError($this->id . ' ' . $this->json($response));
         }
         return $response;
     }

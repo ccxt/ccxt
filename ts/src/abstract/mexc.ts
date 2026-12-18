@@ -437,6 +437,10 @@ abstract class Exchange extends _Exchange {
         return this.request ('fair_price/{symbol}', [ 'contract', 'public' ], 'GET', params, { 'cost': 2 });
     }
 
+    contractPublicGetFundingRate (params = {}): Promise<Dict> {
+        return this.request ('funding_rate', [ 'contract', 'public' ], 'GET', params, { 'cost': 2 });
+    }
+
     contractPublicGetFundingRateSymbol (params = {}): Promise<Dict> {
         return this.request ('funding_rate/{symbol}', [ 'contract', 'public' ], 'GET', params, { 'cost': 2 });
     }

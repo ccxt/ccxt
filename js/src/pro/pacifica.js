@@ -77,7 +77,11 @@ export default class pacifica extends pacificaRest {
                 headers['PF-API-KEY'] = this.options['apiKey'];
             }
         }
-        this.options['ws']['options']['headers'] = headers;
+        const wsOptions = this.safeDict(this.options, 'ws', {});
+        const wsSubOptions = this.safeDict(wsOptions, 'options', {});
+        wsSubOptions['headers'] = headers;
+        wsOptions['options'] = wsSubOptions;
+        this.options['ws'] = wsOptions;
     }
     /**
      * @method
@@ -303,7 +307,7 @@ export default class pacifica extends pacificaRest {
         const results = this.safeList(data, 'results', []);
         const ordersToReturn = [];
         for (let i = 0; i < results.length; i++) {
-            const order = this.safeDict(results, i);
+            const order = this.safeDict(results, i, {});
             const error = this.safeString(order, 'error');
             const success = this.safeBool(order, 'success', false);
             const marketId = this.safeString(order, 'symbol');
@@ -557,7 +561,7 @@ export default class pacifica extends pacificaRest {
         const entry = this.safeDict(message, 'data', {});
         const marketId = this.safeString(entry, 's');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const levels = this.safeList(entry, 'l', []);
         const result = {
             'bids': this.safeList(levels, 0, []),
@@ -778,20 +782,16 @@ export default class pacifica extends pacificaRest {
         const parsedTickers = [];
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const info = data[i];
-            const marketId = this.safeString(info, 'symbol');
+            const marketId = this.safeString(data[i], 'symbol');
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
-            const ticker = this.parseWsTicker(info, market);
+            const symbol = this.safeString(market, 'symbol', '');
+            const ticker = this.parseTicker(this.safeDict(data, i, {}), market);
             this.tickers[symbol] = ticker;
             parsedTickers.push(ticker);
         }
         const tickers = this.indexBy(parsedTickers, 'symbol');
         client.resolve(tickers, 'tickers');
         return true;
-    }
-    parseWsTicker(rawTicker, market = undefined) {
-        return this.parseTicker(rawTicker, market);
     }
     handleMyTrades(client, message) {
         //
@@ -951,7 +951,7 @@ export default class pacifica extends pacificaRest {
         const first = this.safeDict(entry, 0, {});
         const marketId = this.safeString(first, 's');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'trade:' + symbol;
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -1006,7 +1006,7 @@ export default class pacifica extends pacificaRest {
         const amount = this.safeString(trade, 'a');
         const marketId = this.safeString(trade, 's');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const id = this.safeString(trade, 'h');
         const fee = this.safeString(trade, 'f');
         let side = this.safeString2(trade, 'ts', 'd');
@@ -1162,15 +1162,13 @@ export default class pacifica extends pacificaRest {
             return;
         }
         const messageHash = 'candles:' + timeframe + ':' + symbol;
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        let ohlcv = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (ohlcv === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            ohlcv = new ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = ohlcv;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
         }
+        const ohlcv = this.ohlcvs[symbol][timeframe];
         const parsed = this.parseOHLCV(data);
         ohlcv.append(parsed);
         client.resolve(ohlcv, messageHash);
@@ -1197,8 +1195,8 @@ export default class pacifica extends pacificaRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            messageHash = messageHash + ':' + this.safeString(market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = messageHash + ':' + market['symbol'];
         }
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey = 'api';
@@ -1310,7 +1308,7 @@ export default class pacifica extends pacificaRest {
             const rawOrder = data[i];
             const order = this.parseOrder(rawOrder);
             stored.append(order);
-            const symbol = this.safeString(order, 'symbol');
+            const symbol = order['symbol'];
             if (symbol !== undefined) {
                 marketSymbols[symbol] = true;
             }
@@ -1339,7 +1337,7 @@ export default class pacifica extends pacificaRest {
         const wsHeaders = this.safeDict(wsOptions, 'options', {});
         const wsHeadersFinal = this.safeDict(wsHeaders, 'headers', {});
         try {
-            this.handleErrors(0, error, '', postType, wsHeadersFinal, this.json(data), message, {}, '');
+            this.handleErrors(0, error, '', postType, wsHeadersFinal, this.json(data), message, {}, undefined);
         }
         catch (e) {
             client.reject(e, id);
@@ -1373,7 +1371,8 @@ export default class pacifica extends pacificaRest {
         const subMessageHash = 'tickers';
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        const symbols = Object.keys(this.tickers);
+        const tickers = this.extend({}, this.tickers);
+        const symbols = Object.keys(tickers);
         for (let i = 0; i < symbols.length; i++) {
             delete this.tickers[symbols[i]];
         }
@@ -1390,10 +1389,8 @@ export default class pacifica extends pacificaRest {
         const subMessageHash = 'candles:' + timeframe + ':' + symbol;
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if ((symbol !== undefined) && (symbol in this.ohlcvs)) {
-            if (timeframe in this.ohlcvs[symbol]) {
-                delete this.ohlcvs[symbol][timeframe];
-            }
+        if (symbol !== undefined) {
+            this.cleanCache({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]] });
         }
     }
     handleOrderUnsubscription(client, subscription) {
@@ -1489,9 +1486,9 @@ export default class pacifica extends pacificaRest {
             'subscribe': this.handleSubscriptionResponse,
             'unsubscribe': this.handleSubscriptionResponse,
         };
-        const exacMethod = this.safeValue(methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call(this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call(this, client, message);
             return;
         }
         if (postType !== undefined) {
@@ -1529,13 +1526,13 @@ export default class pacifica extends pacificaRest {
         return this.parseToInt(ts + randomPart);
     }
     wrapAsPostAction(operationType, request) {
-        if (operationType === undefined) {
+        if (operationType === '') {
             throw new ArgumentsRequired(this.id + 'postAction() requires a "operationType" argument!');
         }
         // the venue requires a full uuid v4 request id
         const requestId = this.uuid();
         const postParams = {};
-        postParams[operationType] = request;
+        postParams[operationType] = this.extend({}, request);
         const payload = {
             'id': requestId,
             'params': postParams,

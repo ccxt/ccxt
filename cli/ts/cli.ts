@@ -85,7 +85,7 @@ Examples:
   $ ccxt history
 
 Notes:
-    - Provide apiKeys by setting them as environment variables eg: BINANCE_APIKEY="XXX"
+    - Provide apiKeys by setting them as environment variables eg: CCXT_BINANCE_APIKEY="XXX" (falls back to BINANCE_APIKEY when the CCXT_-prefixed one is unset)
     - Provide apikeys and other settings by adding them to ${getCachePathForHelp ()}/config.json
     - Arguments must follow the correct order. Use undefined to skip optional values, eg:
         $ccxt binance fetchTrades BTC/USDT undefined 5 ## since is undefined but we provided limit=5
