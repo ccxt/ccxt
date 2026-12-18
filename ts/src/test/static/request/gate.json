@@ -6,6 +6,22 @@
         "unifiedAccount": false
     },
     "methods": {
+        "fetchOrderTrades": [
+            {
+                "description": "stock fills by id",
+                "method": "fetchOrderTrades",
+                "url": "https://api.gateio.ws/api/v4/stock/orders/deals?order_id=123",
+                "input": ["123", "AAPL.US/USD"]
+            }
+        ],
+        "fetchMarkets": [
+            {
+                "description": "opt in to US stock listings",
+                "method": "fetchMarkets",
+                "url": "https://api.gateio.ws/api/v4/stock/symbols/detail?page_size=500&page=1&exchange=us",
+                "input": [{"stock": true, "exchange": "us"}]
+            }
+        ],
         "publicCrossexGetRuleSymbols": [
             {
                 "description": "CrossEx public trading rules",
@@ -152,6 +168,41 @@
             }
         ],
         "createOrder": [
+            {
+                "description": "BTC ETF routes to stock orders with the unqualified ticker",
+                "method": "createOrder",
+                "url": "https://api.gateio.ws/api/v4/stock/orders",
+                "input": ["BTC.US/USD", "limit", "buy", 1, 25],
+                "output": { "symbol": "BTC", "volume": "1", "price_type": "limit", "price": "25", "side": 2, "trading_session": "all", "time_in_force": "day" }
+            },
+            {
+                "description": "BTC/USD remains the crypto spot pair when the BTC ETF is loaded",
+                "method": "createOrder",
+                "url": "https://api.gateio.ws/api/v4/spot/orders",
+                "input": ["BTC/USD", "limit", "buy", 0.001, 50000],
+                "output": { "currency_pair": "BTC_USD", "type": "limit", "account": "spot", "side": "buy", "amount": "0.001", "price": "50000" }
+            },
+            {
+                "description": "crypto routing follows the loaded symbol",
+                "method": "createOrder",
+                "url": "https://api.gateio.ws/api/v4/spot/orders",
+                "input": ["BTC/USDT", "limit", "buy", 1, 50000, {"stock": true}],
+                "output": {"currency_pair": "BTC_USDT", "type": "limit", "account": "spot", "side": "buy", "amount": "1", "price": "50000"}
+            },
+            {
+                "description": "stock market sell uses regular hours",
+                "method": "createOrder",
+                "url": "https://api.gateio.ws/api/v4/stock/orders",
+                "input": ["AAPL.US/USD", "market", "sell", 2],
+                "output": {"symbol": "AAPL", "volume": "2", "price_type": "market", "side": 1, "trading_session": "regular", "time_in_force": "day"}
+            },
+            {
+                "description": "stock limit buy uses share quantity and all sessions",
+                "method": "createOrder",
+                "url": "https://api.gateio.ws/api/v4/stock/orders",
+                "input": ["AAPL.US/USD", "limit", "buy", 1.25, 200.12, {"stock": false, "clientOrderId": "example"}],
+                "output": {"symbol": "AAPL", "volume": "1.25", "price_type": "limit", "price": "200.12", "side": 2, "trading_session": "all", "time_in_force": "day", "client_order_id": "example"}
+            },
             {
                 "description": "RPI taker access BTC/USDT:USDT",
                 "method": "createOrder",
@@ -489,6 +540,13 @@
         ],
         "editOrder": [
             {
+                "description": "stock amendment",
+                "method": "editOrder",
+                "url": "https://api.gateio.ws/api/v4/stock/orders/123",
+                "input": ["123", "AAPL.US/USD", "limit", "buy", 2, 201.23],
+                "output": {"volume": "2", "price": "201.23"}
+            },
+            {
                 "description": "amend perpetual trigger",
                 "method": "editOrder",
                 "url": "https://api.gateio.ws/api/v4/futures/usdt/price_orders/amend/123",
@@ -598,6 +656,12 @@
             }
         ],
         "fetchPositions": [
+            {
+                "description": "stock holdings",
+                "method": "fetchPositions",
+                "url": "https://api.gateio.ws/api/v4/stock/positions?symbol=AAPL",
+                "input": [["AAPL.US/USD"]]
+            },
             {
                 "description": "Fetch positions without parameters (all usdt positions)",
                 "method": "fetchPositions",
@@ -717,6 +781,12 @@
         ],
         "fetchOpenOrders": [
             {
+                "description": "stock open orders",
+                "method": "fetchOpenOrders",
+                "url": "https://api.gateio.ws/api/v4/stock/orders?symbol=AAPL",
+                "input": ["AAPL.US/USD"]
+            },
+            {
                 "description": "Spot open orders",
                 "method": "fetchOpenOrders",
                 "url": "https://api.gateio.ws/api/v4/spot/open_orders?account=spot&currency_pair=LTC_USDT&status=open",
@@ -791,6 +861,12 @@
             }
         ],
         "fetchClosedOrders": [
+            {
+                "description": "stock order history",
+                "method": "fetchClosedOrders",
+                "url": "https://api.gateio.ws/api/v4/stock/orders/history?symbol=AAPL&begin_time=1700000000&page_size=5",
+                "input": ["AAPL.US/USD", 1700000000000, 5]
+            },
             {
                 "description": "request with non ascii symbol",
                 "method": "fetchClosedOrders",
@@ -1011,6 +1087,12 @@
             }
         ],
         "fetchBalance": [
+            {
+                "description": "stock cash balance",
+                "method": "fetchBalance",
+                "url": "https://api.gateio.ws/api/v4/stock/users/assets",
+                "input": [{ "stock": true }]
+            },
             {
                 "description": "Fetch spot Balance",
                 "method": "fetchBalance",
@@ -1239,6 +1321,14 @@
                 ]
             }
         ],
+        "publicStockGetMarketSymbolOrderbook": [
+            {
+                "description": "stock price levels",
+                "method": "publicStockGetMarketSymbolOrderbook",
+                "url": "https://api.gateio.ws/api/v4/stock/market/AAPL/orderbook",
+                "input": [{ "symbol": "AAPL" }]
+            }
+        ],
         "fetchOrderBook": [
             {
                 "description": "Fetch OrderBook - spot",
@@ -1290,6 +1380,12 @@
             }
         ],
         "fetchTicker": [
+            {
+                "description": "stock best prices",
+                "method": "fetchTicker",
+                "url": "https://api.gateio.ws/api/v4/stock/market/AAPL/orderbook",
+                "input": ["AAPL.US/USD"]
+            },
             {
                 "description": "Fetch Ticker - spot",
                 "method": "fetchTicker",
@@ -1697,6 +1793,12 @@
         ],
         "fetchOrder": [
             {
+                "description": "stock order lookup by id",
+                "method": "fetchOrder",
+                "url": "https://api.gateio.ws/api/v4/stock/orders/history?symbol=AAPL&order_ids=123",
+                "input": ["123", "AAPL.US/USD"]
+            },
+            {
                 "description": "prefix client ID beginning with t",
                 "method": "fetchOrder",
                 "url": "https://api.gateio.ws/api/v4/spot/orders/t-test123?account=spot&currency_pair=BTC_USDT",
@@ -1800,6 +1902,12 @@
             }
         ],
         "cancelOrder": [
+            {
+                "description": "stock cancel",
+                "method": "cancelOrder",
+                "url": "https://api.gateio.ws/api/v4/stock/orders/123",
+                "input": ["123", "AAPL.US/USD"]
+            },
             {
                 "description": "cancel trigger swap order",
                 "method": "cancelOrder",
