@@ -5,7 +5,7 @@ import dydxRest from '../dydx.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import type { ADLEvent, Int, Str, Trade, Dict, Dictionary, List, OrderBook, OHLCV, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
-import { ExchangeError } from '../base/errors.js';
+import { ArgumentsRequired, ExchangeError } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
@@ -137,6 +137,9 @@ export default class dydx extends dydxRest {
     override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
         await this.loadMarkets ();
         const [ address, paramsAddress ] = this.handlePublicAddress ('watchMyADLEvents', params);
+        if (address === undefined) {
+            throw new ArgumentsRequired (this.id + ' watchMyADLEvents() requires a user address');
+        }
         const [ subAccountNumber, query ] = this.handleOptionStringAndParams (paramsAddress, 'watchMyADLEvents', 'subAccountNumber', '0');
         const symbolResolved = (symbol === undefined) ? undefined : this.symbol (symbol);
         const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;

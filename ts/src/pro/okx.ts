@@ -4,6 +4,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import okxRest from '../okx.js';
 import { ArgumentsRequired, BadRequest, ExchangeError, AuthenticationError, InvalidNonce } from '../base/errors.js';
+import Precise from '../base/Precise.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, Dictionary, List, Liquidation, Market, int, ADL, ADLEvent, NullableDict } from '../base/types.js';
 import Client from '../base/ws/Client.js';
@@ -2130,7 +2131,7 @@ export default class okx extends okxRest {
             for (let i = 0; i < positions.length; i++) {
                 const position = this.safeDict (positions, i, {});
                 const info = this.safeDict (position, 'info', {});
-                const isClosedNet = (this.safeString (info, 'posSide') === 'net') && (this.safeString (info, 'pos') === '0');
+                const isClosedNet = (this.safeString (info, 'posSide') === 'net') && Precise.stringEquals (this.safeString (info, 'pos'), '0');
                 if (!isClosedNet || (this.safeString (position, 'side') !== 'short')) {
                     actualPositions.push (this.parsePosition (info));
                 }
@@ -2238,14 +2239,14 @@ export default class okx extends okxRest {
         for (let i = 0; i < data.length; i++) {
             const rawPosition = data[i];
             const position = this.parsePosition (rawPosition);
-            const contracts = this.safeNumber (position, 'contracts');
-            if (contracts === 0 && this.safeString (rawPosition, 'posSide') === 'net') {
+            const contracts = this.safeString (position, 'contracts');
+            if (Precise.stringEquals (contracts, '0') && this.safeString (rawPosition, 'posSide') === 'net') {
                 position['side'] = 'long';
-                const shortPosition = this.extend (this.clone (position), { 'side': 'short' });
+                const shortPosition = this.extend ({}, position, { 'side': 'short' });
                 cache.append (shortPosition);
-                newPositions.push (this.clone (shortPosition));
+                newPositions.push (this.extend ({}, shortPosition));
             }
-            newPositions.push (this.clone (position));
+            newPositions.push (this.extend ({}, position));
             cache.append (position);
         }
         let messageHash = channel;

@@ -450,7 +450,7 @@ All REST methods have WebSocket equivalents with `watch*` prefix:
 - `watchMyTrades(symbol)` - Watch your trade updates (auth required)
 - `watchPositionsADLRank(symbols, params)` / `watchPositionADLRank(symbol, params)` - Private position ADL updates; the single method requires a selector (`positionId` on BloFin/OKX)
 - `watchADLRank(symbol, params)` - Public ADL risk states on Gate and OKX (instrument-family scoped); no numeric rank or normal-risk inference from silence
-- `watchADLEvents(symbol, since, limit, params)` / `watchADLEvent(symbol, params)` - Fresh public ADL warning/execution batches or first event; Bybit warnings are telemetry, not confirmed triggers
+- `watchADLEvents(symbol, since, limit, params)` / `watchADLEvent(symbol, params)` - Fresh public ADL warning/execution/telemetry batches or first event; Bybit telemetry is not a confirmed warning
 - `watchMyADLEvents(symbol, since, limit, params)` / `watchMyADLEvent(symbol, params)` - Fresh account ADL execution/notification batches or first event; check `has` and authentication requirements
 
 ### Optional Parameters

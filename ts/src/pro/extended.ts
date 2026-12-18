@@ -750,7 +750,8 @@ export default class extended extends extendedRest {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const query = this.urlencode (params);
-        let url = (this.urls['api']['ws'] as string) + '/publicTrades/' + market['id'];
+        const marketId = this.safeString (market, 'id', '');
+        let url = (this.urls['api']['ws'] as string) + '/publicTrades/' + marketId;
         if (query.length > 0) {
             url += '?' + query;
         }

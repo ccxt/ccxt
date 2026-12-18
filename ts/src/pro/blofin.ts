@@ -786,7 +786,7 @@ export default class blofin extends blofinRest {
         const newPositions: List = [];
         for (let i = 0; i < data.length; i++) {
             const position = this.parsePosition (this.safeDict (data, i, {}));
-            newPositions.push (this.clone (position));
+            newPositions.push (this.extend ({}, position));
             cache.append (position);
         }
         const symbols: Dict = {};

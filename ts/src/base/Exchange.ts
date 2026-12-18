@@ -7834,7 +7834,8 @@ export class BaseExchange {
         if ((side !== undefined) && (side !== 'long') && (side !== 'short')) {
             throw new BadRequest (this.id + ' watchPositionADLRank() side must be long or short');
         }
-        const requirePositionId = this.handleOption ('watchPositionADLRank', 'requirePositionId', false);
+        const defaultRequirePositionId = this.safeBool2 (this.options, 'requirePositionId', 'defaultRequirePositionId', false);
+        const requirePositionId = this.safeBool2 (this.safeDict (this.options, 'watchPositionADLRank', {}), 'requirePositionId', 'defaultRequirePositionId', defaultRequirePositionId);
         if ((requirePositionId === true) && (positionId === undefined)) {
             throw new ArgumentsRequired (this.id + ' watchPositionADLRank() requires params.positionId because multiple positions can share a side');
         }

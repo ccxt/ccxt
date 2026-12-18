@@ -31,6 +31,12 @@ async function testAdlRank () {
     assert.equal (short.rank, 0);
     const byId = await exchange.watchPositionADLRank ('BTC/USDT:USDT', { 'positionId': '1' });
     assert.equal (byId.rank, 3);
+    exchange.options['defaultRequirePositionId'] = true;
+    await assert.rejects (exchange.watchPositionADLRank ('BTC/USDT:USDT', { 'side': 'long' }), /positionId/);
+    exchange.options['watchPositionADLRank'] = { 'requirePositionId': false };
+    assert.equal ((await exchange.watchPositionADLRank ('BTC/USDT:USDT', { 'side': 'long' })).rank, 3);
+    delete exchange.options['defaultRequirePositionId'];
+    delete exchange.options['watchPositionADLRank'];
     const venue = new blofin ();
     venue.setMarkets ([ { ...markets[0], 'id': 'BTC-USDT' } ]);
     const client = new Client ('wss://localhost', noop, noop, noop, noop);

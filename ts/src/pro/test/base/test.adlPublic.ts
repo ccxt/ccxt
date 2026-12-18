@@ -30,8 +30,12 @@ async function testPublicADL () {
     assert.equal (bybitSocket.sent.length, 1);
     assert.deepEqual (bybitSocket.sent[0].args, [ 'adlAlert.USDT' ]);
     bybitVenue.handleMessage (bybitSocket.client, { 'topic': 'adlAlert.USDT', 'ts': 1700000000000, 'data': [ { 's': 'BTCUSDT', 'pr': 0 }, { 's': 'ETHUSDT', 'pr': 0.1 } ] });
-    assert.equal ((await btc)[0].symbol, 'BTC/USDT:USDT');
-    assert.equal ((await eth)[0].symbol, 'ETH/USDT:USDT');
+    const btcEvent = (await btc)[0];
+    const ethEvent = (await eth)[0];
+    assert.equal (btcEvent.symbol, 'BTC/USDT:USDT');
+    assert.equal (btcEvent.type, 'telemetry');
+    assert.equal (ethEvent.symbol, 'ETH/USDT:USDT');
+    assert.equal (ethEvent.type, 'telemetry');
     assert.equal ((await global).length, 2);
     const failedBybit = new bybit ();
     failedBybit.setMarkets ([ market ('BTCUSDT', 'BTC/USDT:USDT', 'BTC'), market ('ETHUSDT', 'ETH/USDT:USDT', 'ETH') ]);

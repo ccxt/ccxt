@@ -33,7 +33,8 @@ const splitDispatch = new Set([
     'WatchBidsAsks', 'WatchOrderBookForSymbols', 'WatchPosition', 'WatchTradesForSymbols', 'FetchTrades',
     'FetchOrders', 'FetchClosedOrders', 'FetchOHLCV', 'FetchPosition', 'FetchOpenInterest', 'FetchStatus',
     'FetchTradingFee', 'FetchMyTrades', 'CreateOrders', 'CancelOrders', 'WatchMyTrades', 'WatchOHLCV',
-    'WatchOrders', 'WatchPositions', 'WatchTrades', 'ParseMarketLeverageTiers',
+    'WatchOrders', 'WatchPositions', 'WatchTrades', 'WatchADLEvents', 'WatchMyADLEvents',
+    'WatchPositionsADLRank', 'ParseMarketLeverageTiers',
 ]);
 const predictionParsers = new Set(['parsePredictionTrade', 'parsePredictionOrder', 'parsePredictionPosition']);
 

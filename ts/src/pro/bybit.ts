@@ -1882,7 +1882,7 @@ export default class bybit extends bybitRest {
      * @param {int} [since] earliest event timestamp in milliseconds
      * @param {int} [limit] maximum number of events
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} ADL warning indicator events
+     * @returns {object[]} ADL telemetry events
      */
     override async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
         if (this.markets === undefined) {
@@ -1921,7 +1921,7 @@ export default class bybit extends bybitRest {
             events.push ({
                 'info': row,
                 'id': undefined,
-                'type': 'warning',
+                'type': 'telemetry',
                 'symbol': symbol,
                 'timestamp': timestamp,
                 'datetime': this.iso8601 (timestamp),

@@ -8520,9 +8520,10 @@ avoid dropping other events in a multi-event frame. These methods share the
 underlying exchange subscriptions with other watchers where applicable.
 Closing or unsubscribing those streams also affects the ADL watchers.
 
-`type: 'warning'` identifies risk information, never an executed deleverage.
-Bybit's `adlAlert` feed is continuous insurance-fund/drawdown telemetry, including
-healthy states, not proof of an active warning. `type: 'execution'` identifies
+`type: 'warning'` identifies an elevated risk state, never an executed deleverage.
+`type: 'telemetry'` identifies Bybit's continuous `adlAlert` insurance-fund and
+drawdown snapshots, including healthy states, not proof of an active warning.
+`type: 'execution'` identifies
 ADL fills or account ADL transfer/notification records; the native `info`
 retains the distinction and the counterparty role. Ordinary liquidations and
 unfilled ADL order lifecycle updates are not ADL executions.
@@ -8533,7 +8534,7 @@ unfilled ADL order lifecycle updates are not ADL executions.
 {
     'info': { ... },                     // original decoded exchange record
     'id': '12345',                       // native event/fill identifier, if available
-    'type': 'execution',                 // warning or execution
+    'type': 'execution',                 // warning, telemetry or execution
     'symbol': 'BTC/USDT:USDT',           // unified market symbol
     'timestamp': 1699593511632,          // milliseconds
     'datetime': '2023-11-10T05:18:31.632Z',

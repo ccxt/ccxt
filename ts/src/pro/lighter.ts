@@ -802,7 +802,8 @@ export default class lighter extends lighterRest {
     override async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const request: Dict = { 'type': 'subscribe', 'channel': 'trade/' + market['id'] };
+        const marketId = this.safeString (market, 'id', '');
+        const request: Dict = { 'type': 'subscribe', 'channel': 'trade/' + marketId };
         const subscriptionHash = this.getMessageHash ('trade', market['symbol']);
         const events = await this.watch (this.urls['api']['ws'], 'adlEvents:' + market['symbol'], this.extend (request, params), subscriptionHash, {
             'params': this.omit (request, 'type'),
