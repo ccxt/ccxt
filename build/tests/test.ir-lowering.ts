@@ -87,6 +87,17 @@ test('direct boolean dictGet on MarketInterface emits fast-path checks in Go and
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("linear"\)/);
 });
 
+test('Kalshi handleErrors emits one Go nil check for null and undefined responses', () => {
+    const file = 'ts/src/kalshi.ts';
+    const { program, checker } = createIRProgram([file]);
+    const mod = lowerSourceFile(program.getSourceFile(file)!, checker, { strict: true });
+    const cls = mod.classes[0];
+    const methods = cls.methods.filter(m => m.name === 'handleErrors');
+    const out = new GoPrinter().printModule({ ...mod, classes: [{ ...cls, methods }] });
+    assert.equal(out.match(/response [!=]= nil/g)?.length, 1);
+    assert.match(out, /code >= 400/);
+});
+
 test('C# printCompare coerces string/bool dictGet operands against typed or dictGet peers', () => {
     const { sourceFile, checker } = createInMemoryIRProgram(`
         type Str = string | undefined;
