@@ -5,7 +5,6 @@ import { assertNever, unwrapNullable, type IRType } from '../../types.js';
 import type { MethodInfo } from '../../../generateJavaWrappers.js';
 
 export const JAVA_RESERVED_MAP: Record<string, string> = {
-    params: 'parameters',
     abstract: 'abstract_',
     assert: 'assert_',
     boolean: 'boolean_',
@@ -250,10 +249,10 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     safePosition: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
     safeOpenInterest: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
     safeLedgerEntry: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
-    safeDict: { arity: 3, defaults: { 2: '(Map<String, Object>) null' } },
-    safeDict2: { arity: 4, defaults: { 3: '(Map<String, Object>) null' } },
-    safeList: { arity: 3, defaults: { 2: '(List<Object>) null' } },
-    safeList2: { arity: 4, defaults: { 3: '(List<Object>) null' } },
+    safeDict: { arity: 3, defaults: { 2: 'null' } },
+    safeDict2: { arity: 4, defaults: { 3: 'null' } },
+    safeList: { arity: 3, defaults: { 2: 'null' } },
+    safeList2: { arity: 4, defaults: { 3: 'null' } },
     safeListN: { arity: 3, defaults: { 2: 'null' } },
     safeBool: { arity: 3, defaults: { 2: 'null' } },
     safeBool2: { arity: 4, defaults: { 3: 'null' } },
@@ -331,7 +330,7 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     setMarkets: { arity: 2, defaults: { 1: 'null' } },
     fetchDepositAddress: { arity: 2, defaults: { 1: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'String', 1: 'Map<String, Object>' } },
     loadOutcome: { arity: 2, defaults: { 1: 'false' }, paramTypes: { 0: 'String', 1: 'Boolean' } },
-    loadOutcomes: { arity: 3, defaults: { 0: '(List<String>) null', 1: 'false', 2: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'List<String>', 1: 'Boolean', 2: 'Map<String, Object>' } },
+    loadOutcomes: { arity: 3, defaults: { 0: 'null', 1: 'false', 2: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'List<String>', 1: 'Boolean', 2: 'Map<String, Object>' } },
     loadEvents: { arity: 2, defaults: { 0: 'false', 1: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'Boolean', 1: 'Map<String, Object>' } },
     safeOutcome: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'String', 1: 'Map<String, Object>' } },
     safeOutcomeSymbol: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'String' } },

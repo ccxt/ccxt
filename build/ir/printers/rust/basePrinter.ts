@@ -303,6 +303,9 @@ export class RustBasePrinter implements IRPrinter {
         const mutatingMethods = new Set<string>();
         const names = new Set(plans.map(p => p.name));
         const calls = new Map<string, BaseCallSpec>([
+            ['setLastRestRequestTimestamp', { rustName: 'set_last_rest_request_timestamp_mut', fixedArgs: [], retTy: 'Void' }],
+            ['setLastRequest', { rustName: 'set_last_request_mut', fixedArgs: ['val'], retTy: 'Void' }],
+            ['addFetchCache', { rustName: 'add_fetch_cache_mut', fixedArgs: ['val'], retTy: 'Void' }],
             ['throttle', { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' }],
             ['lockLastNonce', { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' }],
             ['unlockLastNonce', { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' }],
@@ -387,6 +390,9 @@ export class RustBasePrinter implements IRPrinter {
         }
         if (!ctx.isPrediction) {
             switch (method.name) {
+            case 'cleanRestData':
+                lines.push('        self.flush_request_bookkeeping();');
+                break;
             case 'safeCurrency':
                 lines.push(`        resolve_safe_currency(self, ${args[0]}, optional_args)`, '    }');
                 return;

@@ -990,11 +990,17 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         const e = printExpr(ctx, expr.elseExpr);
         const unifiedTy = unifyBranchTypes(t.ty, e.ty);
         const borrowsSelf = isRefTy(unifiedTy) && Boolean(t.borrowsSelf || e.borrowsSelf);
-        return {
+        const result: TypedExpr = {
             code: `(if ${cond} { ${coerce(t, unifiedTy, ctx)} } else { ${coerce(e, unifiedTy, ctx)} })`,
             ty: unifiedTy,
             ...(borrowsSelf ? { borrowsSelf: true } : {}),
         };
+        // Propagate a common projection through conditional endpoint selection, including a missing arm.
+        const shape = t.endpoint?.shape ?? e.endpoint?.shape;
+        if (shape && (t.endpoint?.shape === shape || isNullLit(expr.thenExpr)) && (e.endpoint?.shape === shape || isNullLit(expr.elseExpr))) {
+            result.endpoint = { shape, code: `(if ${cond} { ${t.endpoint?.code ?? 'None'} } else { ${e.endpoint?.code ?? 'None'} })` };
+        }
+        return result;
     }
     case 'cast':
         return printExpr(ctx, expr.expr);
@@ -2033,129 +2039,37 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
         return typed(`self.safe_list_n(${toKeyReadArg(obj)}, ${keys}, &[${coerce(printExpr(ctx, defIr), 'Value', ctx)}])`, 'OptList');
     }
 
-    // ---- safeInteger* / safeTimestamp* ----
-    if (m === 'safeInteger' || m === 'safeInteger2' || m === 'safeIntegerN' || m === 'safeIntegerProduct' || m === 'safeIntegerProduct2' || m === 'safeIntegerProductN' || m === 'safeTimestamp' || m === 'safeTimestamp2' || m === 'safeTimestampN') {
-        const obj = printExpr(ctx, rawIrArgs[0]);
-        let call: string;
-        let defIdx: number;
-        if (m === 'safeInteger') {
-            defIdx = 2;
-            call = rawIrArgs[1]?.kind === 'strLit'
-                ? `self.safe_integer_k(${toKeyReadArg(obj)}, ${escapeRustString(rawIrArgs[1].value)}, &[])`
-                : `self.safe_integer(${toKeyReadArg(obj)}, ${toScalarArg(printExpr(ctx, rawIrArgs[1]))}, &[])`;
-        } else if (m === 'safeInteger2') {
-            defIdx = 3;
-            call = `self.safe_integer2(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, ${coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx)}, &[])`;
-        } else if (m === 'safeIntegerN') {
-            defIdx = 2;
-            call = `self.safe_integer_n(${toKeyReadArg(obj)}, ${lookupKeys(ctx, rawIrArgs[1])}, &[])`;
-        } else if (m === 'safeIntegerProduct') {
-            defIdx = 3;
-            const factor = coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx);
-            call = rawIrArgs[1]?.kind === 'strLit'
-                ? `self.safe_integer_product_k(${toKeyReadArg(obj)}, ${escapeRustString(rawIrArgs[1].value)}, ${factor}, &[])`
-                : `self.safe_integer_product(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, ${factor}, &[])`;
-        } else if (m === 'safeIntegerProduct2') {
-            defIdx = 4;
-            const factor = coerce(printExpr(ctx, rawIrArgs[3]), 'Value', ctx);
-            call = `self.safe_integer_product2(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, ${coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx)}, ${factor}, &[])`;
-        } else if (m === 'safeIntegerProductN') {
-            defIdx = 3;
-            const factor = coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx);
-            call = `self.safe_integer_product_n(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, ${factor}, &[])`;
-        } else if (m === 'safeTimestamp') {
-            defIdx = 2;
-            call = rawIrArgs[1]?.kind === 'strLit'
-                ? `self.safe_timestamp_k(${toKeyReadArg(obj)}, ${escapeRustString(rawIrArgs[1].value)}, &[])`
-                : `self.safe_timestamp(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, &[])`;
-        } else if (m === 'safeTimestamp2') {
-            defIdx = 3;
-            call = `self.safe_timestamp2(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, ${coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx)}, &[])`;
-        } else {
-            defIdx = 2;
-            call = `self.safe_timestamp_n(${toKeyReadArg(obj)}, ${lookupKeys(ctx, rawIrArgs[1])}, &[])`;
+    // Numeric readers return Option directly. Defaults stay eager and outside the lookup, including omit-zero.
+    if (m === 'parseNumber' || /^safe(?:(?:Integer(?:Product)?|Timestamp|Float|Number)[2N]?|(?:Integer|Number)OmitZero)$/.test(m)) {
+        const integral = m.startsWith('safeInteger') || m.startsWith('safeTimestamp');
+        const scalar = integral ? 'i64' : 'f64';
+        const optional = integral ? 'OptI64' : 'OptF64';
+        const first = printExpr(ctx, rawIrArgs[0]);
+        const parts = [m === 'parseNumber' ? toScalarArg(first) : toKeyReadArg(first)];
+        let name = rustMethodIdent(m);
+        if (m !== 'parseNumber') {
+            const key = rawIrArgs[1];
+            if (m.endsWith('N')) {
+                parts.push(lookupKeys(ctx, key));
+            } else if (m.endsWith('2')) {
+                parts.push(coerce(printExpr(ctx, key), 'Value', ctx), coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx));
+            } else if (key.kind === 'strLit' && !m.endsWith('OmitZero')) {
+                name += '_k';
+                parts.push(escapeRustString(key.value));
+            } else {
+                const k = printExpr(ctx, key);
+                parts.push(m === 'safeInteger' ? toScalarArg(k) : coerce(k, 'Value', ctx));
+            }
+            if (m.startsWith('safeIntegerProduct')) parts.push(coerce(printExpr(ctx, rawIrArgs[parts.length]), 'Value', ctx));
         }
-        const defIr = rawIrArgs[defIdx];
-        if (!defIr || isNullLit(defIr)) {
-            return typed(`${call}.as_i64()`, 'OptI64');
-        }
+        const call = `self.${name}_${scalar}(${parts.join(', ')})`;
+        const defIr = rawIrArgs[parts.length];
+        if (!defIr || isNullLit(defIr)) return typed(call, optional);
         const def = printExpr(ctx, defIr);
-        if (def.ty === 'i64') {
-            return typed(`${call}.as_i64().unwrap_or(${def.code})`, 'i64');
+        if (def.ty === 'i64' || (!integral && def.ty === 'f64')) {
+            return typed(`${call}.unwrap_or(${coerce(def, scalar, ctx)})`, scalar);
         }
-        return typed(`${call}.as_i64().or(${coerce(def, 'OptI64', ctx)})`, 'OptI64');
-    }
-
-    // ---- safeNumber* / safeFloat* ----
-    if (m === 'safeNumber' || m === 'safeNumber2' || m === 'safeNumberN' || m === 'safeFloat' || m === 'safeFloat2' || m === 'safeFloatN') {
-        const obj = printExpr(ctx, rawIrArgs[0]);
-        let call: string;
-        let defIdx: number;
-        if (m === 'safeNumber' || m === 'safeFloat') {
-            defIdx = 2;
-            const kfn = m === 'safeNumber' ? 'safe_number_k' : 'safe_float_k';
-            const dfn = m === 'safeNumber' ? 'safe_number' : 'safe_float';
-            call = rawIrArgs[1]?.kind === 'strLit'
-                ? `self.${kfn}(${toKeyReadArg(obj)}, ${escapeRustString(rawIrArgs[1].value)}, &[])`
-                : `self.${dfn}(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, &[])`;
-        } else if (m === 'safeNumber2' || m === 'safeFloat2') {
-            defIdx = 3;
-            const fn = m === 'safeNumber2' ? 'safe_number2' : 'safe_float2';
-            call = `self.${fn}(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, ${coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx)}, &[])`;
-        } else {
-            defIdx = 2;
-            const fn = m === 'safeNumberN' ? 'safe_number_n' : 'safe_float_n';
-            call = `self.${fn}(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx)}, &[])`;
-        }
-        const defIr = rawIrArgs[defIdx];
-        if (!defIr || isNullLit(defIr)) {
-            return typed(`${call}.as_f64()`, 'OptF64');
-        }
-        const def = printExpr(ctx, defIr);
-        if (def.ty === 'f64' || def.ty === 'i64') {
-            return typed(`${call}.as_f64().unwrap_or(${coerce(def, 'f64', ctx)})`, 'f64');
-        }
-        return typed(`${call}.as_f64().or(${coerce(def, 'OptF64', ctx)})`, 'OptF64');
-    }
-
-    // ---- parseNumber / safeNumberOmitZero / safeIntegerOmitZero / safeSymbol ----
-    if (m === 'parseNumber') {
-        const val = printExpr(ctx, rawIrArgs[0]);
-        const defIr = rawIrArgs[1];
-        if (!defIr || isNullLit(defIr)) {
-            return typed(`self.parse_number(${toScalarArg(val)}, &[]).as_f64()`, 'OptF64');
-        }
-        const def = printExpr(ctx, defIr);
-        if (def.ty === 'f64' || def.ty === 'i64') {
-            return typed(`self.parse_number(${toScalarArg(val)}, &[]).as_f64().unwrap_or(${coerce(def, 'f64', ctx)})`, 'f64');
-        }
-        return typed(`self.parse_number(${toScalarArg(val)}, &[]).as_f64().or(${coerce(def, 'OptF64', ctx)})`, 'OptF64');
-    }
-    if (m === 'safeNumberOmitZero') {
-        const obj = printExpr(ctx, rawIrArgs[0]);
-        const key = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
-        const defIr = rawIrArgs[2];
-        if (!defIr || isNullLit(defIr)) {
-            return typed(`self.safe_number_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_f64()`, 'OptF64');
-        }
-        const def = printExpr(ctx, defIr);
-        if (def.ty === 'f64' || def.ty === 'i64') {
-            return typed(`self.safe_number_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_f64().unwrap_or(${coerce(def, 'f64', ctx)})`, 'f64');
-        }
-        return typed(`self.safe_number_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_f64().or(${coerce(def, 'OptF64', ctx)})`, 'OptF64');
-    }
-    if (m === 'safeIntegerOmitZero') {
-        const obj = printExpr(ctx, rawIrArgs[0]);
-        const key = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
-        const defIr = rawIrArgs[2];
-        if (!defIr || isNullLit(defIr)) {
-            return typed(`self.safe_integer_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_i64()`, 'OptI64');
-        }
-        const def = printExpr(ctx, defIr);
-        if (def.ty === 'i64') {
-            return typed(`self.safe_integer_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_i64().unwrap_or(${def.code})`, 'i64');
-        }
-        return typed(`self.safe_integer_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_i64().or(${coerce(def, 'OptI64', ctx)})`, 'OptI64');
+        return typed(`${call}.or(${coerce(def, optional, ctx)})`, optional);
     }
     if (m === 'safeSymbol') {
         const args = rawIrArgs.map((a) => printExpr(ctx, a));
@@ -2708,6 +2622,15 @@ function printDictLit(
     return buildDictLit(ctx, expr, extraKeys, false);
 }
 
+function ownFixedSlot(ctx: RustMethodContext, method: string, argCount: number) {
+    const own = ctx.ownMethods.get(method);
+    const slot = DERIVED_EXCHANGE_SLOTS[rustMethodIdent(method)];
+    if (!own || ctx.base || !slot || own.isAsync || slot.hasOptionalSlice || TYPED_UNIFIED_METHODS.has(method)) return undefined;
+    if (slot.fixedParams.length < own.params.length || argCount > slot.fixedParams.length) return undefined;
+    if ((slot.mutSelf && !ctx.mutatesThis) || (method === 'handleErrors' && (ctx.inTrySync || ctx.fallible))) return undefined;
+    return slot;
+}
+
 export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'methodCall' }>, awaited: boolean, discardResult = false): TypedExpr {
     const m = expr.method;
     const snake = rustMethodIdent(m);
@@ -2736,7 +2659,8 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
                 return a;
             }
             const value = printCallArg(a, idx);
-            const ownedTy = toOwnedTy(value.ty);
+            const projectDict = value.endpoint?.shape === 'Dict' && ownFixedSlot(ctx, m, expr.args.length)?.fixedParams[idx] === 'opt_dict_ref';
+            const ownedTy = projectDict ? 'OptDict' : toOwnedTy(value.ty);
             const name = freshTmp(ctx, '__arg');
             bindings.push(`let ${name}: ${rustTyToSyntax(ownedTy)} = ${coerce(value, ownedTy, ctx)};`);
             ctx.vars.set(name, ownedTy);
@@ -2829,8 +2753,20 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
             const call = `IntoRaw::into_raw(self.parent.${snake}(&[${argRefs.join(', ')}]).await)`;
             return typed(bindPrefix ? `{ ${bindPrefix}${call} }` : call, 'Value');
         }
-        const call = `self.call_method(Value::Str(${escapeRustString(snake)}.into()), &[${argRefs.join(', ')}]).await`;
-        return typed(bindPrefix ? `{ ${bindPrefix}${call} }` : call, 'Value');
+        const name = escapeRustString(snake);
+        const refs = `&[${argRefs.join(', ')}]`;
+        const bind = (call: string) => bindPrefix ? `{ ${bindPrefix}${call} }` : call;
+        const raw = typed(bind(`self.call_method(Value::Str(${name}.into()), ${refs}).await`), 'Value');
+        const declared = expr.calleeSig?.rawReturnTypeName;
+        const shape = declared === 'Promise<Dict>' ? 'Dict' : declared === 'Promise<List>' ? 'List' : undefined;
+        if (shape) {
+            // A materialized request is already owned. Otherwise retain the borrowed argument convention.
+            const call = args.length === 1 && argBindings.length === 1
+                ? `self.call_method_owned_as::<crate::value::${shape}>(${name}, __a0).await`
+                : `self.call_method_as::<crate::value::${shape}>(${name}, ${refs}).await`;
+            raw.endpoint = { shape, code: bind(call) };
+        }
+        return raw;
     }
 
     // 2. Own method defined on this class
@@ -2877,8 +2813,8 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
             }
             return typed(`{ ${prefix}let mut __s = ${coerce(a0, 'Side', ctx)}; self.handle_delta(&mut __s, ${a1}); }`, 'Void');
         }
-        const slot = DERIVED_EXCHANGE_SLOTS[snake];
-        if (!ctx.base && slot && !own.isAsync && !slot.hasOptionalSlice && slot.fixedParams.length >= own.params.length && args.length <= slot.fixedParams.length && (!slot.mutSelf || ctx.mutatesThis) && !(m === 'handleErrors' && (ctx.inTrySync || ctx.fallible))) {
+        const slot = ownFixedSlot(ctx, m, args.length);
+        if (slot) {
             const slotKindMap: Record<DerivedTraitParamKind, BaseArgKind> = {
                 opt_dict_ref: 'opt_dict',
                 opt_market_ref: 'opt_market',

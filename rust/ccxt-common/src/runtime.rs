@@ -51,19 +51,9 @@ where
 
 // ── element access ───────────────────────────────────────────────────────────
 
-/// Forge a `&mut Value` from a `&Value`. Used by the transpiler to
-/// emit nested-key writes (`this.options['k1'][k2] = v` in TS) inside
-/// `&self` parser methods like `bitstamp.parseCurrency` that accumulate
-/// state into `self.options`. The naive `&mut self.options.clone()`
-/// mutably borrows a temporary — the write never reaches `self.options`,
-/// silently breaking the parser.
-///
-/// SAFETY: the caller must guarantee no concurrent readers of the same
-/// `Value` exist. In CCXT's transpiled parsers the only reader is the
-/// owning exchange (called sequentially from a single test or fetch),
-/// so this is sound. Wraps the pointer cast in a function so the
-/// `invalid_reference_casting` lint can be allowed in one place. Mirrors
-/// `coerce_to_mut_unsafe` in `exchange_stubs.rs`.
+/// Legacy API. Use exclusive access or interior mutability instead.
+/// # Safety
+/// Casting an ordinary shared reference to a mutable reference is undefined behavior, even on one thread.
 #[allow(clippy::mut_from_ref, invalid_reference_casting)]
 pub unsafe fn coerce_value_to_mut<T>(v: &T) -> &mut T {
     let ptr = v as *const T as *mut T;

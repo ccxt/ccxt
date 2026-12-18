@@ -33,7 +33,19 @@ from ccxt.base.decimal_to_precision import decimal_to_precision
 from ccxt.base.decimal_to_precision import DECIMAL_PLACES, TICK_SIZE, NO_PADDING, TRUNCATE, ROUND, ROUND_UP, ROUND_DOWN, SIGNIFICANT_DIGITS
 from ccxt.base.decimal_to_precision import number_to_string
 from ccxt.base.precise import Precise
-from ccxt.base.types import ConstructorArgs, BalanceAccount, Currency, IndexType, NullableIndexType, OrderSide, OrderType, Trade, OrderRequest, Market, MarketType, Str, Num, NumType, Strings, CancellationRequest, Bool, Order
+from ccxt.base.types import (
+    ADL, Account, AllGreeks, Balance, BalanceAccount, Balances, Bool, BorrowInterest,
+    CancellationRequest, ConstructorArgs, Conversion, CrossBorrowRate, CrossBorrowRates,
+    Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFee,
+    DepositWithdrawFees, FeeInterface, FundingHistory, FundingRate, FundingRateHistory,
+    FundingRates, Greeks, IndexType, Int, IsolatedBorrowRate, IsolatedBorrowRates, LastPrice,
+    LastPrices, LedgerEntry, Leverage, LeverageTier, LeverageTiers, Leverages, Liquidation,
+    LongShortRatio, MarginLoan, MarginMode, MarginModes, MarginModification, Market,
+    MarketInterface, MarketType, NullableIndexType, Num, NumType, OpenInterest, OpenInterests,
+    Option, OptionChain, Order, OrderBook, OrderBookL3, OrderBooks, OrderRequest, OrderSide,
+    OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, Trade,
+    TradingFeeInterface, TradingFees, Transaction, TransferEntry,
+)
 
 # -----------------------------------------------------------------------------
 
@@ -97,7 +109,6 @@ import uuid
 from decimal import Decimal
 import urllib.parse as _urlencode
 from typing import Any
-from ccxt.base.types import Int
 
 # -----------------------------------------------------------------------------
 

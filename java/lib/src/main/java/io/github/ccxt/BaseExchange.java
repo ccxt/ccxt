@@ -1286,6 +1286,18 @@ public class BaseExchange implements SharedExchangeSurface {
         return io.github.ccxt.base.Functions.toArray(a);
     }
 
+    // A paged result can mix raw rows with already projected DTOs. Keep their identity and a mutable list.
+    protected static <T> List<T> toArray(Object raw, Class<T> type, java.util.function.Function<Object, T> wrap) {
+        if (raw == null) return null;
+        if (!(raw instanceof List<?> rows)) throw new ClassCastException("Expected a list, got " + raw.getClass().getName());
+        List<T> result = new ArrayList<>(rows.size());
+        for (Object row : rows) {
+            if (type.isInstance(row)) result.add(type.cast(row));
+            else result.add(wrap.apply(row));
+        }
+        return result;
+    }
+
     public java.util.List<Object> arrayConcat(Object a, Object b) {
         return io.github.ccxt.base.Functions.arrayConcat(a, b);
     }
@@ -3213,7 +3225,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
         ensureHttpClientUpToDate();
 
-        String url = (String) url2;
+        String requestUrl = (String) url2;
         String method = (String) method2;
         @SuppressWarnings("unchecked")
         Map<String, Object> headersArg = (headers2 instanceof Map) ? (Map<String, Object>) headers2 : null;
@@ -3221,10 +3233,12 @@ public class BaseExchange implements SharedExchangeSurface {
         Map<String, Object> headers = (Map<String, Object>) this.extend(this.headers, headersArg);
         String body = (String) body2;
 
-        Object proxyUrlObj = this.checkProxyUrlSettings(url, method, headers, body);
+        Object proxyUrlObj = this.checkProxyUrlSettings(requestUrl, method, headers, body);
+        String url;
         if (proxyUrlObj != null) {
-            String proxyUrl = proxyUrlObj.toString();
-            url = proxyUrl + this.urlEncoderForProxyUrl(url).toString();
+            url = proxyUrlObj.toString() + this.urlEncoderForProxyUrl(requestUrl).toString();
+        } else {
+            url = requestUrl;
         }
 
         if (this.verbose) {
@@ -3311,14 +3325,10 @@ public class BaseExchange implements SharedExchangeSurface {
 
         HttpRequest request = requestBuilder.build();
 
-        final String finalMethod = method;
-        final String finalUrl = url;
-        final Map<String, Object> finalHeaders = headers;
-
         // Use sendAsync for non-blocking I/O — no thread is blocked during network I/O
         return this.httpClient.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
-                .thenApply(response -> processResponse(response, finalUrl, finalMethod, finalHeaders, body))
-                .exceptionally(e -> throwMappedNetworkException(e, finalMethod, finalUrl));
+                .thenApply(response -> processResponse(response, url, method, headers, body))
+                .exceptionally(e -> throwMappedNetworkException(e, method, url));
     }
 
     private Object throwMappedNetworkException(Throwable e, String method, String url) {

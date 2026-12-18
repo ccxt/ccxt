@@ -14,7 +14,6 @@ import aiohttp
 import ssl
 import yarl
 import math
-from ccxt.base.types import Int, Str, Num, Strings
 
 # -----------------------------------------------------------------------------
 
@@ -23,7 +22,17 @@ from ccxt.async_support.base.throttler import Throttler
 # -----------------------------------------------------------------------------
 
 from ccxt.base.errors import BadSymbol, BadRequest, BadResponse, ExchangeClosedByUser, ExchangeError, ExchangeNotAvailable, RequestTimeout, NotSupported, NullResponse, InvalidAddress, RateLimitExceeded, OperationFailed
-from ccxt.base.types import ConstructorArgs, OrderType, OrderSide, OrderRequest, CancellationRequest, Order
+from ccxt.base.types import (
+    ADL, Account, AllGreeks, Balance, Balances, BorrowInterest, CancellationRequest,
+    ConstructorArgs, Conversion, CrossBorrowRate, CrossBorrowRates, Currencies, DepositAddress,
+    DepositAddresses, DepositWithdrawFee, DepositWithdrawFees, FundingHistory, FundingRate,
+    FundingRateHistory, FundingRates, Greeks, Int, IsolatedBorrowRate, IsolatedBorrowRates,
+    LastPrices, LedgerEntry, Leverage, LeverageTier, LeverageTiers, Leverages, Liquidation,
+    LongShortRatio, MarginLoan, MarginMode, MarginModes, MarginModification, Num, OpenInterest,
+    OpenInterests, Option, OptionChain, Order, OrderBook as _OrderBook, OrderBookL3, OrderBooks,
+    OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker,
+    Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry,
+)
 
 # -----------------------------------------------------------------------------
 

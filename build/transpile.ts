@@ -707,10 +707,10 @@ class Transpiler {
         if (this.buildPython) {
             const syncAllowed = this.extractSkeletonImportedTypes (python2File)
             const asyncAllowed = this.extractSkeletonImportedTypes (python3File)
-            const python2 = this.irPythonPrinter.printClassMethods (mod, 'BaseExchange', { async: false, skipParameterizedReturnTypes: true, allowedTypes: syncAllowed })
-            const python2Ex = this.irPythonPrinter.printClassMethods (mod, 'Exchange', { async: false, skipParameterizedReturnTypes: true, skipMethods: skipEx, allowedTypes: syncAllowed })
-            const python3Async = this.irPythonPrinter.printClassMethods (mod, 'BaseExchange', { async: true, skipParameterizedReturnTypes: true, asyncOnly: true, allowedTypes: asyncAllowed })
-            const python3AsyncEx = this.irPythonPrinter.printClassMethods (mod, 'Exchange', { async: true, skipParameterizedReturnTypes: true, skipMethods: skipEx, asyncOnly: true, allowedTypes: asyncAllowed })
+            const python2 = this.irPythonPrinter.printClassMethods (mod, 'BaseExchange', { async: false, allowedTypes: syncAllowed })
+            const python2Ex = this.irPythonPrinter.printClassMethods (mod, 'Exchange', { async: false, skipMethods: skipEx, allowedTypes: syncAllowed })
+            const python3Async = this.irPythonPrinter.printClassMethods (mod, 'BaseExchange', { async: true, asyncOnly: true, allowedTypes: asyncAllowed })
+            const python3AsyncEx = this.irPythonPrinter.printClassMethods (mod, 'Exchange', { async: true, skipMethods: skipEx, asyncOnly: true, allowedTypes: asyncAllowed })
             log.magenta ('→', python2File.yellow)
             this.replaceAfterDelimiter (python2File, pythonDelimiter, '\n' + python2.join ('\n\n') + '\n\n\nclass Exchange(BaseExchange):\n\n' + python2Ex.join ('\n\n') + '\n')
             log.magenta ('→', python3File.yellow)
@@ -760,7 +760,7 @@ class Transpiler {
 
         if (this.buildPython) {
             const predAllowed = this.extractSkeletonImportedTypes (python3File)
-            const python3 = this.irPythonPrinter.printClassMethods (mod, 'PredictionExchange', { async: true, skipParameterizedReturnTypes: true, allowedTypes: predAllowed })
+            const python3 = this.irPythonPrinter.printClassMethods (mod, 'PredictionExchange', { async: true, allowedTypes: predAllowed })
             log.magenta ('→', python3File.yellow)
             this.replaceAfterDelimiter (python3File, pythonDelimiter, '\n' + python3.join ('\n\n') + '\n')
         }

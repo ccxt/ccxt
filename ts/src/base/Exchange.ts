@@ -171,14 +171,16 @@ export type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balan
 type ProxyCallback = (url: Str, method: Str, headers: NullableDict, body: unknown) => Str;
 type LegacyAgent = { options?: { rejectUnauthorized?: boolean }, proxy?: string | URL };
 type ProxyAgentConstructor = new (url: string) => LegacyAgent;
+type DydxTx = typeof import ('../static_dependencies/dydx-v4-client/cosmos/tx/v1beta1/tx.js');
+type DydxEncodedMessage = ReturnType<typeof import ('../static_dependencies/dydx-v4-client/registry.js').encodeAsAny>;
 let protobufMexc: NullableDict = undefined;
-let encodeAsAny: ((message: any) => any) | undefined = undefined;
-let AuthInfo: any = undefined;
-let Tx: any = undefined;
-let TxBody: any = undefined;
-let TxRaw: any = undefined;
-let SignDoc: any = undefined;
-let SignMode: any = undefined;
+let encodeAsAny: ((message: any) => DydxEncodedMessage) | undefined = undefined;
+let AuthInfo: DydxTx['AuthInfo'] | undefined = undefined;
+let Tx: DydxTx['Tx'] | undefined = undefined;
+let TxBody: DydxTx['TxBody'] | undefined = undefined;
+let TxRaw: DydxTx['TxRaw'] | undefined = undefined;
+let SignDoc: DydxTx['SignDoc'] | undefined = undefined;
+let SignMode: typeof import ('../static_dependencies/dydx-v4-client/cosmos/tx/signing/v1beta1/signing.js').SignMode | undefined = undefined;
 // onJsonResponse regex, hoisted to module scope (shared safely: String.replace resets
 // lastIndex on the global regex) - profiled neutral vs a function-local literal
 // (<2%, within noise, V8 caches the compiled literal anyway), kept hoisted for tidiness
@@ -1739,13 +1741,13 @@ export class BaseExchange {
         return new CountedOrderBook (snapshot, depth);
     }
 
-    handleMessage (client: Client, message: Dict) {} // stub to override
+    handleMessage (client: Client, message: Dict): void {} // stub to override
 
-    handleTextMessage (client: Client, message: string) {} // stub to override
+    handleTextMessage (client: Client, message: string): void {} // stub to override
 
-    handleListMessage (client: Client, message: List) {} // stub to override
+    handleListMessage (client: Client, message: List): void {} // stub to override
 
-    handleBinaryMessage (client: Client, message: unknown) {} // stub to override
+    handleBinaryMessage (client: Client, message: unknown): void {} // stub to override
 
     routeMessage (client: Client, message: Dict | List | string | Uint8Array): void {
         // the transport hands over a parsed frame: a json object, a json array, a text frame or raw bytes
@@ -2013,13 +2015,13 @@ export class BaseExchange {
         // console.log ('Connected to', client.url)
     }
 
-    onError (client: Client, error: any) {
+    onError (client: Client, error: unknown): void {
         if ((client.url in this.clients) && (this.clients[client.url].error !== undefined)) {
             delete this.clients[client.url];
         }
     }
 
-    onClose (client: Client, error: any) {
+    onClose (client: Client, error: unknown): void {
         if (client.error !== undefined) {
             // connection closed due to an error, do nothing
         } else {
@@ -2070,7 +2072,11 @@ export class BaseExchange {
         return value !== undefined && value !== null;
     }
 
-    arraySlice (array: List | Uint8Array | string | Dict, first: number, second: Int = undefined): any {
+    /* eslint-disable no-unused-vars */
+    arraySlice<T> (array: T[], first: number, second?: Int): T[];
+    arraySlice (array: List | Uint8Array | string | Dict, first: number, second?: Int): any;
+    /* eslint-enable no-unused-vars */
+    arraySlice (array: List | Uint8Array | string | Dict, first: number, second: Int = undefined): unknown {
         if (second === undefined) {
             return array.slice (first);
         }
@@ -2478,7 +2484,7 @@ export class BaseExchange {
         this.options = this.extend (this.options, newOptions);
     }
 
-    createSafeDictionary (isWs: boolean = false) { // eslint-disable-line no-unused-vars
+    createSafeDictionary (isWs: boolean = false): {} { // eslint-disable-line no-unused-vars
         return {};
     }
 
@@ -3510,23 +3516,23 @@ export class BaseExchange {
         return defaultValue;
     }
 
-    handleDeltas (bookside: any, deltas: any[]) {
+    handleDeltas (bookside: unknown, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
     }
 
-    handleDelta (bookside: any, delta: any) {
+    handleDelta (bookside: unknown, delta: unknown): void {
         throw new NotSupported (this.id + ' handleDelta not supported yet');
     }
 
-    handleBookDeltas (orderbook: WsOrderBook, deltas: any[]) {
+    handleBookDeltas (orderbook: WsOrderBook, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleBookDelta (orderbook, deltas[i]);
         }
     }
 
-    handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    handleBookDelta (orderbook: WsOrderBook, delta: unknown): void {
         throw new NotSupported (this.id + ' handleBookDelta not supported yet');
     }
 
@@ -3820,7 +3826,7 @@ export class BaseExchange {
      * @description set the sandbox mode for the exchange
      * @param {boolean} enabled true to enable sandbox mode, false to disable it
      */
-    setSandboxMode (enabled: boolean) {
+    setSandboxMode (enabled: boolean): void {
         if (enabled) {
             if ('test' in this.urls) {
                 if (typeof this.urls['api'] === 'string') {
@@ -3837,7 +3843,7 @@ export class BaseExchange {
             this.isSandboxModeEnabled = true;
         } else if ('apiBackup' in this.urls) {
             if (typeof this.urls['api'] === 'string') {
-                this.urls['api'] = this.urls['apiBackup'] as any;
+                this.urls['api'] = this.urls['apiBackup'];
             } else {
                 this.urls['api'] = this.clone (this.urls['apiBackup']);
             }
@@ -3854,7 +3860,7 @@ export class BaseExchange {
      * @description enables or disables demo trading mode
      * @param {boolean} [enable] true if demo trading should be enabled, false otherwise
      */
-    enableDemoTrading (enable: boolean) {
+    enableDemoTrading (enable: boolean): void {
         if (this.isSandboxModeEnabled) {
             throw new NotSupported (this.id + ' demo trading does not support in sandbox environment. Please check https://www.binance.com/en/support/faq/detail/9be58f73e5e14338809e3b705b9687dd to see the differences');
         }
@@ -3862,7 +3868,7 @@ export class BaseExchange {
             this.urls['apiBackupDemoTrading'] = this.urls['api'];
             this.urls['api'] = this.urls['demo'];
         } else if ('apiBackupDemoTrading' in this.urls) {
-            this.urls['api'] = this.urls['apiBackupDemoTrading'] as any;
+            this.urls['api'] = this.urls['apiBackupDemoTrading'];
             const newUrls = this.omit (this.urls, 'apiBackupDemoTrading');
             this.urls = newUrls;
         }
@@ -5260,7 +5266,7 @@ export class BaseExchange {
         return this.filterBySymbolSinceLimit (results, symbol, since, limit) as Order[];
     }
 
-    calculateFeeWithRate (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', feeRate: Num = undefined, params: Dict = {}) {
+    calculateFeeWithRate (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker: string = 'taker', feeRate: Num = undefined, params: Dict = {}) {
         if (type === 'market' && takerOrMaker === 'maker') {
             throw new ArgumentsRequired (this.id + ' calculateFee() - you have provided incompatible arguments - "market" type order can not be "maker". Change either the "type" or the "takerOrMaker" argument to calculate the fee.');
         }
@@ -5306,7 +5312,7 @@ export class BaseExchange {
         };
     }
 
-    calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params: Dict = {}) {
+    calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker: string = 'taker', params: Dict = {}) {
         /**
          * @method
          * @description calculates the presumptive fee that would be charged for an order
@@ -6174,7 +6180,7 @@ export class BaseExchange {
         return this.parseNumber (value, d);
     }
 
-    parseOrderBook (orderbook: object | undefined, symbol: Str, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): OrderBook {
+    parseOrderBook (orderbook: object | undefined, symbol: Str, timestamp: Int = undefined, bidsKey: string = 'bids', asksKey: string = 'asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): OrderBook {
         const bids = this.parseOrderBookBidsAsks (this.safeList (orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
         const asks = this.parseOrderBookBidsAsks (this.safeList (orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
         return {
@@ -6867,7 +6873,12 @@ export class BaseExchange {
         return results;
     }
 
-    filterByArray (objects: Dict | object[] | undefined, key: string, values: any = undefined, indexed: boolean = true): any {
+    /* eslint-disable no-unused-vars */
+    filterByArray<T> (objects: T[] | Dictionary<T>, key: string, values: unknown, indexed: false): T[];
+    filterByArray<T> (objects: T[] | Dictionary<T>, key: string, values?: unknown, indexed?: true): Dictionary<T>;
+    filterByArray (objects: Dict | object[] | undefined, key: string, values?: unknown, indexed?: boolean): any;
+    /* eslint-enable no-unused-vars */
+    filterByArray (objects: Dict | object[] | undefined, key: string, values: any = undefined, indexed: boolean = true): Dict | List {
         const objectsValue: Dict[] = this.toArray (objects);
         // return all of them if no values were passed
         if (this.isEmptyString (values) || ((typeof values === 'boolean') && (values === false))) {
@@ -6943,7 +6954,7 @@ export class BaseExchange {
         return results;
     }
 
-    async fetch2 (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
+    async fetch2 (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
         if (this.enableRateLimit) {
             const cost = this.calculateRateLimiterCost (api, method, path, params, config);
             await this.throttle (cost);
@@ -6999,7 +7010,7 @@ export class BaseExchange {
         return undefined; // this line is never reached, but exists for c# value return requirement
     }
 
-    async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
+    async request (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
         return await this.fetch2 (path, api, method, params, config);
     }
 
@@ -7373,7 +7384,7 @@ export class BaseExchange {
     handleOptionAndParams <T>(params: object, methodName: string, optionName: string, defaultValue: T): [T, Dict];
     handleOptionAndParams (params: object, methodName: Str, optionName: string, defaultValue?: any): [any, Dict];
     /* eslint-enable no-unused-vars */
-    handleOptionAndParams (params: object, methodName: Str, optionName: string, defaultValue: any = undefined): [any, Dict] {
+    handleOptionAndParams (params: object, methodName: Str, optionName: string, defaultValue: unknown = undefined): [unknown, Dict] {
         // This method can be used to obtain method specific properties, i.e: this.handleOptionAndParams (params, 'fetchPosition', 'marginMode', 'isolated')
         const defaultOptionName = 'default' + this.capitalize (optionName); // we also need to check the 'defaultXyzWhatever'
         // check if params contain the key
@@ -7406,7 +7417,7 @@ export class BaseExchange {
     handleOptionAndParams2 <T>(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue: T): [T, Dict];
     handleOptionAndParams2 (params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: any): [any, Dict];
     /* eslint-enable no-unused-vars */
-    handleOptionAndParams2 (params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue = undefined): [any, Dict] {
+    handleOptionAndParams2 (params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue: unknown = undefined): [unknown, Dict] {
         const [ value, paramsOption1 ] = this.handleOptionAndParams (params, methodName1, optionName1);
         if (value !== undefined) {
             // omit optionName2 too from params
@@ -9585,7 +9596,7 @@ export class BaseExchange {
         return reconstructedDate;
     }
 
-    async loadMarketsAndSignIn () {
+    async loadMarketsAndSignIn (): Promise<void> {
         await Promise.all ([ this.loadMarkets (), this.signIn () ]);
     }
 

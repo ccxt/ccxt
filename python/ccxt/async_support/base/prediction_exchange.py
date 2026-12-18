@@ -7,7 +7,12 @@
 # ----------------------------------------------------------------------------
 
 from ccxt.async_support.base.exchange import BaseExchange
-from ccxt.base.types import Str, Strings, Int, Num, Market, OrderType, OrderSide, PredictionOrderRequest, fetchEventsParams
+from ccxt.base.types import (
+    Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOpenInterest,
+    PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition,
+    PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade,
+    PredictionTradingFee, Str, Strings, fetchEventsParams,
+)
 from ccxt.base.precise import Precise
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadSymbol
