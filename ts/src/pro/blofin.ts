@@ -247,7 +247,7 @@ export default class blofin extends blofinRest {
         const channelName = this.safeString (arg, 'channel');
         const data = this.safeDict (message, 'data');
         const marketId = this.safeString (arg, 'instId');
-        const market = this.safeMarket (marketId);
+        const market = this.safeMarket (marketId, undefined, undefined, 'swap');
         const symbol = market['symbol'];
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
@@ -401,7 +401,7 @@ export default class blofin extends blofinRest {
 
     parseWsBidAsk (ticker: Dict, market: Market = undefined): Ticker {
         const marketId = this.safeString (ticker, 'instId');
-        const marketResolved: Market = this.safeMarket (marketId, market, '-');
+        const marketResolved: Market = this.safeMarket (marketId, market, '-', 'swap');
         const symbol = this.safeString (marketResolved, 'symbol');
         const timestamp = this.safeInteger (ticker, 'ts');
         return this.safeTicker ({
@@ -512,7 +512,7 @@ export default class blofin extends blofinRest {
         const channelName = this.safeString (arg, 'channel');
         const data: List = this.safeList (message, 'data') as List;
         const marketId = this.safeString (arg, 'instId');
-        const market = this.safeMarket (marketId);
+        const market = this.safeMarket (marketId, undefined, undefined, 'swap');
         const symbol: string = this.safeString (market, 'symbol', '');
         const interval = (channelName as string).replace ('candle', '');
         const unifiedTimeframe = this.findTimeframe (interval);
@@ -939,7 +939,7 @@ export default class blofin extends blofinRest {
         const arg = this.safeDict (message, 'arg', {});
         const channel = this.safeString (arg, 'channel', '');
         const marketId = this.safeString (arg, 'instId');
-        const market = this.safeMarket (marketId);
+        const market = this.safeMarket (marketId, undefined, undefined, 'swap');
         const symbol = market['symbol'];
         const subMessageHash = channel + ':' + symbol;
         if (channel === 'trades') {
