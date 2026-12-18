@@ -84,7 +84,11 @@ On **Claude Desktop** the `.mcpb` install form has fields for a single exchange 
 | funds | withdraw, transfer, deposit addresses | per-account `"funds": true` or `"live"` |
 | implicitWrites | raw POST/PUT/DELETE endpoints | per-account `"implicitWrites": true` |
 
-Tiers can **only** be enabled by the user editing the config file — never from the conversation, and there is no tool that edits config. All tools (including `create_order`, `withdraw`, `transfer`) are listed by default so you can discover them; calling one whose account or tier isn't configured returns a clear error with a `hint` (config-file path + example) to relay to the user. Execution is always gated at the handler — listing a tool never authorizes it. A deployment can set `"settings": {"hideDisabledTools": true}` to list only the tiers some account enables (with no accounts: the read-only market/discovery/streaming tools, roughly half the tool list). `"trading": true` works on **sandbox/demo accounts only**; live trading requires typing `"trading": "live"` plus a `maxOrderValue`. Order-placing tools preview and require confirmation, validate against market limits and your caps, and journal every mutating call.
+Only the user can enable tiers in the server configuration — never from the conversation. No tool edits the config. `"trading": true` works on **sandbox/demo accounts only**; live trading requires `"trading": "live"` plus a `maxOrderValue`. Order tools check market limits and caps, follow the account's confirmation policy and journal mutating calls.
+
+All tools (including `create_order`, `withdraw`, `transfer`) are listed by default. **Listing a tool never authorizes it.** For example, `create_order` checks the account and its trading tier on each call. Relay the error's `hint` to the user: `UNKNOWN_ACCOUNT` includes the config path and an example; `TIER_DISABLED` points to `get_safety_status` for the path and active tiers.
+
+Set `"settings": {"hideDisabledTools": true}` to hide unconfigured tiers. With no accounts, only market data, discovery, streaming and route quotes remain visible — roughly half the tool list.
 
 ## Sandbox / testnet
 
@@ -128,6 +132,6 @@ For "where should I buy 1 BTC?" or "what's the best way to turn 5,000 USDT into 
 
 - **"Trading is not enabled for account …"** — enable the tier in the config file; it can't be enabled from the conversation.
 - **AUTH_FAILED on a sandbox account** — you need testnet keys from the exchange's testnet portal, not live keys.
-- **A private tool doesn't exist** — the config sets `"hideDisabledTools": true` and no account enables that tier; enable it in the config file (or drop the setting) and restart the server.
+- **A private tool is missing** — call `get_safety_status` for the config path, accounts and active tiers. With `"hideDisabledTools": true`, even `list_accounts` and `get_balance` are hidden until you add an account. For other tiers, check that at least one account enables the tier. Removing the setting restores the full list without granting permissions. Restart the server after changing the config.
 - **Slow first call** — the initial `loadMarkets()` takes a few seconds, then is cached 24h.
 - Inspect interactively: `npx @modelcontextprotocol/inspector npx -y ccxt-mcp`.
