@@ -3038,7 +3038,8 @@ export default class lighter extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 100);
         }
-        const [ until, paramsUntil ] = this.handleOptionIntegerAndParams2 (paramsAccountIndex, 'fetchMyTrades', 'until', 'from');
+        const paramsOmitted: Dict = this.omit (paramsAccountIndex, [ 'apiKeyIndex', 'api_key_index' ]);
+        const [ until, paramsUntil ] = this.handleOptionIntegerAndParams2 (paramsOmitted, 'fetchMyTrades', 'until', 'from');
         if (until !== undefined) {
             request['from'] = until;
         }
