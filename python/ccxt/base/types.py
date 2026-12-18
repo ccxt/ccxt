@@ -718,6 +718,8 @@ class LongShortRatio(TypedDict):
 class ADL(TypedDict):
     info: dict[str, Any]
     symbol: Str
+    side: Str
+    positionId: Str
     rank: Int
     rating: Str
     percentage: Num
@@ -1066,3 +1068,17 @@ class ConstructorArgs(TypedDict, total=False):
     urls: dict[str, Any]
     headers: dict[str, Any]
     session: Any
+
+
+
+class ADLEvent(TypedDict):
+    info: dict[str, Any]
+    id: Str
+    type: Str
+    symbol: Str
+    timestamp: Int
+    datetime: Str
+    side: Str
+    price: Num
+    amount: Num
+    rating: Str

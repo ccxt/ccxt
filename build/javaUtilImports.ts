@@ -22,7 +22,7 @@ export const JAVA_BARE_SIMPLE_IMPORTS: Record<string, string> = {
 // Unified types (java/lib/src/main/java/io/github/ccxt/types) the typed cores and surfaces
 // reference by qualified name. Closed list: a new type stays qualified until it is audited.
 export const CCXT_TYPE_NAMES: readonly string[] = [
-    'ADL', 'Account', 'Balance', 'Balances', 'BorrowInterest', 'Conversion', 'CrossBorrowRate',
+    'ADL', 'ADLEvent', 'Account', 'Balance', 'Balances', 'BorrowInterest', 'Conversion', 'CrossBorrowRate',
     'CrossBorrowRates', 'Currencies', 'DepositAddress', 'DepositWithdrawFee', 'DepositWithdrawFees',
     'FundingHistory', 'FundingRate', 'FundingRateHistory', 'FundingRates', 'Greeks',
     'IsolatedBorrowRate', 'IsolatedBorrowRates', 'LastPrices', 'LedgerEntry', 'Leverage',

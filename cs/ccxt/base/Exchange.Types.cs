@@ -2389,6 +2389,8 @@ public struct ADL
     public Int64? timestamp;
     public string? datetime;
 
+    public string? side;
+    public string? positionId;
     public ADL(object ADLObj)
     {
         info = Helper.GetInfo(ADLObj);
@@ -2398,6 +2400,8 @@ public struct ADL
         percentage = Exchange.SafeFloat(ADLObj, "percentage");
         timestamp = Exchange.SafeInteger(ADLObj, "timestamp");
         datetime = Exchange.SafeString(ADLObj, "datetime");
+        side = Exchange.SafeString(ADLObj, "side");
+        positionId = Exchange.SafeString(ADLObj, "positionId");
     }
 }
 
@@ -2489,5 +2493,34 @@ public struct DepositWithdrawFeeNetworkEntry
     {
         deposit = Exchange.SafeValue(network, "deposit") != null ? new DepositWithdrawFeeNetwork(Exchange.SafeValue(network, "deposit")) : null;
         withdraw = Exchange.SafeValue(network, "withdraw") != null ? new DepositWithdrawFeeNetwork(Exchange.SafeValue(network, "withdraw")) : null;
+    }
+}
+
+
+public struct ADLEvent
+{
+    public Dictionary<string, object>? info;
+    public string? id;
+    public string? type;
+    public string? symbol;
+    public Int64? timestamp;
+    public string? datetime;
+    public string? side;
+    public double? price;
+    public double? amount;
+    public string? rating;
+
+    public ADLEvent(object eventObj)
+    {
+        info = Helper.GetInfo(eventObj);
+        id = Exchange.SafeString(eventObj, "id");
+        type = Exchange.SafeString(eventObj, "type");
+        symbol = Exchange.SafeString(eventObj, "symbol");
+        timestamp = Exchange.SafeInteger(eventObj, "timestamp");
+        datetime = Exchange.SafeString(eventObj, "datetime");
+        side = Exchange.SafeString(eventObj, "side");
+        price = Exchange.SafeFloat(eventObj, "price");
+        amount = Exchange.SafeFloat(eventObj, "amount");
+        rating = Exchange.SafeString(eventObj, "rating");
     }
 }

@@ -461,10 +461,12 @@ func CallExchangeMethodDynamically(exchange any, methodName2 any, args2 any) <-c
 
 // unified structs a core may return instead of a map (grows with each struct-typed family)
 var detypedStructs = map[reflect.Type]bool{
-	reflect.TypeOf(ccxt.Ticker{}): true,
-	reflect.TypeOf(ccxt.Order{}):  true,
-	reflect.TypeOf(ccxt.Trade{}):  true,
-	reflect.TypeOf(ccxt.Fee{}):    true,
+	reflect.TypeOf(ccxt.Ticker{}):   true,
+	reflect.TypeOf(ccxt.Order{}):    true,
+	reflect.TypeOf(ccxt.Trade{}):    true,
+	reflect.TypeOf(ccxt.Fee{}):      true,
+	reflect.TypeOf(ccxt.ADL{}):      true,
+	reflect.TypeOf(ccxt.ADLEvent{}): true,
 }
 
 // VacantAsNil reads an absent typed result (zero struct, nil or empty typed map/slice) as nil,
@@ -509,6 +511,7 @@ var detypedLists = map[reflect.Type]func(any) any{
 	reflect.TypeOf([]ccxt.MarginModification(nil)):   func(v any) any { return ccxt.MarginModificationsToList(v.([]ccxt.MarginModification)) },
 	reflect.TypeOf([]ccxt.LongShortRatio(nil)):       func(v any) any { return ccxt.LongShortRatiosToList(v.([]ccxt.LongShortRatio)) },
 	reflect.TypeOf([]ccxt.ADL(nil)):                  func(v any) any { return ccxt.ADLsToList(v.([]ccxt.ADL)) },
+	reflect.TypeOf([]ccxt.ADLEvent(nil)):             func(v any) any { return ccxt.ADLEventsToList(v.([]ccxt.ADLEvent)) },
 	reflect.TypeOf([]ccxt.Account(nil)):              func(v any) any { return ccxt.AccountsToList(v.([]ccxt.Account)) },
 	reflect.TypeOf([]ccxt.PredictionOrder(nil)):      func(v any) any { return ccxt.PredictionOrdersToList(v.([]ccxt.PredictionOrder)) },
 	reflect.TypeOf([]ccxt.PredictionTrade(nil)):      func(v any) any { return ccxt.PredictionTradesToList(v.([]ccxt.PredictionTrade)) },

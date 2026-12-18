@@ -132,6 +132,29 @@ async function testBybitWatchTopics () {
     assert.equal (sent.length, 2, 'a new topic under a new hash must send a subscribe');
     assert.deepStrictEqual (lastArgs (sent), [ 'execution' ], 'mismatched-length grow must send only the unrecorded topic');
     client.reject (new Error ('cleanup'));
+
+    harness = createHarness ();
+    exchange = harness.exchange;
+    client = harness.client;
+    sent = harness.sent;
+    url = harness.url;
+    const positionAll = exchange.watchTopics (url, [ 'positions' ], [ 'position' ]);
+    positionAll.catch (() => {});
+    await sleep (0);
+    const positionSymbol = exchange.watchTopics (url, [ 'positions::BTC/USDT:USDT' ], [ 'position' ]);
+    positionSymbol.catch (() => {});
+    await sleep (0);
+    assert.equal (sent.length, 1, 'position watchers with different hashes share one exchange subscription');
+    assert.equal (client.subscriptions['positions']['id'], client.subscriptions['positions::BTC/USDT:USDT']['id']);
+    const positionReqId = sent[0]['req_id'];
+    let positionRejected = false;
+    let symbolRejected = false;
+    positionAll.catch (() => { positionRejected = true; });
+    positionSymbol.catch (() => { symbolRejected = true; });
+    exchange.handleErrorMessage (client, { 'success': false, 'ret_msg': 'denied', 'req_id': positionReqId });
+    await sleep (0);
+    assert (positionRejected && symbolRejected, 'a rejected shared subscription rejects both watchers');
+    assert (!('positions' in client.subscriptions) && !('positions::BTC/USDT:USDT' in client.subscriptions));
 }
 
 export default testBybitWatchTopics;

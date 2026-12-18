@@ -5,7 +5,7 @@ import bitgetRest from '../bitget.js';
 import { AuthenticationError, BadRequest, ArgumentsRequired, ChecksumError, ExchangeError, RateLimitExceeded, UnsubscribeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Fee, FeeString, Market, Num, List, NullableList } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Fee, FeeString, Market, Num, List, NullableList, ADLEvent } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -32,6 +32,8 @@ export default class bitget extends bitgetRest {
                 'cancelAllOrdersWs': false,
                 'watchBalance': true,
                 'watchMyTrades': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'watchOHLCV': true,
                 'unWatchOHLCV': true,
                 'watchOHLCVForSymbols': false,
@@ -2245,6 +2247,51 @@ export default class bitget extends bitgetRest {
 
     /**
      * @method
+     * @name bitget#watchMyADLEvents
+     * @description watch unified trading account ADL execution notifications, including position reductions in progress; side is the affected position's buy or sell side
+     * @see https://www.bitget.com/docs/uta/websocket/private/ADL-Notification-Channel
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events to return
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} a fresh batch of ADL execution notifications
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const symbolResolved = (symbol === undefined) ? undefined : this.symbol (symbol);
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const args: Dict = { 'instType': 'UTA', 'topic': 'adl-notification' };
+        const events = await this.watchPrivate (true, messageHash, 'adl-notification:UTA', args, params) as ADLEvent[];
+        return this.filterBySymbolSinceLimit (events, symbolResolved, since, limit, true);
+    }
+
+    handleMyADLEvent (client: Client, message: Dict): void {
+        const data = this.safeList (message, 'data', []);
+        const events: ADLEvent[] = [];
+        for (let i = 0; i < data.length; i++) {
+            const entry = data[i];
+            const status = this.safeString (entry, 'status');
+            if (status === 'triggered') {
+                const timestamp = this.safeInteger (entry, 'ts');
+                const marketId = this.safeString (entry, 'symbol');
+                events.push ({
+                    'info': entry,
+                    'id': undefined,
+                    'type': 'execution',
+                    'symbol': this.safeSymbol (marketId, undefined, undefined, 'contract'),
+                    'timestamp': timestamp,
+                    'datetime': this.iso8601 (timestamp),
+                    'side': this.safeString (entry, 'side'),
+                    'price': this.safeNumber (entry, 'price'),
+                    'amount': this.safeNumber (entry, 'amount'),
+                });
+            }
+        }
+        this.handleADLEvents (client, events, true);
+    }
+
+    /**
+     * @method
      * @name bitget#watchMyTrades
      * @description watches trades made by the user
      * @see https://www.bitget.com/api-doc/contract/websocket/private/Fill-Channel
@@ -2816,7 +2863,21 @@ export default class bitget extends bitgetRest {
             }
             return false;
         } catch (e) {
-            if (e instanceof AuthenticationError) {
+            const arg = this.safeDict (message, 'arg', {});
+            const topic = this.safeString2 (arg, 'topic', 'channel');
+            const adlSubscription = 'adl-notification:UTA' in client.subscriptions;
+            const authPending = 'authenticated' in client.futures;
+            const unidentifiedAuthError = (topic === undefined) && (e instanceof AuthenticationError) && adlSubscription && !authPending;
+            if ((topic === 'adl-notification') || unidentifiedAuthError) {
+                const hashes = Object.keys (client.futures);
+                for (let i = 0; i < hashes.length; i++) {
+                    const hash = hashes[i];
+                    if ((hash === 'myADLEvents') || (hash.indexOf ('myADLEvents:') === 0)) {
+                        client.reject (e, hash);
+                    }
+                }
+                delete client.subscriptions['adl-notification:UTA'];
+            } else if (e instanceof AuthenticationError) {
                 const messageHash = 'authenticated';
                 client.reject (e, messageHash);
                 if (messageHash in client.subscriptions) {
@@ -2943,6 +3004,7 @@ export default class bitget extends bitgetRest {
             'trade': this.handleTrades,
             'publicTrade': this.handleTrades,
             'fill': this.handleMyTrades,
+            'adl-notification': this.handleMyADLEvent,
             'order': this.handleOrder,
             'orders': this.handleOrder,
             'ordersAlgo': this.handleOrder,

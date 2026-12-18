@@ -3,7 +3,7 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import backpackRest from '../backpack.js';
 import { ArgumentsRequired, BadRequest, BadSymbol, ExchangeError, NotSupported } from '../base/errors.js';
-import type { Balances, Bool, Dict, Dictionary, NullableDict, Fee, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
+import type { ADLEvent, Balances, Bool, Dict, Dictionary, NullableDict, Fee, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import { eddsa } from '../base/functions/crypto.js';
@@ -21,6 +21,8 @@ export default class backpack extends backpackRest {
                 'unWatchBalance': true,
                 'watchBidsAsks': true,
                 'watchMyTrades': false,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'watchOHLCV': true,
                 'watchOHLCVForSymbols': true,
                 'watchOrderBook': true,
@@ -250,7 +252,7 @@ export default class backpack extends backpackRest {
         return await this.watchMultiple (url, messageHashes, message, messageHashes);
     }
 
-    async watchPrivate (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false): Promise<unknown> {
+    async watchPrivate (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false, subscriptionHashes: Strings = undefined): Promise<unknown> {
         this.checkRequiredCredentials ();
         const url: string = this.urls['api']['ws']['private'];
         const instruction = 'subscribe';
@@ -274,7 +276,8 @@ export default class backpack extends backpackRest {
             this.handleUnsubscriptions (url, messageHashes, message);
             return undefined;
         }
-        return await this.watchMultiple (url, messageHashes, message, messageHashes);
+        const hashes = (subscriptionHashes === undefined) ? messageHashes : subscriptionHashes;
+        return await this.watchMultiple (url, messageHashes, message, hashes);
     }
 
     handleUnsubscriptions (url: string, messageHashes: string[], message: Dict): void {
@@ -1320,6 +1323,31 @@ export default class backpack extends backpackRest {
         return await this.watchPrivate (topics, [ messageHash ], this.omit (query, 'stock'), true);
     }
 
+    /**
+     * @method
+     * @name backpack#watchMyADLEvents
+     * @description watches account auto-deleveraging fills
+     * @see https://docs.backpack.exchange/#tag/Streams/Private/Order-update
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const market = (symbol === undefined) ? undefined : this.market (symbol);
+        if ((market !== undefined) && !this.safeBool (market, 'swap')) {
+            throw new NotSupported (this.id + ' watchMyADLEvents() supports swap markets only');
+        }
+        const symbolResolved = (market === undefined) ? undefined : this.safeString (market, 'symbol');
+        const topic = (market === undefined) ? 'account.orderUpdate' : 'account.orderUpdate.' + this.safeString (market, 'id', '');
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const subscriptionHash = (symbolResolved === undefined) ? 'orders' : 'orders:' + symbolResolved;
+        const events = await this.watchPrivate ([ topic ], [ messageHash ], params, false, [ subscriptionHash ]) as ADLEvent[];
+        return this.filterBySymbolSinceLimit (events, symbolResolved, since, limit, true);
+    }
+
     handleOrder (client: Client, message: Dict): void {
         //
         //     {
@@ -1351,6 +1379,21 @@ export default class backpack extends backpackRest {
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (data, 'e', '');
+        const fillAmount = this.safeNumber (data, 'l', 0);
+        if ((event === 'orderFill') && (this.safeString (data, 'O') === 'ADL_AUTOCLOSE') && (fillAmount !== undefined) && (fillAmount > 0)) {
+            const timestamp = this.parseToInt (this.safeInteger2 (data, 'T', 'E', 0) / 1000);
+            this.handleADLEvents (client, [ {
+                'info': data,
+                'id': this.safeString (data, 't'),
+                'type': 'execution',
+                'symbol': symbol,
+                'timestamp': timestamp,
+                'datetime': this.iso8601 (timestamp),
+                'side': this.parseWsOrderSide (this.safeString (data, 'S')),
+                'price': this.safeNumber (data, 'L'),
+                'amount': fillAmount,
+            } ], true);
+        }
         let parsed: Order;
         if ((event.indexOf ('rfq') === 0) || (event.indexOf ('quote') === 0)) {
             parsed = this.parseWsRfqOrder (data, market);

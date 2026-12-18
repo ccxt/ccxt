@@ -688,6 +688,11 @@ Private 🔒:
 - `watch_orders(symbol, since, limit, params)` / `watch_orders_for_symbols`
 - `watch_my_trades(symbol, since, limit, params)` / `watch_my_trades_for_symbols`
 - `watch_positions(symbols, since, limit, params)` / `watch_position` / `watch_position_for_symbols`
+- `watch_positions_adl_rank(symbols, params)` / `watch_position_adl_rank(symbol, params)` — private position ADL updates; the single method requires a selector (`positionId` on BloFin/OKX)
+- `watch_adl_rank(symbol, params)` - Public ADL risk states on Gate and OKX (instrument-family scoped); no numeric rank or normal-risk inference from silence
+- `watch_adl_events(symbol, since, limit, params)` / `watch_adl_event(symbol, params)` - Fresh public ADL warning/execution/telemetry batches or first event; Bybit telemetry is not a confirmed warning
+- `watch_my_adl_events(symbol, since, limit, params)` / `watch_my_adl_event(symbol, params)` - Fresh account ADL execution/notification batches or first event; check `has` and authentication requirements
+- The Rust `ADL` wrapper currently exposes `side` and `positionId` through `raw`, not dedicated fields.
 - `watch_my_liquidations(symbol, since, limit, params)` / `watch_my_liquidations_for_symbols`
 
 🔒 = requires API credentials.

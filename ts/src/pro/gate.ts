@@ -5,7 +5,7 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import gateRest from '../gate.js';
 import { AuthenticationError, BadRequest, ArgumentsRequired, ChecksumError, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Dict, Liquidation, List, OrderType, OrderSide, Num, Market, OrderRequest, Bool, NullableDict, int } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Dict, Liquidation, List, OrderType, OrderSide, Num, Market, OrderRequest, Bool, NullableDict, int, ADL, ADLEvent } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -58,6 +58,11 @@ export default class gate extends gateRest {
                 'watchMyLiquidations': true,
                 'watchMyLiquidationsForSymbols': true,
                 'watchPositions': true,
+                'watchADLRank': true,
+                'watchADLEvent': true,
+                'watchADLEvents': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'unWatchTicker': true,
                 'unWatchTickers': true,
                 'unWatchBidsAsks': true,
@@ -2132,6 +2137,133 @@ export default class gate extends gateRest {
         }, marketResolved);
     }
 
+    /**
+     * @method
+     * @name gate#watchADLRank
+     * @description watch public swap market ADL risk states, without inferring normal risk from silence
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#adl-risk-warning-api
+     * @param {string} symbol unified swap market symbol
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object} an ADL structure with native normal, warning or adl_risk rating
+     */
+    override async watchADLRank (symbol: string, params: Dict = {}): Promise<ADL> {
+        const events = await this.watchADLEvents (symbol, undefined, undefined, params);
+        const event = events[0];
+        return {
+            'info': this.safeDict (event, 'info'),
+            'symbol': this.safeString (event, 'symbol'),
+            'rating': this.safeString (event, 'rating'),
+            'timestamp': this.safeInteger (event, 'timestamp'),
+            'datetime': this.safeString (event, 'datetime'),
+        };
+    }
+
+    /**
+     * @method
+     * @name gate#watchADLEvents
+     * @description watch fresh public swap ADL warning batches, including recovery to normal
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#adl-risk-warning-api
+     * @param {string} symbol unified swap market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events to return
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} ADL warning events, not executed deleverages
+     */
+    override async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        if (!market['swap']) {
+            throw new NotSupported (this.id + ' watchADLEvents() supports swap markets only');
+        }
+        const url = this.getUrlByMarket (market);
+        const messageHash = 'adlEvents:' + market['symbol'];
+        const events = await this.subscribePublic (url, messageHash, [ market['id'] ], 'futures.adl_warning', params, {}) as ADLEvent[];
+        return this.filterBySinceLimit (events, since, limit);
+    }
+
+    /**
+     * @method
+     * @name gate#watchMyADLEvents
+     * @description watch fresh account swap auto deleveraging executions
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#auto-deleverages-api
+     * @param {string} [symbol] unified swap market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events to return
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @param {string} [params.type] market type, swap
+     * @param {string} [params.subType] linear or inverse for symbol-less subscriptions
+     * @returns {object[]} ADL execution events with base amount, when convertible
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const market = (symbol === undefined) ? undefined : this.market (symbol);
+        let type: Str = undefined;
+        let query: Dict = {};
+        [ type, query ] = this.handleMarketTypeAndParams ('watchMyADLEvents', market, params, 'swap');
+        if (type !== 'swap') {
+            throw new NotSupported (this.id + ' watchMyADLEvents() supports swap markets only');
+        }
+        let subType: Str = undefined;
+        [ subType, query ] = this.handleSubTypeAndParams ('watchMyADLEvents', market, query, 'linear');
+        const url = this.getUrlByMarketType (type, subType === 'inverse');
+        const marketId = this.safeString (market, 'id', '!all');
+        const symbolResolved = this.safeString (market, 'symbol');
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const events = await this.subscribePrivate (url, messageHash, [ marketId ], 'futures.auto_deleverages', query, true) as ADLEvent[];
+        return this.filterBySinceLimit (events, since, limit);
+    }
+
+    handleADLWarning (client: Client, message: Dict): void {
+        const rows = this.safeList (message, 'result', []);
+        const events: ADLEvent[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row = this.safeDict (rows, i, {});
+            const marketId = this.safeString (row, 'contract');
+            const timestamp = this.safeInteger (row, 'update_time');
+            events.push ({
+                'info': row,
+                'id': undefined,
+                'type': 'warning',
+                'symbol': this.safeSymbol (marketId, undefined, '_', 'swap'),
+                'timestamp': timestamp,
+                'datetime': this.iso8601 (timestamp),
+                'rating': this.safeString (row, 'state'),
+            });
+        }
+        this.handleADLEvents (client, events, false);
+    }
+
+    handleAutoDeleverages (client: Client, message: Dict): void {
+        const rows = this.safeList (message, 'result', []);
+        const events: ADLEvent[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row = this.safeDict (rows, i, {});
+            const marketId = this.safeString (row, 'contract');
+            const market = this.safeMarket (marketId, undefined, '_', 'swap');
+            const timestamp = this.safeInteger (row, 'time_ms', this.safeTimestamp (row, 'time'));
+            const contracts = this.safeString (row, 'trade_size');
+            const price = this.safeString (row, 'fill_price');
+            let amount: Str = undefined;
+            if (contracts !== undefined) {
+                amount = Precise.stringMul (Precise.stringAbs (contracts), this.safeString (market, 'contractSize'));
+                if (market['inverse']) {
+                    amount = Precise.stringDiv (amount, price);
+                }
+            }
+            events.push ({
+                'info': row,
+                'id': undefined,
+                'type': 'execution',
+                'symbol': market['symbol'],
+                'timestamp': timestamp,
+                'datetime': this.iso8601 (timestamp),
+                'price': this.parseNumber (price),
+                'amount': this.parseNumber (amount),
+            });
+        }
+        this.handleADLEvents (client, events, true);
+    }
+
     handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //    {
@@ -2429,6 +2561,8 @@ export default class gate extends gateRest {
             'order_book_update': this.handleOrderBook,
             'balances': this.handleBalance,
             'liquidates': this.handleLiquidation,
+            'adl_warning': this.handleADLWarning,
+            'auto_deleverages': this.handleAutoDeleverages,
         };
         if ((channelType !== undefined) && (channelType in v4Methods)) {
             const method = v4Methods[channelType];
@@ -2512,7 +2646,7 @@ export default class gate extends gateRest {
         return reqid;
     }
 
-    async subscribePublic (url: Str, messageHash: string, payload: List, channel: Str, params: Dict = {}, subscription: Dict | undefined = undefined): Promise<WsOrderBook | ArrayCacheByTimestamp | undefined> {
+    async subscribePublic (url: Str, messageHash: string, payload: List, channel: Str, params: Dict = {}, subscription: Dict | undefined = undefined): Promise<WsOrderBook | ArrayCacheByTimestamp | ADLEvent[] | undefined> {
         const requestId = this.requestId ();
         const time = this.seconds ();
         const request: Dict = {
@@ -2623,7 +2757,7 @@ export default class gate extends gateRest {
         return await this.watch (url, messageHash, request, messageHash, requestIdResolved);
     }
 
-    async subscribePrivate (url: Str, messageHash: string, payload: List | undefined, channel: string, params: Dict, requiresUid: Bool = false): Promise<ArrayCacheBySymbolById | Balances | Position[] | Liquidation[]> {
+    async subscribePrivate (url: Str, messageHash: string, payload: List | undefined, channel: string, params: Dict, requiresUid: Bool = false): Promise<ArrayCacheBySymbolById | Balances | Position[] | Liquidation[] | ADLEvent[]> {
         this.checkRequiredCredentials ();
         // uid is required for some subscriptions only so it's not a part of required credentials
         if (requiresUid) {

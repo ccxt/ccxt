@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import blofinRest from '../blofin.js';
 import { NotSupported, ArgumentsRequired, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Dictionary, Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, Dict, NullableList } from '../base/types.js';
+import type { Dictionary, Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, Dict, NullableList, ADL } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -30,6 +30,8 @@ export default class blofin extends blofinRest {
                 'watchOrders': true,
                 'watchOrdersForSymbols': true,
                 'watchPositions': true,
+                'watchPositionADLRank': true,
+                'watchPositionsADLRank': true,
                 'unWatchTrades': true,
                 'unWatchTradesForSymbols': true,
                 'unWatchOHLCV': true,
@@ -56,6 +58,7 @@ export default class blofin extends blofinRest {
             'options': {
                 'defaultType': 'swap',
                 'tradesLimit': 1000,
+                'watchPositionADLRank': { 'requirePositionId': true },
                 // orderbook channel can be one from:
                 //  - "books": 200 depth levels will be pushed in the initial full snapshot. Incremental data will be pushed every 100 ms for the changes in the order book during that period of time.
                 //  - "books5": 5 depth levels snapshot will be pushed every time. Snapshot data will be pushed every 100 ms when there are changes in the 5 depth levels snapshot.
@@ -742,6 +745,28 @@ export default class blofin extends blofinRest {
         return this.filterBySymbolsSinceLimit (this.positions, symbols, since, limit);
     }
 
+    /**
+     * @method
+     * @name blofin#watchPositionsADLRank
+     * @see https://docs.blofin.com/index.html#ws-positions-channel
+     * @description watch private position auto deleveraging ranks
+     * @param {string[]} [symbols] unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} a list of auto deleveraging rank structures
+     */
+    override async watchPositionsADLRank (symbols: Strings = undefined, params: Dict = {}): Promise<ADL[]> {
+        await this.authenticate ();
+        await this.loadMarkets ();
+        while (true) {
+            const positions = await this.watchMultipleWrapper (false, 'positions', 'watchPositions', symbols, params) as List;
+            const ranks: ADL[] = this.parsePositionADLRanks (positions);
+            const ranksLength = ranks.length;
+            if (ranksLength > 0) {
+                return ranks;
+            }
+        }
+    }
+
     handlePositions (client: Client, message: Dict): void {
         //
         //     {
@@ -756,17 +781,28 @@ export default class blofin extends blofinRest {
         }
         const cache = this.positions;
         const arg = this.safeDict (message, 'arg');
-        const channelName = this.safeString (arg, 'channel');
+        const channelName = this.safeString (arg, 'channel', '');
         const data: List = this.safeList (message, 'data') as List;
         const newPositions: List = [];
         for (let i = 0; i < data.length; i++) {
             const position = this.parsePosition (this.safeDict (data, i, {}));
-            newPositions.push (position);
+            newPositions.push (this.extend ({}, position));
             cache.append (position);
-            if (channelName !== undefined) {
-                client.resolve ([ position ], channelName + ':' + this.safeString (position, 'symbol', ''));
+        }
+        const symbols: Dict = {};
+        for (let i = 0; i < newPositions.length; i++) {
+            const symbol = this.safeString (newPositions[i], 'symbol');
+            if (symbol !== undefined) {
+                symbols[symbol] = true;
             }
         }
+        const keys = Object.keys (symbols);
+        for (let i = 0; i < keys.length; i++) {
+            const symbol = keys[i];
+            const positions = this.filterByArray (newPositions, 'symbol', [ symbol ], false);
+            client.resolve (positions, channelName + ':' + symbol);
+        }
+        client.resolve (newPositions, channelName);
     }
 
     /**
@@ -880,7 +916,8 @@ export default class blofin extends blofinRest {
         }
         const typeUrls: Dict = this.safeDict (this.urls['api']['ws'], marketType, {});
         const url = this.safeString (typeUrls, privateOrPublic);
-        return await this.watchMultiple (url, messageHashes, this.deepExtend (request, paramsMarketType), messageHashes);
+        const subscriptionHashes = (channelName === 'positions') ? [ 'positions-channel' ] : messageHashes;
+        return await this.watchMultiple (url, messageHashes, this.deepExtend (request, paramsMarketType), subscriptionHashes);
     }
 
     async unsubscribeMultipleWrapper (channelName: string, callerMethodName: string, symbolsArray: List, params: Dict = {}): Promise<unknown> {

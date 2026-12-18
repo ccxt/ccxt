@@ -116,6 +116,7 @@ interface GoStructConv {
 const GO_STRUCT_CONVS: Record<string, GoStructConv> = {
     Account: { goType: 'Account', fromMap: 'AccountFromMap', toMap: 'AccountToMap', listFromList: 'AccountsFromList', listToList: 'AccountsToList', newFn: 'NewAccount' },
     ADL: { goType: 'ADL', fromMap: 'ADLFromMap', toMap: 'ADLToMap', listFromList: 'ADLsFromList', listToList: 'ADLsToList', newFn: 'NewADL' },
+    ADLEvent: { goType: 'ADLEvent', fromMap: 'ADLEventFromMap', toMap: 'ADLEventToMap', listFromList: 'ADLEventsFromList', listToList: 'ADLEventsToList', newFn: 'NewADLEvent' },
     Balance: { goType: 'Balance', fromMap: 'BalanceFromMap', newFn: 'NewBalance' },
     Balances: { goType: 'Balances', fromMap: 'BalancesFromMap', toMap: 'BalancesToMap', newFn: 'NewBalances' },
     BorrowInterest: { goType: 'BorrowInterest', fromMap: 'BorrowInterestFromMap', toMap: 'BorrowInterestToMap', listFromList: 'BorrowInterestsFromList', listToList: 'BorrowInterestsToList', newFn: 'NewBorrowInterest' },
@@ -354,6 +355,13 @@ const GO_METHOD_RETURN_OVERRIDES: Record<string, string> = {
     createConvertTrade: 'Conversion',
     fetchConvertTradeHistory: '[]Conversion',
     fetchPositionsADLRank: '[]ADL',
+    watchADLRank: 'ADL',
+    watchPositionADLRank: 'ADL',
+    watchPositionsADLRank: '[]ADL',
+    watchADLEvent: 'ADLEvent',
+    watchADLEvents: '[]ADLEvent',
+    watchMyADLEvent: 'ADLEvent',
+    watchMyADLEvents: '[]ADLEvent',
     watchBalance: 'Balances',
     watchTicker: 'Ticker',
     watchTickers: 'map[string]Ticker',
@@ -8275,4 +8283,3 @@ export class GoPrinter implements IRPrinter {
         return sections.join('\n\n') + '\n';
     }
 }
-

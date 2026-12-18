@@ -35,6 +35,10 @@ const GO_PREDICTION_STRUCT_FIELDS: [string, string][] = [
     ['Events_by_slug', 'map[string]any'], ['ReloadingEvents', 'bool'], ['EventsLoading', 'any'],
 ];
 
+function missingBaseOptions(names: Iterable<string>, existing: string): boolean {
+    return [...names].some(name => !existing.includes(`type ${name}OptionsStruct struct`));
+}
+
 // Methods dispatched through DerivedExchange, grouped by async vs synchronous ABI.
 const VIRTUAL_BASE_METHODS: Record<string, boolean> = Object.fromEntries([
     ...('cancelOrder cancelOrdersWithClientOrderIds cancelOrderWithClient createOrder editOrder editOrderWithClientOrderId fetchAccounts'
@@ -53,7 +57,8 @@ const VIRTUAL_BASE_METHODS: Record<string, boolean> = Object.fromEntries([
         + ' fetchTradingFeesWs fetchWithdrawalsWs unWatchBidsAsks unWatchMyTrades unWatchOHLCV watchBalance watchBidsAsks watchLiquidations'
         + ' watchMarkPrice watchMarkPrices watchMyLiquidations watchMyLiquidationsForSymbols watchMyTrades watchOHLCV watchOHLCVForSymbols'
         + ' watchOrderBook watchOrderBookForSymbols watchOrders watchOrdersForSymbols watchPosition watchPositions watchTicker watchTickers'
-        + ' watchTrades watchTradesForSymbols withdrawWs fetchPositionsADLRank').split(' ').map(name => [name, true]),
+        + ' watchTrades watchTradesForSymbols withdrawWs fetchPositionsADLRank watchADLRank watchPositionADLRank watchPositionsADLRank'
+        + ' watchADLEvent watchADLEvents watchMyADLEvent watchMyADLEvents').split(' ').map(name => [name, true]),
     ...('createExpiredOptionMarket signEvmTransaction parseAccount parseBalance parseOrderBookBidsAsks parseBorrowInterest parseBorrowRate'
         + ' parseCurrency parseDeposit parseDepositAddress parseDepositStatus parseDepositWithdrawFee parseFundingRate parseFundingRateHistory'
         + ' parseIncome parseLedgerEntry parseLiquidation parseMarginMode parseMarginModification parseMarket parseMarketLeverageTiers'
@@ -105,7 +110,8 @@ const INTERFACE_METHODS = [
     'unWatchTicker', 'unWatchTickers', 'unWatchTrades', 'unWatchTradesForSymbols', 'watchBalance', 'watchBidsAsks',
     'watchLiquidations', 'watchMarkPrice', 'watchMarkPrices', 'watchMyLiquidations', 'watchMyLiquidationsForSymbols',
     'watchMyTrades', 'watchOHLCV', 'watchOHLCVForSymbols', 'watchOrderBook', 'watchOrderBookForSymbols', 'watchOrders',
-    'watchOrdersForSymbols', 'watchPosition', 'watchPositions', 'watchTicker', 'watchTickers', 'watchTrades',
+    'watchOrdersForSymbols', 'watchPosition', 'watchPositions', 'watchADLRank', 'watchPositionADLRank', 'watchPositionsADLRank', 'watchTicker', 'watchTickers', 'watchTrades',
+    'watchADLEvent', 'watchADLEvents', 'watchMyADLEvent', 'watchMyADLEvents',
     'watchTradesForSymbols', 'withdrawWs',
 ];
 const WRAPPER_PREFIXES = ['fetch', 'create', 'edit', 'cancel', 'closePosition', 'setP', 'setM', 'setL', 'transfer', 'withdraw', 'watch', 'unWatch'];
@@ -176,7 +182,7 @@ const MAP_FIELDS: Record<string, string> = { AllGreeks: 'Greeks', OptionChain: '
 const STRUCT_TYPES = new Set([
     'DepositAddress', 'FundingRate', 'Leverage', 'MarginMode', 'Greeks', 'Option', 'Conversion', 'BorrowInterest', 'LongShortRatio',
     'FundingRateHistory', 'Trade', 'Order', 'Position', 'LedgerEntry', 'OpenInterest', 'Ticker', 'Transaction', 'TransferEntry',
-    'TradingFeeInterface', 'MarginModification', 'Liquidation', 'ADL', 'CrossBorrowRate', 'IsolatedBorrowRate', 'LastPrice',
+    'TradingFeeInterface', 'MarginModification', 'Liquidation', 'ADL', 'ADLEvent', 'CrossBorrowRate', 'IsolatedBorrowRate', 'LastPrice',
     'FundingHistory', 'LeverageTier', 'Status', 'PositionModeInfo', 'DepositWithdrawFee', 'Account', 'OrderBook', 'OrderBookL3',
     'MarginLoan', 'Balance', 'Balances', 'LeverageTiers', 'MarketInterface', 'Currency', 'Currencies', 'PredictionTicker',
     'PredictionOrder', 'PredictionTrade', 'PredictionPosition', 'PredictionOrderBook', 'PredictionTradingFee', 'PredictionOpenInterest',
@@ -185,7 +191,7 @@ const STRUCT_TYPES = new Set([
 const LIST_CONVERTERS: Record<string, string> = {
     ...Object.fromEntries([
         'Trade', 'Order', 'OHLCV', 'Position', 'Transaction', 'OpenInterest', 'Conversion', 'Liquidation', 'BorrowInterest',
-        'LeverageTier', 'MarginModification', 'LongShortRatio', 'ADL', 'Account', 'PredictionOrder', 'PredictionTrade',
+        'LeverageTier', 'MarginModification', 'LongShortRatio', 'ADL', 'ADLEvent', 'Account', 'PredictionOrder', 'PredictionTrade',
         'PredictionPosition', 'PredictionEvent', 'PredictionSettlement', 'MarketInterface',
     ].map(t => [t, `${t}sToList`])),
     LedgerEntry: 'LedgerEntriesToList', DepositAddress: 'DepositAddressesToList', TransferEntry: 'TransferEntriesToList',
@@ -792,6 +798,15 @@ class NewTranspiler {
             this.transpilePredictionBaseMethods(force);
             this.createDynamicInstanceFile(false, false, force);
             this.createTypedInterfaceFile(force);
+            const optionsFile = `${EXCHANGES_FOLDER}/exchange_wrapper_structs.go`;
+            const existing = fs.existsSync(optionsFile) ? fs.readFileSync(optionsFile, 'utf8') : '';
+            const typedInterface = fs.readFileSync(TYPED_INTERFACE_FILE, 'utf8');
+            const referencedOptions = Array.from(typedInterface.matchAll(/\b(\w+)Options\b/g), match => match[1]);
+            if (missingBaseOptions([...this.options.keys(), ...referencedOptions], existing)) {
+                log.bright.cyan('[go] Base options changed; rebuilding the shared options registry');
+                force = true;
+                this.skippedUnchangedExchanges = false;
+            }
         }
         if (!examplesOnly) {
             // Prediction's option declarations are shared: a scoped build must still collect all of them.
@@ -840,6 +855,8 @@ function runGofmtGate(explicit: string[]) {
 
 function selfTest(driver: NewTranspiler) {
     assert.deepEqual(goPredictionEndpointBodySelfTest(), []);
+    assert.equal(missingBaseOptions(['WatchADLRank'], ''), true);
+    assert.equal(missingBaseOptions(['WatchADLRank'], 'type WatchADLRankOptionsStruct struct {'), false);
     const src = `export default class demo extends Exchange {
         getCount(): number { return 7; }
         getBroad(): Dict {
