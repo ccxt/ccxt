@@ -415,71 +415,68 @@ export default class etoro extends Exchange {
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const fetchFutures = this.safeBool (fetchMarketsOptions, 'futures', true);
-        const promises: List = [
-            this.publicGetV1MarketDataInstruments (params),
-            //
-            // {
-            //     "instrumentDisplayDatas": [
-            //         {
-            //             instrumentID: 1,
-            //             instrumentDisplayName: "EUR/USD",
-            //             instrumentTypeID: 1,
-            //             exchangeID: 1,
-            //             images: [ ... ],
-            //             symbolFull: "EURUSD", // AAPL, AAPL.RTH, etc
-            //             priceSource: "eToro", // NASDAQ, NYSE, LSE, etc.
-            //             hasExpirationDate: false,
-            //             isInternalInstrument: false,
-            //             distributionType: 5,
-            //         }
-            //     ]
-            // }
-            //
-            this.fetchInstrumentsSearchData (),
-            //
-            // [
-            //     {
-            //         instrumentId: 13978,
-            //         isDelisted: false,
-            //         isCurrentlyTradable: false,
-            //         currentRate: 765,
-            //         cvtBid: 0.14544481,
-            //     }
-            // }
-            //
-        ];
-        if (fetchFutures) {
-            promises.push (this.fetchFuturesInstruments ());
-            //
-            // [
-            //     {
-            //         instrumentId: 200000,
-            //         displayName: "Micro E-mini S&P 500 Mar 25 Future (MES.MAR25)",
-            //         type: "Indices",
-            //         symbol: "SP500.MAR25",
-            //         exchangeId: 40,
-            //         multiplier: 5,
-            //         lastTradingDateTime: "2025-03-21T20:00:00Z",
-            //         expirationDateTime: "2025-03-21T20:00:00Z",
-            //         image: { uri: "...", backgroundColor: "#251F1F", },
-            //     }
-            // ]
-            //
-        }
-        const results = await Promise.all (promises);
-        const instrumentsResponse = this.safeDict (results, 0, {});
+        const instrumentsPromise = this.publicGetV1MarketDataInstruments (params);
+        //
+        // {
+        //     "instrumentDisplayDatas": [
+        //         {
+        //             instrumentID: 1,
+        //             instrumentDisplayName: "EUR/USD",
+        //             instrumentTypeID: 1,
+        //             exchangeID: 1,
+        //             images: [ ... ],
+        //             symbolFull: "EURUSD", // AAPL, AAPL.RTH, etc
+        //             priceSource: "eToro", // NASDAQ, NYSE, LSE, etc.
+        //             hasExpirationDate: false,
+        //             isInternalInstrument: false,
+        //             distributionType: 5,
+        //         }
+        //     ]
+        // }
+        //
+        const searchPromise = this.loadInstrumentsSearchData ();
+        //
+        // [
+        //     {
+        //         instrumentId: 13978,
+        //         isDelisted: false,
+        //         isCurrentlyTradable: false,
+        //         currentRate: 765,
+        //         cvtBid: 0.14544481,
+        //     }
+        // }
+        //
+        const responses: List = await Promise.all ([ instrumentsPromise, searchPromise ]);
+        const instrumentsResponse = this.safeDict (responses, 0, {});
         const instruments = this.safeList (instrumentsResponse, 'instrumentDisplayDatas', []);
-        const searchResults = this.safeList (results, 1, []);
-        const futuresResults = this.safeList (results, 2, []);
-        const searchById = this.indexBy (searchResults, 'instrumentId');
-        const futuresById = this.indexBy (futuresResults, 'instrumentId');
+        const searchResults = this.safeList (responses, 1, []);
+        // empty when the futures are disabled with options['fetchMarkets']['futures'] = false
+        const futuresResults: Dict[] = await this.loadFuturesInstruments ();
+        //
+        // [
+        //     {
+        //         instrumentId: 200000,
+        //         displayName: "Micro E-mini S&P 500 Mar 25 Future (MES.MAR25)",
+        //         type: "Indices",
+        //         symbol: "SP500.MAR25",
+        //         exchangeId: 40,
+        //         multiplier: 5,
+        //         lastTradingDateTime: "2025-03-21T20:00:00Z",
+        //         expirationDateTime: "2025-03-21T20:00:00Z",
+        //         image: { uri: "...", backgroundColor: "#251F1F", },
+        //     }
+        // ]
+        //
+        // the ids are numbers, indexBy keeps them as numeric keys in python, so the entries are keyed by the string id instead
+        const searchById = this.indexByStringId (searchResults, 'instrumentId');
+        const futuresById = this.indexByStringId (futuresResults, 'instrumentId');
         const allowedTypes = this.safeList (fetchMarketsOptions, 'typeIds', []);
         const futuresExchangeId = this.safeString (fetchMarketsOptions, 'futuresExchangeId', '40');
         const ignoredIds = this.safeList (fetchMarketsOptions, 'futuresIgnoredInstrumentIds', []);
         const spotTypes = this.safeList (fetchMarketsOptions, 'spotInstrumentTypes', []);
-        const publicInstruments = [];
+        const publicInstruments: Dict[] = [];
         for (let i = 0; i < instruments.length; i++) {
-            const instrument = instruments[i];
+            const instrument = this.safeDict (instruments, i, {});
             const isInternal = this.safeBool (instrument, 'isInternalInstrument', false);
             const instrumentId = this.safeInteger (instrument, 'instrumentID');
             if (isInternal || (this.inArray (instrumentId, ignoredIds))) {
@@ -490,17 +487,17 @@ export default class etoro extends Exchange {
         const rates = this.getConversionReferenceRates (publicInstruments, searchById);
         const cryptoSymbols: Dict = {};
         for (let i = 0; i < publicInstruments.length; i++) {
-            const instrument = publicInstruments[i];
+            const instrument: Dict = publicInstruments[i];
             if (this.safeInteger (instrument, 'instrumentTypeID') === 10) {
                 const symbolFull = this.safeString (instrument, 'symbolFull', '');
                 const upperSymbolFull = symbolFull.toUpperCase ();
                 cryptoSymbols[upperSymbolFull] = true;
             }
         }
-        const result = [];
+        const result: Market[] = [];
         for (let i = 0; i < publicInstruments.length; i++) {
-            const instrument = publicInstruments[i];
-            const instrumentId = this.safeString (instrument, 'instrumentID');
+            const instrument: Dict = publicInstruments[i];
+            const instrumentId = this.safeString (instrument, 'instrumentID', '');
             const typeId = this.safeInteger (instrument, 'instrumentTypeID');
             const exchangeId = this.safeString (instrument, 'exchangeID');
             const searchEntry = this.safeDict (searchById, instrumentId);
@@ -509,7 +506,8 @@ export default class etoro extends Exchange {
             });
             if (exchangeId === futuresExchangeId) {
                 if (fetchFutures) {
-                    const futureMarket = this.parseFutureMarket (extended, this.safeDict (futuresById, instrumentId, {}));
+                    const futureEntry: Dict = this.safeDict (futuresById, instrumentId, {});
+                    const futureMarket = this.parseFutureMarket (extended, futureEntry);
                     if (futureMarket !== undefined) {
                         result.push (futureMarket);
                     }
@@ -528,15 +526,28 @@ export default class etoro extends Exchange {
         return result;
     }
 
+    indexByStringId (entries: Dict[], key: string): Dict {
+        const result: Dict = {};
+        const entriesArray = this.toArray (entries);
+        for (let i = 0; i < entriesArray.length; i++) {
+            const entry = this.safeDict (entriesArray, i, {});
+            const id = this.safeString (entry, key);
+            if (id !== undefined) {
+                result[id] = entry;
+            }
+        }
+        return result;
+    }
+
     /**
      * @ignore
      * @method
-     * @name etoro#fetchInstrumentsSearchData
+     * @name etoro#loadInstrumentsSearchData
      * @description fetches conversion rates and listing status of all instruments, indexed by instrument id
      * @see https://api-portal.etoro.com/api-reference/market-data/search-for-instruments.md
      * @returns {object[]} a list of search entries
      */
-    async fetchInstrumentsSearchData (): Promise<Dict[]> {
+    async loadInstrumentsSearchData (): Promise<Dict[]> {
         const pageSize = 5000;
         const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const maxPages = this.safeInteger (fetchMarketOptions, 'maxPagesForSearch', 10);
@@ -580,15 +591,19 @@ export default class etoro extends Exchange {
     /**
      * @ignore
      * @method
-     * @name etoro#fetchFuturesInstruments
+     * @name etoro#loadFuturesInstruments
      * @description fetches the expiry and multiplier of CME futures instruments
      * @see https://api-portal.etoro.com/api-reference/market-data/search-for-securities-instruments-by-id-or-symbol.md
      * @returns {object[]} a list of futures instruments
      */
-    async fetchFuturesInstruments (): Promise<Dict[]> {
+    async loadFuturesInstruments (): Promise<Dict[]> {
         let result: Dict[] = [];
         let pageToken: Str = undefined;
         const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
+        const fetchFutures = this.safeBool (fetchMarketOptions, 'futures', true);
+        if (!fetchFutures) {
+            return result;
+        }
         const maxPages = this.safeInteger (fetchMarketOptions, 'maxPagesForFutures', 10);
         for (let i = 0; i < maxPages; i++) {
             const request: Dict = {
@@ -643,7 +658,7 @@ export default class etoro extends Exchange {
             'USD': '1',
         };
         for (let i = 0; i < instruments.length; i++) {
-            const instrument = instruments[i];
+            const instrument: Dict = instruments[i];
             const symbolFull = this.safeString (instrument, 'symbolFull', '');
             const typeId = this.safeInteger (instrument, 'instrumentTypeID');
             if ((typeId !== 1) || (symbolFull.length !== 6)) {
@@ -698,9 +713,9 @@ export default class etoro extends Exchange {
             const cryptoQuotes = this.safeList (fetchMarketOptions, 'cryptoQuotes', []);
             for (let i = 0; i < cryptoQuotes.length; i++) {
                 const cryptoQuote = this.safeString (cryptoQuotes, i, '');
-                if ((upperSymbol.length > cryptoQuote.length) && upperSymbol.endsWith (cryptoQuote)) {
-                    const baseLength = (upperSymbol.length - cryptoQuote.length);
-                    const baseId = upperSymbol.slice (0, baseLength);
+                const baseLength = upperSymbol.length - cryptoQuote.length;
+                if ((baseLength > 0) && upperSymbol.endsWith (cryptoQuote)) {
+                    const baseId: string = upperSymbol.slice (0, baseLength);
                     if ((baseId in cryptoSymbols) || (baseId === 'GOLD')) {
                         return [ baseId, cryptoQuote ];
                     }
@@ -718,10 +733,11 @@ export default class etoro extends Exchange {
             const defaultRate = this.safeString (rates, defaultQuote);
             if (!this.isCloseConversionRate (cvtBid, defaultRate)) {
                 const codes = Object.keys (rates);
-                const found = [];
+                const found: string[] = [];
                 for (let i = 0; i < codes.length; i++) {
                     const code = codes[i];
-                    if (this.isCloseConversionRate (cvtBid, rates[code])) {
+                    const codeRate = this.safeString (rates, code);
+                    if (this.isCloseConversionRate (cvtBid, codeRate)) {
                         found.push (code);
                     }
                 }
@@ -734,14 +750,15 @@ export default class etoro extends Exchange {
         return [ symbolFull, quoteId ];
     }
 
-    safeEtoroCurrencyCode (currencyId: Str): Str {
-        if (currencyId === undefined) {
-            return undefined;
-        }
+    safeEtoroCurrencyCode (currencyId: string): string {
         let code = currencyId.toUpperCase ();
         code = code.replaceAll ('/', '-');
         code = code.replaceAll (' ', '-');
-        return this.safeCurrencyCode (code);
+        const unified = this.safeCurrencyCode (code);
+        if (unified === undefined) {
+            return code;
+        }
+        return unified;
     }
 
     parseEtoroMarket (instrument: Dict, baseAndQuote: string[], marketType: string): Market {
@@ -762,8 +779,8 @@ export default class etoro extends Exchange {
         const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const id = this.safeString (instrument, 'instrumentID');
         const typeId = this.safeString (instrument, 'instrumentTypeID');
-        const base = this.safeEtoroCurrencyCode (baseAndQuote[0]);
-        const quote = this.safeEtoroCurrencyCode (baseAndQuote[1]);
+        const base = this.safeEtoroCurrencyCode (this.safeString (baseAndQuote, 0, ''));
+        const quote = this.safeEtoroCurrencyCode (this.safeString (baseAndQuote, 1, ''));
         const isSpot = (marketType === 'spot');
         const isCfd = !isSpot; // the leveraged (non-real) instruments are undated cash-settled cfds
         const products = this.safeDict (fetchMarketOptions, 'products', {});
@@ -884,12 +901,11 @@ export default class etoro extends Exchange {
         for (let i = 0; i < partsLength - 1; i++) {
             baseParts.push (this.safeString (parts, i, ''));
         }
-        let baseId: string = baseParts.join ('.');
-        let quoteId = 'USD';
-        if ((typeId === 1) && (baseId.length === 6)) {
-            quoteId = baseId.slice (3, 6);
-            baseId = baseId.slice (0, 3);
-        }
+        const joinedId: string = baseParts.join ('.');
+        // a forex future (e.g. EURUSD.MAR28) carries both currencies in the symbol
+        const isForexPair = (typeId === 1) && (joinedId.length === 6);
+        const baseId: string = isForexPair ? joinedId.slice (0, 3) : joinedId;
+        const quoteId: string = isForexPair ? joinedId.slice (3, 6) : 'USD';
         let expiry: Int = undefined;
         const expirationDateTime = this.safeString (futureInfo, 'expirationDateTime');
         // placeholder expiries (year 2221/2222) are resolved from the symbol suffix, e.g. SP500.MAR28
@@ -924,13 +940,15 @@ export default class etoro extends Exchange {
             return undefined;
         }
         const base = this.safeEtoroCurrencyCode (baseId);
-        const quote = this.safeCurrencyCode (quoteId);
+        const quote = this.safeEtoroCurrencyCode (quoteId);
         const settle = 'USD';
         const symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
         const searchEntry = this.safeDict (instrument, 'search');
         let active = false;
         if (searchEntry !== undefined) {
-            active = !this.safeBool (searchEntry, 'isDelisted', false) && (expiry > this.milliseconds ());
+            const now = this.milliseconds ();
+            const notExpired = (expiry > now);
+            active = !this.safeBool (searchEntry, 'isDelisted', false) && notExpired;
         }
         const pricePrecisions = this.safeDict (fetchMarketOptions, 'pricePrecision', {});
         const amountPrecisions = this.safeDict (fetchMarketOptions, 'amountPrecision', {});
@@ -1009,11 +1027,12 @@ export default class etoro extends Exchange {
         };
         const response = await this.publicGetV1MarketDataInstrumentsRates (this.extend (request, params));
         const rates = this.safeList (response, 'rates', []);
-        const first = this.safeDict (rates, 0);
-        if (first === undefined) {
+        const numRates = rates.length;
+        if (numRates === 0) {
             throw new BadSymbol (this.id + ' fetchTicker() could not find a ticker for ' + symbol);
         }
-        return this.parseTicker (first, market);
+        const first = this.safeDict (rates, 0, {});
+        return this.parseTicker (first as Dict, market);
     }
 
     /**
@@ -1040,48 +1059,55 @@ export default class etoro extends Exchange {
                 }
             }
         }
+        // the same instrument id is shared by the spot and the swap market
         const symbolsById: Dict = {};
-        const ids = [];
+        const ids: string[] = [];
         for (let i = 0; i < requestedSymbols.length; i++) {
             const market = this.market (requestedSymbols[i]);
             const marketId = this.safeString (market, 'id', '');
-            let marketSymbols = this.safeList (symbolsById, marketId);
-            if (marketSymbols === undefined) {
-                marketSymbols = [];
+            const known: string[] = this.safeList (symbolsById, marketId, []);
+            const knownLength = known.length;
+            if (knownLength === 0) {
                 ids.push (marketId);
             }
-            marketSymbols.push (market['symbol']);
+            const marketSymbols: string[] = this.arrayConcat (known, [ this.safeString (market, 'symbol', '') ]);
             symbolsById[marketId] = marketSymbols;
         }
         // longer instrument id lists are rejected with 414 URI Too Long
-        let chunkSize: Int = undefined;
-        let query: NullableDict = undefined;
-        [ chunkSize, query ] = this.handleOptionAndParams (params, 'fetchTickers', 'chunkSize', 600);
-        const promises: List = [];
+        const fetchTickersOptions = this.safeDict (this.options, 'fetchTickers', {});
+        const defaultChunkSize = this.safeInteger (fetchTickersOptions, 'chunkSize', 600);
+        const chunkSize = this.parseToInt (this.safeInteger (params, 'chunkSize', defaultChunkSize));
+        const query = this.omit (params, 'chunkSize');
+        const promises: Promise<Dict>[] = [];
+        // the ids are split into chunks of chunkSize, the last chunk is the rest
+        let chunk: string[] = [];
         const idsLength = ids.length;
-        let start = 0;
-        while (start < idsLength) {
-            const end = Math.min (this.sum (start, chunkSize), idsLength);
-            const chunk = this.arraySlice (ids, start, end);
-            const request: Dict = {
-                'instrumentIds': chunk.join (','),
-            };
-            promises.push (this.publicGetV1MarketDataInstrumentsRates (this.extend (request, query)));
-            start = this.sum (start, chunkSize);
+        for (let i = 0; i < idsLength; i++) {
+            chunk.push (ids[i]);
+            const chunkLength = chunk.length;
+            const isLast = (i + 1 >= idsLength);
+            if ((chunkLength >= chunkSize) || isLast) {
+                const request: Dict = {
+                    'instrumentIds': chunk.join (','),
+                };
+                promises.push (this.publicGetV1MarketDataInstrumentsRates (this.extend (request, query)));
+                chunk = [];
+            }
         }
-        const responses: List = await Promise.all (promises);
+        const responses: Dict[] = await Promise.all (promises);
         const result: Dict = {};
         for (let i = 0; i < responses.length; i++) {
             const chunkResponse = this.safeDict (responses, i, {});
             const rates = this.safeList (chunkResponse, 'rates', []);
             for (let j = 0; j < rates.length; j++) {
-                const rate = rates[j];
-                const marketId = this.safeString (rate, 'instrumentID');
-                // the same instrument id is shared by the spot and the swap market
+                const rate = this.safeDict (rates, j, {});
+                const marketId = this.safeString (rate, 'instrumentID', '');
                 const marketSymbols = this.safeList (symbolsById, marketId, []);
                 for (let k = 0; k < marketSymbols.length; k++) {
-                    const market = this.market (marketSymbols[k]);
-                    result[market['symbol']] = this.parseTicker (rate, market);
+                    const marketSymbol = this.safeString (marketSymbols, k, '');
+                    const market = this.market (marketSymbol);
+                    const ticker = this.parseTicker (rate as Dict, market);
+                    result[marketSymbol] = ticker;
                 }
             }
         }
@@ -1151,6 +1177,24 @@ export default class etoro extends Exchange {
         }, marketResolved);
     }
 
+    getCandlesCount (timeframe: string, since: Int, until: Int, limit: Int): Int {
+        // the live endpoint returns the latest candles only, enough of them are requested to reach back to since or past until
+        const duration = this.parseTimeframe (timeframe) * 1000;
+        const now = this.milliseconds ();
+        const maxCount = this.parseToInt (this.safeInteger ({ 'limit': limit }, 'limit', 100));
+        let count = maxCount;
+        if (since !== undefined) {
+            count = this.sum (this.parseToInt ((now - since) / duration), 2);
+        } else if (until !== undefined) {
+            count = this.sum (this.parseToInt ((now - until) / duration), this.sum (maxCount, 2));
+        }
+        const countInt = this.parseToInt (count);
+        if (countInt > 1000) {
+            return 1000;
+        }
+        return countInt;
+    }
+
     /**
      * @method
      * @name etoro#fetchOHLCV
@@ -1179,17 +1223,7 @@ export default class etoro extends Exchange {
         const historical = this.safeBool (params, 'historical', isOlder);
         const query = this.omit (params, [ 'until', 'historical' ]);
         if (!historical) {
-            const maxCount = (limit === undefined) ? 100 : limit;
-            let candlesCount = maxCount;
-            if (since !== undefined) {
-                // enough candles to reach back to since
-                candlesCount = this.sum (this.parseToInt ((now - since) / duration), 2);
-            } else if (until !== undefined) {
-                // enough candles to reach back past until
-                const addCount = this.sum (maxCount, 2);
-                candlesCount = this.sum (this.parseToInt ((now - until) / duration), addCount);
-            }
-            candlesCount = Math.min (candlesCount, 1000);
+            const candlesCount = this.getCandlesCount (timeframe, since, until, limit);
             const candlesRequest: Dict = {
                 'instrumentId': market['id'],
                 'direction': 'desc',
@@ -1239,21 +1273,22 @@ export default class etoro extends Exchange {
             }
             return this.filterBySinceLimit (filtered, since, limit, 0);
         }
-        const dataLimit = (limit === undefined) ? 100 : Math.min (limit, 2000);
+        let dataLimit: int = 100;
+        if (limit !== undefined) {
+            dataLimit = Math.min (limit, 2000);
+        }
         const request: Dict = {
             'instrumentId': market['id'],
             'interval': timeframe,
             'limit': dataLimit,
         };
-        let endTime = until;
         if (since !== undefined) {
             request['from'] = this.iso8601 (since);
-            if (endTime === undefined) {
-                endTime = this.sum (since, duration * dataLimit);
-            }
         }
-        if (endTime !== undefined) {
-            request['to'] = this.iso8601 (endTime);
+        if (until !== undefined) {
+            request['to'] = this.iso8601 (until);
+        } else if (since !== undefined) {
+            request['to'] = this.iso8601 (this.sum (since, duration * dataLimit));
         }
         const response = await this.publicGetV1DataInstrumentsInstrumentIdCandles (this.extend (request, query));
         //
@@ -1490,8 +1525,12 @@ export default class etoro extends Exchange {
     safeEtoroMarket (instrumentId: Str, settlementType: Str = undefined, market: Market = undefined): MarketInterface {
         if (market !== undefined) {
             // the requested market wins over the reported settlement type, e.g. etoro reports rejected real (spot) crypto orders as cfd
-            const marketId = this.safeString (market, 'id');
-            if ((settlementType === undefined) || (instrumentId === undefined) || (marketId === instrumentId)) {
+            if ((settlementType === undefined) || (instrumentId === undefined)) {
+                return this.safeMarket (undefined, market);
+            }
+            const marketId = this.safeString (market, 'id', '');
+            const requestedId = this.safeString ({ 'id': instrumentId }, 'id', '');
+            if (marketId === requestedId) {
                 return this.safeMarket (undefined, market);
             }
         }
@@ -1508,9 +1547,9 @@ export default class etoro extends Exchange {
     }
 
     getSettlementType (market: MarketInterface): string {
-        if (market['spot']) {
+        if (this.safeBool (market, 'spot', false)) {
             return 'real';
-        } else if (market['future']) {
+        } else if (this.safeBool (market, 'future', false)) {
             return 'realFutures';
         }
         return 'cfd';
@@ -1572,10 +1611,12 @@ export default class etoro extends Exchange {
         //
         // the response only means that the order was accepted, its outcome is polled from the orders lookup
         const orderId = this.safeString (response, 'orderId');
-        const lookup = await this.pollOrder (orderId, false, [ '1', '2' ]);
-        if (lookup !== undefined) {
+        const lookup: Dict = await this.pollOrder (orderId, false, [ '1', '2' ]);
+        const hasLookup = this.isNonEmptyLookup (lookup);
+        if (hasLookup) {
             const polled = this.parseOrder (lookup, market);
-            if (polled['clientOrderId'] !== undefined) {
+            const polledClientOrderId = this.safeString (polled, 'clientOrderId');
+            if (polledClientOrderId !== undefined) {
                 return polled;
             }
             return this.extend (polled, {
@@ -1607,38 +1648,25 @@ export default class etoro extends Exchange {
      * @param {string} id the order id
      * @param {boolean} isCloseOrder true to poll a close order created by closePosition
      * @param {string[]} inFlightStatuses the status ids to keep polling on
-     * @returns {object|undefined} the last order lookup response, undefined when the order did not show up, options.pollOrder.attempts set to 0 disables polling
+     * @returns {object} the last order lookup response, empty when the order did not show up, options.pollOrder.attempts set to 0 disables polling
      */
-    async pollOrder (id: Str, isCloseOrder: boolean, inFlightStatuses: string[]): Promise<NullableDict> {
-        let lookup: NullableDict = undefined;
+    async pollOrder (id: Str, isCloseOrder: boolean, inFlightStatuses: string[]): Promise<Dict> {
+        let lookup: Dict = {};
         if (id === undefined) {
             return lookup;
         }
         const pollOptions = this.safeDict (this.options, 'pollOrder', {});
         const attempts = this.safeInteger (pollOptions, 'attempts', 4);
         const delay = this.safeInteger (pollOptions, 'delay', 500);
+        const request: Dict = {
+            'orderId': id,
+        };
         for (let i = 0; i < attempts; i++) {
             if (i > 0) {
                 await this.sleep (delay);
             }
-            let response: Dict = {};
-            let notFound = false;
-            const request: Dict = {
-                'orderId': id,
-            };
-            try {
-                if (isCloseOrder) {
-                    response = this.extend ({}, await this.fetchCloseOrderLookup (request));
-                } else {
-                    response = this.extend ({}, await this.fetchOrderLookup (request));
-                }
-            } catch (e) {
-                if (!(e instanceof OrderNotFound)) {
-                    throw e;
-                }
-                notFound = true;
-            }
-            if (!notFound) {
+            const response: Dict = await this.fetchOrderLookupOrEmpty (request, isCloseOrder);
+            if (this.isNonEmptyLookup (response)) {
                 const statusDict = this.safeDict (response, 'status', {});
                 const statusId = this.safeString (statusDict, 'id', this.safeString (response, 'statusID'));
                 if (statusId === undefined) {
@@ -1652,6 +1680,32 @@ export default class etoro extends Exchange {
             }
         }
         return lookup;
+    }
+
+    isNonEmptyLookup (lookup: Dict): boolean {
+        // an order lookup carries its order id, an empty lookup (the order did not show up) has none
+        const lookupOrderId = this.safeString2 (lookup, 'orderID', 'orderId');
+        const lookupPositionId = this.safeString (lookup, 'positionID');
+        return (lookupOrderId !== undefined) || (lookupPositionId !== undefined);
+    }
+
+    async fetchOrderLookupOrEmpty (request: Dict, isCloseOrder: boolean): Promise<Dict> {
+        // the lookup answers 404 (OrderNotFound) for a moment after the order is accepted, that is an empty lookup
+        const closeOrder = (isCloseOrder === true);
+        try {
+            if (closeOrder) {
+                const closeLookup: Dict = await this.fetchCloseOrderLookup (request);
+                return closeLookup;
+            }
+            const orderLookup: Dict = await this.fetchOrderLookup (request);
+            return orderLookup;
+        } catch (e) {
+            if (!(e instanceof OrderNotFound)) {
+                throw e;
+            }
+        }
+        const notFound: Dict = {};
+        return notFound;
     }
 
     async fetchOrderLookup (request: Dict): Promise<Dict> {
@@ -1772,7 +1826,7 @@ export default class etoro extends Exchange {
         const leverage = this.safeInteger (params, 'leverage');
         if (leverage !== undefined) {
             request['leverage'] = leverage;
-        } else if (market['cfd']) {
+        } else if (this.safeBool (market, 'cfd', false)) {
             // if user didn't provide explicitly, set the default
             request['leverage'] = this.safeInteger (createOrderOptions, 'leverage');
         }
@@ -1824,7 +1878,7 @@ export default class etoro extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const isCloseOrder = this.safeBool (params, 'isCloseOrder', false);
+        const isCloseOrder = (this.safeBool (params, 'isCloseOrder', false) === true);
         const query = this.omit (params, 'isCloseOrder');
         const request: Dict = {
             'orderId': id,
@@ -1845,20 +1899,19 @@ export default class etoro extends Exchange {
         //     }
         //
         // the response only means that the cancelation was accepted, the resulting status is polled from the order lookup
-        const lookup = await this.pollOrder (id, isCloseOrder, [ '1', '2', '6' ]);
-        if (lookup !== undefined) {
+        const lookup: Dict = await this.pollOrder (id, isCloseOrder, [ '1', '2', '6' ]);
+        const hasLookup = this.isNonEmptyLookup (lookup);
+        if (hasLookup) {
             return this.parseOrder (lookup, market);
         }
-        let orderResponse: Dict = response;
+        // parseOrder marks the order as reduceOnly when the action is close
+        const extraFields: Dict = {};
         if (isCloseOrder) {
-            // parseOrder marks the order as reduceOnly
-            orderResponse = this.extend (response, { 'action': 'close' });
+            extraFields['action'] = 'close';
         }
+        const orderResponse: Dict = this.extend (response, extraFields);
         const order = this.parseOrder (orderResponse, market);
-        let orderId = order['id'];
-        if (orderId === undefined) {
-            orderId = id;
-        }
+        const orderId = this.safeString (order, 'id', id);
         return this.extend (order, {
             'info': response,
             'id': orderId,
@@ -1900,7 +1953,7 @@ export default class etoro extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const isCloseOrder = this.safeBool (params, 'isCloseOrder', false);
+        const isCloseOrder = (this.safeBool (params, 'isCloseOrder', false) === true);
         const clientOrderId = this.safeString (params, 'clientOrderId');
         const query = this.omit (params, [ 'clientOrderId', 'isCloseOrder' ]);
         if (isCloseOrder) {
@@ -2220,7 +2273,8 @@ export default class etoro extends Exchange {
         const isFuture = this.safeBool (marketResolved, 'future', false);
         for (let i = 0; i < executions.length; i++) {
             // the executions of a close order (websocket) have closingData instead of openingData
-            const openingData = this.safeDict2 (executions[i], 'openingData', 'closingData', {});
+            const execution = this.safeDict (executions, i, {});
+            const openingData = this.safeDict (execution, 'openingData', this.safeDict (execution, 'closingData', {}));
             let units = this.safeString (openingData, 'units');
             if (isFuture) {
                 units = this.safeString (openingData, 'contracts', units);
@@ -2379,24 +2433,20 @@ export default class etoro extends Exchange {
         const query = this.omit (params, 'positionId');
         const positions: Position[] = await this.fetchPositions ([ market['symbol'] ], query);
         const numPositions = positions.length;
-        // etoro positions are hedged, the earliest one is returned when there are several, use positionId or fetchPositions to get a specific one
-        let index = 0;
-        if (positionId !== undefined) {
-            index = -1;
-            for (let i = 0; i < numPositions; i++) {
-                const candidate = this.safeDict (positions, i, {});
-                if ((index < 0) && (this.safeString (candidate, 'id') === positionId)) {
-                    index = i;
-                }
-            }
-            if (index < 0) {
-                throw new BadRequest (this.id + ' fetchPosition() could not find an open position with id ' + positionId + ' for ' + market['symbol']);
-            }
-        }
         if (numPositions === 0) {
             throw new BadRequest (this.id + ' fetchPosition() could not find an open position for ' + market['symbol']);
         }
-        return this.safeDict (positions, index, {}) as Position;
+        // etoro positions are hedged, the earliest one is returned when there are several, use positionId or fetchPositions to get a specific one
+        if (positionId === undefined) {
+            return this.safeDict (positions, 0, {}) as Position;
+        }
+        for (let i = 0; i < numPositions; i++) {
+            const candidate = this.safeDict (positions, i, {});
+            if (this.safeString (candidate, 'id') === positionId) {
+                return candidate as Position;
+            }
+        }
+        throw new BadRequest (this.id + ' fetchPosition() could not find an open position with id ' + positionId + ' for ' + market['symbol']);
     }
 
     override parsePosition (position: Dict, market: Market = undefined): Position {
@@ -2566,13 +2616,12 @@ export default class etoro extends Exchange {
         const orderForClose = this.safeDict (response, 'orderForClose', {});
         // the close order is executed asynchronously, its outcome is polled from the close order details
         const closeOrderId = this.safeString (orderForClose, 'orderID');
-        const lookup = await this.pollOrder (closeOrderId, true, [ '1', '2', '5', '6', '11' ]);
-        let closeOrder: Dict = orderForClose;
-        if (lookup !== undefined) {
-            closeOrder = lookup;
-        }
+        const lookup: Dict = await this.pollOrder (closeOrderId, true, [ '1', '2', '5', '6', '11' ]);
+        const hasLookup = this.isNonEmptyLookup (lookup);
+        const closeOrder: Dict = hasLookup ? lookup : orderForClose;
         // parseOrder marks the order as reduceOnly
-        const order = this.parseOrder (this.extend (closeOrder, { 'action': 'close' }), market);
+        const closeOrderExtended: Dict = this.extend (closeOrder, { 'action': 'close' });
+        const order = this.parseOrder (closeOrderExtended, market);
         return this.extend (order, {
             'info': closeOrder,
             'side': closeSide,
@@ -2590,7 +2639,7 @@ export default class etoro extends Exchange {
     /**
      * @method
      * @ignore
-     * @name etoro#editPosition
+     * @name etoro#modifyPositionProtection
      * @description changes the stop loss and the take profit of an open position
      * @see https://api-portal.etoro.com/api-reference/trading--real/modify-stop-loss-and-take-profit-settings-on-an-open-position.md
      * @see https://api-portal.etoro.com/api-reference/trading--demo/modify-stop-loss-and-take-profit-settings-on-an-open-position.md
@@ -2603,7 +2652,7 @@ export default class etoro extends Exchange {
      * @param {bool} [params.clearTakeProfit] set to true to remove the take profit
      * @returns {object} the response from the exchange
      */
-    async editPosition (positionId: string, params: Dict = {}): Promise<Dict> {
+    async modifyPositionProtection (positionId: string, params: Dict = {}): Promise<Dict> {
         const request: Dict = {
             'positionId': positionId,
         };
@@ -2689,7 +2738,7 @@ export default class etoro extends Exchange {
         if (takeProfitPrice !== undefined) {
             request['takeProfitPrice'] = this.priceToPrecision (symbol, takeProfitPrice);
         }
-        const response = await this.editPosition (id, request);
+        const response = await this.modifyPositionProtection (id, request);
         //
         //     {
         //         "operationId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -2726,7 +2775,7 @@ export default class etoro extends Exchange {
         }, market);
     }
 
-    async fetchTradeHistory (since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<List> {
+    async requestTradeHistory (since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<List> {
         let sinceResolved = since;
         if (sinceResolved === undefined) {
             const daysBack = this.safeInteger (this.options, 'fetchMyTradesDaysBack', 364);
@@ -2788,7 +2837,7 @@ export default class etoro extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const response: List = await this.fetchTradeHistory (since, limit, params);
+        const response: List = await this.requestTradeHistory (since, limit, params);
         const trades: Dict[] = [];
         for (let i = 0; i < response.length; i++) {
             const entry = this.safeDict (response, i, {});
@@ -2801,7 +2850,7 @@ export default class etoro extends Exchange {
         const sorted = this.sortBy (result, 'timestamp');
         let marketSymbol: Str = undefined;
         if (market !== undefined) {
-            marketSymbol = market['symbol'];
+            marketSymbol = this.safeString (market, 'symbol');
         }
         return this.filterBySymbolSinceLimit (sorted, marketSymbol, since, limit);
     }
@@ -2826,7 +2875,7 @@ export default class etoro extends Exchange {
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
         //
-        // fetchMyTrades: a closed position extended with the tradeSide, see fetchTradeHistory
+        // fetchMyTrades: a closed position extended with the tradeSide, see requestTradeHistory
         //
         const marketResolved = this.marketFromHistoryEntry (trade, market);
         const isOpen = (this.safeString (trade, 'tradeSide') === 'open');
@@ -2887,18 +2936,19 @@ export default class etoro extends Exchange {
     override async fetchPositionsHistory (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
         await this.loadMarkets ();
         const marketSymbolsList = this.marketSymbols (symbols);
-        const response: List = await this.fetchTradeHistory (since, limit, params);
+        const response: List = await this.requestTradeHistory (since, limit, params);
         const result: Position[] = [];
         for (let i = 0; i < response.length; i++) {
             result.push (this.parseHistoryPosition (this.safeDict (response, i, {})));
         }
         const sorted = this.sortBy (result, 'timestamp');
-        return this.filterBySinceLimit (this.filterByArrayPositions (sorted, 'symbol', marketSymbolsList), since, limit) as Position[];
+        const sinceLimited = this.filterBySinceLimit (sorted, since, limit);
+        return this.filterByArrayPositions (sinceLimited, 'symbol', marketSymbolsList);
     }
 
     parseHistoryPosition (position: Dict, market: Market = undefined): Position {
         //
-        // see fetchTradeHistory
+        // see requestTradeHistory
         //
         const marketResolved = this.marketFromHistoryEntry (position, market);
         const timestamp = this.parse8601 (this.safeString (position, 'openTimestamp'));
@@ -2958,7 +3008,8 @@ export default class etoro extends Exchange {
         };
         let body: Str = undefined;
         if ((method === 'GET') || (method === 'DELETE')) {
-            if (Object.keys (query).length) {
+            const queryLength = Object.keys (query).length;
+            if (queryLength > 0) {
                 url += '?' + this.urlencode (query);
             }
         } else {

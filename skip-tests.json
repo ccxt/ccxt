@@ -1,5 +1,7 @@
 {
     "etoro": {
+        "skip": "load markets is private",
+        "skipWs": "load markets is private",
         "preferredSpotSymbol": "BTC/USD",
         "preferredSwapSymbol": "EUR/USD:USD",
         "skipMethods": {

@@ -123,9 +123,9 @@ export default class etoro extends etoroRest {
      */
     override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         await this.loadMarkets ();
-        const market = this.market (symbol);
-        const tickers = await this.watchTickers ([ market['symbol'] ], params);
-        return this.safeDict (tickers, market['symbol']) as Ticker;
+        const symbolValue: string = this.symbol (symbol);
+        const tickers: Tickers = await this.watchTickers ([ symbolValue ], params);
+        return this.safeDict (tickers, symbolValue) as Ticker;
     }
 
     /**
@@ -143,12 +143,7 @@ export default class etoro extends etoroRest {
             throw new ArgumentsRequired (this.id + ' watchTickers() requires a symbols argument');
         }
         const marketSymbols = this.marketSymbols (symbols, undefined, false);
-        const ticker = await this.subscribeInstruments (marketSymbols, 'ticker', params);
-        if (this.newUpdates) {
-            const result: Dict = {};
-            result[this.safeString (ticker, 'symbol', '')] = ticker;
-            return result;
-        }
+        await this.subscribeInstruments (marketSymbols, 'ticker', params);
         return this.filterByArray (this.tickers, 'symbol', marketSymbols);
     }
 
@@ -167,12 +162,7 @@ export default class etoro extends etoroRest {
             throw new ArgumentsRequired (this.id + ' watchBidsAsks() requires a symbols argument');
         }
         const marketSymbols = this.marketSymbols (symbols, undefined, false);
-        const ticker = await this.subscribeInstruments (marketSymbols, 'bidask', params);
-        if (this.newUpdates) {
-            const result: Dict = {};
-            result[this.safeString (ticker, 'symbol', '')] = ticker;
-            return result;
-        }
+        await this.subscribeInstruments (marketSymbols, 'bidask', params);
         return this.filterByArray (this.bidsasks, 'symbol', marketSymbols);
     }
 
@@ -184,9 +174,9 @@ export default class etoro extends etoroRest {
      * @param {string[]} marketSymbols unified market symbols
      * @param {string} prefix 'ticker' or 'bidask'
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} the first updated ticker
+     * @returns {object} { symbols: the symbols updated by the instrument message }
      */
-    async subscribeInstruments (marketSymbols: string[], prefix: string, params: Dict = {}): Promise<Ticker> {
+    async subscribeInstruments (marketSymbols: string[], prefix: string, params: Dict = {}): Promise<Dict> {
         const url = this.getWsUrl ();
         await this.authenticate (url);
         const client = this.client (url);
@@ -197,7 +187,7 @@ export default class etoro extends etoroRest {
         const markers: string[] = [];
         for (let i = 0; i < marketSymbols.length; i++) {
             const market = this.market (marketSymbols[i]);
-            const topic = 'instrument:' + market['id'];
+            const topic = 'instrument:' + this.safeString (market, 'id', '');
             if (!this.inArray (topic, topics)) {
                 topics.push (topic);
                 // the server rejects the whole request if one of the topics is already subscribed
@@ -205,7 +195,7 @@ export default class etoro extends etoroRest {
                     missingTopics.push (topic);
                 }
             }
-            const messageHash = prefix + ':' + market['symbol'];
+            const messageHash = prefix + ':' + this.safeString (market, 'symbol', '');
             messageHashes.push (messageHash);
             // marks the symbol as watched, an instrument topic is unsubscribed when none of its symbols is watched
             // watchMultiple stores the marker in the client subscriptions
@@ -245,7 +235,7 @@ export default class etoro extends etoroRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the subscription is removed
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<boolean> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchTickers ([ symbol ], params);
     }
 
@@ -258,7 +248,7 @@ export default class etoro extends etoroRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the subscription is removed
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         if (symbols === undefined) {
             throw new ArgumentsRequired (this.id + ' unWatchTickers() requires a symbols argument');
@@ -276,7 +266,7 @@ export default class etoro extends etoroRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the subscription is removed
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         if (symbols === undefined) {
             throw new ArgumentsRequired (this.id + ' unWatchBidsAsks() requires a symbols argument');
@@ -374,7 +364,7 @@ export default class etoro extends etoroRest {
         return true;
     }
 
-    handleTicker (client: Client, item: Dict, content: Dict): void {
+    handleTicker (client: Client, item: Dict, content: Dict): Dict {
         //
         // snapshot, the first message after subscribing
         //
@@ -399,15 +389,21 @@ export default class etoro extends etoroRest {
         const marketId = this.safeString (parts, 1);
         const markets = this.safeList (this.markets_by_id, marketId, []);
         const subscriptions: Dict = client.subscriptions;
+        // the spot and the swap market of an instrument are updated by one message, the symbols are returned to
+        // handleMessage, that resolves the watchers once per frame
+        const tickerSymbols: string[] = [];
+        const bidAskSymbols: string[] = [];
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeDict (markets, i, {});
             const symbol: string = this.safeString (market, 'symbol', '');
             // merge the partial update into the previous state of the instrument
-            let previous = this.safeDict (this.tickers, symbol);
-            if (previous === undefined) {
-                previous = this.safeDict (this.bidsasks, symbol, {});
+            // the info of the cached ticker, then of the cached bid/ask (a missing cache entry reads as an empty ticker in go)
+            const previousTicker = this.safeDict (this.tickers, symbol, {});
+            let previousInfo = this.safeDict (previousTicker, 'info');
+            if (previousInfo === undefined) {
+                const previousBidAsk = this.safeDict (this.bidsasks, symbol, {});
+                previousInfo = this.safeDict (previousBidAsk, 'info', {});
             }
-            const previousInfo = this.safeDict (previous, 'info', {});
             const merged = this.extend (previousInfo, content);
             const ticker = this.parseWsTicker (merged, market as Market);
             const tickerKey = 'sub:ticker:' + symbol;
@@ -417,12 +413,27 @@ export default class etoro extends etoroRest {
             // the caches are written in place: a local alias is a copy in php (array) and go (SyncMap.ToMap), the write would be lost
             if (tickerWatched || !bidAskWatched) {
                 this.tickers[symbol] = ticker; // eslint-disable-line ccxt-safe/no-write-through
-                client.resolve (ticker, 'ticker:' + symbol);
+                tickerSymbols.push (symbol);
             }
             if (bidAskWatched) {
                 this.bidsasks[symbol] = ticker; // eslint-disable-line ccxt-safe/no-write-through
-                client.resolve (ticker, 'bidask:' + symbol);
+                bidAskSymbols.push (symbol);
             }
+        }
+        return {
+            'ticker': tickerSymbols,
+            'bidask': bidAskSymbols,
+        };
+    }
+
+    resolveTickers (client: Client, prefix: string, symbols: string[]): void {
+        // every watcher of the frame gets all of its updated symbols, so the result does not depend on which of the
+        // raced futures settles first (threaded runtimes resolve them concurrently), they read the tickers from the caches
+        const update: Dict = { 'symbols': symbols };
+        const numSymbols = symbols.length;
+        for (let i = 0; i < numSymbols; i++) {
+            const symbol: string = symbols[i];
+            client.resolve (update, prefix + ':' + symbol);
         }
     }
 
@@ -474,8 +485,9 @@ export default class etoro extends etoroRest {
         let marketSymbol: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            marketSymbol = market['symbol'];
-            messageHash = messageHash + ':' + marketSymbol;
+            const resolvedSymbol = this.safeString (market, 'symbol', '');
+            marketSymbol = resolvedSymbol;
+            messageHash = messageHash + ':' + resolvedSymbol;
         }
         const orders: ArrayCache = await this.watchPrivate ([ messageHash ], 'orders', params);
         let limitResolved: Int = limit;
@@ -494,7 +506,7 @@ export default class etoro extends etoroRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the subscription is removed
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<boolean> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (symbol !== undefined) {
             throw new NotSupported (this.id + ' unWatchOrders() does not support a symbol argument, unWatch from all markets only');
         }
@@ -518,8 +530,9 @@ export default class etoro extends etoroRest {
         let marketSymbol: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            marketSymbol = market['symbol'];
-            messageHash = messageHash + ':' + marketSymbol;
+            const resolvedSymbol = this.safeString (market, 'symbol', '');
+            marketSymbol = resolvedSymbol;
+            messageHash = messageHash + ':' + resolvedSymbol;
         }
         const trades: ArrayCache = await this.watchPrivate ([ messageHash ], 'myTrades', params);
         let limitResolved: Int = limit;
@@ -538,7 +551,7 @@ export default class etoro extends etoroRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the subscription is removed
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<boolean> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (symbol !== undefined) {
             throw new NotSupported (this.id + ' unWatchMyTrades() does not support a symbol argument, unWatch from all markets only');
         }
@@ -563,11 +576,13 @@ export default class etoro extends etoroRest {
         await this.authenticate (url);
         const client = this.client (url);
         this.setPositionsCache (client);
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
-        const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
+        const watchPositionsOptions = this.safeDict (this.options, 'watchPositions', {});
+        const fetchPositionsSnapshot = this.safeBool (watchPositionsOptions, 'fetchPositionsSnapshot', true);
+        const awaitPositionsSnapshot = this.safeBool (watchPositionsOptions, 'awaitPositionsSnapshot', true);
         if (fetchPositionsSnapshot && awaitPositionsSnapshot && (this.positions === undefined)) {
-            const snapshot = await client.future ('fetchPositionsSnapshot');
-            return this.filterBySymbolsSinceLimit (snapshot, marketSymbols, since, limit, true);
+            await client.future ('fetchPositionsSnapshot');
+            // the snapshot future resolves with this.positions
+            return this.filterBySymbolsSinceLimit (this.positions, marketSymbols, since, limit, true);
         }
         const messageHashes: string[] = [];
         if (marketSymbols === undefined) {
@@ -577,22 +592,26 @@ export default class etoro extends etoroRest {
                 messageHashes.push ('positions:' + marketSymbols[i]);
             }
         }
-        const newPositions: ArrayCache = await this.watchPrivate (messageHashes, 'positions', params);
+        const positions: ArrayCache = await this.watchPrivate (messageHashes, 'positions', params);
         if (this.newUpdates) {
-            return this.filterBySymbolsSinceLimit (newPositions, marketSymbols, since, limit, true);
+            const newCount: Int = positions.getLimit (undefined, limit);
+            return this.filterBySymbolsSinceLimit (positions, marketSymbols, since, newCount, true);
         }
-        return this.filterBySymbolsSinceLimit (this.positions, marketSymbols, since, limit, true);
+        return this.filterBySymbolsSinceLimit (positions, marketSymbols, since, limit, true);
     }
 
     setPositionsCache (client: Client): void {
         if (this.positions !== undefined) {
             return;
         }
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
+        const watchPositionsOptions = this.safeDict (this.options, 'watchPositions', {});
+        const fetchPositionsSnapshot = this.safeBool (watchPositionsOptions, 'fetchPositionsSnapshot', true);
         if (fetchPositionsSnapshot) {
             const messageHash = 'fetchPositionsSnapshot';
-            const futures: Dict = client.futures;
-            if (!(messageHash in futures)) {
+            // the pending snapshot future marks a load in flight
+            const pending: string[] = this.findMessageHashes (client, messageHash);
+            const numPending = pending.length;
+            if (numPending === 0) {
                 client.future (messageHash);
                 this.spawn (this.loadPositionsSnapshot, client, messageHash);
             }
@@ -610,10 +629,11 @@ export default class etoro extends etoroRest {
         for (let i = 0; i < positions.length; i++) {
             cache.append (positions[i]);
         }
-        // don't remove the future from the .futures cache
-        const futures: Dict = client.futures;
-        if (messageHash in futures) {
-            const future = futures[messageHash];
+        // don't remove the future from the .futures cache, it is resolved in place (unwatchPositions removes it)
+        const pending: string[] = this.findMessageHashes (client, messageHash);
+        const numPending = pending.length;
+        if (numPending > 0) {
+            const future = client.reusableFuture (messageHash);
             future.resolve (cache);
             client.resolve (cache, 'positions');
         }
@@ -629,7 +649,7 @@ export default class etoro extends etoroRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the subscription is removed
      */
-    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
+    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (symbols !== undefined) {
             throw new NotSupported (this.id + ' unWatchPositions() does not support a symbols argument, unWatch from all markets only');
         }
@@ -738,50 +758,56 @@ export default class etoro extends etoroRest {
             }
         }
         const order = this.parseWsOrder (content, market);
-        orders.append (order);
         const symbol = this.safeString (order, 'symbol');
-        if (symbol !== undefined) {
-            client.resolve (orders, 'orders:' + symbol);
+        if (symbol === undefined) {
+            // a rejected order can come without an instrument ({"instrumentId":0,"settlementType":"na"}), the cache is keyed by symbol,
+            // so it is skipped, the update of the same order that carries the instrument follows it
+            return;
         }
+        orders.append (order);
+        client.resolve (orders, 'orders:' + symbol);
         client.resolve (orders, 'orders');
         const executions = this.safeList (content, 'positionsExecutions', []);
         const numExecutions = executions.length;
         if (numExecutions > 0) {
-            this.handleMyTrades (client, executions, order);
-            this.handlePositions (client, executions);
+            this.handleMyTrades (client, content, order);
+            this.handlePositions (client, content);
         }
     }
 
-    handleMyTrades (client: Client, executions: Dict[], order: Order): void {
+    handleMyTrades (client: Client, content: Dict, order: Order): void {
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById (limit);
         }
         const trades = this.myTrades;
-        const symbols: Dict = {};
+        const executions = this.safeList (content, 'positionsExecutions', []);
+        const tradeSymbols: string[] = [];
         for (let i = 0; i < executions.length; i++) {
-            const execution = this.extend (executions[i], {
+            const rawExecution = this.safeDict (executions, i, {});
+            const execution: Dict = this.extend (rawExecution, {
                 'orderId': this.safeString (order, 'id'),
                 'orderType': this.safeString (order, 'type'),
                 'orderSide': this.safeString (order, 'side'),
             });
             const trade = this.extend (this.parseWsTrade (execution), {
-                'info': executions[i],
+                'info': rawExecution,
             }) as Trade;
             const tradeSymbol = this.safeString (trade, 'symbol');
             if ((tradeSymbol === undefined) || (this.safeString (trade, 'amount') === undefined)) {
                 continue;
             }
             trades.append (trade);
-            symbols[tradeSymbol] = true;
+            if (!this.inArray (tradeSymbol, tradeSymbols)) {
+                tradeSymbols.push (tradeSymbol);
+            }
         }
-        const keys = Object.keys (symbols);
-        const numKeys = keys.length;
-        if (numKeys === 0) {
+        const numSymbols = tradeSymbols.length;
+        if (numSymbols === 0) {
             return;
         }
-        for (let i = 0; i < numKeys; i++) {
-            client.resolve (trades, 'myTrades:' + keys[i]);
+        for (let i = 0; i < numSymbols; i++) {
+            client.resolve (trades, 'myTrades:' + tradeSymbols[i]);
         }
         client.resolve (trades, 'myTrades');
     }
@@ -811,7 +837,10 @@ export default class etoro extends etoroRest {
         const openingData = this.safeDict (trade, 'openingData');
         const closingData = this.safeDict (trade, 'closingData');
         const isOpen = (openingData !== undefined);
-        const data = this.safeDict2 (trade, 'openingData', 'closingData', {});
+        let data = this.safeDict (trade, 'openingData');
+        if (data === undefined) {
+            data = this.safeDict (trade, 'closingData', {});
+        }
         const timestamp = this.parse8601 (this.safeString (data, 'executionTime'));
         let amount = this.safeString (data, 'units');
         if (this.safeBool (marketResolved, 'future', false)) {
@@ -853,28 +882,21 @@ export default class etoro extends etoroRest {
         }, this.safeMarket (undefined, marketResolved));
     }
 
-    handlePositions (client: Client, executions: Dict[]): void {
+    handlePositions (client: Client, content: Dict): void {
         if (this.positions === undefined) {
             // the positions are not watched or the snapshot is still loading
             return;
         }
         const cache = this.positions;
+        const executions = this.safeList (content, 'positionsExecutions', []);
         const newPositions: Position[] = [];
         for (let i = 0; i < executions.length; i++) {
-            const execution = executions[i];
+            const execution = this.safeDict (executions, i, {});
             const positionId = this.safeString (execution, 'positionId', '');
-            let previous: NullableDict = undefined;
-            const hashmap: Dict = cache.hashmap;
-            const symbolKeys = Object.keys (hashmap);
-            for (let j = 0; j < symbolKeys.length; j++) {
-                const byId = this.safeDict (hashmap, symbolKeys[j], {});
-                previous = this.safeDict (byId, positionId);
-                if (previous !== undefined) {
-                    break;
-                }
-            }
-            const position = this.parseWsPosition (execution, previous);
-            if (position['symbol'] === undefined) {
+            const previous = this.findCachedPosition (positionId);
+            const position = this.parseWsPosition (execution, undefined, previous);
+            const positionSymbol = this.safeString (position, 'symbol');
+            if (positionSymbol === undefined) {
                 continue;
             }
             cache.append (position);
@@ -892,15 +914,27 @@ export default class etoro extends etoroRest {
                 symbols.push (symbol);
             }
         }
+        // the cache is resolved like the orders and the trades, watchPositions returns the updated positions through getLimit
         for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            const positions = this.filterBySymbolsSinceLimit (newPositions, [ symbol ]);
-            client.resolve (positions, 'positions:' + symbol);
+            client.resolve (cache, 'positions:' + symbols[i]);
         }
-        client.resolve (newPositions, 'positions');
+        client.resolve (cache, 'positions');
     }
 
-    parseWsPosition (position: Dict, previous: NullableDict = undefined): Position {
+    findCachedPosition (positionId: string): NullableDict {
+        // the cached position with the same id, its fields are kept by the partial position updates
+        const positions = this.positions;
+        const cached: Dict[] = this.toArray (positions);
+        for (let i = 0; i < cached.length; i++) {
+            const candidate = this.safeDict (cached, i, {});
+            if (this.safeString (candidate, 'id') === positionId) {
+                return candidate;
+            }
+        }
+        return undefined;
+    }
+
+    parseWsPosition (position: Dict, market: Market = undefined, previous: NullableDict = undefined): Position {
         //
         // a position execution of an order event, see parseWsTrade
         //
@@ -908,10 +942,14 @@ export default class etoro extends etoroRest {
         //
         const asset = this.safeDict (position, 'asset', {});
         const marketId = this.safeString2 (asset, 'instrumentId', 'instrumentID');
-        const marketResolved = this.safeEtoroMarket (marketId, this.safeString (asset, 'settlementType'));
+        const marketResolved = this.safeEtoroMarket (marketId, this.safeString (asset, 'settlementType'), market);
+        // read through safeMarket like parseWsTrade, the go printer keeps marketResolved as the plain value safeEtoroMarket returns
+        const resolvedMarket = this.safeMarket (undefined, marketResolved);
+        const isFuture = this.safeBool (resolvedMarket, 'future', false);
+        const marketSymbol = this.safeString (resolvedMarket, 'symbol');
+        const contractSize = this.safeNumber (resolvedMarket, 'contractSize', this.parseNumber ('1'));
         const openingData = this.safeDict (position, 'openingData');
         const closingData = this.safeDict (position, 'closingData');
-        const isFuture = this.safeBool (marketResolved, 'future', false);
         let contracts = this.safeString (position, 'remainingUnits');
         if (isFuture) {
             contracts = this.safeString (position, 'remainingContracts', contracts);
@@ -949,7 +987,7 @@ export default class etoro extends etoroRest {
         return this.safePosition ({
             'info': position,
             'id': this.safeString (position, 'positionId'),
-            'symbol': this.safeString (marketResolved, 'symbol'),
+            'symbol': marketSymbol,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -963,7 +1001,7 @@ export default class etoro extends etoroRest {
             'unrealizedPnl': undefined,
             'realizedPnl': this.parseNumber (realizedPnl),
             'contracts': this.parseNumber (contracts),
-            'contractSize': this.safeNumber (marketResolved, 'contractSize', this.parseNumber ('1')),
+            'contractSize': contractSize,
             'marginRatio': undefined,
             'liquidationPrice': undefined,
             'markPrice': this.parseNumber (markPrice),
@@ -1040,40 +1078,48 @@ export default class etoro extends etoroRest {
         }) as Order;
     }
 
-    findSubscriptionById (client: Client, requestId: Str): NullableDict {
+    subscriptionStrings (client: Client, requestId: Str, listKey: string): string[] {
+        // the strings listed under listKey (topics, markers or messageHashes) of the subscription created with the request id,
+        // the subscription itself is stored under its message hash, so it is found by the id it carries
+        const result: string[] = [];
         if (requestId === undefined) {
-            return undefined;
+            return result;
         }
         const subscriptions: Dict = client.subscriptions;
         const keys = Object.keys (subscriptions);
         for (let i = 0; i < keys.length; i++) {
-            const subscription = subscriptions[keys[i]];
-            if (this.isDictionary (subscription) && (this.safeString (subscription, 'id') === requestId)) {
-                return subscription;
+            const subscription = this.safeDict (subscriptions, keys[i], {});
+            if (this.safeString (subscription, 'id') === requestId) {
+                const values = this.safeList (subscription, listKey, []);
+                for (let j = 0; j < values.length; j++) {
+                    result.push (this.safeString (values, j, ''));
+                }
+                return result;
             }
         }
-        return undefined;
+        return result;
     }
 
     rejectWsError (client: Client, message: Dict, messageHashes: string[]): void {
         const errorCode = this.safeString (message, 'errorCode');
         const feedback = this.id + ' ' + this.json (message);
-        const wsExceptions = this.safeDict (this.exceptions, 'ws', {});
-        const exact = this.safeDict (wsExceptions, 'exact', {});
         try {
-            this.throwExactlyMatchedException (exact, errorCode, feedback);
+            // the go printer maps this exact read to the typed ExceptionsWsExact table, a safeDict copy is untyped there
+            this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorCode, feedback); // eslint-disable-line ccxt-safe/no-raw-index
             throw new ExchangeError (feedback);
         } catch (e) {
-            for (let i = 0; i < messageHashes.length; i++) {
-                client.reject (e, messageHashes[i]);
+            const hashes = this.toArray (messageHashes);
+            for (let i = 0; i < hashes.length; i++) {
+                client.reject (e, this.safeString (hashes, i, ''));
             }
         }
     }
 
     removeSubscriptionKeys (client: Client, keys: string[]): void {
         // cleanUnsubscription deletes the key from the client subscriptions and resolves a pending future of the same name with true
-        for (let i = 0; i < keys.length; i++) {
-            this.cleanUnsubscription (client, undefined, keys[i]);
+        const keysArray = this.toArray (keys);
+        for (let i = 0; i < keysArray.length; i++) {
+            this.cleanUnsubscription (client, undefined, this.safeString (keysArray, i, ''));
         }
     }
 
@@ -1091,48 +1137,46 @@ export default class etoro extends etoroRest {
             const messageHash = 'authenticated';
             if (success || (errorCode === 'SessionAlreadyAuthenticated')) {
                 // the resolved future is kept, so that later calls to authenticate () return immediately
-                const futures: Dict = client.futures;
-                if (messageHash in futures) {
-                    const future = futures[messageHash];
+                const pending: string[] = this.findMessageHashes (client, messageHash);
+                const numPending = pending.length;
+                if (numPending > 0) {
+                    const future = client.reusableFuture (messageHash);
                     future.resolve (true);
                 }
             } else {
-                this.rejectWsError (client, message, [ messageHash ]);
-                this.removeSubscriptionKeys (client, [ messageHash ]);
+                const authHashes: string[] = [];
+                authHashes.push (messageHash);
+                this.rejectWsError (client, message, authHashes);
+                this.removeSubscriptionKeys (client, authHashes);
             }
             return;
         }
-        const subscription = this.findSubscriptionById (client, this.safeString (message, 'id'));
-        if (subscription === undefined) {
+        const requestId = this.safeString (message, 'id');
+        const messageHashes: string[] = this.subscriptionStrings (client, requestId, 'messageHashes');
+        const numMessageHashes = messageHashes.length;
+        if (numMessageHashes === 0) {
+            // not a reply to a pending subscription
             return;
         }
-        const messageHashes = this.safeList (subscription, 'messageHashes', []);
         if (operation === 'Subscribe') {
             if (success || (errorCode === 'TopicAlreadySubscribed')) {
                 return;
             }
-            const topics: string[] = this.safeList (subscription, 'topics', []);
+            const topics: string[] = this.subscriptionStrings (client, requestId, 'topics');
+            const markers: string[] = this.subscriptionStrings (client, requestId, 'markers');
             this.removeSubscriptionKeys (client, topics);
-            const markers: string[] = this.safeList (subscription, 'markers', []);
             this.removeSubscriptionKeys (client, markers);
             this.rejectWsError (client, message, messageHashes);
         } else if (operation === 'Unsubscribe') {
+            const topics: string[] = this.subscriptionStrings (client, requestId, 'topics');
             if (success || (errorCode === 'TopicNotSubscribed')) {
-                this.handleUnsubscription (client, subscription);
+                this.removeSubscriptionKeys (client, topics);
+                this.removeSubscriptionKeys (client, messageHashes);
                 return;
             }
             // reject first, removing the keys resolves the pending futures of the same name
             this.rejectWsError (client, message, messageHashes);
             this.removeSubscriptionKeys (client, messageHashes);
-        }
-    }
-
-    handleUnsubscription (client: Client, subscription: Dict): void {
-        const topics: string[] = this.safeList (subscription, 'topics', []);
-        this.removeSubscriptionKeys (client, topics);
-        const messageHashes = this.safeList (subscription, 'messageHashes', []);
-        for (let i = 0; i < messageHashes.length; i++) {
-            this.cleanUnsubscription (client, undefined, messageHashes[i]);
         }
     }
 
@@ -1155,6 +1199,8 @@ export default class etoro extends etoroRest {
         //     }
         //
         const messages = this.safeList (message, 'messages', []);
+        const tickerSymbols: string[] = [];
+        const bidAskSymbols: string[] = [];
         for (let i = 0; i < messages.length; i++) {
             const item = this.safeDict (messages, i, {});
             const topic = this.safeString (item, 'topic', '');
@@ -1164,11 +1210,21 @@ export default class etoro extends etoroRest {
                 continue;
             }
             if (topic.startsWith ('instrument:')) {
-                this.handleTicker (client, item, content);
+                const updated = this.handleTicker (client, item, content);
+                const updatedTickers = this.safeList (updated, 'ticker', []);
+                for (let j = 0; j < updatedTickers.length; j++) {
+                    tickerSymbols.push (this.safeString (updatedTickers, j, ''));
+                }
+                const updatedBidsAsks = this.safeList (updated, 'bidask', []);
+                for (let j = 0; j < updatedBidsAsks.length; j++) {
+                    bidAskSymbols.push (this.safeString (updatedBidsAsks, j, ''));
+                }
             } else if (topic.startsWith ('private') && (messageType === 'OrderEvent')) {
                 // legacy order updates (Trading.OrderForOpen.Update, ...) duplicate the OrderEvent messages and are skipped
                 this.handleOrder (client, item, content);
             }
         }
+        this.resolveTickers (client, 'ticker', tickerSymbols);
+        this.resolveTickers (client, 'bidask', bidAskSymbols);
     }
 }
