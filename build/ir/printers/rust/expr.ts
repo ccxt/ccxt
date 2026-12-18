@@ -441,6 +441,9 @@ function printDictHasKeyBool(ctx: RustMethodContext, target: IRExpr, key: IRExpr
         return `${clientHandleExpr(ctx, recv)}.${hasFn}(${toOptStrArg(k)})`;
     }
     const t = printExpr(ctx, target);
+    if (ctx.base && ctx.method.name === 'safeMarketStructure' && t.ty === 'Value' && t.place && k.ty === 'StrRef') {
+        return `(${t.code}).as_map().is_some_and(|m| m.contains_key(${k.code}))`;
+    }
     if (t.ty === 'Dict' || t.ty === 'DictRef' || t.ty === 'IndexMap') {
         return `(${t.code}).contains_key(${toStrArg(k)})`;
     }
