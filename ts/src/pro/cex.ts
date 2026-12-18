@@ -195,7 +195,7 @@ export default class cex extends cexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (cex does not acknowledge it)
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<boolean> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -225,7 +225,9 @@ export default class cex extends cexRest {
         const currentSymbol = this.safeString (this.options['watchTrades'], 'symbol');
         if (currentSymbol === symbol) {
             // one symbol is watched at a time, its trades resolve the shared 'trades' hash
-            this.options['watchTrades']['symbol'] = undefined;
+            const watchTradesDict: Dict = this.extend ({}, this.safeDict (this.options, 'watchTrades', {}));
+            watchTradesDict['symbol'] = undefined;
+            this.options['watchTrades'] = watchTradesDict;
             this.cleanUnsubscription (client, 'trades', 'unsubscribe:trades');
         }
         const subscription: Dict = {
