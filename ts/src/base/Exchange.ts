@@ -173,6 +173,7 @@ type LegacyAgent = { options?: { rejectUnauthorized?: boolean }, proxy?: string 
 type ProxyAgentConstructor = new (url: string) => LegacyAgent;
 type DydxTx = typeof import ('../static_dependencies/dydx-v4-client/cosmos/tx/v1beta1/tx.js');
 type DydxEncodedMessage = ReturnType<typeof import ('../static_dependencies/dydx-v4-client/registry.js').encodeAsAny>;
+type StreamPromises = typeof import ('node:stream/promises');
 let protobufMexc: NullableDict = undefined;
 let encodeAsAny: ((message: any) => DydxEncodedMessage) | undefined = undefined;
 let AuthInfo: DydxTx['AuthInfo'] | undefined = undefined;
@@ -181,6 +182,7 @@ let TxBody: DydxTx['TxBody'] | undefined = undefined;
 let TxRaw: DydxTx['TxRaw'] | undefined = undefined;
 let SignDoc: DydxTx['SignDoc'] | undefined = undefined;
 let SignMode: typeof import ('../static_dependencies/dydx-v4-client/cosmos/tx/signing/v1beta1/signing.js').SignMode | undefined = undefined;
+let streamPipeline: StreamPromises['pipeline'] | undefined = undefined;
 // onJsonResponse regex, hoisted to module scope (shared safely: String.replace resets
 // lastIndex on the global regex) - profiled neutral vs a function-local literal
 // (<2%, within noise, V8 caches the compiled literal anyway), kept hoisted for tidiness
@@ -322,7 +324,6 @@ export class BaseExchange {
     fetchImplementationLoading?: Promise<void>;
     fetchIsNative: boolean = false;
     undiciModule: any = undefined;
-    private streamPipeline!: typeof import('node:stream/promises').pipeline;
     zlibModule: any = undefined;  // node:zlib, for transparent response decompression on the undici.request path
     httpStatusTexts: Dict = {};  // node:http STATUS_CODES, undici.request carries no reason phrases
     fetchDispatcher: Dispatcher | undefined = undefined;  // shared keep-alive undici Agent (node only)
@@ -975,8 +976,10 @@ export class BaseExchange {
                     // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
                     // node:http for the reason phrases that undici.request responses do not carry
                     this.zlibModule = await dynamicImport ('node:zlib');
-                    const streams = await dynamicImport ('node:stream/promises');
-                    this.streamPipeline = streams.pipeline;
+                    if (streamPipeline === undefined) {
+                        const streams: StreamPromises = await dynamicImport ('node:stream/promises');
+                        streamPipeline = streams.pipeline;
+                    }
                     const httpModule = await dynamicImport ('node:http');
                     this.httpStatusTexts = httpModule.STATUS_CODES;
                     this.fetchIsNative = true;
@@ -1211,8 +1214,12 @@ export class BaseExchange {
             return binary ? await res.body.arrayBuffer () : await res.body.text ();
         }
         const chunks: Buffer[] = [];
+        if (streamPipeline === undefined) {
+            const streams: StreamPromises = await dynamicImport ('node:stream/promises');
+            streamPipeline = streams.pipeline;
+        }
         // A bare pipe leaves the decompressor waiting if the socket fails mid-body.
-        await this.streamPipeline (res.body, decompressor, async (source: AsyncIterable<Buffer>) => {
+        await streamPipeline (res.body, decompressor, async (source: AsyncIterable<Buffer>) => {
             for await (const chunk of source) {
                 chunks.push (chunk);
             }
