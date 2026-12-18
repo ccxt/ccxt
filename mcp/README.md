@@ -137,14 +137,14 @@ Environment variables work too: `<EXCHANGEID>_<CREDENTIAL>` (e.g. `BINANCE_APIKE
 
 ### Settings
 
-Optional server-wide switches live in a top-level `settings` object next to `accounts`:
+Put server-wide switches in a top-level `settings` object next to `accounts`. For example, to show only public tools on a server with no accounts:
 
-```jsonc
+```json
 {
   "settings": {
-    "hideDisabledTools": true   // list only the tools of tiers some account enables
+    "hideDisabledTools": true
   },
-  "accounts": { … }
+  "accounts": {}
 }
 ```
 
