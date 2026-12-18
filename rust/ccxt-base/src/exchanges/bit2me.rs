@@ -535,27 +535,34 @@ impl Bit2me {
             let mut paginate: Option<bool> = __d0_1;
             let mut paramsPaginate: Dict = __d1_2;
             let maxLimit: i64 = 1000i64;
+            let duration: i64 = ((self.parse_timeframe(&(timeframe))) * (1000i64));
             if ((paginate) == Some(true)) {
-                return { let __br0 = Value::Dict(paramsPaginate); let __br1 = Value::from(maxLimit); self.fetch_paginated_call_deterministic("fetchOHLCV", Some((symbol).as_str()), since, limit, Some((timeframe).as_str()), &[&__br0, &__br1]).await };
+                let mut firstCandle: Option<i64> = since;
+                if (since).is_some() {
+                    // Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                    firstCandle = Some((((self.parse_to_int(&(((((((since).unwrap_or(0) as f64)) / (((duration) as f64)))).ceil() as i64)))).unwrap_or(0)) * (duration)));
+                }
+                return { let __br0 = Value::Dict(paramsPaginate); let __br1 = Value::from(maxLimit); self.fetch_paginated_call_deterministic("fetchOHLCV", Some((symbol).as_str()), firstCandle, limit, Some((timeframe).as_str()), &[&__br0, &__br1]).await };
             }
             let requestLimit: i64 = (if (limit).is_none() { maxLimit } else { ((limit).unwrap_or(0)).min(maxLimit) });
             let (__d0_3, __d1_4) = self.handle_param_integer(paramsPaginate, Value::from("until"), &[]);
             let mut until: Option<i64> = __d0_3;
             let mut paramsUntil: Dict = __d1_4;
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("interval".to_string(), Value::from({ self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() })); __m.insert("limit".to_string(), Value::from(requestLimit)); __m };
+            let window: i64 = ((requestLimit) * (duration));
+            // Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+            // Bit2Me excludes startTime, while CCXT includes the lower bound.
             if (since).is_some() {
-                { let __key = ("startTime").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
+                { let __key = ("startTime").to_string(); let __item = Value::from((1i64).max((((since).unwrap_or(0)) - (1i64)))); request.insert(__key, __item); }
+                { let __key = ("endTime").to_string(); let __item = Value::from((if (until).is_none() { (if let (Some(__n0), Some(__n1),) = (since, Some(window),) { Some(__n0 + __n1) } else { None }) } else { until })); request.insert(__key, __item); }
+            } else if (until).is_some() {
+                let endTime: Option<i64> = self.parse_to_int(&(until));
+                { let __key = ("startTime").to_string(); let __item = Value::from((((((endTime).unwrap_or(0)) - (window))) - (1i64))); request.insert(__key, __item); }
+                { let __key = ("endTime").to_string(); let __item = Value::from(endTime); request.insert(__key, __item); }
             } else {
-                // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-                let duration: i64 = ((self.parse_timeframe(&(timeframe))) * (1000i64));
-                if (until).is_some() {
-                    { let __key = ("startTime").to_string(); let __item = Value::from((((until).unwrap_or(0)) - (((requestLimit) * (duration))))); request.insert(__key, __item); }
-                } else {
-                    { let __key = ("startTime").to_string(); let __item = Value::from(((self.milliseconds()) - (((requestLimit) * (duration))))); request.insert(__key, __item); }
-                }
-            }
-            if (until).is_some() {
-                { let __key = ("endTime").to_string(); let __item = Value::from(until); request.insert(__key, __item); }
+                let now: i64 = self.milliseconds();
+                { let __key = ("startTime").to_string(); let __item = Value::from(((((now) - (window))) - (1i64))); request.insert(__key, __item); }
+                { let __key = ("endTime").to_string(); let __item = Value::from(now); request.insert(__key, __item); }
             }
             let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsUntil)])); self.call_method_owned_as::<crate::value::List>("public_get_v1_trading_candle", __a0).await }).unwrap_or_default();
             //

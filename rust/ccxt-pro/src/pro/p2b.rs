@@ -277,10 +277,13 @@ impl P2b {
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut name: String = ("depth.subscribe").to_string();
             let mut messageHash: String = format!("{}{}", "orderbook::", (market).symbol);
-            let mut interval: String = { let __d: &str = "0.001"; self.safe_string_k_opt(&(params), "interval", &[&__d]).unwrap_or_default() };
+            let (__d0_1, __d1_2) = self.handle_option_and_params(params, Value::from("watchOrderBook"), Value::from("interval"), &[]);
+            let mut intervalOption: Value = __d0_1;
+            let mut paramsOmitted: Dict = __d1_2;
+            let mut interval: Option<String> = (if matches!(&(intervalOption), Value::Null) { Some(("0").to_string()) } else { self.number_to_string(&(intervalOption)) });
             let limitResolved: Option<i64> = (if (limit).is_none() { Some(100i64) } else { limit });
             let mut request: List = Arc::new(vec![Value::from(((market).id).as_deref()), Value::from(limitResolved), Value::from(interval)]);
-            let mut orderbook: Option<Book> = Option::<Book>::from(self.subscribe((name).as_str(), (messageHash).as_str(), &(request), &(params)).await);
+            let mut orderbook: Option<Book> = Option::<Book>::from(self.subscribe((name).as_str(), (messageHash).as_str(), &(request), &(paramsOmitted)).await);
             return BookSlot::limit(&mut orderbook);
         }).await?))
     }

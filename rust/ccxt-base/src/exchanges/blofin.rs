@@ -2590,7 +2590,7 @@ impl Blofin {
             let (__d0_1, __d1_2) = { let __br0 = Value::Dict(params); let __br1 = Value::from("cross"); self.handle_margin_mode_and_params(Value::from("closePosition"), &[&__br0, &__br1]) };
             let mut marginMode: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
             let mut paramsMarginMode: Dict = __d1_2;
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instId".to_string(), Value::from(((market).id).as_deref())); __m.insert("marginMode".to_string(), Value::from(marginMode)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instId".to_string(), Value::from(((market).id).as_deref())); __m.insert("marginMode".to_string(), Value::from(marginMode)); __m.insert("brokerId".to_string(), Value::from({ let __d: &str = "ec6dd3a7dd982d0b"; self.safe_string_k_opt(&(self.options), "brokerId", &[&__d]).unwrap_or_default() })); __m };
             if (clientOrderId).is_some() {
                 { let __key = ("clientOrderId").to_string(); let __item = Value::from(clientOrderId); request.insert(__key, __item); }
             }

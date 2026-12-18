@@ -707,15 +707,23 @@ impl Hollaex {
                 return { let __br0 = Value::Dict(paramsPaginate); let __br1 = Value::from(maxLimit); self.fetch_paginated_call_deterministic("fetchOHLCV", Some((symbol).as_str()), since, limit, Some((timeframe).as_str()), &[&__br0, &__br1]).await };
             }
             let now: i64 = self.milliseconds();
-            // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-            let until: i64 = self.safe_integer_k_i64(&(paramsPaginate), "until").unwrap_or(now);
-            let timeDelta: i64 = ((((self.parse_timeframe(&(timeframe))) * (maxLimit))) * (1000i64));
+            let until: Option<i64> = self.safe_integer_k_i64(&(paramsPaginate), "until");
+            let untilResolved: Option<i64> = (if (until).is_some() { until } else { Some(now) });
+            let duration: i64 = ((self.parse_timeframe(&(timeframe))) * (1000i64));
+            let mut toSeconds: Option<i64> = self.parse_to_int(&(((((untilResolved).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
             if (since).is_none() {
-                { let __key = ("from").to_string(); let __item = Value::from(self.parse_to_int(&((((((((until) - (timeDelta)))) as f64)) / (((1000i64) as f64)))))); request.insert(__key, __item); }
+                // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+                { let __key = ("from").to_string(); let __item = Value::from(self.parse_to_int(&(((((((((untilResolved).unwrap_or(0)) - (((duration) * (maxLimit)))))) as f64)) / (((1000i64) as f64)))))); request.insert(__key, __item); }
             } else {
                 { let __key = ("from").to_string(); let __item = Value::from(self.parse_to_int(&(((((since).unwrap_or(0) as f64)) / (((1000i64) as f64)))))); request.insert(__key, __item); }
+                // preserve an explicit since-until range unless the caller or paginator supplies a limit
+                if (((until).is_none()) || ((limit).is_some())) {
+                    let limitValue: i64 = (if (limit).is_none() { maxLimit } else { ((limit).unwrap_or(0)).min(maxLimit) });
+                    let windowEnd: Option<i64> = (if let (Some(__n0), Some(__n1),) = (since, Some(((((duration) * (limitValue))) - (1i64))),) { Some(__n0 + __n1) } else { None });
+                    toSeconds = self.parse_to_int(&(((((((untilResolved).unwrap_or(0)).min((windowEnd).unwrap_or(0))) as f64)) / (((1000i64) as f64)))));
+                }
             }
-            { let __key = ("to").to_string(); let __item = Value::from(self.parse_to_int(&(((((until) as f64)) / (((1000i64) as f64)))))); request.insert(__key, __item); }
+            { let __key = ("to").to_string(); let __item = Value::from(toSeconds); request.insert(__key, __item); }
             let mut paramsOmitted: Dict = self.omit_t(paramsPaginate, &["until"], &[]);
             let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method_owned_as::<crate::value::List>("public_get_chart", __a0).await }).unwrap_or_default();
             //

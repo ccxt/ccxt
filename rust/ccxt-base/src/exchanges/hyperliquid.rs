@@ -3687,7 +3687,6 @@ impl Hyperliquid {
             size = (if let Value::Str(__s) = Precise::stringAbs(&(size)) { Some(__s.into_owned()) } else { None });
         }
         let mut rawUnrealizedPnl: Option<String> = self.safe_string_k_opt(&(entry), "unrealizedPnl", &[]);
-        let mut absRawUnrealizedPnl: Option<String> = (if let Value::Str(__s) = Precise::stringAbs(&(rawUnrealizedPnl)) { Some(__s.into_owned()) } else { None });
         let mut marginUsed: Option<String> = self.safe_string_k_opt(&(entry), "marginUsed", &[]);
         let mut initialMargin: Option<String> = None;
         if isIsolated {
@@ -3695,7 +3694,7 @@ impl Hyperliquid {
         } else {
             initialMargin = (marginUsed).clone();
         }
-        let mut percentage: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringDiv(&(absRawUnrealizedPnl), &(marginUsed)) { Some(__s.into_owned()) } else { None })), "100") { Some(__s.into_owned()) } else { None });
+        let mut percentage: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringDiv(&(rawUnrealizedPnl), &(marginUsed)) { Some(__s.into_owned()) } else { None })), "100") { Some(__s.into_owned()) } else { None });
         let mut positionValueString: Option<String> = self.safe_string_k_opt(&(entry), "positionValue", &[]);
         let mut markPriceString: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(positionValueString), &(size)) { Some(__s.into_owned()) } else { None });
         let mut marginString: Option<String> = None;
