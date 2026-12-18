@@ -64,10 +64,16 @@ export default class coincheck extends coincheckRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
-        if (!(market['symbol'] in this.orderbooks)) {
-            this.orderbooks[market['symbol']] = this.orderBook ();
-        }
         const url: string = this.urls['api']['ws'];
+        const client = this.client (url);
+        if (!(messageHash in client.subscriptions)) {
+            if (!(market['symbol'] in this.orderbooks)) {
+                this.orderbooks[market['symbol']] = this.orderBook ();
+            }
+            const storedOrderBook = this.orderbooks[market['symbol']];
+            storedOrderBook['nonce'] = undefined;
+            storedOrderBook.cache = [];
+        }
         const request: Dict = {
             'type': 'subscribe',
             'channel': this.safeString (market, 'id', '') + '-orderbook',
@@ -113,7 +119,7 @@ export default class coincheck extends coincheckRest {
             const cacheLength = this.parseToInt (cache.length);
             const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', 6));
             if (cacheLength === snapshotDelay) {
-                this.spawn (this.fetchOrderBookSnapshot, client, messageHash, symbol);
+                this.spawn (this.fetchOrderBookSnapshot, client, messageHash, { 'symbol': symbol });
             }
             storedOrderBook.cache.push (delta);
             return;
@@ -122,7 +128,8 @@ export default class coincheck extends coincheckRest {
         client.resolve (storedOrderBook, messageHash);
     }
 
-    async fetchOrderBookSnapshot (client: Client, messageHash: string, symbol: string): Promise<void> {
+    async fetchOrderBookSnapshot (client: Client, messageHash: string, subscription: Dict): Promise<void> {
+        const symbol = this.safeString (subscription, 'symbol', '');
         try {
             const snapshot = await this.fetchRestOrderBookSafe (symbol);
             if (!(symbol in this.orderbooks)) {
