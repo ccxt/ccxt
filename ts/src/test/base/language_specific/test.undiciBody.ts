@@ -37,6 +37,11 @@ export default async function testUndiciBody () {
         });
         await assert.rejects (Promise.race ([ exchange.fetch (url + '/stall'), deadline ]), RequestTimeout);
         assert.deepStrictEqual (await exchange.fetch (url + '/complete'), { 'ok': true });
+        const parserError = new TypeError ('parser');
+        exchange.handleErrors = () => {
+            throw parserError;
+        };
+        await assert.rejects (exchange.fetch (url + '/complete'), (error) => error === parserError);
     } finally {
         clearTimeout (watchdog);
         await exchange.fetchDispatcher?.destroy ();
