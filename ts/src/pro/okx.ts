@@ -839,7 +839,17 @@ export default class okx extends okxRest {
         }, marketResolved);
     }
 
-    async watchADLWarning (symbol: string, messageHash: string, params: Dict = {}): Promise<unknown> {
+    /**
+     * @ignore
+     * @method
+     * @name okx#subscribeADLWarning
+     * @description subscribe to family-scoped auto deleveraging warnings
+     * @param {string} symbol unified market symbol
+     * @param {string} messageHash message hash to resolve
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object|object[]} the auto deleveraging rank or events
+     */
+    async subscribeADLWarning (symbol: string, messageHash: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -890,7 +900,7 @@ export default class okx extends okxRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        return await this.watchADLWarning (symbol, 'adlRank:' + market['symbol'], params) as ADL;
+        return await this.subscribeADLWarning (symbol, 'adlRank:' + market['symbol'], params) as ADL;
     }
 
     /**
@@ -909,7 +919,7 @@ export default class okx extends okxRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const events = await this.watchADLWarning (symbol, 'adlEvents:' + market['symbol'], params) as ADLEvent[];
+        const events = await this.subscribeADLWarning (symbol, 'adlEvents:' + market['symbol'], params) as ADLEvent[];
         return this.filterBySinceLimit (events, since, limit, 'timestamp', true);
     }
 
@@ -2242,7 +2252,7 @@ export default class okx extends okxRest {
             const contracts = this.safeString (position, 'contracts');
             if (Precise.stringEquals (contracts, '0') && this.safeString (rawPosition, 'posSide') === 'net') {
                 position['side'] = 'long';
-                const shortPosition = this.extend ({}, position, { 'side': 'short' });
+                const shortPosition = this.extend (position, { 'side': 'short' });
                 cache.append (shortPosition);
                 newPositions.push (this.extend ({}, shortPosition));
             }

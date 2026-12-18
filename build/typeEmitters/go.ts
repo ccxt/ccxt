@@ -855,7 +855,8 @@ function emit (ir: TypesIR, repoRoot: string): EmitterOutput[] {
     for (let f = 0; f < files.length; f++) {
         const file = files[f];
         const plan = plans[file.path];
-        const result: SpliceResult = spliceBlocks (file.text, plan.blocks, findBraceBlockEnd, (block) => '\n' + block.source + '\n');
+        const existingText = file.text.replace (/(\n\})\n{3,}(?=func New\w+\()/g, '$1\n\n').replace (/\n*$/, '\n');
+        const result: SpliceResult = spliceBlocks (existingText, plan.blocks, findBraceBlockEnd, (block) => block.source + '\n');
         let text = result.text;
         for (let t = 0; t < ir.types.length; t++) {
             const type = ir.types[t];

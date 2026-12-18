@@ -650,6 +650,7 @@ class PhpPrintContext {
                 if (mapped === 'Client') this.usedWsInfra.add('Client');
                 if (mapped === 'Precise') this.usedPrecise = true;
             }
+            if (mapped === 'Client' && !this.mod.isWs) return '\\ccxt\\pro\\Client';
             return mapped;
         }
         if (CCXT_PHP_ARRAY_REGEX.test(trimmed)) {
@@ -785,6 +786,7 @@ class PhpPrintContext {
         case 'class':
             if (t.name === 'Client' || this.wsInfraSet.has(t.name)) {
                 if (trackImports) this.usedWsInfra.add(t.name);
+                if (t.name === 'Client' && !this.mod.isWs) return '\\ccxt\\pro\\Client';
                 return t.name;
             }
             if (t.name === 'Precise') {

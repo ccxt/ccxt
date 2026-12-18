@@ -2989,7 +2989,6 @@ type ADLEvent struct {
 	Rating    *string
 }
 
-
 func NewADLEvent(data map[string]any) ADLEvent {
 	return ADLEvent{
 		Info:      GetInfo(data),
