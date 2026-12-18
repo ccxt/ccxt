@@ -558,9 +558,9 @@ var_dump($ex->call_method('fetch_ticker', ['BTC/USDT']));
 
 ### Testnets And Sandbox Environments
 
-Some exchanges also offer separate APIs for testing purposes that allows developers to trade virtual money for free and test out their ideas. Such API can be called _"testnet", "sandbox", "demo trading" or "staging environment"_ (with virtual testing assets) as opposed to "_production environment_" (aka "_mainnet_") with real assets. Most often a sandboxed API is a clone of a production API, so, it's literally the same API, except for the URL to the exchange server.
+Some exchanges offer a _testnet_, _sandbox_ or _staging environment_ where you can test trades with virtual assets instead of using real assets in production (on the _mainnet_). The sandbox often provides the same API at a different URL. Some exchanges, including Binance, offer a separate _demo trading_ environment that is distinct from the testnet.
 
-CCXT unifies that aspect and allows the user to switch to the exchange's sandbox (if supported by the underlying exchange) by calling `exchange.setSandboxMode (true)`|`exchange.set_sandbox_mode(true)` **immediately after creating the exchange before any other call**! It is recommended approach instead of passing `{'sandbox': true}` when instantiating the exchange.
+If the exchange supports a sandbox, call `exchange.setSandboxMode (true)` or `exchange.set_sandbox_mode(True)` **immediately after creating the exchange, before any other call**. This is the recommended approach. The `sandbox` and `testnet` constructor options are supported for backward compatibility. Do not rely on the corresponding properties to tell you whether sandbox mode is currently enabled.
 
 <!-- tabs:start -->
 
