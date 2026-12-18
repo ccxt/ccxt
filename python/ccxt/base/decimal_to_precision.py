@@ -155,17 +155,10 @@ def decimal_to_precision(n, rounding_mode=ROUND, precision=None, counting_mode=D
             q = precision - dec.adjusted() - 1
             sigfig = power_of_10(q)
             if q < 0:
-                # convert to string using .format to avoid engineering notation
-                # and take the digits of abs(dec): a minus sign is not a significant digit
-                string_to_precision = format(abs(dec), 'f')[:precision]
-                # string_to_precision is '' when we have zero precision
-                below = sigfig * decimal.Decimal(string_to_precision if string_to_precision else '0')
-                above = below + sigfig
-                # a tie goes to above, away from zero, as ROUND_HALF_UP does elsewhere
-                nearest = min((above, below), key=lambda x: abs(x - abs(dec)))
-                precise = format(nearest.copy_sign(dec), 'f')
-            else:
-                precise = format(dec.quantize(sigfig), 'f')
+                # quantize uses the exponent: 1E+2 rounds to hundreds, 100 to units.
+                # Round the signed input once, without applying the context via abs(dec).
+                sigfig = sigfig.normalize()
+            precise = format(dec.quantize(sigfig), 'f')
         if precise.startswith('-0') and all(c in '0.' for c in precise[1:]):
             precise = precise[1:]
 

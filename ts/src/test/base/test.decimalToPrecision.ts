@@ -344,6 +344,9 @@ function testDecimalToPrecision () {
     assert (exchange.decimalToPrecision ('10000001', TRUNCATE, 1, SIGNIFICANT_DIGITS) === '10000000');
     assert (exchange.decimalToPrecision ('19999999', TRUNCATE, 1, SIGNIFICANT_DIGITS) === '10000000');
     assert (exchange.decimalToPrecision ('19999999', ROUND, 1, SIGNIFICANT_DIGITS) === '20000000');
+    // Avoid rounding the input to 100 before counting its integer digits.
+    assert (exchange.decimalToPrecision ('99.9999999999999999999999999999', ROUND, 1, SIGNIFICANT_DIGITS) === '100');
+    assert (exchange.decimalToPrecision ('-99.9999999999999999999999999999', ROUND, 1, SIGNIFICANT_DIGITS) === '-100');
 
     // Precision with PAD_WITH_ZERO edge cases
     assert (exchange.decimalToPrecision ('1', TRUNCATE, 0, DECIMAL_PLACES, PAD_WITH_ZERO) === '1');
