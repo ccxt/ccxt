@@ -9738,7 +9738,7 @@ class binance extends Exchange {
         $isOptionType = $type === 'option';
         $isLinearType = $this->is_linear($type, $subType);
         $isInverseType = $this->is_inverse($type, $subType);
-        $isContractConditional = ($isLinearType || $isInverseType) && ($isConditional === true) && (!$isPortfolioMargin);
+        $isContractConditional = ($isLinearType || $isInverseType) && ($isConditional === true) && !($isInverseType && $isPortfolioMargin);
         $clientOrderId = $this->safe_string_n($paramsPapi, array('origClientOrderId', 'clientOrderId', 'clientAlgoId'));
         if ($clientOrderId !== null) {
             if ($isOptionType) {
@@ -9758,6 +9758,9 @@ class binance extends Exchange {
             return Async\await($this->eapiPrivateGetOrder($this->extend($request, $paramsStock)));
         } elseif ($isLinearType) {
             if ($isPortfolioMargin) {
+                if ($isContractConditional) {
+                    return Async\await($this->papiGetUmAlgoAlgoOrder($this->extend($request, $paramsStock)));
+                }
                 return Async\await($this->papiGetUmOrder($this->extend($request, $paramsStock)));
             } elseif ($isConditional === true) {
                 return Async\await($this->fapiPrivateGetAlgoOrder($this->extend($request, $paramsStock)));
@@ -11732,7 +11735,7 @@ class binance extends Exchange {
         $address = $this->safe_string($transaction, 'address');
         $tag = $this->safe_string($transaction, 'addressTag'); // set but unused
         if ($tag !== null) {
-            if (strlen($tag) < 1) {
+            if (mb_strlen($tag) < 1) {
                 $tag = null;
             }
         }
@@ -12183,7 +12186,7 @@ class binance extends Exchange {
         // so we should map the url to network (their data is inside currencies)
         $networkCode = $this->get_network_code_by_network_url($code, $url);
         $tag = $this->safe_string($response, 'tag', '');
-        if (strlen($tag) === 0) {
+        if (mb_strlen($tag) === 0) {
             $tag = null;
         }
         $this->check_address($address);
@@ -15169,7 +15172,7 @@ class binance extends Exchange {
             }
             $signature = null;
             if (mb_strpos($this->secret, 'PRIVATE KEY') !== false) {
-                if (strlen($this->secret) > 120) {
+                if (mb_strlen($this->secret) > 120) {
                     $signature = $this->encode_uri_component($this->rsa($query, $this->secret, 'sha256'));
                 } else {
                     $signature = $this->encode_uri_component($this->eddsa($this->encode($query), $this->secret, 'ed25519'));

@@ -2483,7 +2483,7 @@ class alpaca extends Exchange {
                 $baseId = $this->safe_string($parts, 0);
             } else {
                 // crypto position symbols come compressed with a USD tail, e.g. BTCUSD or USDTUSD
-                $baseLength = strlen($positionSymbol) - 3;
+                $baseLength = mb_strlen($positionSymbol) - 3;
                 if (($baseLength > 0) && str_ends_with($positionSymbol, 'USD')) {
                     $baseId = mb_substr($positionSymbol, 0, $baseLength);
                 }

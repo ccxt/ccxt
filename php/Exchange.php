@@ -3967,7 +3967,7 @@ class BaseExchange {
         // check the address is not the same letter like 'aaaaa' nor too short nor has a space
         $uniqChars = ($this->unique($this->string_to_chars_array($address)));
         $length = count($uniqChars); // py transpiler trick
-        if ($length === 1 || strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
+        if ($length === 1 || mb_strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
             throw new InvalidAddress($this->id . ' address is invalid or has less than ' . ((string) $this->minFundingAddressLength) . ' characters: "' . ((string) $address) . '"');
         }
         if ($code !== null) {
@@ -9815,7 +9815,7 @@ class BaseExchange {
         );
         // if exchange omits first zero and provides i.e. '3JAN24' instead of '03JAN24'
         $datePadded = $date;
-        if (strlen($date) === 6) {
+        if (mb_strlen($date) === 6) {
             $datePadded = '0' . $date;
         }
         $year = mb_substr($datePadded, 0, 2);

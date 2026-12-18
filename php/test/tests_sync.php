@@ -255,7 +255,7 @@ class testMainClass {
     public function add_padding($message, $size) {
         // has to be transpilable
         $res = '';
-        $message_length = strlen($message); // avoid php transpilation issue
+        $message_length = mb_strlen($message); // avoid php transpilation issue
         $missing_space = $size - $message_length - 0; // - 0 is added just to trick transpile to treat the .length as a string for php
         if ($missing_space > 0) {
             for ($i = 0; $i < $missing_space; $i++) {

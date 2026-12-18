@@ -4501,7 +4501,7 @@ class bingx extends Exchange {
         $side = $this->safe_string_lower_2($orderData, 'side', 'S');
         $timestamp = $this->safe_integer_n($orderData, array('time', 'transactTime', 'E', 'createdTime'));
         $transactTime = $this->safe_string($orderData, 'transactTime', '');
-        if (strlen($transactTime) === 10) {
+        if (mb_strlen($transactTime) === 10) {
             // spot conditional orders are created with transactTime in seconds
             $timestamp = $this->safe_timestamp($orderData, 'transactTime');
         }

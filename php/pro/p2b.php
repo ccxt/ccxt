@@ -272,7 +272,7 @@ class p2b extends \ccxt\async\p2b {
          * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] 1-100, default=100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+         * @param {string} [$params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
          * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
@@ -281,10 +281,11 @@ class p2b extends \ccxt\async\p2b {
         $market = $this->market($symbol);
         $name = 'depth.subscribe';
         $messageHash = 'orderbook::' . $market['symbol'];
-        $interval = $this->safe_string($params, 'interval', '0.001');
+        list($intervalOption, $paramsOmitted) = $this->handle_option_and_params($params, 'watchOrderBook', 'interval');
+        $interval = ($intervalOption === null) ? '0' : $this->number_to_string($intervalOption);
         $limitResolved = ($limit === null) ? 100 : $limit;
         $request = array($market['id'], $limitResolved, $interval);
-        $orderbook = Async\await($this->subscribe($name, $messageHash, $request, $params));
+        $orderbook = Async\await($this->subscribe($name, $messageHash, $request, $paramsOmitted));
         return $orderbook->limit();
     }
 
