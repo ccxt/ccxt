@@ -74,12 +74,12 @@ function clientHandleExpr(ctx: RustMethodContext, recv: TypedExpr): string {
         return `(${borrow(recv)})`;
     }
     if (recv.ty === 'ValRef') {
-        return `crate::pro::ws_client::ClientHandle::from_value(${recv.code})`;
+        return `ClientHandle::from_value(${recv.code})`;
     }
     if (recv.ty === 'Value') {
-        return `crate::pro::ws_client::ClientHandle::from_value(&(${recv.code}))`;
+        return `ClientHandle::from_value(&(${recv.code}))`;
     }
-    return `crate::pro::ws_client::ClientHandle::from_value(&(${coerce(recv, 'Value', ctx)}))`;
+    return `ClientHandle::from_value(&(${coerce(recv, 'Value', ctx)}))`;
 }
 
 export function truthyExpr(e: TypedExpr): string {
@@ -491,10 +491,10 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         return typed('Value::Null', 'Value');
     case 'arrayLit': {
         if (expr.elements.length === 0) {
-            return typed('crate::value::List::default()', 'List');
+            return typed('List::default()', 'List');
         }
         const raw = printRawVecLit(ctx, expr);
-        return typed(`std::sync::Arc::new(${raw.code})`, 'List');
+        return typed(`Arc::new(${raw.code})`, 'List');
     }
     case 'dictLit':
         return printDictLit(ctx, expr);
@@ -514,13 +514,13 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
                 node: expr,
             };
         }
-        if (expr.name === 'DECIMAL_PLACES') return typed('crate::runtime::DECIMAL_PLACES', 'i64');
-        if (expr.name === 'SIGNIFICANT_DIGITS') return typed('crate::runtime::SIGNIFICANT_DIGITS', 'i64');
-        if (expr.name === 'TICK_SIZE') return typed('crate::runtime::TICK_SIZE', 'i64');
-        if (expr.name === 'ROUND') return typed('crate::runtime::ROUND', 'i64');
-        if (expr.name === 'TRUNCATE') return typed('crate::runtime::TRUNCATE', 'i64');
-        if (expr.name === 'NO_PADDING') return typed('crate::runtime::NO_PADDING', 'i64');
-        if (expr.name === 'PAD_WITH_ZERO') return typed('crate::runtime::PAD_WITH_ZERO', 'i64');
+        if (expr.name === 'DECIMAL_PLACES') return typed('DECIMAL_PLACES', 'i64');
+        if (expr.name === 'SIGNIFICANT_DIGITS') return typed('SIGNIFICANT_DIGITS', 'i64');
+        if (expr.name === 'TICK_SIZE') return typed('TICK_SIZE', 'i64');
+        if (expr.name === 'ROUND') return typed('ROUND', 'i64');
+        if (expr.name === 'TRUNCATE') return typed('TRUNCATE', 'i64');
+        if (expr.name === 'NO_PADDING') return typed('NO_PADDING', 'i64');
+        if (expr.name === 'PAD_WITH_ZERO') return typed('PAD_WITH_ZERO', 'i64');
         if (expr.name === 'secp256k1' || expr.name === 'sha256' || expr.name === 'sha512' || expr.name === 'sha384' || expr.name === 'sha1' || expr.name === 'md5' || expr.name === 'keccak') {
             return typed(escapeRustString(expr.name), 'StrRef');
         }
@@ -637,8 +637,8 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         const sb = bindAsSlice(ctx, printExpr(ctx, expr.target), '__ao');
         const s = coerce(printExpr(ctx, expr.start), 'i64', ctx);
         const e = expr.end ? `Some(${coerce(printExpr(ctx, expr.end), 'i64', ctx)})` : 'None::<i64>';
-        const res = `{ ${sb.bind}let __a: &[Value] = ${sb.ref}; let __len = __a.len() as i64; let __st = ${s}; let __i = (if __st < 0 { (__len + __st).max(0) } else { __st.min(__len) }) as usize; let __j = if let Some(__en) = ${e} { (if __en < 0 { (__len + __en).max(0) } else { __en.min(__len) }) as usize } else { __a.len() }; std::sync::Arc::new(if __i < __j { __a[__i..__j].to_vec() } else { Vec::new() }) }`;
-        return expr.kind === 'bytesSlice' ? typed(`crate::value::Bytes(${res})`, 'Bytes') : typed(res, 'List');
+        const res = `{ ${sb.bind}let __a: &[Value] = ${sb.ref}; let __len = __a.len() as i64; let __st = ${s}; let __i = (if __st < 0 { (__len + __st).max(0) } else { __st.min(__len) }) as usize; let __j = if let Some(__en) = ${e} { (if __en < 0 { (__len + __en).max(0) } else { __en.min(__len) }) as usize } else { __a.len() }; Arc::new(if __i < __j { __a[__i..__j].to_vec() } else { Vec::new() }) }`;
+        return expr.kind === 'bytesSlice' ? typed(`Bytes(${res})`, 'Bytes') : typed(res, 'List');
     }
     case 'dictGet':
         return printDictGet(ctx, expr.target, expr.key);
@@ -674,7 +674,7 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
     case 'strSplit': {
         const tb = bindAsStr(ctx, printExpr(ctx, expr.target), '__to');
         const sb = bindAsStr(ctx, printExpr(ctx, expr.sep), '__so');
-        return typed(`{ ${tb.bind}${sb.bind}let __t: &str = ${tb.ref}; let __s: &str = ${sb.ref}; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } std::sync::Arc::new(__parts) }`, 'List');
+        return typed(`{ ${tb.bind}${sb.bind}let __t: &str = ${tb.ref}; let __s: &str = ${sb.ref}; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) }`, 'List');
     }
     case 'arrJoin': {
         const t = printExpr(ctx, expr.target);
@@ -744,61 +744,61 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         const bExpr = printExpr(ctx, expr.other);
         if (aExpr.ty === 'VecValue' && canMoveExpr(aExpr, ctx)) {
             if (bExpr.ty === 'VecValue' && canMoveExpr(bExpr, ctx)) {
-                return typed(`{ let mut __out = ${aExpr.code}; __out.extend(${bExpr.code}); std::sync::Arc::new(__out) }`, 'List');
+                return typed(`{ let mut __out = ${aExpr.code}; __out.extend(${bExpr.code}); Arc::new(__out) }`, 'List');
             }
             const sb = bindAsSlice(ctx, bExpr, '__bo');
-            return typed(`{ let mut __out = ${aExpr.code}; ${sb.bind}__out.extend((${sb.ref}).iter().cloned()); std::sync::Arc::new(__out) }`, 'List');
+            return typed(`{ let mut __out = ${aExpr.code}; ${sb.bind}__out.extend((${sb.ref}).iter().cloned()); Arc::new(__out) }`, 'List');
         }
         const sa = bindAsSlice(ctx, aExpr, '__ao');
         if (bExpr.ty === 'VecValue' && canMoveExpr(bExpr, ctx)) {
-            return typed(`{ ${sa.bind}let mut __out = (${sa.ref}).to_vec(); __out.extend(${bExpr.code}); std::sync::Arc::new(__out) }`, 'List');
+            return typed(`{ ${sa.bind}let mut __out = (${sa.ref}).to_vec(); __out.extend(${bExpr.code}); Arc::new(__out) }`, 'List');
         }
         const sb = bindAsSlice(ctx, bExpr, '__bo');
-        return typed(`{ ${sa.bind}${sb.bind}let __sa: &[Value] = ${sa.ref}; let __sb: &[Value] = ${sb.ref}; let mut __out: Vec<Value> = Vec::with_capacity(__sa.len() + __sb.len()); __out.extend(__sa.iter().cloned()); __out.extend(__sb.iter().cloned()); std::sync::Arc::new(__out) }`, 'List');
+        return typed(`{ ${sa.bind}${sb.bind}let __sa: &[Value] = ${sa.ref}; let __sb: &[Value] = ${sb.ref}; let mut __out: Vec<Value> = Vec::with_capacity(__sa.len() + __sb.len()); __out.extend(__sa.iter().cloned()); __out.extend(__sb.iter().cloned()); Arc::new(__out) }`, 'List');
     }
     case 'dictKeys': {
         if (expr.target.kind === 'propGet' && (expr.target.prop === 'subscriptions' || expr.target.prop === 'futures')) {
             const recv = printExpr(ctx, expr.target.target);
             const fnName = expr.target.prop === 'subscriptions' ? 'subscription_keys' : 'future_keys';
-            return typed(`std::sync::Arc::new(${clientHandleExpr(ctx, recv)}.${fnName}())`, 'List');
+            return typed(`Arc::new(${clientHandleExpr(ctx, recv)}.${fnName}())`, 'List');
         }
         const t = printExpr(ctx, expr.target);
         if (t.ty === 'Dict' || t.ty === 'DictRef' || t.ty === 'IndexMap') {
             const refExpr = t.ty === 'DictRef' ? t.code : `&(${t.code})`;
-            return typed(`{ let __d = ${refExpr}; let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } std::sync::Arc::new(__ks) }`, 'List');
+            return typed(`{ let __d = ${refExpr}; let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) }`, 'List');
         }
         if (t.ty === 'OptDict' || t.ty === 'OptDictRef') {
             const optExpr = t.ty === 'OptDictRef' ? t.code : `(${t.code}).as_ref()`;
-            return typed(`{ let mut __ks: Vec<Value> = Vec::new(); if let Some(__d) = ${optExpr} { __ks.reserve(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } } std::sync::Arc::new(__ks) }`, 'List');
+            return typed(`{ let mut __ks: Vec<Value> = Vec::new(); if let Some(__d) = ${optExpr} { __ks.reserve(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } } Arc::new(__ks) }`, 'List');
         }
         if (t.ty === 'Value' || t.ty === 'ValRef') {
             const refExpr = t.ty === 'ValRef' ? t.code : `&(${t.code})`;
-            return typed(`{ let __t: &Value = ${refExpr}; let mut __ks: Vec<Value> = Vec::new(); if let Value::Dict(__d) = __t { __ks.reserve(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } } else if let Value::Arr(__a) = __t { __ks.reserve(__a.len()); for __i in 0..__a.len() { __ks.push(Value::from(__i.to_string())); } } std::sync::Arc::new(__ks) }`, 'List');
+            return typed(`{ let __t: &Value = ${refExpr}; let mut __ks: Vec<Value> = Vec::new(); if let Value::Dict(__d) = __t { __ks.reserve(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } } else if let Value::Arr(__a) = __t { __ks.reserve(__a.len()); for __i in 0..__a.len() { __ks.push(Value::from(__i.to_string())); } } Arc::new(__ks) }`, 'List');
         }
-        return typed(`{ let __t = ${coerce(t, 'Value', ctx)}; let mut __ks: Vec<Value> = Vec::new(); if let Value::Dict(__d) = &__t { __ks.reserve(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } } else if let Value::Arr(__a) = &__t { __ks.reserve(__a.len()); for __i in 0..__a.len() { __ks.push(Value::from(__i.to_string())); } } std::sync::Arc::new(__ks) }`, 'List');
+        return typed(`{ let __t = ${coerce(t, 'Value', ctx)}; let mut __ks: Vec<Value> = Vec::new(); if let Value::Dict(__d) = &__t { __ks.reserve(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } } else if let Value::Arr(__a) = &__t { __ks.reserve(__a.len()); for __i in 0..__a.len() { __ks.push(Value::from(__i.to_string())); } } Arc::new(__ks) }`, 'List');
     }
     case 'dictValues': {
         if (expr.target.kind === 'propGet' && expr.target.prop === 'subscriptions') {
             const recv = printExpr(ctx, expr.target.target);
-            return typed(`std::sync::Arc::new(${clientHandleExpr(ctx, recv)}.subscription_values())`, 'List');
+            return typed(`Arc::new(${clientHandleExpr(ctx, recv)}.subscription_values())`, 'List');
         }
         const t = printExpr(ctx, expr.target);
         if (t.ty === 'Dict' || t.ty === 'DictRef' || t.ty === 'IndexMap') {
             const refExpr = t.ty === 'DictRef' ? t.code : `&(${t.code})`;
-            return typed(`{ let __d = ${refExpr}; let mut __vs: Vec<Value> = Vec::with_capacity(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } std::sync::Arc::new(__vs) }`, 'List');
+            return typed(`{ let __d = ${refExpr}; let mut __vs: Vec<Value> = Vec::with_capacity(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } Arc::new(__vs) }`, 'List');
         }
         if (t.ty === 'OptDict' || t.ty === 'OptDictRef') {
             const optExpr = t.ty === 'OptDictRef' ? t.code : `(${t.code}).as_ref()`;
-            return typed(`{ let mut __vs: Vec<Value> = Vec::new(); if let Some(__d) = ${optExpr} { __vs.reserve(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } } std::sync::Arc::new(__vs) }`, 'List');
+            return typed(`{ let mut __vs: Vec<Value> = Vec::new(); if let Some(__d) = ${optExpr} { __vs.reserve(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } } Arc::new(__vs) }`, 'List');
         }
         if (t.ty === 'Value' || t.ty === 'ValRef') {
             if (t.ty === 'Value' && canMoveExpr(t, ctx)) {
-                return typed(`{ let __t = ${t.code}; if let Value::Dict(__d) = &__t { let mut __vs: Vec<Value> = Vec::with_capacity(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } std::sync::Arc::new(__vs) } else if let Value::Arr(__a) = __t { __a } else { crate::value::List::default() } }`, 'List');
+                return typed(`{ let __t = ${t.code}; if let Value::Dict(__d) = &__t { let mut __vs: Vec<Value> = Vec::with_capacity(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } Arc::new(__vs) } else if let Value::Arr(__a) = __t { __a } else { List::default() } }`, 'List');
             }
             const refExpr = t.ty === 'ValRef' ? t.code : `&(${t.code})`;
-            return typed(`{ let __t: &Value = ${refExpr}; if let Value::Dict(__d) = __t { let mut __vs: Vec<Value> = Vec::with_capacity(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } std::sync::Arc::new(__vs) } else if let Value::Arr(__a) = __t { std::sync::Arc::clone(__a) } else { crate::value::List::default() } }`, 'List');
+            return typed(`{ let __t: &Value = ${refExpr}; if let Value::Dict(__d) = __t { let mut __vs: Vec<Value> = Vec::with_capacity(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } Arc::new(__vs) } else if let Value::Arr(__a) = __t { Arc::clone(__a) } else { List::default() } }`, 'List');
         }
-        return typed(`{ let __t = ${coerce(t, 'Value', ctx)}; if let Value::Dict(__d) = &__t { let mut __vs: Vec<Value> = Vec::with_capacity(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } std::sync::Arc::new(__vs) } else if let Value::Arr(__a) = __t { __a } else { crate::value::List::default() } }`, 'List');
+        return typed(`{ let __t = ${coerce(t, 'Value', ctx)}; if let Value::Dict(__d) = &__t { let mut __vs: Vec<Value> = Vec::with_capacity(__d.len()); for __v in __d.values() { __vs.push(__v.clone()); } Arc::new(__vs) } else if let Value::Arr(__a) = __t { __a } else { List::default() } }`, 'List');
     }
     case 'dictDelete':
         return typed('true', 'bool');
@@ -808,9 +808,9 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
     }
     case 'jsonStringify': {
         const a = printExpr(ctx, expr.arg);
-        if (a.ty === 'ValRef') return typed(`crate::runtime::json_stringify(${a.code})`, 'Value');
-        if (a.ty === 'Value') return typed(`crate::runtime::json_stringify(&(${a.code}))`, 'Value');
-        return typed(`crate::runtime::json_stringify(&(${coerce(a, 'Value', ctx)}))`, 'Value');
+        if (a.ty === 'ValRef') return typed(`json_stringify(${a.code})`, 'Value');
+        if (a.ty === 'Value') return typed(`json_stringify(&(${a.code}))`, 'Value');
+        return typed(`json_stringify(&(${coerce(a, 'Value', ctx)}))`, 'Value');
     }
     case 'promiseAll':
         return printPromiseAll(ctx, expr.arg);
@@ -1253,7 +1253,7 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
     if (target.ty === 'Dict' || target.ty === 'DictRef' || target.ty === 'IndexMap') {
         if (canBorrow) {
             return {
-                code: `(${target.code}).get(${escapeRustString(expr.prop)}).unwrap_or(&crate::value::NULL)`,
+                code: `(${target.code}).get(${escapeRustString(expr.prop)}).unwrap_or(&NULL)`,
                 ty: 'ValRef',
                 ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
             };
@@ -1263,12 +1263,12 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
     if ((target.ty === 'OptDict' || target.ty === 'OptDictRef') && canBorrow) {
         const optRef = target.ty === 'OptDictRef' ? target.code : `(${target.code}).as_ref()`;
         return {
-            code: `(if let Some(__d) = ${optRef} { __d.get(${escapeRustString(expr.prop)}).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL })`,
+            code: `(if let Some(__d) = ${optRef} { __d.get(${escapeRustString(expr.prop)}).unwrap_or(&NULL) } else { &NULL })`,
             ty: 'ValRef',
             ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
         };
     }
-    return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(expr.prop)})`, 'Value');
+    return typed(`KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(expr.prop)})`, 'Value');
 }
 
 function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExpr): TypedExpr {
@@ -1300,7 +1300,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
                     return typed(`{ let __k = ${coerce(k, 'String', ctx)}; self.${field.rustField}.get(__k.as_str()).cloned().unwrap_or(Value::Null) }`, 'Value');
                 }
                 return {
-                    code: `self.${field.rustField}.get(${toStrArg(k)}).unwrap_or(&crate::value::NULL)`,
+                    code: `self.${field.rustField}.get(${toStrArg(k)}).unwrap_or(&NULL)`,
                     ty: 'ValRef',
                     borrowsSelf: true,
                 };
@@ -1310,7 +1310,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
                     return typed(`{ let __k = ${coerce(k, 'String', ctx)}; if let Some(__d) = self.${field.rustField}.as_ref() { __d.get(__k.as_str()).cloned().unwrap_or(Value::Null) } else { Value::Null } }`, 'Value');
                 }
                 return {
-                    code: `(if let Some(__d) = self.${field.rustField}.as_ref() { __d.get(${toStrArg(k)}).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL })`,
+                    code: `(if let Some(__d) = self.${field.rustField}.as_ref() { __d.get(${toStrArg(k)}).unwrap_or(&NULL) } else { &NULL })`,
                     ty: 'ValRef',
                     borrowsSelf: true,
                 };
@@ -1344,7 +1344,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
             return typed(`(${target.code}).cache_items()`, 'List');
         }
         if (keyExpr.value === 'asks' || keyExpr.value === 'bids') {
-            return typed(`crate::pro::order_book::Side::of((${target.code}).book_field(${escapeRustString(keyExpr.value)}))`, 'Side');
+            return typed(`Side::of((${target.code}).book_field(${escapeRustString(keyExpr.value)}))`, 'Side');
         }
         return typed(`(${target.code}).book_field(${escapeRustString(keyExpr.value)})`, 'Value');
     }
@@ -1354,7 +1354,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
         if (recAccess) return recAccess;
         if (target.ty === 'Market' || target.ty === 'MarketRef' || target.ty === 'OptMarket' || target.ty === 'OptMarketRef'
             || target.ty === 'Currency' || target.ty === 'CurrencyRef' || target.ty === 'OptCurrency' || target.ty === 'OptCurrencyRef') {
-            return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
+            return typed(`KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
         }
     }
     // Cache indexing
@@ -1370,7 +1370,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
         if (target.ty === 'Dict' || target.ty === 'DictRef' || target.ty === 'IndexMap') {
             if (canBorrow) {
                 return {
-                    code: `(${target.code}).get(${escapeRustString(keyExpr.value)}).unwrap_or(&crate::value::NULL)`,
+                    code: `(${target.code}).get(${escapeRustString(keyExpr.value)}).unwrap_or(&NULL)`,
                     ty: 'ValRef',
                     ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
                 };
@@ -1380,18 +1380,18 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
         if ((target.ty === 'OptDict' || target.ty === 'OptDictRef') && canBorrow) {
             const optRef = target.ty === 'OptDictRef' ? target.code : `(${target.code}).as_ref()`;
             return {
-                code: `(if let Some(__d) = ${optRef} { __d.get(${escapeRustString(keyExpr.value)}).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL })`,
+                code: `(if let Some(__d) = ${optRef} { __d.get(${escapeRustString(keyExpr.value)}).unwrap_or(&NULL) } else { &NULL })`,
                 ty: 'ValRef',
                 ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
             };
         }
-        return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
+        return typed(`KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
     }
     const k = printExpr(ctx, keyExpr);
     if (target.ty === 'Dict' || target.ty === 'DictRef' || target.ty === 'IndexMap') {
         if (canBorrow) {
             return {
-                code: `(${target.code}).get(${toStrArg(k)}).unwrap_or(&crate::value::NULL)`,
+                code: `(${target.code}).get(${toStrArg(k)}).unwrap_or(&NULL)`,
                 ty: 'ValRef',
                 ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
             };
@@ -1404,13 +1404,13 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
     if ((target.ty === 'OptDict' || target.ty === 'OptDictRef') && canBorrow) {
         const optRef = target.ty === 'OptDictRef' ? target.code : `(${target.code}).as_ref()`;
         return {
-            code: `(if let Some(__d) = ${optRef} { __d.get(${toStrArg(k)}).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL })`,
+            code: `(if let Some(__d) = ${optRef} { __d.get(${toStrArg(k)}).unwrap_or(&NULL) } else { &NULL })`,
             ty: 'ValRef',
             ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
         };
     }
     const kValRef = k.ty === 'ValRef' ? k.code : k.ty === 'Value' ? `&(${k.code})` : `&(${coerce(k, 'Value', ctx)})`;
-    return typed(`crate::value::KeyRead::read(&(${toKeyReadArg(target)}), ${kValRef})`, 'Value');
+    return typed(`KeyRead::read(&(${toKeyReadArg(target)}), ${kValRef})`, 'Value');
 }
 
 function printArrGet(ctx: RustMethodContext, targetExpr: IRExpr, indexExpr: IRExpr): TypedExpr {
@@ -1423,7 +1423,7 @@ function printArrGet(ctx: RustMethodContext, targetExpr: IRExpr, indexExpr: IREx
     if (target.ty === 'List' || target.ty === 'ListRef' || target.ty === 'VecValue') {
         if (canBorrow && indexExpr.kind === 'intLit' && indexExpr.value >= 0) {
             return {
-                code: `(${target.code}).get(${Math.trunc(indexExpr.value)}usize).unwrap_or(&crate::value::NULL)`,
+                code: `(${target.code}).get(${Math.trunc(indexExpr.value)}usize).unwrap_or(&NULL)`,
                 ty: 'ValRef',
                 ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
             };
@@ -1431,7 +1431,7 @@ function printArrGet(ctx: RustMethodContext, targetExpr: IRExpr, indexExpr: IREx
         const i = coerce(idx, 'i64', ctx);
         if (canBorrow) {
             return {
-                code: `{ let __i = ${i}; if __i >= 0 { (${target.code}).get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } }`,
+                code: `{ let __i = ${i}; if __i >= 0 { (${target.code}).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }`,
                 ty: 'ValRef',
                 ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
             };
@@ -1443,7 +1443,7 @@ function printArrGet(ctx: RustMethodContext, targetExpr: IRExpr, indexExpr: IREx
         const optExpr = target.ty === 'OptListRef' ? target.code : `(${target.code}).as_ref()`;
         if (canBorrow) {
             return {
-                code: `{ let __i = ${i}; if __i >= 0 { if let Some(__a) = ${optExpr} { __a.get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } } else { &crate::value::NULL } }`,
+                code: `{ let __i = ${i}; if __i >= 0 { if let Some(__a) = ${optExpr} { __a.get(__i as usize).unwrap_or(&NULL) } else { &NULL } } else { &NULL } }`,
                 ty: 'ValRef',
                 ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
             };
@@ -1465,7 +1465,7 @@ function printArrGet(ctx: RustMethodContext, targetExpr: IRExpr, indexExpr: IREx
         const i = coerce(idx, 'i64', ctx);
         if (canBorrow) {
             return {
-                code: `{ let __i = ${i}; if __i >= 0 { (${target.code}).0.get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } }`,
+                code: `{ let __i = ${i}; if __i >= 0 { (${target.code}).0.get(__i as usize).unwrap_or(&NULL) } else { &NULL } }`,
                 ty: 'ValRef',
                 ...(target.borrowsSelf ? { borrowsSelf: true } : {}),
             };
@@ -1490,7 +1490,7 @@ function printArrGet(ctx: RustMethodContext, targetExpr: IRExpr, indexExpr: IREx
         }
     }
     const idxValRef = idx.ty === 'ValRef' ? idx.code : idx.ty === 'Value' ? `&(${idx.code})` : `&(${coerce(idx, 'Value', ctx)})`;
-    return typed(`crate::value::KeyRead::read(&(${toKeyReadArg(target)}), ${idxValRef})`, 'Value');
+    return typed(`KeyRead::read(&(${toKeyReadArg(target)}), ${idxValRef})`, 'Value');
 }
 
 // ---------------------------------------------------------------------------
@@ -1582,7 +1582,7 @@ function printPromiseAll(ctx: RustMethodContext, arg: IRExpr): TypedExpr {
             const awaited = printAwaitExpr(ctx, el.expr);
             parts.push(`__res.push(${coerce(awaited, 'Value', ctx)});`);
         }
-        return typed(`{ ${parts.join(' ')} std::sync::Arc::new(__res) }`, 'List');
+        return typed(`{ ${parts.join(' ')} Arc::new(__res) }`, 'List');
     }
     return printExpr(ctx, arg);
 }
@@ -1675,10 +1675,10 @@ function printMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
                 return typed(`{ let mut __b = ${owned(ctx, recv)}; __b.limit() }`, 'Book');
             }
             if (recv.ty === 'OptBook') {
-                if (inPlace) return typed(`crate::pro::order_book::BookSlot::limit(&mut ${recv.code})`, 'Value');
-                return typed(`{ let mut __b = ${owned(ctx, recv)}; crate::pro::order_book::BookSlot::limit(&mut __b) }`, 'Value');
+                if (inPlace) return typed(`BookSlot::limit(&mut ${recv.code})`, 'Value');
+                return typed(`{ let mut __b = ${owned(ctx, recv)}; BookSlot::limit(&mut __b) }`, 'Value');
             }
-            return typed(`{ let mut __b = crate::pro::order_book::Book::from_value(${coerce(recv, 'Value', ctx)}); __b.limit() }`, 'Book');
+            return typed(`{ let mut __b = Book::from_value(${coerce(recv, 'Value', ctx)}); __b.limit() }`, 'Book');
         }
         if (m === 'reset') {
             const snap = args[0] ? coerce(args[0], 'Value', ctx) : 'Value::Null';
@@ -1686,7 +1686,7 @@ function printMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
                 if (inPlace) return typed(`{ (${recv.code}).reset(${snap}); }`, 'Void');
                 return typed(`{ let mut __b = ${owned(ctx, recv)}; __b.reset(${snap}); }`, 'Void');
             }
-            return typed(`{ let mut __b = crate::pro::order_book::Book::from_value(${coerce(recv, 'Value', ctx)}); __b.reset(${snap}); }`, 'Void');
+            return typed(`{ let mut __b = Book::from_value(${coerce(recv, 'Value', ctx)}); __b.reset(${snap}); }`, 'Void');
         }
     }
 
@@ -1734,10 +1734,10 @@ function printMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
         const fl = recv.ty === 'Flight'
             ? `(${recv.code})`
             : recv.ty === 'ValRef'
-                ? `crate::pro::ws_client::Flight::from_value(${recv.code})`
+                ? `Flight::from_value(${recv.code})`
                 : recv.ty === 'Value'
-                    ? `crate::pro::ws_client::Flight::from_value(&(${recv.code}))`
-                    : `crate::pro::ws_client::Flight::from_value(&(${coerce(recv, 'Value', ctx)}))`;
+                    ? `Flight::from_value(&(${recv.code}))`
+                    : `Flight::from_value(&(${coerce(recv, 'Value', ctx)}))`;
         if (m === 'resolve') {
             const val = args[0] ? toIntoValueArg(args[0], ctx) : 'Value::Null';
             return typed(`{ ${fl}.resolve(${val}, None::<&str>); }`, 'Void');
@@ -1771,7 +1771,7 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
 
     // ---- extend / deepExtend / omit ----
     if (m === 'extend' || m === 'deepExtend') {
-        if (rawIrArgs.length === 0) return typed('crate::value::Dict::default()', 'Dict');
+        if (rawIrArgs.length === 0) return typed('Dict::default()', 'Dict');
         if (ctx.base && m === 'extend' && (ctx.method.name === 'parseTradesHelper' || ctx.method.name === 'parseOrders')
             && rawIrArgs.length === 2 && rawIrArgs[0].kind === 'varRef' && rawIrArgs[0].name === 'parsed'
             && rawIrArgs[1].kind === 'varRef' && rawIrArgs[1].name === 'params') {
@@ -1798,7 +1798,7 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
     }
     if (m === 'omit') {
         const args = rawIrArgs.map((a) => printExpr(ctx, a));
-        if (args.length < 2) return typed(args[0] ? coerce(args[0], 'Dict', ctx) : 'crate::value::Dict::default()', 'Dict');
+        if (args.length < 2) return typed(args[0] ? coerce(args[0], 'Dict', ctx) : 'Dict::default()', 'Dict');
         const src = toOmitSourceArg(args[0], ctx);
         const rest = args.slice(2).map((x) => coerce(x, 'Value', ctx)).join(', ');
         // Transport-layer parameters may contain a bare batch. The regular
@@ -2077,7 +2077,7 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
         const a0 = convertTypedArgToBaseArg(ctx, args[0], 'opt_str', 0, bindings);
         const a1 = convertTypedArgToBaseArg(ctx, args[1], 'opt_market', 1, bindings);
         const rest = args.slice(2).map((x) => coerce(x, 'Value', ctx)).join(', ');
-        const call = `self.safe_symbol(${a0}, ${a1}, &[${rest}]).as_text().map(std::borrow::Cow::into_owned)`;
+        const call = `self.safe_symbol(${a0}, ${a1}, &[${rest}]).as_text().map(Cow::into_owned)`;
         return typed(bindings.length > 0 ? `{ ${bindings.join(' ')} ${call} }` : call, 'OptString');
     }
 
@@ -2135,11 +2135,11 @@ function convertTypedArgToUnifiedParam(
     const canBorrowRef = !(calleeMutSelf && arg.borrowsSelf);
     const canBorrowPlace = Boolean(arg.place) && canBorrowRef;
     switch (rustSigType) {
-    case 'impl Into<crate::Params> + Send':
+    case 'impl Into<Params> + Send':
         if (arg.ty === 'Value' && arg.code === 'Value::Null') {
-            return { expr: 'crate::Params::none()' };
+            return { expr: 'Params::none()' };
         }
-        return { expr: `crate::Params::from(${coerce(arg, 'Value', ctx)})` };
+        return { expr: `Params::from(${coerce(arg, 'Value', ctx)})` };
     case 'Option<Vec<String>>':
         return { expr: coerce(arg, 'OptVecString', ctx) };
     case 'Vec<String>':
@@ -2204,16 +2204,16 @@ function defaultForParamTy(ty: RustTy): string {
     case 'OptMarket': case 'OptMarketRef': case 'OptCurrency': case 'OptCurrencyRef':
     case 'OptCache': case 'OptBook':
         return 'None';
-    case 'Dict': return 'crate::value::Dict::default()';
-    case 'DictRef': return 'crate::value::empty_dict()';
-    case 'List': return 'crate::value::List::default()';
-    case 'ListRef': return 'crate::value::empty_list()';
+    case 'Dict': return 'Dict::default()';
+    case 'DictRef': return 'empty_dict()';
+    case 'List': return 'List::default()';
+    case 'ListRef': return 'empty_list()';
     case 'String': return 'String::new()';
     case 'StrRef': return '""';
     case 'i64': return '0i64';
     case 'f64': return '0.0f64';
     case 'bool': return 'false';
-    case 'ValRef': return '&crate::value::NULL';
+    case 'ValRef': return '&NULL';
     default: return 'Value::Null';
     }
 }
@@ -2346,7 +2346,7 @@ function convertTypedArgToBaseArg(
         }
         return coerce(a, 'Value', ctx);
     case 'ref_val': {
-        if (a.ty === 'Value' && a.code === 'Value::Null') return '&crate::value::NULL';
+        if (a.ty === 'Value' && a.code === 'Value::Null') return '&NULL';
         if (a.ty === 'ValRef') return a.code;
         if (a.ty === 'Value' && a.place) return `&(${a.code})`;
         const t = `__ba${idx}`;
@@ -2378,7 +2378,7 @@ function convertTypedArgToBaseArg(
         return `${t}.as_deref()`;
     }
     case 'opt_market': {
-        if (!arg || (a.ty === 'Value' && a.code === 'Value::Null')) return 'None::<&crate::types::Market>';
+        if (!arg || (a.ty === 'Value' && a.code === 'Value::Null')) return 'None::<&Market>';
         if (a.ty === 'MarketRef') return `Some(${a.code})`;
         if (a.ty === 'OptMarketRef') return a.code;
         if (a.ty === 'Market') {
@@ -2394,11 +2394,11 @@ function convertTypedArgToBaseArg(
             return `${t}.as_ref()`;
         }
         const t = `__bm${idx}`;
-        bindings.push(`let ${t}: Option<crate::types::Market> = ${coerce(a, 'OptMarket', ctx)};`);
+        bindings.push(`let ${t}: Option<Market> = ${coerce(a, 'OptMarket', ctx)};`);
         return `${t}.as_ref()`;
     }
     case 'opt_currency': {
-        if (!arg || (a.ty === 'Value' && a.code === 'Value::Null')) return 'None::<&crate::types::Currency>';
+        if (!arg || (a.ty === 'Value' && a.code === 'Value::Null')) return 'None::<&Currency>';
         if (a.ty === 'CurrencyRef') return `Some(${a.code})`;
         if (a.ty === 'OptCurrencyRef') return a.code;
         if (a.ty === 'Currency') {
@@ -2414,7 +2414,7 @@ function convertTypedArgToBaseArg(
             return `${t}.as_ref()`;
         }
         const t = `__bc${idx}`;
-        bindings.push(`let ${t}: Option<crate::types::Currency> = ${coerce(a, 'OptCurrency', ctx)};`);
+        bindings.push(`let ${t}: Option<Currency> = ${coerce(a, 'OptCurrency', ctx)};`);
         return `${t}.as_ref()`;
     }
     case 'bool': return arg ? coerce(a, 'bool', ctx) : 'false';
@@ -2424,7 +2424,7 @@ function convertTypedArgToBaseArg(
     case 'opt_f64': return arg ? coerce(a, 'OptF64', ctx) : 'None::<f64>';
     case 'dict': return coerce(a, 'Dict', ctx);
     case 'opt_dict': {
-        if (!arg || (a.ty === 'Value' && a.code === 'Value::Null')) return 'None::<&crate::value::Dict>';
+        if (!arg || (a.ty === 'Value' && a.code === 'Value::Null')) return 'None::<&Dict>';
         if (a.ty === 'DictRef') return `Some(${a.code})`;
         if (a.ty === 'OptDictRef') return a.code;
         if (a.ty === 'Dict') {
@@ -2452,7 +2452,7 @@ function convertTypedArgToBaseArg(
         return `${t}.as_ref()`;
     }
     case 'opt_ref_map': {
-        if (!arg || (a.ty === 'Value' && a.code === 'Value::Null')) return 'None::<&indexmap::IndexMap<String, Value>>';
+        if (!arg || (a.ty === 'Value' && a.code === 'Value::Null')) return 'None::<&IndexMap<String, Value>>';
         if (a.ty === 'DictRef') return `Some((${a.code}).as_ref())`;
         if (a.ty === 'OptDictRef') return `(if let Some(__d) = ${a.code} { Some(__d.as_ref()) } else { None })`;
         if (a.ty === 'IndexMap' && a.place) return `Some(&(${a.code}))`;
@@ -2558,8 +2558,8 @@ function buildDictLit(
 ): TypedExpr {
     if (expr.entries.length === 0 && (!extraKeys || extraKeys.length === 0)) {
         return asIndexMap
-            ? typed('indexmap::IndexMap::new()', 'IndexMap')
-            : typed('crate::value::Dict::default()', 'Dict');
+            ? typed('IndexMap::new()', 'IndexMap')
+            : typed('Dict::default()', 'Dict');
     }
     const keys = new Set<string>();
     for (const entry of expr.entries) {
@@ -2572,8 +2572,8 @@ function buildDictLit(
     }
     // Three entries already fit in the first allocation of a small map.
     const init = keys.size > 3
-        ? `let mut __m = indexmap::IndexMap::with_capacity(${keys.size});`
-        : 'let mut __m = indexmap::IndexMap::new();';
+        ? `let mut __m = IndexMap::with_capacity(${keys.size});`
+        : 'let mut __m = IndexMap::new();';
     const parts: string[] = [init];
     for (const entry of expr.entries) {
         if (entry.spread) {
@@ -2603,7 +2603,7 @@ function buildDictLit(
     }
     return asIndexMap
         ? typed(`{ ${parts.join(' ')} __m }`, 'IndexMap')
-        : typed(`{ ${parts.join(' ')} std::sync::Arc::new(__m) }`, 'Dict');
+        : typed(`{ ${parts.join(' ')} Arc::new(__m) }`, 'Dict');
 }
 
 export function printRawIndexMapLit(
@@ -2750,7 +2750,7 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
         }
         const bindPrefix = argBindings.length > 0 ? `${argBindings.join(' ')} ` : '';
         if (!ctx.isWs && ctx.parentExchangeId && expr.calleeSig?.declaringClass === ctx.parentExchangeId) {
-            const call = `crate::types::IntoRaw::into_raw(self.parent.${snake}(&[${argRefs.join(', ')}]).await)`;
+            const call = `IntoRaw::into_raw(self.parent.${snake}(&[${argRefs.join(', ')}]).await)`;
             return typed(bindPrefix ? `{ ${bindPrefix}${call} }` : call, 'Value');
         }
         const name = escapeRustString(snake);
@@ -2796,7 +2796,7 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
                 const unwrapped = `match ${call} { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }`;
                 return typed(bindings.length > 0 ? `{ ${bindings.join(' ')} ${unwrapped} }` : unwrapped, 'Market');
             }
-            const wrapped = `crate::types::IntoRaw::into_raw(${call})`;
+            const wrapped = `IntoRaw::into_raw(${call})`;
             return typed(bindings.length > 0 ? `{ ${bindings.join(' ')} ${wrapped} }` : wrapped, 'Value');
         }
         const sig = ctx.ownMethodSigs.get(m)!;
@@ -2953,9 +2953,9 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
     if (m === 'loadMarkets') {
         const reloadExpr = args[0] ? coerce(args[0], 'bool', ctx) : 'false';
         const paramsExpr = args[1] && !(args[1].ty === 'Value' && args[1].code === 'Value::Null')
-            ? `crate::Params::from(${coerce(args[1], 'Value', ctx)})`
-            : 'crate::Params::none()';
-        return typed(`crate::types::IntoRaw::into_raw(self.load_markets(${reloadExpr}, ${paramsExpr}).await)`, 'Value');
+            ? `Params::from(${coerce(args[1], 'Value', ctx)})`
+            : 'Params::none()';
+        return typed(`IntoRaw::into_raw(self.load_markets(${reloadExpr}, ${paramsExpr}).await)`, 'Value');
     }
 
     // 5. Known ExchangeBase / ExchangeRuntime / ExchangeStubs method
@@ -2997,7 +2997,7 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
         }
         let call = ctx.base ? ctx.base.qualify(rustFn, callParts) : `self.${rustFn}(${callParts.join(', ')})`;
         // delay only queues a timer and never suspends.
-        if (m === 'delay' && !ctx.isAsync) call = `futures::FutureExt::now_or_never(${call}).expect("queue timer")`;
+        if (m === 'delay' && !ctx.isAsync) call = `FutureExt::now_or_never(${call}).expect("queue timer")`;
         else if (isAsync) call += '.await';
         if (tryHelper) {
             const fail = ctx.inTrySync ? `break '${ctx.tryLabel!} Err(__e)` : 'return Err(__e)';
@@ -3034,7 +3034,7 @@ function printSuperCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 's
         if (m === 'loadMarkets') {
             const reload = args[0] ? coerce(args[0], 'bool', ctx) : 'false';
             const params = args[1] ? coerce(args[1], 'Value', ctx) : 'Value::Null';
-            return typed(`crate::types::IntoRaw::into_raw(self.parent.load_markets(${reload}, ${params}).await)`, 'Value');
+            return typed(`IntoRaw::into_raw(self.parent.load_markets(${reload}, ${params}).await)`, 'Value');
         }
         const cs = expr.calleeSig;
         if (!cs) throw new Error(`Missing parent signature for ${m}`);
@@ -3100,7 +3100,7 @@ function printStaticCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
             }
         }
         const method = isDivPrec ? 'stringDivPrec' : expr.method;
-        const call = `crate::precise::Precise::${method}(${refs.join(', ')})`;
+        const call = `Precise::${method}(${refs.join(', ')})`;
         if (expr.method === 'stringEq' || expr.method === 'stringEquals' || expr.method === 'stringGt' || expr.method === 'stringGe' || expr.method === 'stringLt' || expr.method === 'stringLe') {
             return typed(`(${call}).as_bool().unwrap_or(false)`, 'bool');
         }
@@ -3205,20 +3205,20 @@ function printNewExpr(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'new
     }
     if (ERROR_CONSTRUCTORS[cls]) {
         const msg = args[0] ? toErrorMsgArg(args[0], ctx) : '""';
-        return typed(`crate::exchange_errors::${ERROR_CONSTRUCTORS[cls]}(${msg})`, 'ExchangeError');
+        return typed(`${ERROR_CONSTRUCTORS[cls]}(${msg})`, 'ExchangeError');
     }
     if (cls === 'ArrayCache' || cls === 'ArrayCacheByTimestamp' || cls === 'ArrayCacheBySymbolById' || cls === 'ArrayCacheBySymbolBySide' || cls === 'ArrayCacheByOutcomeById') {
         const cap = args[0] ? toIntoValueArg(args[0], ctx) : 'Value::Null';
-        return typed(`crate::pro::cache::${cls}::new(${cap})`, 'Cache');
+        return typed(`${cls}::new(${cap})`, 'Cache');
     }
     if (cls === 'Precise') {
         const v = args[0] ? coerce(args[0], 'Value', ctx) : 'Value::Str("0".into())';
-        return typed(`crate::precise::Precise::new(${v})`, 'Precise');
+        return typed(`Precise::new(${v})`, 'Precise');
     }
     if (cls === 'OrderBook' || cls === 'IndexedOrderBook' || cls === 'CountedOrderBook') {
         const snap = args[0] ? coerce(args[0], 'Value', ctx) : 'Value::Null';
         const depth = args[1] ? coerce(args[1], 'Value', ctx) : 'Value::Null';
-        return typed(`crate::pro::order_book::Book::from_value(crate::pro::order_book::${cls}::new(${snap}, ${depth}))`, 'Book');
+        return typed(`Book::from_value(crate::pro::order_book::${cls}::new(${snap}, ${depth}))`, 'Book');
     }
     return typed('Value::Null', 'Value');
 }
@@ -3239,12 +3239,12 @@ function printAwaitExpr(ctx: RustMethodContext, inner: IRExpr): TypedExpr {
     if (e.ty !== 'Value' && e.ty !== 'ValRef' && e.ty !== 'Flight') return e;
     if (e.ty === 'Flight') {
         const fl = canMoveExpr(e, ctx) ? e.code : `&(${e.code})`;
-        return typed(`crate::pro::ws_client::ws_await_flight(${fl}).await`, 'Value');
+        return typed(`ws_await_flight(${fl}).await`, 'Value');
     }
     if (e.ty === 'ValRef') {
-        return typed(`crate::pro::ws_client::ws_await_flight(${e.code}).await`, 'Value');
+        return typed(`ws_await_flight(${e.code}).await`, 'Value');
     }
-    return typed(`crate::pro::ws_client::ws_await_flight(&(${e.code})).await`, 'Value');
+    return typed(`ws_await_flight(&(${e.code})).await`, 'Value');
 }
 
 export function printThrowExpr(ctx: RustMethodContext, expr: IRExpr): string {
@@ -3254,7 +3254,7 @@ export function printThrowExpr(ctx: RustMethodContext, expr: IRExpr): string {
     if (expr.kind === 'newExpr' && ERROR_CONSTRUCTORS[expr.className]) {
         const fnName = ERROR_CONSTRUCTORS[expr.className];
         const msgArg = expr.args[0] ? toErrorMsgArg(printExpr(ctx, expr.args[0]), ctx) : '""';
-        return `crate::exchange_errors::${fnName}(${msgArg})`;
+        return `${fnName}(${msgArg})`;
     }
     return coerce(printExpr(ctx, expr), 'String', ctx);
 }

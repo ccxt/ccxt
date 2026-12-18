@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::kraken::Kraken;
 use crate::exchange::ExchangeRuntime;
 
@@ -325,6 +326,101 @@ impl Kraken {
     /// Auto-generated wrapper for the `privatePostEarnAllocations` implicit endpoint.
     pub async fn private_post_earn_allocations(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_post_earn_allocations".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostGetClosedStrategies` implicit endpoint.
+    pub async fn private_post_get_closed_strategies(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_get_closed_strategies".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostGetOpenStrategies` implicit endpoint.
+    pub async fn private_post_get_open_strategies(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_get_open_strategies".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostListAccountTransfers` implicit endpoint.
+    pub async fn private_post_list_account_transfers(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_list_account_transfers".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostQueryStrategies` implicit endpoint.
+    pub async fn private_post_query_strategies(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_query_strategies".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1FeesMethodId` implicit endpoint.
+    pub async fn funding_get_v1_fees_method_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_fees_method_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1Addresses` implicit endpoint.
+    pub async fn funding_get_v1_addresses(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_addresses".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1AssetsDirection` implicit endpoint.
+    pub async fn funding_get_v1_assets_direction(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_assets_direction".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV2DepositAddresses` implicit endpoint.
+    pub async fn funding_get_v2_deposit_addresses(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v2_deposit_addresses".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1LimitsDepositAssetClassAsset` implicit endpoint.
+    pub async fn funding_get_v1_limits_deposit_asset_class_asset(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_limits_deposit_asset_class_asset".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1Deposits` implicit endpoint.
+    pub async fn funding_get_v1_deposits(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_deposits".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1MethodsDirection` implicit endpoint.
+    pub async fn funding_get_v1_methods_direction(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_methods_direction".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1Networks` implicit endpoint.
+    pub async fn funding_get_v1_networks(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_networks".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1LimitsWithdrawalAssetClassAsset` implicit endpoint.
+    pub async fn funding_get_v1_limits_withdrawal_asset_class_asset(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_limits_withdrawal_asset_class_asset".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingGetV1Withdrawals` implicit endpoint.
+    pub async fn funding_get_v1_withdrawals(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_get_v1_withdrawals".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingPostV1Addresses` implicit endpoint.
+    pub async fn funding_post_v1_addresses(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_post_v1_addresses".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingPostV1Withdrawals` implicit endpoint.
+    pub async fn funding_post_v1_withdrawals(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_post_v1_withdrawals".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingPutV1DepositAddress` implicit endpoint.
+    pub async fn funding_put_v1_deposit_address(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_put_v1_deposit_address".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingPutV1AddressesId` implicit endpoint.
+    pub async fn funding_put_v1_addresses_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_put_v1_addresses_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `fundingDeleteV1AddressesId` implicit endpoint.
+    pub async fn funding_delete_v1_addresses_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("funding_delete_v1_addresses_id".into()), optional_args).await
     }
 
 }

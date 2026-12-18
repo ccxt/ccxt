@@ -5520,23 +5520,6 @@ module.exports = function () {
 
 
 },
-5427(module) {
-function webpackEmptyAsyncContext(req) {
-  // Here Promise.resolve().then() is used instead of new Promise() to prevent
-  // uncaught exception popping up in devtools
-  return Promise.resolve().then(function() {
-    var e = new Error("Cannot find module '" + req + "'");
-    e.code = 'MODULE_NOT_FOUND';
-    throw e;
-  });
-}
-webpackEmptyAsyncContext.keys = () => ([]);
-webpackEmptyAsyncContext.resolve = webpackEmptyAsyncContext;
-webpackEmptyAsyncContext.id = 5427;
-module.exports = webpackEmptyAsyncContext;
-
-
-},
 7073(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 "use strict";
 /* import */ var _base_Exchange_js__rspack_import_0 = __webpack_require__(6039);
@@ -89999,6 +89982,139 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         return this.request('Earn/Allocations', [
             'private'
         ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    privatePostGetClosedStrategies(params = {}) {
+        return this.request('GetClosedStrategies', [
+            'private'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    privatePostGetOpenStrategies(params = {}) {
+        return this.request('GetOpenStrategies', [
+            'private'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    privatePostListAccountTransfers(params = {}) {
+        return this.request('ListAccountTransfers', [
+            'private'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    privatePostQueryStrategies(params = {}) {
+        return this.request('QueryStrategies', [
+            'private'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1FeesMethodId(params = {}) {
+        return this.request('v1/fees/{method_id}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1Addresses(params = {}) {
+        return this.request('v1/addresses', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1AssetsDirection(params = {}) {
+        return this.request('v1/assets/{direction}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV2DepositAddresses(params = {}) {
+        return this.request('v2/deposit/addresses', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1LimitsDepositAssetClassAsset(params = {}) {
+        return this.request('v1/limits/deposit/{asset_class}/{asset}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1Deposits(params = {}) {
+        return this.request('v1/deposits', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1MethodsDirection(params = {}) {
+        return this.request('v1/methods/{direction}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1Networks(params = {}) {
+        return this.request('v1/networks', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1LimitsWithdrawalAssetClassAsset(params = {}) {
+        return this.request('v1/limits/withdrawal/{asset_class}/{asset}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1Withdrawals(params = {}) {
+        return this.request('v1/withdrawals', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingPostV1Addresses(params = {}) {
+        return this.request('v1/addresses', [
+            'funding'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    fundingPostV1Withdrawals(params = {}) {
+        return this.request('v1/withdrawals', [
+            'funding'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    fundingPutV1DepositAddress(params = {}) {
+        return this.request('v1/deposit/address', [
+            'funding'
+        ], 'PUT', params, {
+            'cost': 3
+        });
+    }
+    fundingPutV1AddressesId(params = {}) {
+        return this.request('v1/addresses/{id}', [
+            'funding'
+        ], 'PUT', params, {
+            'cost': 3
+        });
+    }
+    fundingDeleteV1AddressesId(params = {}) {
+        return this.request('v1/addresses/{id}', [
+            'funding'
+        ], 'DELETE', params, {
             'cost': 3
         });
     }
@@ -178708,25 +178824,26 @@ __webpack_require__.d(__webpack_exports__, {
 },
 6039(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 "use strict";
-/* import */ var _noble_curves_secp256k1_js__rspack_import_7 = __webpack_require__(6885);
-/* import */ var _noble_hashes_sha3_js__rspack_import_8 = __webpack_require__(6834);
-/* import */ var _scure_starknet__rspack_import_9 = __webpack_require__(789);
-/* import */ var _noble_hashes_sha2_js__rspack_import_11 = __webpack_require__(4721);
+/* import */ var _noble_curves_secp256k1_js__rspack_import_8 = __webpack_require__(6885);
+/* import */ var _noble_hashes_sha3_js__rspack_import_9 = __webpack_require__(6834);
+/* import */ var _scure_starknet__rspack_import_10 = __webpack_require__(789);
+/* import */ var _noble_hashes_sha2_js__rspack_import_12 = __webpack_require__(4721);
 /* import */ var _noble_hashes_legacy_js__rspack_import_1 = __webpack_require__(8858);
 /* import */ var _functions_js__rspack_import_0 = __webpack_require__(1805);
-/* import */ var _functions_js__rspack_import_15 = __webpack_require__(420);
-/* import */ var _errors_js__rspack_import_2 = __webpack_require__(1453);
-/* import */ var _Precise_js__rspack_import_12 = __webpack_require__(7749);
-/* import */ var _ws_WsClient_js__rspack_import_5 = __webpack_require__(8794);
-/* import */ var _ws_Future_js__rspack_import_3 = __webpack_require__(5560);
-/* import */ var _ws_OrderBook_js__rspack_import_4 = __webpack_require__(1718);
-/* import */ var _functions_totp_js__rspack_import_16 = __webpack_require__(6637);
-/* import */ var _functions_crypto_decrypt_js__rspack_import_17 = __webpack_require__(1677);
-/* import */ var _functions_ethabi_js__rspack_import_6 = __webpack_require__(9759);
-/* import */ var _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13 = __webpack_require__(7661);
-/* import */ var _functions_starknet_js__rspack_import_10 = __webpack_require__(300);
-/* import */ var _static_dependencies_dydx_v4_client_helpers_js__rspack_import_14 = __webpack_require__(1291);
-/* import */ var _static_dependencies_dydx_v4_client_helpers_js__rspack_import_14_default = /*#__PURE__*/__webpack_require__.n(_static_dependencies_dydx_v4_client_helpers_js__rspack_import_14);
+/* import */ var _functions_js__rspack_import_16 = __webpack_require__(420);
+/* import */ var _errors_js__rspack_import_3 = __webpack_require__(1453);
+/* import */ var _Precise_js__rspack_import_13 = __webpack_require__(7749);
+/* import */ var _ws_WsClient_js__rspack_import_6 = __webpack_require__(8794);
+/* import */ var _ws_Future_js__rspack_import_4 = __webpack_require__(5560);
+/* import */ var _ws_OrderBook_js__rspack_import_5 = __webpack_require__(1718);
+/* import */ var _functions_totp_js__rspack_import_17 = __webpack_require__(6637);
+/* import */ var _functions_crypto_decrypt_js__rspack_import_18 = __webpack_require__(1677);
+/* import */ var _functions_ethabi_js__rspack_import_7 = __webpack_require__(9759);
+/* import */ var _functions_dynamicImport_js__rspack_import_2 = __webpack_require__(4486);
+/* import */ var _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14 = __webpack_require__(7661);
+/* import */ var _functions_starknet_js__rspack_import_11 = __webpack_require__(300);
+/* import */ var _static_dependencies_dydx_v4_client_helpers_js__rspack_import_15 = __webpack_require__(1291);
+/* import */ var _static_dependencies_dydx_v4_client_helpers_js__rspack_import_15_default = /*#__PURE__*/__webpack_require__.n(_static_dependencies_dydx_v4_client_helpers_js__rspack_import_15);
 // ----------------------------------------------------------------------------
 function _define_property(obj, key, value) {
     if (key in obj) {
@@ -178766,11 +178883,9 @@ function _define_property(obj, key, value) {
 
 
 
+
 const { isNode, isBun, selfIsDefined, deepExtend, extend, clone, unique, indexBy, sortBy, sortBy2, safeFloat2, groupBy, aggregate, uuid, unCamelCase, precisionFromString, Throttler, capitalize, now, decimalToPrecision, safeValue, safeValue2, safeString, safeString2, seconds, milliseconds, binaryToBase16, numberToBE, base16ToBinary, iso8601, omit, isJsonEncodedObject, safeInteger, sum, omitZero, implodeParams, extractParams, json, binaryConcat, hash, // ecdsa,
 arrayConcat, encode, urlencode, hmac, numberToString, roundTimeframe, parseTimeframe, safeInteger2, safeStringLower, parse8601, yyyymmdd, safeStringUpper, safeTimestamp, binaryConcatArray, ymdhms, stringToBase64, decode, uuid22, safeIntegerProduct2, safeIntegerProduct, safeStringLower2, yymmdd, base58ToBinary, binaryToBase58, safeTimestamp2, rawencode, keysort, sort, inArray, isEmpty, filterBy, uuid16, safeFloat, base64ToBinary, safeStringUpper2, urlencodeWithArrayRepeat, microseconds, binaryToBase64, strip, toArray, safeFloatN, safeIntegerN, safeIntegerProductN, safeTimestampN, safeValueN, safeStringN, safeStringLowerN, safeStringUpperN, urlencodeNested, urlencodeBase64, parseDate, ymd, base64ToString, crc32, packb, TRUNCATE, ROUND, DECIMAL_PLACES, NO_PADDING, TICK_SIZE, SIGNIFICANT_DIGITS, sleep, readFile, writeFile, existsFile, getTempDir, filePathToFileUrlForWindows } = _functions_js__rspack_import_0;
-// ----------------------------------------------------------------------------
-//
-const dynamicImport = async (moduleName)=>await import(/* webpackIgnore: true */ /* @vite-ignore */ moduleName); // both bundler hints needed so optional proxy-agent modules are not statically resolved, see https://github.com/ccxt/ccxt/issues/21555
 let protobufMexc = undefined;
 let encodeAsAny = undefined;
 let AuthInfo = undefined;
@@ -178902,16 +179017,16 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 // fetchImplementation and ws connections) and are optional user-installed packages
                 try {
                     // @ts-ignore
-                    this.httpProxyAgentModule = await dynamicImport('http-proxy-agent');
+                    this.httpProxyAgentModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('http-proxy-agent');
                     // @ts-ignore
-                    this.httpsProxyAgentModule = await dynamicImport('https-proxy-agent');
+                    this.httpsProxyAgentModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('https-proxy-agent');
                 } catch (e) {
                 //  when they are actually needed (in setProxyAgents) 'NotSupported' exception with install instructions is already raised
                 }
                 if (!this.socksProxyAgentModuleChecked) {
                     try {
                         // @ts-ignore
-                        this.socksProxyAgentModule = await dynamicImport('socks-proxy-agent');
+                        this.socksProxyAgentModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('socks-proxy-agent');
                     } catch (e) {
                     // optional module, setProxyAgents raises NotSupported with install instructions when it is actually needed
                     }
@@ -178929,11 +179044,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const socksProxySet = socksProxy !== undefined && socksProxy !== null && socksProxy !== '';
         // in browser-side, proxy modules are not supported in 'fetch/ws' methods
         if (!isNode && (httpProxySet || httpsProxySet || socksProxySet)) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - proxies in browser-side projects are not supported. You have several choices: [A] Use `exchange.proxyUrl` property to redirect requests through local/remote cors-proxy server (find sample file named "sample-local-proxy-server-with-cors" in https://github.com/ccxt/ccxt/tree/master/examples/ folder, which can be used for REST requests only) [B] override `exchange.fetch` && `exchange.watch` methods to send requests through your custom proxy');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - proxies in browser-side projects are not supported. You have several choices: [A] Use `exchange.proxyUrl` property to redirect requests through local/remote cors-proxy server (find sample file named "sample-local-proxy-server-with-cors" in https://github.com/ccxt/ccxt/tree/master/examples/ folder, which can be used for REST requests only) [B] override `exchange.fetch` && `exchange.watch` methods to send requests through your custom proxy');
         }
         if (httpProxySet) {
             if (this.httpProxyAgentModule === undefined) {
-                throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - to use httpProxy with ccxt, at first you need install module "npm i http-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
+                throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - to use httpProxy with ccxt, at first you need install module "npm i http-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
             }
             const cachedHttpAgent = cache[httpProxy];
             if (cachedHttpAgent === undefined || typeof cachedHttpAgent.dispatch === 'function') {
@@ -178943,7 +179058,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             chosenAgent = cache[httpProxy];
         } else if (httpsProxySet) {
             if (this.httpsProxyAgentModule === undefined) {
-                throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - to use httpsProxy with ccxt, at first you need install module "npm i https-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
+                throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - to use httpsProxy with ccxt, at first you need install module "npm i https-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
             }
             const cachedHttpsAgent = cache[httpsProxy];
             if (cachedHttpsAgent === undefined || typeof cachedHttpsAgent.dispatch === 'function') {
@@ -178951,12 +179066,12 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             }
             chosenAgent = cache[httpsProxy];
             if (chosenAgent === undefined) {
-                throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' setProxyAgents() missing chosenAgent');
+                throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' setProxyAgents() missing chosenAgent');
             }
             chosenAgent['keepAlive'] = true;
         } else if (socksProxySet) {
             if (this.socksProxyAgentModule === undefined) {
-                throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - to use SOCKS proxy with ccxt, at first you need install module "npm i socks-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
+                throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - to use SOCKS proxy with ccxt, at first you need install module "npm i socks-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
             }
             const cachedSocksAgent = cache[socksProxy];
             if (cachedSocksAgent === undefined || typeof cachedSocksAgent.dispatch === 'function') {
@@ -178969,7 +179084,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     async loadHttpProxyAgent() {
         // for `http://` protocol proxy-urls, we need to load `http` module only on first call
         if (this.httpAgent === undefined) {
-            const httpModule = await import(/* webpackIgnore: true */ 'node:http');
+            const httpModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('node:http');
             this.httpAgent = new httpModule.Agent();
         }
         return this.httpAgent;
@@ -178979,7 +179094,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             // only for non-ssl proxy
             if (url.substring(0, 5) === 'ws://') {
                 if (this.httpAgent === undefined) {
-                    throw new _errors_js__rspack_import_2.NotSupported(this.id + ' to use proxy with non-ssl ws:// urls, at first run  `await exchange.loadHttpProxyAgent()` method');
+                    throw new _errors_js__rspack_import_3.NotSupported(this.id + ' to use proxy with non-ssl ws:// urls, at first run  `await exchange.loadHttpProxyAgent()` method');
                 }
                 return this.httpAgent;
             }
@@ -179011,7 +179126,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     decodeProtoMsg(data) {
         if (protobufMexc === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
         }
         // browser case: ArrayBuffer -> Uint8Array
         let dataBytes = data;
@@ -179075,7 +179190,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     } else if (typeof fetch === 'function') {
                         this.fetchImplementation = fetch;
                     } else {
-                        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' the built-in "fetch" function is not available in this environment, please use a modern browser, bun, or node.js 18+');
+                        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' the built-in "fetch" function is not available in this environment, please use a modern browser, bun, or node.js 18+');
                     }
                     this.fetchIsNative = true;
                     return;
@@ -179087,7 +179202,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     // keep undici >= 7.29.1: 7.28.0-7.29.0 deferred every write on an idle kept-alive socket
                     // behind setTimeout(0) (~1.3ms/request, p50 1.74ms vs 0.43ms), fixed upstream in
                     // https://github.com/nodejs/undici/issues/5493 (PRs 5499 and 5707)
-                    const undiciModule = await import(/* webpackIgnore: true */ 'undici');
+                    const undiciModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('undici');
                     this.undiciModule = undiciModule;
                     this.fetchImplementation = undiciModule.fetch;
                     // redirects are never followed - exchange rest apis do not redirect legitimately,
@@ -179096,8 +179211,8 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     this.fetchDispatcher = new undiciModule.Agent(this.getDispatcherOptions(true));
                     // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
                     // node:http for the reason phrases that undici.request responses do not carry
-                    this.zlibModule = await import(/* webpackIgnore: true */ 'node:zlib');
-                    const httpModule = await import(/* webpackIgnore: true */ 'node:http');
+                    this.zlibModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('node:zlib');
+                    const httpModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('node:http');
                     this.httpStatusTexts = httpModule.STATUS_CODES;
                     this.fetchIsNative = true;
                     return;
@@ -179109,7 +179224,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     this.fetchImplementation = fetch;
                     this.fetchIsNative = true;
                 } else {
-                    throw new _errors_js__rspack_import_2.NotSupported(this.id + ' the built-in "fetch" function is not available in this environment, please use node.js 18+, bun, or a modern browser');
+                    throw new _errors_js__rspack_import_3.NotSupported(this.id + ' the built-in "fetch" function is not available in this environment, please use node.js 18+, bun, or a modern browser');
                 }
             })();
         }
@@ -179242,7 +179357,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         // absent, or the url is occupied by a legacy node-style agent - (re)create the dispatcher
         const lowercaseProxyUrl = proxyUrl.toLowerCase();
         if (lowercaseProxyUrl.indexOf('socks4:') === 0 || lowercaseProxyUrl.indexOf('socks4a:') === 0) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - socks4 proxies are not supported by the built-in fetch, please use a socks5:// proxy');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - socks4 proxies are not supported by the built-in fetch, please use a socks5:// proxy');
         }
         const options = this.getDispatcherOptions(false);
         options['uri'] = proxyUrl;
@@ -179283,7 +179398,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             } catch (e) {
             // a drain failure only costs the connection, the throw below is what matters
             }
-            throw new _errors_js__rspack_import_2.NetworkError(this.id + ' ' + params['method'] + ' ' + url + ' redirect to ' + location + ' was not followed (HTTP ' + statusCode + ', following redirects is disabled)');
+            throw new _errors_js__rspack_import_3.NetworkError(this.id + ' ' + params['method'] + ' ' + url + ' redirect to ' + location + ' was not followed (HTTP ' + statusCode + ', following redirects is disabled)');
         }
         const statusText = this.safeString(this.httpStatusTexts, statusCode, '');
         return {
@@ -179367,7 +179482,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             return;
         }
         if (!isNode) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - proxies in browser-side projects are not supported. You have several choices: [A] Use `exchange.proxyUrl` property to redirect requests through local/remote cors-proxy server (find sample file named "sample-local-proxy-server-with-cors" in https://github.com/ccxt/ccxt/tree/master/examples/ folder, which can be used for REST requests only) [B] override `exchange.fetch` && `exchange.watch` methods to send requests through your custom proxy');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - proxies in browser-side projects are not supported. You have several choices: [A] Use `exchange.proxyUrl` property to redirect requests through local/remote cors-proxy server (find sample file named "sample-local-proxy-server-with-cors" in https://github.com/ccxt/ccxt/tree/master/examples/ folder, which can be used for REST requests only) [B] override `exchange.fetch` && `exchange.watch` methods to send requests through your custom proxy');
         }
         if (isBun) {
             // bun's native fetch has first-class proxy support
@@ -179375,7 +179490,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             return;
         }
         if (this.undiciModule === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - proxy support with the built-in fetch requires the undici module, please install it with "npm i undici"');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - proxy support with the built-in fetch requires the undici module, please install it with "npm i undici"');
         }
         params['dispatcher'] = this.getFetchProxyDispatcher(selectedProxy);
     }
@@ -179504,12 +179619,12 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         } catch (error) {
             const e = error;
             if (e instanceof this.AbortError || e !== undefined && (e.name === 'AbortError' || e.name === 'TimeoutError')) {
-                throw new _errors_js__rspack_import_2.RequestTimeout(this.id + ' ' + method + ' ' + requestUrl + ' request timed out (' + this.timeout + ' ms)');
+                throw new _errors_js__rspack_import_3.RequestTimeout(this.id + ' ' + method + ' ' + requestUrl + ' request timed out (' + this.timeout + ' ms)');
             }
             // undici wraps the underlying transport error into TypeError('fetch failed') with a cause
             const causeMessage = e !== undefined && e.cause !== undefined && e.cause !== null && e.cause.message !== undefined ? ': ' + e.cause.message : '';
             if (e instanceof this.FetchError || e instanceof TypeError) {
-                throw new _errors_js__rspack_import_2.NetworkError(this.id + ' ' + method + ' ' + requestUrl + ' fetch failed' + causeMessage);
+                throw new _errors_js__rspack_import_3.NetworkError(this.id + ' ' + method + ' ' + requestUrl + ' fetch failed' + causeMessage);
             }
             // undici.request and other runtimes signal connection failures with error classes carrying a string code
             const networkErrorCodes = [
@@ -179530,7 +179645,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 'UND_ERR_BODY_TIMEOUT'
             ];
             if (e !== undefined && typeof e.code === 'string' && networkErrorCodes.indexOf(e.code) !== -1) {
-                throw new _errors_js__rspack_import_2.NetworkError(this.id + ' ' + method + ' ' + requestUrl + ' fetch failed: ' + e.message);
+                throw new _errors_js__rspack_import_3.NetworkError(this.id + ' ' + method + ' ' + requestUrl + ' fetch failed: ' + e.message);
             }
             throw e;
         } finally{
@@ -179786,11 +179901,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     checkOrderArguments(market, type, side, amount, price, params) {
         if (price === undefined) {
             if (type === 'limit') {
-                throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() requires a price argument for a limit order');
+                throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createOrder() requires a price argument for a limit order');
             }
         }
         if (amount <= 0) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() amount should be above 0');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createOrder() amount should be above 0');
         }
     }
     handleHttpStatusCode(code, reason, url, method, body) {
@@ -179814,7 +179929,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return dict; // wrapper for go
     }
     spawn(method, ...args) {
-        const future = (0,_ws_Future_js__rspack_import_3/* .Future */.K)();
+        const future = (0,_ws_Future_js__rspack_import_4/* .Future */.K)();
         // spawned tasks are fire-and-forget - when the caller does not await the
         // returned future, a rejection (e.g. a keepalive pong sent after the test
         // harness closed the socket) must not escalate to unhandledRejection and
@@ -179835,13 +179950,13 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     // -----------------------------------------------------------------------
     // WS/PRO methods
     orderBook(snapshot = {}, depth = Number.MAX_SAFE_INTEGER) {
-        return new _ws_OrderBook_js__rspack_import_4/* .WsOrderBook */.gX(snapshot, depth);
+        return new _ws_OrderBook_js__rspack_import_5/* .WsOrderBook */.gX(snapshot, depth);
     }
     indexedOrderBook(snapshot = {}, depth = Number.MAX_SAFE_INTEGER) {
-        return new _ws_OrderBook_js__rspack_import_4/* .IndexedOrderBook */.nS(snapshot, depth);
+        return new _ws_OrderBook_js__rspack_import_5/* .IndexedOrderBook */.nS(snapshot, depth);
     }
     countedOrderBook(snapshot = {}, depth = Number.MAX_SAFE_INTEGER) {
-        return new _ws_OrderBook_js__rspack_import_4/* .CountedOrderBook */["if"](snapshot, depth);
+        return new _ws_OrderBook_js__rspack_import_5/* .CountedOrderBook */["if"](snapshot, depth);
     }
     handleMessage(client, message) {}
     handleTextMessage(client, message) {}
@@ -179865,7 +179980,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     client(url) {
         if (url === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' client() requires a url argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' client() requires a url argument');
         }
         if (this.clients === undefined) {
             this.clients = {};
@@ -179906,7 +180021,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 'options': connectionOptions,
                 'decompressBinary': this.safeBool(this.options, 'decompressBinary', true)
             }, wsOptions);
-            this.clients[url] = new _ws_WsClient_js__rspack_import_5/* ["default"] */.A(url, onMessage, onError, onClose, onConnected, options);
+            this.clients[url] = new _ws_WsClient_js__rspack_import_6/* ["default"] */.A(url, onMessage, onError, onClose, onConnected, options);
         }
         return this.clients[url];
     }
@@ -179956,7 +180071,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         // the version below adds the bookkeeping around that
         //
         if (url === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' watchMultiple() requires a url argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' watchMultiple() requires a url argument');
         }
         const clientExisted = url in this.clients;
         const client = this.client(url);
@@ -179964,7 +180079,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         // flow: the future is handed to the caller first, then connect → subscribe;
         // the future settles when the matching message is received and resolved
         //
-        const future = _ws_Future_js__rspack_import_3/* .Future.race */.K.race(messageHashes.map((messageHash)=>client.future(messageHash)));
+        const future = _ws_Future_js__rspack_import_4/* .Future.race */.K.race(messageHashes.map((messageHash)=>client.future(messageHash)));
         // read and write subscription, this is done before connecting the client
         // to avoid race conditions when other parts of the code read or write to the client.subscriptions
         const missingSubscriptions = [];
@@ -180036,10 +180151,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         // message once per subscribeHash); the version below adds the bookkeeping around that
         //
         if (url === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' watch() requires a url argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' watch() requires a url argument');
         }
         if (messageHash === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' watch() requires a messageHash argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' watch() requires a messageHash argument');
         }
         const clientExisted = url in this.clients;
         const client = this.client(url);
@@ -180128,7 +180243,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const closedClients = [];
         for(let i = 0; i < clients.length; i++){
             const client = clients[i];
-            client.error = new _errors_js__rspack_import_2.ExchangeClosedByUser(this.id + ' closedByUser');
+            client.error = new _errors_js__rspack_import_3.ExchangeClosedByUser(this.id + ' closedByUser');
             closedClients.push(client.close());
         }
         for(let i = 0; i < clients.length; i++){
@@ -180189,25 +180304,25 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return modifiedContent;
     }
     ethAbiEncode(types, args) {
-        return this.base16ToBinary((0,_functions_ethabi_js__rspack_import_6/* .abiEncode */.vg)(types, args).slice(2));
+        return this.base16ToBinary((0,_functions_ethabi_js__rspack_import_7/* .abiEncode */.vg)(types, args).slice(2));
     }
     ethEncodeStructuredData(domain, messageTypes, messageData) {
         if (messageData === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' ethEncodeStructuredData() requires message data');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' ethEncodeStructuredData() requires message data');
         }
-        return this.base16ToBinary(_functions_ethabi_js__rspack_import_6/* .TypedDataEncoder.encode */.zl.encode(domain, messageTypes, messageData).slice(-132));
+        return this.base16ToBinary(_functions_ethabi_js__rspack_import_7/* .TypedDataEncoder.encode */.zl.encode(domain, messageTypes, messageData).slice(-132));
     }
     ethGetAddressFromPrivateKey(privateKey) {
         // Accepts a "0x"-prefixed hexstring private key and returns the corresponding Ethereum address
         // Removes the "0x" prefix if present
         const cleanPrivateKey = this.remove0xPrefix(privateKey);
         // Get the public key from the private key using secp256k1 curve
-        const publicKeyBytes = _noble_curves_secp256k1_js__rspack_import_7/* .secp256k1.getPublicKey */.bI.getPublicKey(this.base16ToBinary(cleanPrivateKey));
+        const publicKeyBytes = _noble_curves_secp256k1_js__rspack_import_8/* .secp256k1.getPublicKey */.bI.getPublicKey(this.base16ToBinary(cleanPrivateKey));
         // For Ethereum, we need to use the uncompressed public key (without the first byte which indicates compression)
         // secp256k1.getPublicKey returns compressed key, we need uncompressed
-        const publicKeyUncompressed = _noble_curves_secp256k1_js__rspack_import_7/* .secp256k1.Point.fromBytes */.bI.Point.fromBytes(publicKeyBytes).toBytes(false).slice(1); // Remove 0x04 prefix
+        const publicKeyUncompressed = _noble_curves_secp256k1_js__rspack_import_8/* .secp256k1.Point.fromBytes */.bI.Point.fromBytes(publicKeyBytes).toBytes(false).slice(1); // Remove 0x04 prefix
         // Hash the public key with Keccak256
-        const publicKeyHash = (0,_noble_hashes_sha3_js__rspack_import_8/* .keccak_256 */.lY)(publicKeyUncompressed);
+        const publicKeyHash = (0,_noble_hashes_sha3_js__rspack_import_9/* .keccak_256 */.lY)(publicKeyUncompressed);
         // Take the last 20 bytes (40 hex chars)
         const addressBytes = publicKeyHash.slice(-20);
         // Convert to hex and add 0x prefix
@@ -180216,19 +180331,19 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     retrieveStarkAccount(signature, accountClassHash, accountProxyClassHash) {
         if (accountClassHash === undefined || accountProxyClassHash === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' retrieveStarkAccount() requires the account and proxy class hashes');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' retrieveStarkAccount() requires the account and proxy class hashes');
         }
-        const privateKey = (0,_scure_starknet__rspack_import_9/* .ethSigToPrivate */.b)(signature);
-        const publicKey = (0,_scure_starknet__rspack_import_9/* .getStarkKey */.$u)(privateKey);
-        const callData = _functions_starknet_js__rspack_import_10/* .compileCalldata */.Yo({
+        const privateKey = (0,_scure_starknet__rspack_import_10/* .ethSigToPrivate */.b)(signature);
+        const publicKey = (0,_scure_starknet__rspack_import_10/* .getStarkKey */.$u)(privateKey);
+        const callData = _functions_starknet_js__rspack_import_11/* .compileCalldata */.Yo({
             'implementation': accountClassHash,
-            'selector': _functions_starknet_js__rspack_import_10/* .getSelectorFromName */.BK('initialize'),
-            'calldata': _functions_starknet_js__rspack_import_10/* .compileCalldata */.Yo({
+            'selector': _functions_starknet_js__rspack_import_11/* .getSelectorFromName */.BK('initialize'),
+            'calldata': _functions_starknet_js__rspack_import_11/* .compileCalldata */.Yo({
                 'signer': publicKey,
                 'guardian': '0'
             })
         });
-        const address = _functions_starknet_js__rspack_import_10/* .calculateContractAddressFromHash */.r4(publicKey, accountProxyClassHash, callData, 0);
+        const address = _functions_starknet_js__rspack_import_11/* .calculateContractAddressFromHash */.r4(publicKey, accountProxyClassHash, callData, 0);
         return {
             privateKey,
             publicKey,
@@ -180237,13 +180352,13 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     starknetEncodeStructuredData(domain, messageTypes, messageData, address) {
         if (address === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' starknetEncodeStructuredData() requires an address');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' starknetEncodeStructuredData() requires an address');
         }
         const typeDefinitions = messageTypes;
         const types = Object.keys(typeDefinitions);
         const typesLength = types.length;
         if (typesLength > 1) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' starknetEncodeStructuredData only support single type');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' starknetEncodeStructuredData only support single type');
         }
         const request = {
             'domain': domain,
@@ -180266,72 +180381,72 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             }, typeDefinitions),
             'message': messageData
         };
-        const msgHash = _functions_starknet_js__rspack_import_10/* .getMessageHash */.E(request, address);
+        const msgHash = _functions_starknet_js__rspack_import_11/* .getMessageHash */.E(request, address);
         return msgHash;
     }
     starknetSign(msgHash, pri) {
         // TODO: unify to ecdsa
-        const signature = (0,_scure_starknet__rspack_import_9/* .sign */._S)(msgHash.replace('0x', ''), pri.replace('0x', ''));
+        const signature = (0,_scure_starknet__rspack_import_10/* .sign */._S)(msgHash.replace('0x', ''), pri.replace('0x', ''));
         return this.json([
             signature.r.toString(),
             signature.s.toString()
         ]);
     }
     extendedStarknetSign(msgHash, pri) {
-        const signature = (0,_scure_starknet__rspack_import_9/* .sign */._S)(msgHash.replace('0x', ''), pri.replace('0x', ''));
+        const signature = (0,_scure_starknet__rspack_import_10/* .sign */._S)(msgHash.replace('0x', ''), pri.replace('0x', ''));
         return this.json([
             signature.r.toString(),
             signature.s.toString()
         ]);
     }
     extendedStarknetGetSelectorFromName(name) {
-        return _functions_starknet_js__rspack_import_10/* .getSelectorFromName */.BK(name);
+        return _functions_starknet_js__rspack_import_11/* .getSelectorFromName */.BK(name);
     }
     extendedStarknetComputePoseidonHashOnElements(data) {
-        return _functions_starknet_js__rspack_import_10/* .computePoseidonHashOnElements */.dl(data);
+        return _functions_starknet_js__rspack_import_11/* .computePoseidonHashOnElements */.dl(data);
     }
     async getZKContractSignatureObj(seed, params = {}) {
-        const formattedSlotId = BigInt('0x' + this.remove0xPrefix(this.hash(this.encode(this.safeString(params, 'slotId', '')), _noble_hashes_sha2_js__rspack_import_11/* .sha256 */.sc, 'hex'))).toString();
-        const formattedNonce = BigInt('0x' + this.remove0xPrefix(this.hash(this.encode(this.safeString(params, 'nonce', '')), _noble_hashes_sha2_js__rspack_import_11/* .sha256 */.sc, 'hex'))).toString();
+        const formattedSlotId = BigInt('0x' + this.remove0xPrefix(this.hash(this.encode(this.safeString(params, 'slotId', '')), _noble_hashes_sha2_js__rspack_import_12/* .sha256 */.sc, 'hex'))).toString();
+        const formattedNonce = BigInt('0x' + this.remove0xPrefix(this.hash(this.encode(this.safeString(params, 'nonce', '')), _noble_hashes_sha2_js__rspack_import_12/* .sha256 */.sc, 'hex'))).toString();
         const formattedUint64 = '18446744073709551615';
         const formattedUint32 = '4294967295';
-        let accountIdString = _Precise_js__rspack_import_12/* .Precise.stringMod */.Y.stringMod(this.safeString(params, 'accountId', '0'), formattedUint32);
+        let accountIdString = _Precise_js__rspack_import_13/* .Precise.stringMod */.Y.stringMod(this.safeString(params, 'accountId', '0'), formattedUint32);
         if (accountIdString === undefined) {
             accountIdString = '0';
         }
-        let slotIdString = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(_Precise_js__rspack_import_12/* .Precise.stringMod */.Y.stringMod(formattedSlotId, formattedUint64), formattedUint32);
+        let slotIdString = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(_Precise_js__rspack_import_13/* .Precise.stringMod */.Y.stringMod(formattedSlotId, formattedUint64), formattedUint32);
         if (slotIdString === undefined) {
             slotIdString = '0';
         }
-        let nonceString = _Precise_js__rspack_import_12/* .Precise.stringMod */.Y.stringMod(formattedNonce, formattedUint32);
+        let nonceString = _Precise_js__rspack_import_13/* .Precise.stringMod */.Y.stringMod(formattedNonce, formattedUint32);
         if (nonceString === undefined) {
             nonceString = '0';
         }
         const accountId = parseInt(accountIdString, 10);
         const slotId = parseInt(slotIdString, 10);
         const nonce = parseInt(nonceString, 10);
-        await (0,_static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13/* ["default"] */.Ay)();
-        const _signer = _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13/* .newRpcSignerWithProvider */.$s({});
+        await (0,_static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14/* ["default"] */.Ay)();
+        const _signer = _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14/* .newRpcSignerWithProvider */.$s({});
         await _signer.initZklinkSigner(seed);
         const pairId = this.safeInteger(params, 'pairId', 0);
-        let sizeString = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(this.safeString(params, 'size', '0'), '1e18');
+        let sizeString = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(this.safeString(params, 'size', '0'), '1e18');
         if (sizeString === undefined) {
             sizeString = '0';
         }
-        let priceString = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(this.safeString(params, 'price', '0'), '1e18');
+        let priceString = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(this.safeString(params, 'price', '0'), '1e18');
         if (priceString === undefined) {
             priceString = '0';
         }
-        let makerFeeRateString = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(this.safeString(params, 'makerFeeRate', '0'), '10000');
+        let makerFeeRateString = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(this.safeString(params, 'makerFeeRate', '0'), '10000');
         if (makerFeeRateString === undefined) {
             makerFeeRateString = '0';
         }
-        let takerFeeRateString = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(this.safeString(params, 'takerFeeRate', '0'), '10000');
+        let takerFeeRateString = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(this.safeString(params, 'takerFeeRate', '0'), '10000');
         if (takerFeeRateString === undefined) {
             takerFeeRateString = '0';
         }
-        const tx_builder = new _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13/* .ContractBuilder */.KR(accountId, 0, slotId, nonce, pairId, sizeString, priceString, this.safeString(params, 'direction') === 'BUY', parseInt(makerFeeRateString), parseInt(takerFeeRateString), false);
-        const contractor = _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13/* .newContract */.JF(tx_builder);
+        const tx_builder = new _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14/* .ContractBuilder */.KR(accountId, 0, slotId, nonce, pairId, sizeString, priceString, this.safeString(params, 'direction') === 'BUY', parseInt(makerFeeRateString), parseInt(takerFeeRateString), false);
+        const contractor = _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14/* .newContract */.JF(tx_builder);
         // const signer = ZkLinkSigner.ethSig(seed);
         // const signer = new Signer(seed);
         contractor?.sign(_signer?.getZkLinkSigner());
@@ -180340,14 +180455,14 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return zkSign;
     }
     async getZKTransferSignatureObj(seed, params = {}) {
-        await (0,_static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13/* ["default"] */.Ay)();
-        const _signer = _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13/* .newRpcSignerWithProvider */.$s({});
+        await (0,_static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14/* ["default"] */.Ay)();
+        const _signer = _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14/* .newRpcSignerWithProvider */.$s({});
         await _signer.initZklinkSigner(seed);
         let nonce = this.safeString(params, 'nonce', '0');
         if (this.safeBool(params, 'isContract', false)) {
             const formattedUint32 = '4294967295';
-            const formattedNonce = BigInt('0x' + this.remove0xPrefix(this.hash(this.encode(nonce), _noble_hashes_sha2_js__rspack_import_11/* .sha256 */.sc, 'hex'))).toString();
-            nonce = _Precise_js__rspack_import_12/* .Precise.stringMod */.Y.stringMod(formattedNonce, formattedUint32);
+            const formattedNonce = BigInt('0x' + this.remove0xPrefix(this.hash(this.encode(nonce), _noble_hashes_sha2_js__rspack_import_12/* .sha256 */.sc, 'hex'))).toString();
+            nonce = _Precise_js__rspack_import_13/* .Precise.stringMod */.Y.stringMod(formattedNonce, formattedUint32);
         }
         const zkAccountId = this.safeNumber(params, 'zkAccountId', 0);
         const subAccountId = this.safeNumber(params, 'subAccountId', 0);
@@ -180359,8 +180474,8 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const receiverSubAccountIdArg = receiverSubAccountId === undefined ? 0 : receiverSubAccountId;
         const tokenIdArg = tokenId === undefined ? 0 : tokenId;
         const timestampSecondsArg = timestampSeconds === undefined ? 0 : timestampSeconds;
-        const tx_builder = new _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13/* .TransferBuilder */.H3(zkAccountIdArg, this.safeString(params, 'receiverAddress', ''), subAccountIdArg, receiverSubAccountIdArg, tokenIdArg, this.safeString(params, 'fee', '0'), this.safeString(params, 'amount', '0'), this.parseToInt(nonce), timestampSecondsArg);
-        const contractor = _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_13/* .newTransfer */.qj(tx_builder);
+        const tx_builder = new _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14/* .TransferBuilder */.H3(zkAccountIdArg, this.safeString(params, 'receiverAddress', ''), subAccountIdArg, receiverSubAccountIdArg, tokenIdArg, this.safeString(params, 'fee', '0'), this.safeString(params, 'amount', '0'), this.parseToInt(nonce), timestampSecondsArg);
+        const contractor = _static_dependencies_zklink_zklink_sdk_web_js__rspack_import_14/* .newTransfer */.qj(tx_builder);
         // const signer = ZkLinkSigner.ethSig(seed);
         // const signer = new Signer(seed);
         contractor?.sign(_signer?.getZkLinkSigner());
@@ -180384,11 +180499,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         SignMode = signing.SignMode;
     }
     toDydxLong(numStr) {
-        return _static_dependencies_dydx_v4_client_helpers_js__rspack_import_14_default().fromString(numStr);
+        return _static_dependencies_dydx_v4_client_helpers_js__rspack_import_15_default().fromString(numStr);
     }
     retrieveDydxCredentials(privateKey) {
         const privateKeyBytes = this.base16ToBinary(this.remove0xPrefix(privateKey));
-        const publicKeyBytes = _noble_curves_secp256k1_js__rspack_import_7/* .secp256k1.getPublicKey */.bI.getPublicKey(privateKeyBytes, true);
+        const publicKeyBytes = _noble_curves_secp256k1_js__rspack_import_8/* .secp256k1.getPublicKey */.bI.getPublicKey(privateKeyBytes, true);
         return {
             'privateKey': privateKeyBytes,
             'publicKey': publicKeyBytes
@@ -180397,10 +180512,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     encodeDydxTxForSimulation(message, memo, sequence, publicKey) {
         const encodeFn = encodeAsAny;
         if (encodeFn === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
         }
         if (Tx === undefined || TxBody === undefined || AuthInfo === undefined || SignMode === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
         }
         if (publicKey === undefined || publicKey === null) {
             throw new Error('Public key cannot be undefined');
@@ -180440,10 +180555,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     encodeDydxTxForSigning(message, memo, chainId, account, authenticators, fee = undefined) {
         const encodeFn = encodeAsAny;
         if (encodeFn === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
         }
         if (TxBody === undefined || AuthInfo === undefined || SignMode === undefined || SignDoc === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
         }
         if (account['pub_key'] === undefined || account['pub_key'] === null) {
             throw new Error('Public key cannot be undefined');
@@ -180496,7 +180611,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             'bodyBytes': txBodyBytes,
             'chainId': chainId
         });
-        const signingHash = this.hash(SignDoc.encode(signDoc).finish(), _noble_hashes_sha2_js__rspack_import_11/* .sha256 */.sc, 'hex');
+        const signingHash = this.hash(SignDoc.encode(signDoc).finish(), _noble_hashes_sha2_js__rspack_import_12/* .sha256 */.sc, 'hex');
         return [
             signingHash,
             signDoc
@@ -180504,10 +180619,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     encodeDydxTxRaw(signDoc, signature) {
         if (encodeAsAny === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
         }
         if (TxRaw === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
         }
         return '0x' + this.binaryToBase16(TxRaw.encode(TxRaw.fromPartial({
             'bodyBytes': signDoc['bodyBytes'],
@@ -180519,7 +180634,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     async initFileSystem() {
         // node:fs / node:path are loaded asynchronously, await them before the first synchronous readFile call
-        await _functions_js__rspack_import_15/* .initFileSystem */.eK();
+        await _functions_js__rspack_import_16/* .initFileSystem */.eK();
         return undefined;
     }
     intToBase16(elem) {
@@ -180618,7 +180733,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             }
         }
         const label = methodName === undefined ? 'exchange-wide' : methodName + '()';
-        throw new _errors_js__rspack_import_2.BadRequest(this.id + ' ' + label + ' option ' + optionName + ' must be a boolean');
+        throw new _errors_js__rspack_import_3.BadRequest(this.id + ' ' + label + ' option ' + optionName + ' must be a boolean');
     }
     checkOptionInteger(methodName, optionName, value) {
         // the statically typed ports throw on a present value that is not an integral number; here it passes through unchanged
@@ -180658,14 +180773,14 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             throw new Error('loadLighterLibrary() requires "libraryPath" that should point to "lighter-signer.wasm". The binaries this version of ccxt is built against are in the ccxt repository under "ts/src/test/static/binaries", they can also be built from source using the official Lighter SDK or downloaded here https://github.com/ccxt/lighter-wasm. Please provide the path to it, the binary has to match your ccxt version.\nExample: exchanges.options["libraryPath"] = "/user/cjg/Git/lighter-wasm/lighter-signer.wasm"');
         }
         if (!isNode) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' loadLighterLibrary() is only supported in node environment.');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' loadLighterLibrary() is only supported in node environment.');
         }
-        await _functions_js__rspack_import_15/* .initFileSystem */.eK();
+        await _functions_js__rspack_import_16/* .initFileSystem */.eK();
         const wasmExecPath = this.safeString(this.options, 'wasmExecPath');
         if (wasmExecPath === undefined || wasmExecPath === '') {
             throw new Error('loadLighterLibrary() requires "wasmExecPath" that should point to `wasm_exec.js`. You can check the location of the file locally if you have GO installed or download it here https://github.com/ccxt/lighter-wasm.\nExample: exchanges.options["wasmExecPath"] = "/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js"');
         }
-        await __webpack_require__(5427)(filePathToFileUrlForWindows(wasmExecPath));
+        await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)(filePathToFileUrlForWindows(wasmExecPath));
         const go = new globalThis.Go();
         // read wasm from disks
         const bytes = new Uint8Array(readFile(libraryPath, null)); // it should point to lighter.wasm
@@ -181192,31 +181307,31 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             },
             'exceptions': undefined,
             'httpExceptions': {
-                '422': _errors_js__rspack_import_2.ExchangeError,
-                '418': _errors_js__rspack_import_2.DDoSProtection,
-                '429': _errors_js__rspack_import_2.RateLimitExceeded,
-                '404': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '409': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '410': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '451': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '500': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '501': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '502': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '520': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '521': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '522': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '525': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '526': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '400': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '403': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '405': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '503': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '530': _errors_js__rspack_import_2.ExchangeNotAvailable,
-                '408': _errors_js__rspack_import_2.RequestTimeout,
-                '504': _errors_js__rspack_import_2.RequestTimeout,
-                '401': _errors_js__rspack_import_2.AuthenticationError,
-                '407': _errors_js__rspack_import_2.AuthenticationError,
-                '511': _errors_js__rspack_import_2.AuthenticationError
+                '422': _errors_js__rspack_import_3.ExchangeError,
+                '418': _errors_js__rspack_import_3.DDoSProtection,
+                '429': _errors_js__rspack_import_3.RateLimitExceeded,
+                '404': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '409': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '410': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '451': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '500': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '501': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '502': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '520': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '521': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '522': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '525': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '526': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '400': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '403': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '405': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '503': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '530': _errors_js__rspack_import_3.ExchangeNotAvailable,
+                '408': _errors_js__rspack_import_3.RequestTimeout,
+                '504': _errors_js__rspack_import_3.RequestTimeout,
+                '401': _errors_js__rspack_import_3.AuthenticationError,
+                '407': _errors_js__rspack_import_3.AuthenticationError,
+                '511': _errors_js__rspack_import_3.AuthenticationError
             },
             'commonCurrencies': {
                 'XBT': 'BTC',
@@ -181425,7 +181540,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         }
     }
     handleDelta(bookside, delta) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' handleDelta not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' handleDelta not supported yet');
     }
     handleBookDeltas(orderbook, deltas) {
         for(let i = 0; i < deltas.length; i++){
@@ -181433,7 +181548,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         }
     }
     handleBookDelta(orderbook, delta) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' handleBookDelta not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' handleBookDelta not supported yet');
     }
     handleDeltasWithKeys(bookSide, deltas, priceKey = 0, amountKey = 1, countOrIdKey = 2) {
         for(let i = 0; i < deltas.length; i++){
@@ -181494,7 +181609,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const length = usedProxies.length;
         if (length > 1) {
             const joinedProxyNames = usedProxies.join(',');
-            throw new _errors_js__rspack_import_2.InvalidProxySettings(this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from : proxyUrl, proxy_url, proxyUrlCallback, proxy_url_callback');
+            throw new _errors_js__rspack_import_3.InvalidProxySettings(this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from : proxyUrl, proxy_url, proxyUrlCallback, proxy_url_callback');
         }
         return proxyUrl;
     }
@@ -181553,7 +181668,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const length = usedProxies.length;
         if (length > 1) {
             const joinedProxyNames = usedProxies.join(',');
-            throw new _errors_js__rspack_import_2.InvalidProxySettings(this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from: httpProxy, httpsProxy, httpProxyCallback, httpsProxyCallback, socksProxy, socksProxyCallback');
+            throw new _errors_js__rspack_import_3.InvalidProxySettings(this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from: httpProxy, httpsProxy, httpProxyCallback, httpsProxyCallback, socksProxy, socksProxyCallback');
         }
         return [
             httpProxy,
@@ -181591,7 +181706,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const length = usedProxies.length;
         if (length > 1) {
             const joinedProxyNames = usedProxies.join(',');
-            throw new _errors_js__rspack_import_2.InvalidProxySettings(this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from: wsProxy, wssProxy, wsSocksProxy');
+            throw new _errors_js__rspack_import_3.InvalidProxySettings(this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from: wsProxy, wssProxy, wsSocksProxy');
         }
         return [
             wsProxy,
@@ -181603,24 +181718,24 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const proxyAgentIsSet = proxyAgentSet !== undefined && proxyAgentSet !== null && proxyAgentSet !== '';
         const proxyUrlIsSet = proxyUrlSet !== undefined && proxyUrlSet !== null && proxyUrlSet !== '';
         if (proxyAgentIsSet && proxyUrlIsSet) {
-            throw new _errors_js__rspack_import_2.InvalidProxySettings(this.id + ' you have multiple conflicting proxy settings, please use only one from : proxyUrl, httpProxy, httpsProxy, socksProxy');
+            throw new _errors_js__rspack_import_3.InvalidProxySettings(this.id + ' you have multiple conflicting proxy settings, please use only one from : proxyUrl, httpProxy, httpsProxy, socksProxy');
         }
     }
     checkAddress(address = undefined, code = undefined, tag = undefined) {
         if (address === undefined) {
-            throw new _errors_js__rspack_import_2.InvalidAddress(this.id + ' address is undefined');
+            throw new _errors_js__rspack_import_3.InvalidAddress(this.id + ' address is undefined');
         }
         // check the address is not the same letter like 'aaaaa' nor too short nor has a space
         const uniqChars = this.unique(this.stringToCharsArray(address));
         const length = uniqChars.length; // py transpiler trick
         if (length === 1 || address.length < this.minFundingAddressLength || address.indexOf(' ') > -1) {
-            throw new _errors_js__rspack_import_2.InvalidAddress(this.id + ' address is invalid or has less than ' + this.minFundingAddressLength.toString() + ' characters: "' + address.toString() + '"');
+            throw new _errors_js__rspack_import_3.InvalidAddress(this.id + ' address is invalid or has less than ' + this.minFundingAddressLength.toString() + ' characters: "' + address.toString() + '"');
         }
         if (code !== undefined) {
             const tagRequiredCurrencies = this.safeList(this.options, 'withdrawTagRequiredCurrencies', []);
             if (this.inArray(code, tagRequiredCurrencies)) {
                 if (tag === undefined) {
-                    throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' withdraw() requires params["tag"] for ' + code);
+                    throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' withdraw() requires params["tag"] for ' + code);
                 }
             }
         }
@@ -181729,7 +181844,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     this.urls['api'] = this.clone(this.urls['test']);
                 }
             } else {
-                throw new _errors_js__rspack_import_2.NotSupported(this.id + ' does not have a sandbox URL');
+                throw new _errors_js__rspack_import_3.NotSupported(this.id + ' does not have a sandbox URL');
             }
             // set flag
             this.isSandboxModeEnabled = true;
@@ -181752,7 +181867,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
      * @param {boolean} [enable] true if demo trading should be enabled, false otherwise
      */ enableDemoTrading(enable) {
         if (this.isSandboxModeEnabled) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' demo trading does not support in sandbox environment. Please check https://www.binance.com/en/support/faq/detail/9be58f73e5e14338809e3b705b9687dd to see the differences');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' demo trading does not support in sandbox environment. Please check https://www.binance.com/en/support/faq/detail/9be58f73e5e14338809e3b705b9687dd to see the differences');
         }
         if (enable) {
             this.urls['apiBackupDemoTrading'] = this.urls['api'];
@@ -181775,7 +181890,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         };
     }
     async fetchAccounts(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchAccounts() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchAccounts() is not supported yet');
     }
     async watchLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
         if (this.has['watchLiquidationsForSymbols'] !== undefined && this.has['watchLiquidationsForSymbols'] !== false) {
@@ -181783,10 +181898,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 symbol
             ], since, limit, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchLiquidations() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchLiquidations() is not supported yet');
     }
     async watchLiquidationsForSymbols(symbols, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchLiquidationsForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchLiquidationsForSymbols() is not supported yet');
     }
     async watchMyLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
         if (this.has['watchMyLiquidationsForSymbols'] !== undefined && this.has['watchMyLiquidationsForSymbols'] !== false) {
@@ -181794,43 +181909,43 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 symbol
             ], since, limit, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchMyLiquidations() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchMyLiquidations() is not supported yet');
     }
     async watchMyLiquidationsForSymbols(symbols, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchMyLiquidationsForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchMyLiquidationsForSymbols() is not supported yet');
     }
     async unWatchOrders(symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchOrders() is not supported yet');
     }
     async unWatchTrades(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchTrades() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchTrades() is not supported yet');
     }
     async unWatchTradesForSymbols(symbols, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchTradesForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchTradesForSymbols() is not supported yet');
     }
     async watchOHLCVForSymbols(symbolsAndTimeframes, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchOHLCVForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchOHLCVForSymbols() is not supported yet');
     }
     async unWatchOHLCVForSymbols(symbolsAndTimeframes, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchOHLCVForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchOHLCVForSymbols() is not supported yet');
     }
     async unWatchOrderBookForSymbols(symbols, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchOrderBookForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchOrderBookForSymbols() is not supported yet');
     }
     async unWatchPositions(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchPositions() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchPositions() is not supported yet');
     }
     async unWatchTicker(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchTicker() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchTicker() is not supported yet');
     }
     async unWatchMarkPrice(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchMarkPrice() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchMarkPrice() is not supported yet');
     }
     async unWatchMarkPrices(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchMarkPrices() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchMarkPrices() is not supported yet');
     }
     async fetchDepositAddresses(codes = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchDepositAddresses() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchDepositAddresses() is not supported yet');
     }
     async fetchMarginMode(symbol, params = {}) {
         if (this.has['fetchMarginModes'] !== undefined && this.has['fetchMarginModes'] !== false) {
@@ -181840,23 +181955,23 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const marginMode = this.safeDict(marginModes, symbol);
             return marginMode;
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMarginMode() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMarginMode() is not supported yet');
         }
     }
     async fetchMarginModes(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMarginModes () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMarginModes () is not supported yet');
     }
     async unWatchOrderBook(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchOrderBook() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchOrderBook() is not supported yet');
     }
     async fetchTime(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTime() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTime() is not supported yet');
     }
     async fetchTradingLimits(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTradingLimits() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTradingLimits() is not supported yet');
     }
     parseCurrency(rawCurrency) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseCurrency() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseCurrency() is not supported yet');
     }
     parseCurrencies(rawCurrencies) {
         const result = {};
@@ -181874,7 +181989,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return result;
     }
     parseMarket(market) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseMarket() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseMarket() is not supported yet');
     }
     parseMarkets(markets) {
         const result = [];
@@ -181888,94 +182003,94 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return result;
     }
     parseTicker(ticker, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseTicker() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseTicker() is not supported yet');
     }
     parseDepositAddress(depositAddress, currency = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseDepositAddress() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseDepositAddress() is not supported yet');
     }
     parseTrade(trade, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseTrade() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseTrade() is not supported yet');
     }
     parseTransaction(transaction, currency = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseTransaction() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseTransaction() is not supported yet');
     }
     parseTransfer(transfer, currency = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseTransfer() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseTransfer() is not supported yet');
     }
     parseAccount(account) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseAccount() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseAccount() is not supported yet');
     }
     parseLedgerEntry(item, currency = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseLedgerEntry() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseLedgerEntry() is not supported yet');
     }
     parseOrder(order, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseOrder() is not supported yet');
     }
     async fetchCrossBorrowRates(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchCrossBorrowRates() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchCrossBorrowRates() is not supported yet');
     }
     async fetchIsolatedBorrowRates(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchIsolatedBorrowRates() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchIsolatedBorrowRates() is not supported yet');
     }
     parseMarketLeverageTiers(info, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseMarketLeverageTiers() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseMarketLeverageTiers() is not supported yet');
     }
     async fetchLeverageTiers(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLeverageTiers() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLeverageTiers() is not supported yet');
     }
     parsePosition(position, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parsePosition() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parsePosition() is not supported yet');
     }
     parseFundingRateHistory(info, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseFundingRateHistory() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseFundingRateHistory() is not supported yet');
     }
     parseBorrowInterest(info, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseBorrowInterest() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseBorrowInterest() is not supported yet');
     }
     parseIsolatedBorrowRate(info, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseIsolatedBorrowRate() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseIsolatedBorrowRate() is not supported yet');
     }
     parseWsTrade(trade, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseWsTrade() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseWsTrade() is not supported yet');
     }
     parseWsOrder(order, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseWsOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseWsOrder() is not supported yet');
     }
     parseWsOrderTrade(trade, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseWsOrderTrade() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseWsOrderTrade() is not supported yet');
     }
     parseWsOHLCV(ohlcv, market = undefined) {
         return this.parseOHLCV(ohlcv, market);
     }
     async fetchFundingRates(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchFundingRates() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchFundingRates() is not supported yet');
     }
     async fetchFundingIntervals(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchFundingIntervals() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchFundingIntervals() is not supported yet');
     }
     async watchFundingRate(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchFundingRate() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchFundingRate() is not supported yet');
     }
     async watchFundingRates(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchFundingRates() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchFundingRates() is not supported yet');
     }
     async unWatchFundingRates(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchFundingRates() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchFundingRates() is not supported yet');
     }
     async watchFundingRatesForSymbols(symbols, params = {}) {
         return await this.watchFundingRates(symbols, params);
     }
     async transfer(code, amount, fromAccount, toAccount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' transfer() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' transfer() is not supported yet');
     }
     async withdraw(code, amount, address, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' withdraw() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' withdraw() is not supported yet');
     }
     async createDepositAddress(code, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createDepositAddress() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createDepositAddress() is not supported yet');
     }
     async setLeverage(leverage, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' setLeverage() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' setLeverage() is not supported yet');
     }
     async fetchLeverage(symbol, params = {}) {
         if (this.has['fetchLeverages'] !== undefined && this.has['fetchLeverages'] !== false) {
@@ -181985,29 +182100,29 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const leverage = this.safeDict(leverages, symbol);
             return leverage;
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLeverage() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLeverage() is not supported yet');
         }
     }
     async fetchLeverages(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLeverages() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLeverages() is not supported yet');
     }
     async setPositionMode(hedged, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' setPositionMode() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' setPositionMode() is not supported yet');
     }
     async addMargin(symbol, amount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' addMargin() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' addMargin() is not supported yet');
     }
     async reduceMargin(symbol, amount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' reduceMargin() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' reduceMargin() is not supported yet');
     }
     async setMargin(symbol, amount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' setMargin() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' setMargin() is not supported yet');
     }
     async fetchLongShortRatio(symbol, timeframe = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLongShortRatio() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLongShortRatio() is not supported yet');
     }
     async fetchLongShortRatioHistory(symbol = undefined, timeframe = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLongShortRatioHistory() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLongShortRatioHistory() is not supported yet');
     }
     async fetchMarginAdjustmentHistory(symbol = undefined, type = undefined, since = undefined, limit = undefined, params = {}) {
         /**
@@ -182020,25 +182135,25 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {int} [limit] the maximum amount of changes to fetch
          * @param {object} params extra parameters specific to the exchange api endpoint
          * @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMarginAdjustmentHistory() is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMarginAdjustmentHistory() is not supported yet');
     }
     async setMarginMode(marginMode, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' setMarginMode() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' setMarginMode() is not supported yet');
     }
     async fetchDepositAddressesByNetwork(code, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchDepositAddressesByNetwork() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchDepositAddressesByNetwork() is not supported yet');
     }
     async fetchOpenInterestHistory(symbol, timeframe = '1h', since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOpenInterestHistory() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOpenInterestHistory() is not supported yet');
     }
     async fetchOpenInterests(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOpenInterests() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOpenInterests() is not supported yet');
     }
     async signIn(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' signIn() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' signIn() is not supported yet');
     }
     async fetchPaymentMethods(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPaymentMethods() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPaymentMethods() is not supported yet');
     }
     parseToInt(number) {
         // Solve Common parseInt misuse ex: parseInt ((since / 1000).toString ())
@@ -182125,7 +182240,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     initRestRateLimiter() {
         if (this.rateLimit === undefined || this.id !== undefined && this.rateLimit === -1) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + '.rateLimit property is not configured');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + '.rateLimit property is not configured');
         }
         let refillRate = this.MAX_VALUE;
         if (this.rateLimit > 0) {
@@ -182357,7 +182472,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     orderbookChecksumMessage(symbol) {
         if (symbol === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' orderbookChecksumMessage() requires a symbol argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' orderbookChecksumMessage() requires a symbol argument');
         }
         return symbol + ' : orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options["watchOrderBook"]["checksum"] = false';
     }
@@ -182388,17 +182503,17 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const amount = this.safeString(entry, 'amount');
         if (amount !== undefined) {
             if (before === undefined && after !== undefined) {
-                before = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(after, amount);
+                before = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(after, amount);
             } else if (before !== undefined && after === undefined) {
-                after = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(before, amount);
+                after = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(before, amount);
             }
         }
         if (before !== undefined && after !== undefined) {
             if (direction === undefined) {
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(before, after)) {
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(before, after)) {
                     direction = 'out';
                 }
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(after, before)) {
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(after, before)) {
                     direction = 'in';
                 }
             }
@@ -182448,13 +182563,13 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 // find lowest fee (which is more desired)
                 const fee = this.safeString(network, 'fee');
                 const feeMain = this.safeString(currency, 'fee');
-                if (feeMain === undefined || _Precise_js__rspack_import_12/* .Precise.stringLt */.Y.stringLt(fee, feeMain)) {
+                if (feeMain === undefined || _Precise_js__rspack_import_13/* .Precise.stringLt */.Y.stringLt(fee, feeMain)) {
                     currency['fee'] = this.parseNumber(fee);
                 }
                 // find lowest precision (which is more desired)
                 const precision = this.safeString(network, 'precision');
                 const precisionMain = this.safeString(currency, 'precision');
-                if (precisionMain === undefined || _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(precision, precisionMain)) {
+                if (precisionMain === undefined || _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(precision, precisionMain)) {
                     currency['precision'] = this.parseNumber(precision);
                 }
                 // limits
@@ -182469,11 +182584,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 const limitsDepositMinMain = this.safeString(limitsDepositMain, 'min');
                 const limitsDepositMaxMain = this.safeString(limitsDepositMain, 'max');
                 // find min
-                if (limitsDepositMinMain === undefined || _Precise_js__rspack_import_12/* .Precise.stringLt */.Y.stringLt(limitsDepositMin, limitsDepositMinMain)) {
+                if (limitsDepositMinMain === undefined || _Precise_js__rspack_import_13/* .Precise.stringLt */.Y.stringLt(limitsDepositMin, limitsDepositMinMain)) {
                     limitsDepositNew['min'] = this.parseNumber(limitsDepositMin);
                 }
                 // find max
-                if (limitsDepositMaxMain === undefined || _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(limitsDepositMax, limitsDepositMaxMain)) {
+                if (limitsDepositMaxMain === undefined || _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(limitsDepositMax, limitsDepositMaxMain)) {
                     limitsDepositNew['max'] = this.parseNumber(limitsDepositMax);
                 }
                 // withdrawals
@@ -182485,11 +182600,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 const limitsWithdrawMinMain = this.safeString(limitsWithdrawMain, 'min');
                 const limitsWithdrawMaxMain = this.safeString(limitsWithdrawMain, 'max');
                 // find min
-                if (limitsWithdrawMinMain === undefined || _Precise_js__rspack_import_12/* .Precise.stringLt */.Y.stringLt(limitsWithdrawMin, limitsWithdrawMinMain)) {
+                if (limitsWithdrawMinMain === undefined || _Precise_js__rspack_import_13/* .Precise.stringLt */.Y.stringLt(limitsWithdrawMin, limitsWithdrawMinMain)) {
                     limitsWithdrawNew['min'] = this.parseNumber(limitsWithdrawMin);
                 }
                 // find max
-                if (limitsWithdrawMaxMain === undefined || _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(limitsWithdrawMax, limitsWithdrawMaxMain)) {
+                if (limitsWithdrawMaxMain === undefined || _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(limitsWithdrawMax, limitsWithdrawMaxMain)) {
                     limitsWithdrawNew['max'] = this.parseNumber(limitsWithdrawMax);
                 }
                 currency['limits'] = this.extend(limitsMain, {
@@ -182728,18 +182843,18 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const currenciesSortedByCode = this.keysort(this.currencies);
         this.codes = Object.keys(currenciesSortedByCode);
         if (this.markets === undefined) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' setMarkets() markets not set');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' setMarkets() markets not set');
         }
         return this.markets;
     }
     setMarketsFromExchange(sourceExchange) {
         // Validate that both exchanges are of the same type
         if (this.id !== sourceExchange.id) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange.id + ')');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange.id + ')');
         }
         // Validate that source exchange has loaded markets
         if (sourceExchange.markets === undefined || sourceExchange.markets === null) {
-            throw new _errors_js__rspack_import_2.ExchangeError('setMarketsFromExchange() source exchange must have loaded markets first. Can call by using loadMarkets function');
+            throw new _errors_js__rspack_import_3.ExchangeError('setMarketsFromExchange() source exchange must have loaded markets first. Can call by using loadMarkets function');
         }
         // Set all market-related data
         this.markets = sourceExchange.markets;
@@ -182788,13 +182903,13 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             let used = this.safeString(balances[code], 'used');
             const debt = this.safeString(balances[code], 'debt');
             if (total === undefined && free !== undefined && used !== undefined) {
-                total = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(free, used);
+                total = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(free, used);
             }
             if (free === undefined && total !== undefined && used !== undefined) {
-                free = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(total, used);
+                free = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(total, used);
             }
             if (used === undefined && total !== undefined && free !== undefined) {
-                used = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(total, free);
+                used = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(total, free);
             }
             freeBalance[code] = this.parseNumber(free);
             usedBalance[code] = this.parseNumber(used);
@@ -182886,11 +183001,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     }
                     const tradeAmount = this.safeString(trade, 'amount');
                     if (parseFilled && tradeAmount !== undefined) {
-                        filled = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(filled, tradeAmount);
+                        filled = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(filled, tradeAmount);
                     }
                     const tradeCost = this.safeString(trade, 'cost');
                     if (parseCost && tradeCost !== undefined) {
-                        cost = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(cost, tradeCost);
+                        cost = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(cost, tradeCost);
                     }
                     if (parseSymbol) {
                         symbol = this.safeString(trade, 'symbol');
@@ -182951,43 +183066,43 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (amount === undefined) {
             // ensure amount = filled + remaining
             if (filled !== undefined && remaining !== undefined) {
-                amount = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(filled, remaining);
+                amount = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(filled, remaining);
             } else if (status === 'closed') {
                 amount = filled;
             }
         }
         if (filled === undefined) {
             if (amount !== undefined && remaining !== undefined) {
-                filled = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(amount, remaining);
+                filled = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(amount, remaining);
             } else if (status === 'closed' && amount !== undefined) {
                 filled = amount;
             }
         }
         if (remaining === undefined) {
             if (amount !== undefined && filled !== undefined) {
-                remaining = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(amount, filled);
+                remaining = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(amount, filled);
             } else if (status === 'closed') {
                 remaining = '0';
             }
         }
         // Defer market lookups and decimal math until we need to derive average or cost.
-        const calculateAverage = average === undefined && filled !== undefined && cost !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(filled, '0');
+        const calculateAverage = average === undefined && filled !== undefined && cost !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(filled, '0');
         const calculateCost = parseCost && filled !== undefined && (average !== undefined || price !== undefined || calculateAverage);
         if (calculateAverage || calculateCost) {
             const inverse = this.safeBool(market, 'inverse', false);
             const contractSize = this.numberToString(this.safeValue(market, 'contractSize', 1));
-            const filledTimesContractSize = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(filled, contractSize);
+            const filledTimesContractSize = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(filled, contractSize);
             if (calculateAverage) {
-                average = inverse ? _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(filledTimesContractSize, cost) : _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(cost, filledTimesContractSize);
+                average = inverse ? _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(filledTimesContractSize, cost) : _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(cost, filledTimesContractSize);
             }
             if (parseCost && (average !== undefined || price !== undefined)) {
                 const multiplyPrice = average === undefined ? price : average;
-                cost = inverse ? _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(filledTimesContractSize, multiplyPrice) : _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(filledTimesContractSize, multiplyPrice);
+                cost = inverse ? _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(filledTimesContractSize, multiplyPrice) : _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(filledTimesContractSize, multiplyPrice);
             }
         }
         // support for market orders
         const orderType = this.safeString(orderDict, 'type');
-        if (orderType === 'market' && (price === undefined || _Precise_js__rspack_import_12/* .Precise.stringEquals */.Y.stringEquals(price, '0'))) {
+        if (orderType === 'market' && (price === undefined || _Precise_js__rspack_import_13/* .Precise.stringEquals */.Y.stringEquals(price, '0'))) {
             price = average;
         }
         // we have trades with string values at this point so we will mutate them
@@ -183110,11 +183225,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     calculateFeeWithRate(symbol, type, side, amount, price, takerOrMaker = 'taker', feeRate = undefined, params = {}) {
         if (type === 'market' && takerOrMaker === 'maker') {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' calculateFee() - you have provided incompatible arguments - "market" type order can not be "maker". Change either the "type" or the "takerOrMaker" argument to calculate the fee.');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' calculateFee() - you have provided incompatible arguments - "market" type order can not be "maker". Change either the "type" or the "takerOrMaker" argument to calculate the fee.');
         }
         const markets = this.markets;
         if (markets === undefined) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' markets not loaded');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' markets not loaded');
         }
         const market = this.safeDict(markets, symbol, {});
         const feeSide = this.safeString(market, 'feeSide', 'quote');
@@ -183133,7 +183248,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         let key = undefined;
         if (useQuote) {
             const priceString = this.numberToString(price);
-            cost = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(cost, priceString);
+            cost = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(cost, priceString);
             key = 'quote';
         } else {
             key = 'base';
@@ -183145,7 +183260,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         // even if `takerOrMaker` argument was set to 'maker', for 'market' orders we should forcefully override it to 'taker'
         const takerOrMakerResolved = type === 'market' ? 'taker' : takerOrMaker;
         const rate = feeRate !== undefined ? this.numberToString(feeRate) : this.safeString(market, takerOrMakerResolved);
-        cost = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(cost, rate);
+        cost = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(cost, rate);
         return {
             'type': takerOrMakerResolved,
             'currency': market[key],
@@ -183174,10 +183289,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         let baseValue = this.safeString(liquidation, 'baseValue');
         let quoteValue = this.safeString(liquidation, 'quoteValue');
         if (baseValue === undefined && contracts !== undefined && contractSize !== undefined && price !== undefined) {
-            baseValue = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(contracts, contractSize);
+            baseValue = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(contracts, contractSize);
         }
         if (quoteValue === undefined && baseValue !== undefined && price !== undefined) {
-            quoteValue = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(baseValue, price);
+            quoteValue = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(baseValue, price);
         }
         liquidation['contracts'] = this.parseNumber(contracts);
         liquidation['contractSize'] = this.parseNumber(contractSize);
@@ -183194,11 +183309,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (cost === undefined && price !== undefined && amount !== undefined) {
             const contractSize = this.safeString(market, 'contractSize');
             if (contractSize === undefined) {
-                cost = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(price, amount);
+                cost = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(price, amount);
             } else {
                 const inverse = this.safeBool(market, 'inverse', false);
-                const multiplyPrice = inverse ? _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', price) : price;
-                cost = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(multiplyPrice, contractSize), amount);
+                const multiplyPrice = inverse ? _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', price) : price;
+                cost = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(multiplyPrice, contractSize), amount);
             }
         }
         // Bypass fee parsing for public trades without fee data.
@@ -183405,7 +183520,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     const previousCost = this.safeString(rates[rateKey], 'cost');
                     const summedRateFee = {
                         'currency': code,
-                        'cost': _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(previousCost, cost)
+                        'cost': _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(previousCost, cost)
                     };
                     if (rate !== undefined) {
                         summedRateFee['rate'] = rate;
@@ -183444,52 +183559,52 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const quoteVolume = this.safeString(ticker, 'quoteVolume');
         // Skip decimal division when either volume is missing.
         if (vwap === undefined && baseVolume !== undefined && quoteVolume !== undefined) {
-            vwap = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(this.omitZero(quoteVolume), baseVolume);
+            vwap = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(this.omitZero(quoteVolume), baseVolume);
         }
         // calculate open
         if (change !== undefined) {
             if (close === undefined && average !== undefined) {
-                close = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(average, _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(change, '2'));
+                close = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(average, _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(change, '2'));
             }
             if (open === undefined && close !== undefined) {
-                open = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(close, change);
+                open = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(close, change);
             }
         } else if (percentage !== undefined) {
             if (close === undefined && average !== undefined) {
-                const openAddClose = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(average, '2');
+                const openAddClose = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(average, '2');
                 // openAddClose = open * (1 + (100 + percentage)/100)
-                const denominator = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd('2', _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(percentage, '100'));
-                const calcOpen = open !== undefined ? open : _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(openAddClose, denominator);
-                close = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(calcOpen, _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd('1', _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(percentage, '100')));
+                const denominator = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd('2', _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(percentage, '100'));
+                const calcOpen = open !== undefined ? open : _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(openAddClose, denominator);
+                close = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(calcOpen, _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd('1', _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(percentage, '100')));
             }
             if (open === undefined && close !== undefined) {
-                open = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(close, _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd('1', _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(percentage, '100')));
+                open = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(close, _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd('1', _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(percentage, '100')));
             }
         }
         // change
         if (change === undefined) {
             if (close !== undefined && open !== undefined) {
-                change = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(close, open);
+                change = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(close, open);
             } else if (close !== undefined && percentage !== undefined) {
-                change = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(percentage, '100'), _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(close, '100'));
+                change = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(percentage, '100'), _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(close, '100'));
             } else if (open !== undefined && percentage !== undefined) {
-                change = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(open, _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(percentage, '100'));
+                change = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(open, _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(percentage, '100'));
             }
         }
         // calculate things according to "open" (similar can be done with "close")
         if (open !== undefined) {
             // percentage (using change)
             if (percentage === undefined && change !== undefined) {
-                percentage = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(change, open), '100');
+                percentage = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(change, open), '100');
             }
             // close (using change)
             if (close === undefined && change !== undefined) {
-                close = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(open, change);
+                close = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(open, change);
             }
             // close (using average)
             if (close === undefined && average !== undefined) {
                 // average is the midpoint of open and close, so twice it is their sum
-                close = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(_Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(average, '2'), open);
+                close = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(_Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(average, '2'), open);
             }
             // average
             if (average === undefined && close !== undefined) {
@@ -183501,7 +183616,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                         precision = this.precisionFromString(precisionPrice);
                     }
                 }
-                average = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(_Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(open, close), '2', precision);
+                average = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(_Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(open, close), '2', precision);
             }
         }
         // timestamp and symbol operations don't belong in safeTicker
@@ -183529,48 +183644,48 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         });
     }
     async fetchBorrowRate(code, amount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchBorrowRate is deprecated, please use fetchCrossBorrowRate or fetchIsolatedBorrowRate instead');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchBorrowRate is deprecated, please use fetchCrossBorrowRate or fetchIsolatedBorrowRate instead');
     }
     async repayCrossMargin(code, amount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' repayCrossMargin is not support yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' repayCrossMargin is not support yet');
     }
     async repayIsolatedMargin(symbol, code, amount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' repayIsolatedMargin is not support yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' repayIsolatedMargin is not support yet');
     }
     async borrowCrossMargin(code, amount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' borrowCrossMargin is not support yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' borrowCrossMargin is not support yet');
     }
     async borrowIsolatedMargin(symbol, code, amount, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' borrowIsolatedMargin is not support yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' borrowIsolatedMargin is not support yet');
     }
     async borrowMargin(code, amount, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' borrowMargin is deprecated, please use borrowCrossMargin or borrowIsolatedMargin instead');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' borrowMargin is deprecated, please use borrowCrossMargin or borrowIsolatedMargin instead');
     }
     async repayMargin(code, amount, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' repayMargin is deprecated, please use repayCrossMargin or repayIsolatedMargin instead');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' repayMargin is deprecated, please use repayCrossMargin or repayIsolatedMargin instead');
     }
     async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         let message = '';
         if (this.has['fetchTrades'] !== undefined && this.has['fetchTrades'] !== false) {
             message = '. If you want to build OHLCV candles from trade executions data, visit https://github.com/ccxt/ccxt/tree/master/examples/ and see "build-ohlcv-bars" file';
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOHLCV() is not supported yet' + message);
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOHLCV() is not supported yet' + message);
     }
     async fetchSpotOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchSpotOHLCV() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchSpotOHLCV() is not supported yet');
     }
     async fetchContractOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchContractOHLCV() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchContractOHLCV() is not supported yet');
     }
     async fetchOHLCVWs(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         let message = '';
         if (this.has['fetchTradesWs'] !== undefined && this.has['fetchTradesWs'] !== false) {
             message = '. If you want to build OHLCV candles from trade executions data, visit https://github.com/ccxt/ccxt/tree/master/examples/ and see "build-ohlcv-bars" file';
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOHLCVWs() is not supported yet. Try using fetchOHLCV instead.' + message);
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOHLCVWs() is not supported yet. Try using fetchOHLCV instead.' + message);
     }
     async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchOHLCV() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchOHLCV() is not supported yet');
     }
     convertTradingViewToOHLCV(ohlcvs, timestamp = 't', open = 'o', high = 'h', low = 'l', close = 'c', volume = 'v', ms = false) {
         const result = [];
@@ -183649,11 +183764,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 }
             }
             if (response === undefined) {
-                throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchWebEndpoint() returned empty content');
+                throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchWebEndpoint() returned empty content');
             }
             if (typeof response !== 'string') {
                 if (startRegex !== undefined || endRegex !== undefined) {
-                    throw new _errors_js__rspack_import_2.BadResponse(this.id + ' fetchWebEndpoint() returned non-string content');
+                    throw new _errors_js__rspack_import_3.BadResponse(this.id + ' fetchWebEndpoint() returned non-string content');
                 }
                 return response;
             }
@@ -183662,7 +183777,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 const splitted_by_start = content.split(startRegex);
                 const startLen = splitted_by_start.length;
                 if (startLen < 2) {
-                    throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchWebEndpoint() returned empty content');
+                    throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchWebEndpoint() returned empty content');
                 }
                 content = splitted_by_start[1]; // we need second part after start
             }
@@ -183670,7 +183785,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 const splitted_by_end = content.split(endRegex);
                 const endLen = splitted_by_end.length;
                 if (endLen < 1) {
-                    throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchWebEndpoint() returned empty content');
+                    throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchWebEndpoint() returned empty content');
                 }
                 content = splitted_by_end[0]; // we need first part after start
             }
@@ -183679,14 +183794,14 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 if (jsoned !== undefined && jsoned !== null) {
                     return jsoned; // if parsing was not successfull, exception should be thrown
                 } else {
-                    throw new _errors_js__rspack_import_2.BadResponse('could not parse the response into json');
+                    throw new _errors_js__rspack_import_3.BadResponse('could not parse the response into json');
                 }
             } else {
                 return content;
             }
         } catch (e) {
             if (!muteOnFailure) {
-                throw new _errors_js__rspack_import_2.BadResponse(this.id + ' ' + method + '() failed to fetch correct data from website. Probably webpage markup has been changed, breaking the page custom parser.');
+                throw new _errors_js__rspack_import_3.BadResponse(this.id + ' ' + method + '() failed to fetch correct data from website. Probably webpage markup has been changed, breaking the page custom parser.');
             }
         }
         return undefined;
@@ -183742,13 +183857,13 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * Overloads: `allowEmpty: false` or non-null `string[]` input yields `string[]`; permissive form yields `Strings`.
          */ if (symbols === undefined) {
             if (!allowEmpty) {
-                throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' empty list of symbols is not supported');
+                throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' empty list of symbols is not supported');
             }
             return undefined;
         }
         const symbolsLength = symbols.length;
         if (symbolsLength === 0 && !allowEmpty) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' empty list of symbols is not supported');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' empty list of symbols is not supported');
         }
         const result = [];
         let marketType = undefined;
@@ -183757,16 +183872,16 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const market = this.market(symbols[i]);
             if (sameTypeOnly && marketType !== undefined) {
                 if (market['type'] !== marketType) {
-                    throw new _errors_js__rspack_import_2.BadRequest(this.id + ' symbols must be of the same type, either ' + marketType + ' or ' + market['type'] + '.');
+                    throw new _errors_js__rspack_import_3.BadRequest(this.id + ' symbols must be of the same type, either ' + marketType + ' or ' + market['type'] + '.');
                 }
             }
             if (sameSubTypeOnly && isLinearSubType !== undefined) {
                 if (market['linear'] !== isLinearSubType) {
-                    throw new _errors_js__rspack_import_2.BadRequest(this.id + ' symbols must be of the same subType, either linear or inverse.');
+                    throw new _errors_js__rspack_import_3.BadRequest(this.id + ' symbols must be of the same subType, either linear or inverse.');
                 }
             }
             if (type !== undefined && market['type'] !== type) {
-                throw new _errors_js__rspack_import_2.BadRequest(this.id + ' symbols must be of the same type ' + type + '. If the type is incorrect you can change it in options or the params of the request');
+                throw new _errors_js__rspack_import_3.BadRequest(this.id + ' symbols must be of the same type ' + type + '. If the type is incorrect you can change it in options or the params of the request');
             }
             marketType = market['type'];
             if (!market['spot']) {
@@ -183943,33 +184058,33 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const responseNetworksLength = availableNetworkIds.length;
         if (networkCode !== undefined) {
             if (responseNetworksLength === 0) {
-                throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - ' + networkCode + ' network did not return any result for ' + currencyCode);
+                throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - ' + networkCode + ' network did not return any result for ' + currencyCode);
             } else {
                 // if networkCode was provided by user, we should check it after response, as the referenced exchange doesn't support network-code during request
                 const networkIdOrCode = isIndexedByUnifiedNetworkCode ? networkCode : this.networkCodeToId(networkCode, currencyCode);
                 if (networkIdOrCode === undefined) {
-                    throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - ' + networkCode + ' network was not found for ' + currencyCode);
+                    throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - ' + networkCode + ' network was not found for ' + currencyCode);
                 }
                 if (networkIdOrCode in indexedNetworkEntries) {
                     chosenNetworkId = networkIdOrCode;
                 } else {
-                    throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - ' + networkIdOrCode + ' network was not found for ' + currencyCode + ', use one of ' + availableNetworkIds.join(', '));
+                    throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - ' + networkIdOrCode + ' network was not found for ' + currencyCode + ', use one of ' + availableNetworkIds.join(', '));
                 }
             }
         } else {
             if (responseNetworksLength === 0) {
-                throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - no networks were returned for ' + currencyCode);
+                throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - no networks were returned for ' + currencyCode);
             } else {
                 // if networkCode was not provided by user, then we try to use the default network (if it was defined in "defaultNetworks"), otherwise, we just return the first network entry
                 const defaultNetworkCode = this.safeString(this.safeDict(this.options, 'defaultNetworks', {}), currencyCode, this.safeString(this.options, 'defaultNetwork'));
                 const defaultNetworkId = isIndexedByUnifiedNetworkCode ? defaultNetworkCode : this.networkCodeToId(defaultNetworkCode, currencyCode);
                 if (defaultNetworkId === undefined) {
-                    throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' selectNetworkKeyFromNetworks() missing defaultNetworkId');
+                    throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' selectNetworkKeyFromNetworks() missing defaultNetworkId');
                 }
                 if (defaultNetworkId in indexedNetworkEntries) {
                     return defaultNetworkId;
                 }
-                throw new _errors_js__rspack_import_2.NotSupported(this.id + ' - can not determine the default network, please pass param["network"] one from : ' + availableNetworkIds.join(', '));
+                throw new _errors_js__rspack_import_3.NotSupported(this.id + ' - can not determine the default network, please pass param["network"] one from : ' + availableNetworkIds.join(', '));
             }
         }
         return chosenNetworkId;
@@ -184055,11 +184170,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             if (reload || !('limitsLoaded' in this.options)) {
                 const response = await this.fetchTradingLimits(symbols);
                 if (symbols === undefined) {
-                    throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' loadTradingLimits() requires a symbols argument');
+                    throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' loadTradingLimits() requires a symbols argument');
                 }
                 const markets = this.markets;
                 if (markets === undefined) {
-                    throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' markets not loaded');
+                    throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' markets not loaded');
                 }
                 for(let i = 0; i < symbols.length; i++){
                     const symbol = symbols[i];
@@ -184095,10 +184210,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         let marginString = this.safeString(position, 'positionMargin');
         if (marginString === undefined && marginMode === 'isolated' && collateralString !== undefined) {
             let derivedMargin = collateralString;
-            if (unrealizedPnlString !== undefined && !_Precise_js__rspack_import_12/* .Precise.stringEq */.Y.stringEq(collateralString, initialMarginString)) {
-                derivedMargin = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(collateralString, unrealizedPnlString);
+            if (unrealizedPnlString !== undefined && !_Precise_js__rspack_import_13/* .Precise.stringEq */.Y.stringEq(collateralString, initialMarginString)) {
+                derivedMargin = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(collateralString, unrealizedPnlString);
             }
-            if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedMargin, '0')) {
+            if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedMargin, '0')) {
                 marginString = derivedMargin;
                 position['positionMargin'] = this.parseNumber(derivedMargin);
             }
@@ -184107,7 +184222,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             position['positionMargin'] = undefined; // keep the unified key present across all exchanges
         }
         if (collateralString === undefined && marginString !== undefined && unrealizedPnlString !== undefined) {
-            collateralString = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(marginString, unrealizedPnlString);
+            collateralString = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(marginString, unrealizedPnlString);
             position['collateral'] = this.parseNumber(collateralString);
         }
         if (marginMode === 'isolated') {
@@ -184115,123 +184230,123 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             if (entryMarginString === undefined && collateralString === undefined) {
                 entryMarginString = initialMarginString;
             }
-            const hasEntryMargin = entryMarginString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(entryMarginString, '0');
-            const hasEntryPrice = entryPriceString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(entryPriceString, '0');
-            const hasLiqPrice = liquidationPriceString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(liquidationPriceString, '0');
-            const hasContracts = contractsString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(contractsString, '0');
-            const hasContractSize = contractSizeString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(contractSizeString, '0');
-            const hasMm = maintenanceMarginString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(maintenanceMarginString, '0');
+            const hasEntryMargin = entryMarginString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(entryMarginString, '0');
+            const hasEntryPrice = entryPriceString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(entryPriceString, '0');
+            const hasLiqPrice = liquidationPriceString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(liquidationPriceString, '0');
+            const hasContracts = contractsString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(contractsString, '0');
+            const hasContractSize = contractSizeString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(contractSizeString, '0');
+            const hasMm = maintenanceMarginString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(maintenanceMarginString, '0');
             let priceDiff = undefined;
             if (hasEntryPrice && hasLiqPrice) {
                 if (isInverse) {
-                    const invEntry = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', entryPriceString);
-                    const invLiq = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', liquidationPriceString);
+                    const invEntry = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', entryPriceString);
+                    const invLiq = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', liquidationPriceString);
                     if (side === 'long') {
-                        priceDiff = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(invLiq, invEntry);
+                        priceDiff = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(invLiq, invEntry);
                     } else if (side === 'short') {
-                        priceDiff = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(invEntry, invLiq);
+                        priceDiff = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(invEntry, invLiq);
                     } else {
-                        priceDiff = _Precise_js__rspack_import_12/* .Precise.stringAbs */.Y.stringAbs(_Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(invEntry, invLiq));
+                        priceDiff = _Precise_js__rspack_import_13/* .Precise.stringAbs */.Y.stringAbs(_Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(invEntry, invLiq));
                     }
                 } else {
                     if (side === 'long') {
-                        priceDiff = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryPriceString, liquidationPriceString);
+                        priceDiff = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryPriceString, liquidationPriceString);
                     } else if (side === 'short') {
-                        priceDiff = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(liquidationPriceString, entryPriceString);
+                        priceDiff = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(liquidationPriceString, entryPriceString);
                     } else {
-                        priceDiff = _Precise_js__rspack_import_12/* .Precise.stringAbs */.Y.stringAbs(_Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryPriceString, liquidationPriceString));
+                        priceDiff = _Precise_js__rspack_import_13/* .Precise.stringAbs */.Y.stringAbs(_Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryPriceString, liquidationPriceString));
                     }
                 }
             }
-            const hasPriceDiff = priceDiff !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(priceDiff, '0');
+            const hasPriceDiff = priceDiff !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(priceDiff, '0');
             if (maintenanceMarginString === undefined && hasEntryMargin && hasPriceDiff && hasContracts && hasContractSize) {
-                const lossFromEntry = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(priceDiff, _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString));
-                const derivedMm = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryMarginString, lossFromEntry);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedMm, '0')) {
+                const lossFromEntry = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(priceDiff, _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString));
+                const derivedMm = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryMarginString, lossFromEntry);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedMm, '0')) {
                     maintenanceMarginString = derivedMm;
                     position['maintenanceMargin'] = this.parseNumber(derivedMm);
                 }
             } else if (collateralString === undefined && initialMarginString === undefined && hasMm && hasPriceDiff && hasContracts && hasContractSize) {
-                const lossFromEntry = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(priceDiff, _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString));
-                const derivedEntryMargin = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(maintenanceMarginString, lossFromEntry);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedEntryMargin, '0')) {
+                const lossFromEntry = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(priceDiff, _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString));
+                const derivedEntryMargin = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(maintenanceMarginString, lossFromEntry);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedEntryMargin, '0')) {
                     initialMarginString = derivedEntryMargin;
                     position['initialMargin'] = this.parseNumber(derivedEntryMargin);
                     marginString = derivedEntryMargin;
                     position['positionMargin'] = this.parseNumber(derivedEntryMargin);
                     let derivedCollateral = derivedEntryMargin;
                     if (unrealizedPnlString !== undefined) {
-                        derivedCollateral = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(derivedEntryMargin, unrealizedPnlString);
+                        derivedCollateral = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(derivedEntryMargin, unrealizedPnlString);
                     }
-                    if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedCollateral, '0')) {
+                    if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedCollateral, '0')) {
                         collateralString = derivedCollateral;
                         position['collateral'] = this.parseNumber(derivedCollateral);
                     }
                 }
             } else if (liquidationPriceString === undefined && hasEntryMargin && hasMm && hasEntryPrice && hasContracts && hasContractSize && (side === 'long' || side === 'short')) {
-                const marginBuffer = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryMarginString, maintenanceMarginString);
-                const totalSize = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(marginBuffer, '0') && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(totalSize, '0')) {
-                    const bufferPerUnit = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(marginBuffer, totalSize);
-                    let derivedLp = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(entryPriceString, bufferPerUnit);
+                const marginBuffer = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryMarginString, maintenanceMarginString);
+                const totalSize = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(marginBuffer, '0') && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(totalSize, '0')) {
+                    const bufferPerUnit = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(marginBuffer, totalSize);
+                    let derivedLp = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(entryPriceString, bufferPerUnit);
                     if (side === 'long') {
-                        derivedLp = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryPriceString, bufferPerUnit);
+                        derivedLp = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryPriceString, bufferPerUnit);
                     }
                     if (isInverse) {
-                        const invEntry = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', entryPriceString);
-                        let invDerivedLp = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(invEntry, bufferPerUnit);
+                        const invEntry = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', entryPriceString);
+                        let invDerivedLp = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(invEntry, bufferPerUnit);
                         if (side === 'long') {
-                            invDerivedLp = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(invEntry, bufferPerUnit);
+                            invDerivedLp = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(invEntry, bufferPerUnit);
                         }
                         // 1 / invDerivedLp keeps its sign (undefined at 0), so the > 0 guard below
                         // rejects exactly the values a separate invDerivedLp > 0 check would
-                        derivedLp = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', invDerivedLp);
+                        derivedLp = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', invDerivedLp);
                     }
-                    if (derivedLp !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedLp, '0')) {
+                    if (derivedLp !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedLp, '0')) {
                         liquidationPriceString = derivedLp;
                         position['liquidationPrice'] = this.parseNumber(derivedLp);
                     }
                 }
             } else if (entryPriceString === undefined && hasEntryMargin && hasMm && hasLiqPrice && hasContracts && hasContractSize && (side === 'long' || side === 'short')) {
-                const marginBuffer = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryMarginString, maintenanceMarginString);
-                const totalSize = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(marginBuffer, '0') && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(totalSize, '0')) {
-                    const bufferPerUnit = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(marginBuffer, totalSize);
-                    let derivedEp = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(liquidationPriceString, bufferPerUnit);
+                const marginBuffer = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryMarginString, maintenanceMarginString);
+                const totalSize = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(marginBuffer, '0') && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(totalSize, '0')) {
+                    const bufferPerUnit = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(marginBuffer, totalSize);
+                    let derivedEp = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(liquidationPriceString, bufferPerUnit);
                     if (side === 'long') {
-                        derivedEp = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(liquidationPriceString, bufferPerUnit);
+                        derivedEp = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(liquidationPriceString, bufferPerUnit);
                     }
                     if (isInverse) {
-                        const invLp = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', liquidationPriceString);
-                        let invEp = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(invLp, bufferPerUnit);
+                        const invLp = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', liquidationPriceString);
+                        let invEp = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(invLp, bufferPerUnit);
                         if (side === 'long') {
-                            invEp = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(invLp, bufferPerUnit);
+                            invEp = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(invLp, bufferPerUnit);
                         }
                         // 1 / invEp keeps its sign (undefined at 0), so the > 0 guard below
                         // rejects exactly the values a separate invEp > 0 check would
-                        derivedEp = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', invEp);
+                        derivedEp = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', invEp);
                     }
-                    if (derivedEp !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedEp, '0')) {
+                    if (derivedEp !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedEp, '0')) {
                         entryPriceString = derivedEp;
                         position['entryPrice'] = this.parseNumber(derivedEp);
                     }
                 }
             } else if (contractsString === undefined && hasEntryMargin && hasMm && hasPriceDiff && hasContractSize) {
-                const marginBuffer = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryMarginString, maintenanceMarginString);
-                const denom = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(priceDiff, contractSizeString);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(marginBuffer, '0') && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(denom, '0')) {
-                    const derivedContracts = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(marginBuffer, denom);
-                    if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedContracts, '0')) {
+                const marginBuffer = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryMarginString, maintenanceMarginString);
+                const denom = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(priceDiff, contractSizeString);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(marginBuffer, '0') && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(denom, '0')) {
+                    const derivedContracts = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(marginBuffer, denom);
+                    if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedContracts, '0')) {
                         contractsString = derivedContracts;
                         position['contracts'] = this.parseNumber(derivedContracts);
                     }
                 }
             } else if (contractSizeString === undefined && hasEntryMargin && hasMm && hasPriceDiff && hasContracts) {
-                const marginBuffer = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryMarginString, maintenanceMarginString);
-                const denom = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(priceDiff, contractsString);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(marginBuffer, '0') && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(denom, '0')) {
-                    const derivedContractSize = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(marginBuffer, denom);
-                    if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedContractSize, '0')) {
+                const marginBuffer = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryMarginString, maintenanceMarginString);
+                const denom = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(priceDiff, contractsString);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(marginBuffer, '0') && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(denom, '0')) {
+                    const derivedContractSize = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(marginBuffer, denom);
+                    if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedContractSize, '0')) {
                         contractSizeString = derivedContractSize;
                         position['contractSize'] = this.parseNumber(derivedContractSize);
                     }
@@ -184241,78 +184356,78 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         //
         // POSITION-LOCAL DERIVATIONS (CROSS & ISOLATED)
         //
-        const isZeroPosition = contractsString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringEq */.Y.stringEq(contractsString, '0');
+        const isZeroPosition = contractsString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringEq */.Y.stringEq(contractsString, '0');
         if (!isZeroPosition) {
             let notionalString = this.safeString(position, 'notional');
             let markPriceString = this.safeString(position, 'markPrice');
             const lastPriceString = this.safeString(position, 'lastPrice');
-            const hasContracts = contractsString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(contractsString, '0');
-            const hasContractSize = contractSizeString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(contractSizeString, '0');
-            const hasMarkPrice = markPriceString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(markPriceString, '0');
-            const hasNotional = notionalString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(notionalString, '0');
+            const hasContracts = contractsString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(contractsString, '0');
+            const hasContractSize = contractSizeString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(contractSizeString, '0');
+            const hasMarkPrice = markPriceString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(markPriceString, '0');
+            const hasNotional = notionalString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(notionalString, '0');
             // 1. notional <-> markPrice / contracts / contractSize
             if (notionalString === undefined && hasMarkPrice && hasContracts && hasContractSize) {
-                const totalSize = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
-                let derivedNotional = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(totalSize, markPriceString);
+                const totalSize = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
+                let derivedNotional = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(totalSize, markPriceString);
                 if (isInverse) {
-                    derivedNotional = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(totalSize, markPriceString);
+                    derivedNotional = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(totalSize, markPriceString);
                 }
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedNotional, '0')) {
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedNotional, '0')) {
                     notionalString = derivedNotional;
                     position['notional'] = this.parseNumber(derivedNotional);
                 }
             } else if (markPriceString === undefined && entryPriceString === undefined && lastPriceString === undefined && hasNotional && hasContracts && hasContractSize) {
-                const totalSize = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
-                let derivedMark = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(notionalString, totalSize);
+                const totalSize = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
+                let derivedMark = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(notionalString, totalSize);
                 if (isInverse) {
-                    derivedMark = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(totalSize, notionalString);
+                    derivedMark = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(totalSize, notionalString);
                 }
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedMark, '0')) {
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedMark, '0')) {
                     markPriceString = derivedMark;
                     position['markPrice'] = this.parseNumber(derivedMark);
                 }
             } else if (contractsString === undefined && hasNotional && hasMarkPrice && hasContractSize) {
-                let notionalContracts = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(notionalString, _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(markPriceString, contractSizeString));
+                let notionalContracts = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(notionalString, _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(markPriceString, contractSizeString));
                 if (isInverse) {
-                    notionalContracts = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(_Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(notionalString, markPriceString), contractSizeString);
+                    notionalContracts = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(_Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(notionalString, markPriceString), contractSizeString);
                 }
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(notionalContracts, '0')) {
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(notionalContracts, '0')) {
                     contractsString = notionalContracts;
                     position['contracts'] = this.parseNumber(notionalContracts);
                 }
             } else if (contractSizeString === undefined && hasNotional && hasMarkPrice && hasContracts) {
-                let notionalContractSize = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(notionalString, _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(markPriceString, contractsString));
+                let notionalContractSize = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(notionalString, _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(markPriceString, contractsString));
                 if (isInverse) {
-                    notionalContractSize = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(_Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(notionalString, markPriceString), contractsString);
+                    notionalContractSize = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(_Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(notionalString, markPriceString), contractsString);
                 }
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(notionalContractSize, '0')) {
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(notionalContractSize, '0')) {
                     contractSizeString = notionalContractSize;
                     position['contractSize'] = this.parseNumber(notionalContractSize);
                 }
             }
             // 2. unrealizedPnl from entryPrice, markPrice, contracts, contractSize, side
             if (unrealizedPnlString === undefined && entryPriceString !== undefined && markPriceString !== undefined && contractsString !== undefined && contractSizeString !== undefined) {
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(entryPriceString, '0') && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(markPriceString, '0') && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(contractsString, '0') && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(contractSizeString, '0')) {
-                    const totalSize = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(entryPriceString, '0') && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(markPriceString, '0') && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(contractsString, '0') && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(contractSizeString, '0')) {
+                    const totalSize = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(contractsString, contractSizeString);
                     let pnlDiff = undefined;
                     if (isInverse) {
-                        const invEntry = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', entryPriceString);
-                        const invMark = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', markPriceString);
+                        const invEntry = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', entryPriceString);
+                        const invMark = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', markPriceString);
                         if (side === 'long') {
-                            pnlDiff = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(invEntry, invMark);
+                            pnlDiff = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(invEntry, invMark);
                         } else if (side === 'short') {
-                            pnlDiff = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(invMark, invEntry);
+                            pnlDiff = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(invMark, invEntry);
                         }
                     } else {
                         if (side === 'long') {
-                            pnlDiff = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(markPriceString, entryPriceString);
+                            pnlDiff = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(markPriceString, entryPriceString);
                         } else if (side === 'short') {
-                            pnlDiff = _Precise_js__rspack_import_12/* .Precise.stringSub */.Y.stringSub(entryPriceString, markPriceString);
+                            pnlDiff = _Precise_js__rspack_import_13/* .Precise.stringSub */.Y.stringSub(entryPriceString, markPriceString);
                         }
                     }
                     if (pnlDiff !== undefined) {
-                        const candidateUpnl = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(pnlDiff, totalSize);
-                        if (_Precise_js__rspack_import_12/* .Precise.stringEq */.Y.stringEq(candidateUpnl, '0') || _Precise_js__rspack_import_12/* .Precise.stringGe */.Y.stringGe(_Precise_js__rspack_import_12/* .Precise.stringAbs */.Y.stringAbs(candidateUpnl), '0.000001')) {
+                        const candidateUpnl = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(pnlDiff, totalSize);
+                        if (_Precise_js__rspack_import_13/* .Precise.stringEq */.Y.stringEq(candidateUpnl, '0') || _Precise_js__rspack_import_13/* .Precise.stringGe */.Y.stringGe(_Precise_js__rspack_import_13/* .Precise.stringAbs */.Y.stringAbs(candidateUpnl), '0.000001')) {
                             unrealizedPnlString = candidateUpnl;
                             position['unrealizedPnl'] = this.parseNumber(unrealizedPnlString);
                         }
@@ -184320,53 +184435,53 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 }
             }
             // 3. initialMargin <-> initialMarginPercentage <-> leverage / notional
-            const hasValidNotional = notionalString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(notionalString, '0');
-            const hasNegativeCollateral = collateralString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringLt */.Y.stringLt(collateralString, '0');
+            const hasValidNotional = notionalString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(notionalString, '0');
+            const hasNegativeCollateral = collateralString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringLt */.Y.stringLt(collateralString, '0');
             let initialMarginPercentageString = this.safeString(position, 'initialMarginPercentage');
             const leverageString = this.safeString(position, 'leverage');
-            const hasLeverage = leverageString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(leverageString, '0');
-            const hasInitialMargin = initialMarginString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(initialMarginString, '0');
+            const hasLeverage = leverageString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(leverageString, '0');
+            const hasInitialMargin = initialMarginString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(initialMarginString, '0');
             const hadInitialMargin = initialMarginString !== undefined;
             if (initialMarginPercentageString === undefined && !hasNegativeCollateral && (hasInitialMargin || !hadInitialMargin)) {
                 if (hasInitialMargin && hasValidNotional) {
-                    initialMarginPercentageString = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(initialMarginString, notionalString);
+                    initialMarginPercentageString = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(initialMarginString, notionalString);
                 } else if (hasLeverage) {
-                    initialMarginPercentageString = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', leverageString);
+                    initialMarginPercentageString = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', leverageString);
                 }
-                if (initialMarginPercentageString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(initialMarginPercentageString, '0')) {
+                if (initialMarginPercentageString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(initialMarginPercentageString, '0')) {
                     position['initialMarginPercentage'] = this.parseNumber(initialMarginPercentageString);
                 }
             }
-            const hasImp = initialMarginPercentageString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(initialMarginPercentageString, '0');
+            const hasImp = initialMarginPercentageString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(initialMarginPercentageString, '0');
             if (initialMarginString === undefined && !hasNegativeCollateral && hasValidNotional) {
                 if (hasLeverage) {
-                    initialMarginString = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(notionalString, leverageString);
+                    initialMarginString = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(notionalString, leverageString);
                 } else if (hasImp) {
-                    initialMarginString = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(notionalString, initialMarginPercentageString);
+                    initialMarginString = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(notionalString, initialMarginPercentageString);
                 }
-                if (initialMarginString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(initialMarginString, '0')) {
+                if (initialMarginString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(initialMarginString, '0')) {
                     position['initialMargin'] = this.parseNumber(initialMarginString);
                 }
             }
             if (leverageString === undefined && !hadInitialMargin && hasImp) {
-                const derivedLeverage = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', initialMarginPercentageString);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedLeverage, '0') && _Precise_js__rspack_import_12/* .Precise.stringLe */.Y.stringLe(derivedLeverage, '200')) {
+                const derivedLeverage = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv('1', initialMarginPercentageString);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedLeverage, '0') && _Precise_js__rspack_import_13/* .Precise.stringLe */.Y.stringLe(derivedLeverage, '200')) {
                     position['leverage'] = this.parseNumber(derivedLeverage);
                 }
             }
             // 4. maintenanceMargin <-> maintenanceMarginPercentage / notional
             let maintenanceMarginPercentageString = this.safeString(position, 'maintenanceMarginPercentage');
-            const hasValidMm = maintenanceMarginString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(maintenanceMarginString, '0');
-            const hasValidMmp = maintenanceMarginPercentageString !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(maintenanceMarginPercentageString, '0');
+            const hasValidMm = maintenanceMarginString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(maintenanceMarginString, '0');
+            const hasValidMmp = maintenanceMarginPercentageString !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(maintenanceMarginPercentageString, '0');
             if (maintenanceMarginString === undefined && hasValidNotional && hasValidMmp) {
-                const derivedMm = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(notionalString, maintenanceMarginPercentageString);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedMm, '0')) {
+                const derivedMm = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(notionalString, maintenanceMarginPercentageString);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedMm, '0')) {
                     maintenanceMarginString = derivedMm;
                     position['maintenanceMargin'] = this.parseNumber(derivedMm);
                 }
             } else if (maintenanceMarginPercentageString === undefined && hasValidNotional && hasValidMm) {
-                const derivedMmp = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(maintenanceMarginString, notionalString);
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedMmp, '0')) {
+                const derivedMmp = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(maintenanceMarginString, notionalString);
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedMmp, '0')) {
                     maintenanceMarginPercentageString = derivedMmp;
                     position['maintenanceMarginPercentage'] = this.parseNumber(derivedMmp);
                 }
@@ -184374,9 +184489,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             // 5. marginRatio = maintenanceMargin / collateral
             const marginRatio = this.safeString(position, 'marginRatio');
             if (marginRatio === undefined && maintenanceMarginString !== undefined && collateralString !== undefined) {
-                if (_Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(maintenanceMarginString, '0') && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(collateralString, '0')) {
-                    const derivedMarginRatio = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(maintenanceMarginString, collateralString, 4);
-                    if (derivedMarginRatio !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(derivedMarginRatio, '0')) {
+                if (_Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(maintenanceMarginString, '0') && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(collateralString, '0')) {
+                    const derivedMarginRatio = _Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(maintenanceMarginString, collateralString, 4);
+                    if (derivedMarginRatio !== undefined && _Precise_js__rspack_import_13/* .Precise.stringGt */.Y.stringGt(derivedMarginRatio, '0')) {
                         position['marginRatio'] = this.parseNumber(derivedMarginRatio);
                     }
                 }
@@ -184388,7 +184503,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const percentage = this.safeString(position, 'percentage');
         if (percentage === undefined && unrealizedPnlString !== undefined && initialMarginString !== undefined) {
             // as it was done in all implementations ( aax, btcex, bybit, deribit, gate, kucoinfutures, phemex )
-            const percentageString = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(unrealizedPnlString, initialMarginString, 4), '100');
+            const percentageString = _Precise_js__rspack_import_13/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_13/* .Precise.stringDiv */.Y.stringDiv(unrealizedPnlString, initialMarginString, 4), '100');
             position['percentage'] = this.parseNumber(percentageString);
         }
         return position;
@@ -184405,9 +184520,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     parseADLRank(info, market = undefined) {
         if (info === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseADLRank() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseADLRank() is not supported yet');
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseADLRank() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseADLRank() is not supported yet');
     }
     parseADLRanks(ranks, symbols = undefined, params = {}) {
         const symbolsNormalized = this.marketSymbols(symbols);
@@ -184532,7 +184647,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     symbol(symbol) {
         if (symbol === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' symbol() requires a symbol argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' symbol() requires a symbol argument');
         }
         const market = this.market(symbol);
         return this.safeString(market, 'symbol', symbol);
@@ -184781,7 +184896,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     fetchData['error'] = e;
                     this.addFetchCache(fetchData);
                 }
-                if (e instanceof _errors_js__rspack_import_2.OperationFailed) {
+                if (e instanceof _errors_js__rspack_import_3.OperationFailed) {
                     if (i < retriesMaxRetriesOnFailure) {
                         if (this.verbose) {
                             const index = i + 1;
@@ -184845,7 +184960,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 continue;
             }
             if (ts === undefined) {
-                throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' buildOHLCVC() missing ts');
+                throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' buildOHLCVC() missing ts');
             }
             const openingTime = Math.floor(ts / ms) * ms; // shift to the edge of m/h/d (but not M)
             if (openingTime < since) {
@@ -184854,7 +184969,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const ohlcv_length = ohlcvs.length;
             const candle = ohlcv_length - 1;
             if (price === undefined) {
-                throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' buildOHLCVC() requires a price argument');
+                throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' buildOHLCVC() requires a price argument');
             }
             if (skipZeroPrices && !(price > 0) && !(price < 0)) {
                 continue;
@@ -184864,7 +184979,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 const candleRow = this.safeList(ohlcvs, candle);
                 const candleTimestamp = this.safeInteger(candleRow, i_timestamp);
                 if (candleTimestamp === undefined) {
-                    throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' buildOHLCVC() missing candle timestamp');
+                    throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' buildOHLCVC() missing candle timestamp');
                 }
                 isNewCandle = openingTime >= candleTimestamp + ms;
             }
@@ -184903,13 +185018,13 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return this.parseOHLCVs(result, market, timeframe, since, limit);
     }
     async fetchBorrowInterest(code = undefined, symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchBorrowInterest() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchBorrowInterest() is not supported yet');
     }
     async fetchLedger(code = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLedger() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLedger() is not supported yet');
     }
     async fetchLedgerEntry(id, code = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLedgerEntry() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLedgerEntry() is not supported yet');
     }
     parseOrderBookBidAsk(bidask, priceKey = 0, amountKey = 1, countOrIdKey = 2) {
         const price = this.safeFloat(bidask, priceKey);
@@ -184968,7 +185083,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     return markets[0];
                 } else {
                     if (marketType === undefined && market === undefined) {
-                        throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' safeMarket() requires a fourth argument for ' + marketId + ' to disambiguate between different markets with the same market id');
+                        throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' safeMarket() requires a fourth argument for ' + marketId + ' to disambiguate between different markets with the same market id');
                     }
                     const marketTypeResolved = marketType === undefined ? this.safeString(market, 'type', '') : marketType;
                     for(let i = 0; i < markets.length; i++){
@@ -184986,7 +185101,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     'marketId': marketId
                 });
                 if (result === undefined) {
-                    throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' safeMarket() failed to build market structure');
+                    throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' safeMarket() failed to build market structure');
                 }
                 if (partsLength === 2) {
                     const baseId = this.safeString(parts, 0);
@@ -185016,7 +185131,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             'marketId': marketId
         });
         if (emptyMarket === undefined) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' safeMarket() failed to build market structure');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' safeMarket() failed to build market structure');
         }
         return emptyMarket;
     }
@@ -185039,7 +185154,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const credentialMissing = this.isEmptyString(credentialValue) || typeof credentialValue === 'boolean' && credentialValue === false;
             if (this.requiredCredentials[key] === true && credentialMissing) {
                 if (error) {
-                    throw new _errors_js__rspack_import_2.AuthenticationError(this.id + ' requires "' + key + '" credential');
+                    throw new _errors_js__rspack_import_3.AuthenticationError(this.id + ' requires "' + key + '" credential');
                 } else {
                     return false;
                 }
@@ -185049,22 +185164,22 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     oath() {
         if (this.twofa !== undefined) {
-            return (0,_functions_totp_js__rspack_import_16/* .totp */.O)(this.twofa);
+            return (0,_functions_totp_js__rspack_import_17/* .totp */.O)(this.twofa);
         } else {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' exchange.twofa has not been set for 2FA Two-Factor Authentication');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' exchange.twofa has not been set for 2FA Two-Factor Authentication');
         }
     }
     async fetchBalance(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchBalance() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchBalance() is not supported yet');
     }
     async fetchBalanceWs(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchBalanceWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchBalanceWs() is not supported yet');
     }
     parseBalance(response) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseBalance() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseBalance() is not supported yet');
     }
     async watchBalance(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchBalance() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchBalance() is not supported yet');
     }
     async fetchPartialBalance(part, params = {}) {
         const balance = await this.fetchBalance(params);
@@ -185080,25 +185195,25 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return await this.fetchPartialBalance('total', params);
     }
     async fetchStatus(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchStatus() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchStatus() is not supported yet');
     }
     async fetchTransactionFee(code, params = {}) {
         if (this.has['fetchTransactionFees'] === undefined || this.has['fetchTransactionFees'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTransactionFee() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTransactionFee() is not supported yet');
         }
         return await this.fetchTransactionFees([
             code
         ], params);
     }
     async fetchTransactionFees(codes = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTransactionFees() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTransactionFees() is not supported yet');
     }
     async fetchDepositWithdrawFees(codes = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchDepositWithdrawFees() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchDepositWithdrawFees() is not supported yet');
     }
     async fetchDepositWithdrawFee(code, params = {}) {
         if (this.has['fetchDepositWithdrawFees'] === undefined || this.has['fetchDepositWithdrawFees'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchDepositWithdrawFee() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchDepositWithdrawFee() is not supported yet');
         }
         const fees = await this.fetchDepositWithdrawFees([
             code
@@ -185107,7 +185222,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     getSupportedMapping(key, mapping = {}) {
         if (key === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' getSupportedMapping() requires a key argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' getSupportedMapping() requires a key argument');
         }
         if (key in mapping) {
             return this.safeString(mapping, key, key);
@@ -185116,37 +185231,37 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             // "mapping" must stay literal-final and the list must not be introduced with ": ":
             // the php transpiler rewrites a param name inside string literals ("$mapping",
             // "mapping->") and turns ": " after a non-space into " => ".
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' ' + key + ' does not have a value in mapping' + ', must be one of ' + keys.join(', '));
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' ' + key + ' does not have a value in mapping' + ', must be one of ' + keys.join(', '));
         }
     }
     async fetchCrossBorrowRate(code, params = {}) {
         await this.loadMarkets();
         if (this.has['fetchBorrowRates'] === undefined || this.has['fetchBorrowRates'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchCrossBorrowRate() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchCrossBorrowRate() is not supported yet');
         }
         const borrowRates = await this.fetchCrossBorrowRates(params);
         const rate = this.safeDict(borrowRates, code);
         if (rate === undefined) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' fetchCrossBorrowRate() could not find the borrow rate for currency code ' + code);
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' fetchCrossBorrowRate() could not find the borrow rate for currency code ' + code);
         }
         return rate;
     }
     async fetchIsolatedBorrowRate(symbol, params = {}) {
         await this.loadMarkets();
         if (this.has['fetchBorrowRates'] === undefined || this.has['fetchBorrowRates'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchIsolatedBorrowRate() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchIsolatedBorrowRate() is not supported yet');
         }
         const borrowRates = await this.fetchIsolatedBorrowRates(params);
         const rate = this.safeDict(borrowRates, symbol);
         if (rate === undefined) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' fetchIsolatedBorrowRate() could not find the borrow rate for market symbol ' + symbol);
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' fetchIsolatedBorrowRate() could not find the borrow rate for market symbol ' + symbol);
         }
         return rate;
     }
     /* eslint-enable no-unused-vars */ requireValue(value, message = undefined) {
         if (value === undefined) {
             const errorMessage = message !== undefined ? message : 'value is required';
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' ' + errorMessage);
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' ' + errorMessage);
         }
         return value;
     }
@@ -185383,40 +185498,40 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return this.safeValue(config, 'cost', 1);
     }
     async fetchSpotTickers(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchSpotTickers() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchSpotTickers() is not supported yet');
     }
     async fetchContractTickers(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchContractTickers() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchContractTickers() is not supported yet');
     }
     async fetchOrderBooks(symbols = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrderBooks() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrderBooks() is not supported yet');
     }
     async unWatchTickers(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchTickers() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchTickers() is not supported yet');
     }
     async unWatchFundingRate(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchFundingRate() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchFundingRate() is not supported yet');
     }
     async createTwapOrder(symbol, side, amount, duration, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTwapOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTwapOrder() is not supported yet');
     }
     async createConvertTrade(id, fromCode, toCode, amount = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createConvertTrade() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createConvertTrade() is not supported yet');
     }
     async fetchConvertTrade(id, code = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchConvertTrade() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchConvertTrade() is not supported yet');
     }
     async fetchConvertTradeHistory(code = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchConvertTradeHistory() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchConvertTradeHistory() is not supported yet');
     }
     async fetchPositionMode(symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionMode() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionMode() is not supported yet');
     }
     async fetchADLRank(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchADLRank() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchADLRank() is not supported yet');
     }
     async fetchPositionsADLRank(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionsADLRank() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionsADLRank() is not supported yet');
     }
     async fetchPositionADLRank(symbol, params = {}) {
         if (this.has['fetchPositionsADLRank'] !== undefined && this.has['fetchPositionsADLRank'] !== false) {
@@ -185428,17 +185543,17 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             ], params);
             const rank = this.safeDict(ranks, 0);
             if (rank === undefined) {
-                throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchPositionsADLRank() could not find a rank for ' + symbolResolved);
+                throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchPositionsADLRank() could not find a rank for ' + symbolResolved);
             } else {
                 return rank;
             }
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionsADLRank() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionsADLRank() is not supported yet');
         }
     }
     setTakeProfitAndStopLossParams(symbol, type, side, amount, price = undefined, takeProfit = undefined, stopLoss = undefined, params = {}) {
         if (takeProfit === undefined && stopLoss === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrderWithTakeProfitAndStopLoss() requires either a takeProfit or stopLoss argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createOrderWithTakeProfitAndStopLoss() requires either a takeProfit or stopLoss argument');
         }
         const takeProfitType = this.safeString(params, 'takeProfitType');
         const takeProfitPriceType = this.safeString(params, 'takeProfitPriceType');
@@ -185497,49 +185612,49 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return paramsOmitted;
     }
     async createSpotOrders(orders, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createSpotOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createSpotOrders() is not supported yet');
     }
     async createContractOrders(orders, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createContractOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createContractOrders() is not supported yet');
     }
     async cancelSpotOrder(id, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelSpotOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelSpotOrder() is not supported yet');
     }
     async cancelContractOrder(id, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelContractOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelContractOrder() is not supported yet');
     }
     async cancelAllSpotOrders(symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelAllSpotOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelAllSpotOrders() is not supported yet');
     }
     async cancelAllContractOrders(symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelAllContractOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelAllContractOrders() is not supported yet');
     }
     async cancelAllOrdersAfter(timeout, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelAllOrdersAfter() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelAllOrdersAfter() is not supported yet');
     }
     async cancelOrdersForSymbols(orders, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrdersForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelOrdersForSymbols() is not supported yet');
     }
     async fetchMyLiquidations(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMyLiquidations() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMyLiquidations() is not supported yet');
     }
     async fetchLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLiquidations() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLiquidations() is not supported yet');
     }
     async fetchGreeks(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchGreeks() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchGreeks() is not supported yet');
     }
     async fetchAllGreeks(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchAllGreeks() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchAllGreeks() is not supported yet');
     }
     async fetchOptionChain(code, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOptionChain() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOptionChain() is not supported yet');
     }
     async fetchOption(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOption() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOption() is not supported yet');
     }
     async fetchConvertQuote(fromCode, toCode, amount = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchConvertQuote() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchConvertQuote() is not supported yet');
     }
     async fetchDepositsWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
         /**
@@ -185551,28 +185666,28 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchDepositsWithdrawals() is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchDepositsWithdrawals() is not supported yet');
     }
     async fetchDeposits(code = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchDeposits() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchDeposits() is not supported yet');
     }
     async fetchWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchWithdrawals() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchWithdrawals() is not supported yet');
     }
     async fetchDepositsWs(code = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchDepositsWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchDepositsWs() is not supported yet');
     }
     async fetchWithdrawalsWs(code = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchWithdrawalsWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchWithdrawalsWs() is not supported yet');
     }
     async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchFundingRateHistory() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchFundingRateHistory() is not supported yet');
     }
     async fetchFundingHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchFundingHistory() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchFundingHistory() is not supported yet');
     }
     parseLastPrice(price, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseLastPrice() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseLastPrice() is not supported yet');
     }
     async fetchDepositAddress(code, params = {}) {
         if (this.has['fetchDepositAddresses'] !== undefined && this.has['fetchDepositAddresses'] !== false) {
@@ -185581,7 +185696,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             ], params);
             const depositAddresses = this.indexBy(depositAddressesList, 'currency');
             if (this.safeDict(depositAddresses, code) === undefined) {
-                throw new _errors_js__rspack_import_2.InvalidAddress(this.id + ' fetchDepositAddress() could not find a deposit address for ' + code + ', make sure you have created a corresponding deposit address in your wallet on the exchange website');
+                throw new _errors_js__rspack_import_3.InvalidAddress(this.id + ' fetchDepositAddress() could not find a deposit address for ' + code + ', make sure you have created a corresponding deposit address in your wallet on the exchange website');
             }
             return this.safeDict(depositAddresses, code);
         } else if (this.has['fetchDepositAddressesByNetwork'] !== undefined && this.has['fetchDepositAddressesByNetwork'] !== false) {
@@ -185596,11 +185711,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 return this.safeDict(addressStructures, key);
             }
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchDepositAddress() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchDepositAddress() is not supported yet');
         }
     }
     async fetchContractDepositAddress(code, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchContractDepositAddress() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchContractDepositAddress() is not supported yet');
     }
     account() {
         return {
@@ -185636,7 +185751,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             if (current === undefined) {
                 merged[field] = incoming;
             } else if (incoming !== undefined) {
-                merged[field] = _Precise_js__rspack_import_12/* .Precise.stringAdd */.Y.stringAdd(current, incoming);
+                merged[field] = _Precise_js__rspack_import_13/* .Precise.stringAdd */.Y.stringAdd(current, incoming);
             }
         }
         const mergedAccount = this.extend(result[code], merged);
@@ -185651,12 +185766,12 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     currency(code) {
         if (code === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' currency() requires a code argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' currency() requires a code argument');
         }
         const keys = Object.keys(this.currencies);
         const numCurrencies = keys.length;
         if (numCurrencies === 0) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' currencies not loaded');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' currencies not loaded');
         }
         const currencies = this.currencies;
         const currenciesById = this.currencies_by_id;
@@ -185665,15 +185780,15 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         } else if (currenciesById !== undefined && code in currenciesById) {
             return currenciesById[code];
         }
-        throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' does not have currency code ' + code);
+        throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' does not have currency code ' + code);
     }
     market(symbol) {
         if (symbol === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' market() requires a symbol argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' market() requires a symbol argument');
         }
         const markets = this.markets;
         if (markets === undefined) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' markets not loaded');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' markets not loaded');
         }
         const marketsById = this.markets_by_id;
         if (symbol in markets) {
@@ -185691,10 +185806,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         } else if (symbol.endsWith('-C') || symbol.endsWith('-P') || symbol.startsWith('C-') || symbol.startsWith('P-')) {
             return this.createExpiredOptionMarket(symbol);
         }
-        throw new _errors_js__rspack_import_2.BadSymbol(this.id + ' does not have market symbol ' + symbol);
+        throw new _errors_js__rspack_import_3.BadSymbol(this.id + ' does not have market symbol ' + symbol);
     }
     createExpiredOptionMarket(symbol) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createExpiredOptionMarket () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createExpiredOptionMarket () is not supported yet');
     }
     isLeveragedCurrency(currencyCode, checkBaseCoin = false, existingCurrencies = undefined) {
         const leverageSuffixes = [
@@ -185746,9 +185861,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (result === '0') {
             const pricePrecision = this.numberToString(precision['price']);
             if (pricePrecision === undefined) {
-                throw new _errors_js__rspack_import_2.BadSymbol(this.id + ' priceToPrecision() market ' + marketSymbol + ' has no price precision');
+                throw new _errors_js__rspack_import_3.BadSymbol(this.id + ' priceToPrecision() market ' + marketSymbol + ' has no price precision');
             }
-            throw new _errors_js__rspack_import_2.InvalidOrder(this.id + ' price of ' + marketSymbol + ' must be greater than minimum price precision of ' + pricePrecision);
+            throw new _errors_js__rspack_import_3.InvalidOrder(this.id + ' price of ' + marketSymbol + ' must be greater than minimum price precision of ' + pricePrecision);
         }
         return result;
     }
@@ -185763,9 +185878,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (result === '0') {
             const amountPrecision = this.numberToString(precision['amount']);
             if (amountPrecision === undefined) {
-                throw new _errors_js__rspack_import_2.BadSymbol(this.id + ' amountToPrecision() market ' + marketSymbol + ' has no amount precision');
+                throw new _errors_js__rspack_import_3.BadSymbol(this.id + ' amountToPrecision() market ' + marketSymbol + ' has no amount precision');
             }
-            throw new _errors_js__rspack_import_2.InvalidOrder(this.id + ' amount of ' + marketSymbol + ' must be greater than minimum amount precision of ' + amountPrecision);
+            throw new _errors_js__rspack_import_3.InvalidOrder(this.id + ' amount of ' + marketSymbol + ' must be greater than minimum amount precision of ' + amountPrecision);
         }
         return result;
     }
@@ -185779,7 +185894,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     currencyToPrecision(code, fee, networkCode = undefined) {
         if (code === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' currencyToPrecision() requires a code argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' currencyToPrecision() requires a code argument');
         }
         const currency = this.currencies[code];
         let precision = this.safeValue(currency, 'precision');
@@ -185855,10 +185970,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          */ if (precision === undefined) {
             return undefined;
         }
-        if (_Precise_js__rspack_import_12/* .Precise.stringGe */.Y.stringGe(precision, '0')) {
+        if (_Precise_js__rspack_import_13/* .Precise.stringGe */.Y.stringGe(precision, '0')) {
             return this.parsePrecision(precision);
         } else {
-            const positivePrecisionString = _Precise_js__rspack_import_12/* .Precise.stringAbs */.Y.stringAbs(precision);
+            const positivePrecisionString = _Precise_js__rspack_import_13/* .Precise.stringAbs */.Y.stringAbs(precision);
             if (positivePrecisionString === undefined) {
                 return undefined;
             }
@@ -185877,7 +185992,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const serverTime = await this.fetchTime(params);
         const after = this.milliseconds();
         if (serverTime === undefined) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' loadTimeDifference() missing serverTime');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' loadTimeDifference() missing serverTime');
         }
         this.options['timeDifference'] = after - serverTime;
         return this.parseToInt(this.options['timeDifference']);
@@ -185891,7 +186006,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (this.has['fetchLeverageTiers'] !== undefined && this.has['fetchLeverageTiers'] !== false) {
             const market = this.market(symbol);
             if (!market['contract']) {
-                throw new _errors_js__rspack_import_2.BadSymbol(this.id + ' fetchMarketLeverageTiers() supports contract markets only');
+                throw new _errors_js__rspack_import_3.BadSymbol(this.id + ' fetchMarketLeverageTiers() supports contract markets only');
             }
             const tiers = await this.fetchLeverageTiers([
                 symbol
@@ -185899,11 +186014,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const marketTiers = this.safeList(tiers, symbol);
             return marketTiers;
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMarketLeverageTiers() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMarketLeverageTiers() is not supported yet');
         }
     }
     async createSubAccount(name, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createSubAccount() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createSubAccount() is not supported yet');
     }
     safeCurrencyCode(currencyId, currency = undefined) {
         // Code-only lookups do not need a full currency structure on a cache miss.
@@ -186044,7 +186159,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return interests;
     }
     parseBorrowRate(info, currency = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseBorrowRate() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseBorrowRate() is not supported yet');
     }
     parseBorrowRateHistory(response, code, since, limit) {
         const result = [];
@@ -186078,7 +186193,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return marketResolved['symbol'];
     }
     parseFundingRate(contract, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseFundingRate() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseFundingRate() is not supported yet');
     }
     parseFundingRates(response, symbols = undefined) {
         const fundingRates = {};
@@ -186092,7 +186207,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return this.indexBy(this.filterByArray(fundingRates, 'symbol', symbols, false), 'symbol');
     }
     parseLongShortRatio(info, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseLongShortRatio() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseLongShortRatio() is not supported yet');
     }
     parseLongShortRatioHistory(response, market = undefined, since = undefined, limit = undefined) {
         const rates = [];
@@ -186160,7 +186275,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             'above',
             'below'
         ]) && !exchangeSpecificDefined && !allowEmpty) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() : trigger orders require params["triggerDirection"] to be either "ascending" or "descending"');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createOrder() : trigger orders require params["triggerDirection"] to be either "ascending" or "descending"');
         }
         // if old format was provided, overwrite to new
         if (triggerDirection === 'up' || triggerDirection === 'above') {
@@ -186204,9 +186319,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const postOnly = this.safeBool2(params, 'postOnly', 'post_only', false) || timeInForcePostOnly || exchangeSpecificParam;
         if (postOnly) {
             if (ioc || fok) {
-                throw new _errors_js__rspack_import_2.InvalidOrder(this.id + ' postOnly orders cannot have timeInForce equal to ' + timeInForce);
+                throw new _errors_js__rspack_import_3.InvalidOrder(this.id + ' postOnly orders cannot have timeInForce equal to ' + timeInForce);
             } else if (isMarketOrder) {
-                throw new _errors_js__rspack_import_2.InvalidOrder(this.id + ' market orders cannot be postOnly');
+                throw new _errors_js__rspack_import_3.InvalidOrder(this.id + ' market orders cannot be postOnly');
             } else {
                 return true;
             }
@@ -186229,9 +186344,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const postOnly = this.safeBool(params, 'postOnly', false) || po || exchangeSpecificPostOnlyOption;
         if (postOnly) {
             if (ioc || fok) {
-                throw new _errors_js__rspack_import_2.InvalidOrder(this.id + ' postOnly orders cannot have timeInForce equal to ' + timeInForce);
+                throw new _errors_js__rspack_import_3.InvalidOrder(this.id + ' postOnly orders cannot have timeInForce equal to ' + timeInForce);
             } else if (isMarketOrder) {
-                throw new _errors_js__rspack_import_2.InvalidOrder(this.id + ' market orders cannot be postOnly');
+                throw new _errors_js__rspack_import_3.InvalidOrder(this.id + ' market orders cannot be postOnly');
             } else {
                 let keysToOmit = [];
                 if (po) {
@@ -186257,19 +186372,19 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         ];
     }
     async fetchLastPrices(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchLastPrices() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchLastPrices() is not supported yet');
     }
     async fetchTradingFees(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTradingFees() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTradingFees() is not supported yet');
     }
     async fetchTradingFeesWs(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTradingFeesWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTradingFeesWs() is not supported yet');
     }
     async fetchConvertCurrencies(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchConvertCurrencies() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchConvertCurrencies() is not supported yet');
     }
     parseOpenInterest(interest, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseOpenInterest () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseOpenInterest () is not supported yet');
     }
     parseOpenInterests(response, symbols = undefined) {
         const result = {};
@@ -186297,19 +186412,19 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const market = this.market(symbol);
             const symbolResolved = market['symbol'];
             if (!market['contract']) {
-                throw new _errors_js__rspack_import_2.BadSymbol(this.id + ' fetchFundingRate() supports contract markets only');
+                throw new _errors_js__rspack_import_3.BadSymbol(this.id + ' fetchFundingRate() supports contract markets only');
             }
             const rates = await this.fetchFundingRates([
                 symbolResolved
             ], params);
             const rate = this.safeDict(rates, symbolResolved);
             if (rate === undefined) {
-                throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchFundingRate () returned no data for ' + symbolResolved);
+                throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchFundingRate () returned no data for ' + symbolResolved);
             } else {
                 return rate;
             }
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchFundingRate () is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchFundingRate () is not supported yet');
         }
     }
     async fetchFundingInterval(symbol, params = {}) {
@@ -186318,19 +186433,19 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const market = this.market(symbol);
             const symbolResolved = market['symbol'];
             if (!market['contract']) {
-                throw new _errors_js__rspack_import_2.BadSymbol(this.id + ' fetchFundingInterval() supports contract markets only');
+                throw new _errors_js__rspack_import_3.BadSymbol(this.id + ' fetchFundingInterval() supports contract markets only');
             }
             const rates = await this.fetchFundingIntervals([
                 symbolResolved
             ], params);
             const rate = this.safeDict(rates, symbolResolved);
             if (rate === undefined) {
-                throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchFundingInterval() returned no data for ' + symbolResolved);
+                throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchFundingInterval() returned no data for ' + symbolResolved);
             } else {
                 return rate;
             }
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchFundingInterval() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchFundingInterval() is not supported yet');
         }
     }
     async fetchMarkOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
@@ -186350,7 +186465,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             };
             return await this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, params));
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMarkOHLCV () is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMarkOHLCV () is not supported yet');
         }
     }
     async fetchIndexOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
@@ -186370,7 +186485,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             };
             return await this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, params));
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchIndexOHLCV () is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchIndexOHLCV () is not supported yet');
         }
     }
     async fetchPremiumIndexOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
@@ -186390,7 +186505,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             };
             return await this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, params));
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPremiumIndexOHLCV () is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPremiumIndexOHLCV () is not supported yet');
         }
     }
     handleTimeInForce(params = {}) {
@@ -186403,7 +186518,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (timeInForce !== undefined) {
             const exchangeValue = this.safeString(this.options['timeInForce'], timeInForce);
             if (exchangeValue === undefined) {
-                throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' does not support timeInForce "' + timeInForce + '"');
+                throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' does not support timeInForce "' + timeInForce + '"');
             }
             return exchangeValue;
         }
@@ -186446,7 +186561,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             if (messageOptions !== '') {
                 message += ', one of ' + '(' + messageOptions + ')';
             }
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(message);
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(message);
         }
     }
     checkRequiredMarginArgument(methodName, symbol, marginMode) {
@@ -186457,9 +186572,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {string} methodName name of the method that requires a symbol
          * @param {string} marginMode is either 'isolated' or 'cross'
          */ if (marginMode === 'isolated' && symbol === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' ' + methodName + '() requires a symbol argument for isolated margin');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' ' + methodName + '() requires a symbol argument for isolated margin');
         } else if (marginMode === 'cross' && symbol !== undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' ' + methodName + '() cannot have a symbol argument for cross margin');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' ' + methodName + '() cannot have a symbol argument for cross margin');
         }
     }
     parseDepositWithdrawFees(response, codes = undefined, currencyIdKey = undefined) {
@@ -186500,7 +186615,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return depositWithdrawFees;
     }
     parseDepositWithdrawFee(fee, currency = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseDepositWithdrawFee() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseDepositWithdrawFee() is not supported yet');
     }
     depositWithdrawFee(info) {
         return {
@@ -186540,7 +186655,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return fee;
     }
     parseIncome(info, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseIncome () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseIncome () is not supported yet');
     }
     parseIncomes(incomes, market = undefined, since = undefined, limit = undefined) {
         /**
@@ -186598,7 +186713,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          */ if (this.has['fetchDepositsWithdrawals'] !== undefined && this.has['fetchDepositsWithdrawals'] !== false) {
             return await this.fetchDepositsWithdrawals(code, since, limit, params);
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTransactions () is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTransactions () is not supported yet');
         }
     }
     filterByArrayPositions(objects, key, values = undefined) {
@@ -186654,7 +186769,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const [maxEntriesPerRequestOption, paramsMaxEntriesPerRequest] = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationDirection);
         if (paginationDirection === 'forward') {
             if (since === undefined) {
-                throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' pagination requires a since argument when paginationDirection set to forward');
+                throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' pagination requires a since argument when paginationDirection set to forward');
             }
             paginationTimestamp = since;
         }
@@ -186752,7 +186867,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     return await this[method](symbol, since, limit, paramsMaxRetries);
                 }
             } catch (e) {
-                if (e instanceof _errors_js__rspack_import_2.RateLimitExceeded) {
+                if (e instanceof _errors_js__rspack_import_3.RateLimitExceeded) {
                     throw e; // if we are rate limited, we should not retry and fail fast
                 }
                 errors += 1;
@@ -186794,11 +186909,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         }
         if (until !== undefined) {
             if (since === undefined) {
-                throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchPaginatedCallDeterministic() requires a since argument when until is set');
+                throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' fetchPaginatedCallDeterministic() requires a since argument when until is set');
             }
             const requiredCalls = this.parseToInt(Math.ceil((until - since) / step));
             if (requiredCalls > maxCallsLimit) {
-                throw new _errors_js__rspack_import_2.BadRequest(this.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + maxCallsLimit.toString() + ' required calls is ' + requiredCalls.toString());
+                throw new _errors_js__rspack_import_3.BadRequest(this.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + maxCallsLimit.toString() + ' required calls is ' + requiredCalls.toString());
             }
         }
         // Measure each page from the same clock reading, overlapping adjacent pages by one millisecond.
@@ -186853,10 +186968,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 } else if (method === 'fetchOpenInterestHistory') {
                     if (typeof symbol !== 'string') {
                         // fetchOpenInterestHistory takes a single symbol, never a list
-                        throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchPaginatedCallCursor() requires a symbol argument');
+                        throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' fetchPaginatedCallCursor() requires a symbol argument');
                     }
                     if (timeframe === undefined) {
-                        throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchPaginatedCallCursor() requires a timeframe argument');
+                        throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' fetchPaginatedCallCursor() requires a timeframe argument');
                     }
                     response = await this[method](symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted);
                 } else {
@@ -186864,7 +186979,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 }
                 errors = 0;
                 if (response === undefined) {
-                    throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchPaginatedCallCursor() returned empty response');
+                    throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchPaginatedCallCursor() returned empty response');
                 }
                 const responseLength = response.length;
                 if (this.verbose) {
@@ -186897,7 +187012,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 }
                 const lastTimestamp = this.safeInteger(last, 'timestamp');
                 if (since === undefined) {
-                    throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchPaginatedCallCursor() requires a since argument');
+                    throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' fetchPaginatedCallCursor() requires a since argument');
                 }
                 if (lastTimestamp !== undefined && lastTimestamp < since) {
                     shouldBreak = true;
@@ -187004,7 +187119,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 const side = this.safeString(entry, 'side', '');
                 // unique trade identifier
                 if (timestamp === undefined) {
-                    throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' removeRepeatedTradesFromArray() missing timestamp');
+                    throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' removeRepeatedTradesFromArray() missing timestamp');
                 }
                 // optional parts are empty when absent, separators keep positions distinct
                 id = 't_' + timestamp.toString() + '_' + side + '_';
@@ -187059,7 +187174,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         });
     }
     parseLiquidation(liquidation, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseLiquidation () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseLiquidation () is not supported yet');
     }
     parseLiquidations(liquidations, market = undefined, since = undefined, limit = undefined) {
         /**
@@ -187081,7 +187196,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
     parseGreeks(greeks, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseGreeks () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseGreeks () is not supported yet');
     }
     parseAllGreeks(greeks, symbols = undefined, params = {}) {
         //
@@ -187112,7 +187227,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return this.indexBy(this.filterByArray(results, 'symbol', this.marketSymbols(symbols), false), 'symbol');
     }
     parseOption(chain, currency = undefined, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseOption () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseOption () is not supported yet');
     }
     parseOptionChain(response, currencyKey = undefined, symbolKey = undefined) {
         const optionStructures = {};
@@ -187141,7 +187256,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return marginModeStructures;
     }
     parseMarginMode(marginMode, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseMarginMode () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseMarginMode () is not supported yet');
     }
     parseLeverages(response, symbols = undefined, symbolKey = undefined, marketType = undefined) {
         const leverageStructures = {};
@@ -187158,7 +187273,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return leverageStructures;
     }
     parseLeverage(leverage, market = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseLeverage () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseLeverage () is not supported yet');
     }
     parseConversions(conversions, code = undefined, fromCurrencyKey = undefined, toCurrencyKey = undefined, since = undefined, limit = undefined, params = {}) {
         const conversionsArray = this.toArray(conversions);
@@ -187184,7 +187299,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         }
         const currency = this.safeCurrency(code);
         if (currency === undefined) {
-            throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' parseConversions() could not resolve currency');
+            throw new _errors_js__rspack_import_3.ExchangeError(this.id + ' parseConversions() could not resolve currency');
         }
         const currencyCode = this.safeString(currency, 'code');
         const fromConversion = this.filterBy(sorted, 'fromCurrency', currencyCode);
@@ -187193,7 +187308,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return this.filterBySinceLimit(both, since, limit);
     }
     parseConversion(conversion, fromCurrency = undefined, toCurrency = undefined) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseConversion () is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseConversion () is not supported yet');
     }
     convertExpireDate(date) {
         if (date === undefined) {
@@ -187243,7 +187358,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             month = 'DEC';
         }
         if (month === undefined) {
-            throw new _errors_js__rspack_import_2.BadSymbol(this.id + ' invalid expiry date ' + date);
+            throw new _errors_js__rspack_import_3.BadSymbol(this.id + ' invalid expiry date ' + date);
         }
         const reconstructedDate = day + month + year;
         return reconstructedDate;
@@ -187277,7 +187392,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const month = this.safeString(monthMappping, monthName);
         const day = datePadded.slice(5, 7);
         if (month === undefined) {
-            throw new _errors_js__rspack_import_2.BadSymbol(this.id + ' invalid expiry date ' + date);
+            throw new _errors_js__rspack_import_3.BadSymbol(this.id + ' invalid expiry date ' + date);
         }
         const reconstructedDate = day + month + year;
         return reconstructedDate;
@@ -187290,9 +187405,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     parseMarginModification(data, market = undefined) {
         if (data === undefined) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseMarginModification() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseMarginModification() is not supported yet');
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' parseMarginModification() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' parseMarginModification() is not supported yet');
     }
     parseMarginModifications(response, symbols = undefined, symbolKey = undefined, marketType = undefined) {
         const marginModifications = [];
@@ -187317,7 +187432,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {[string]} code unified currency code
          * @param {object} params extra parameters specific to the exchange api endpoint
          * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTransfer () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTransfer () is not supported yet');
     }
     async fetchTransfers(code = undefined, since = undefined, limit = undefined, params = {}) {
         /**
@@ -187329,7 +187444,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {int} [limit] the maximum amount of transfers to fetch
          * @param {object} params extra parameters specific to the exchange api endpoint
          * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTransfers () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTransfers () is not supported yet');
     }
     async unWatchOHLCV(symbol, timeframe = '1m', params = {}) {
         /**
@@ -187340,7 +187455,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {string} timeframe the length of time each candle represents
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchOHLCV () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchOHLCV () is not supported yet');
     }
     async withdrawWs(code, amount, address, params = {}) {
         /**
@@ -187353,7 +187468,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {object} [params] extra parameters specific to the bitvavo api endpoint
          * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' withdrawWs () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' withdrawWs () is not supported yet');
     }
     async unWatchMyTrades(symbol = undefined, params = {}) {
         /**
@@ -187363,7 +187478,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {string} symbol unified market symbol of the market orders were made in
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchMyTrades () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchMyTrades () is not supported yet');
     }
     async fetchOrdersByStatusWs(status, symbol = undefined, since = undefined, limit = undefined, params = {}) {
         /**
@@ -187374,7 +187489,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {int} [limit] the maximum amount of order book entries to return
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrdersByStatusWs () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrdersByStatusWs () is not supported yet');
     }
     async unWatchBidsAsks(symbols = undefined, params = {}) {
         /**
@@ -187384,7 +187499,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @param {string[]} symbols unified symbol of the market to fetch the ticker for
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' unWatchBidsAsks () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' unWatchBidsAsks () is not supported yet');
     }
     cleanUnsubscription(client, subHash, unsubHash, subHashIsPrefix = false) {
         if (unsubHash !== undefined && unsubHash in client.subscriptions) {
@@ -187396,7 +187511,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     delete client.subscriptions[subHash];
                 }
                 if (subHash in client.futures) {
-                    const error = new _errors_js__rspack_import_2.UnsubscribeError(this.id + ' ' + subHash);
+                    const error = new _errors_js__rspack_import_3.UnsubscribeError(this.id + ' ' + subHash);
                     client.reject(error, subHash);
                 }
             } else {
@@ -187411,7 +187526,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 for(let i = 0; i < clientFutures.length; i++){
                     const future = clientFutures[i];
                     if (future.startsWith(subHash)) {
-                        const error = new _errors_js__rspack_import_2.UnsubscribeError(this.id + ' ' + future);
+                        const error = new _errors_js__rspack_import_3.UnsubscribeError(this.id + ' ' + future);
                         client.reject(error, future);
                     }
                 }
@@ -187430,10 +187545,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 const symbol = this.safeString(symbolAndTimeFrame, 0);
                 const timeframe = this.safeString(symbolAndTimeFrame, 1);
                 if (symbol === undefined) {
-                    throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' cleanCache() requires a symbol argument');
+                    throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' cleanCache() requires a symbol argument');
                 }
                 if (timeframe === undefined) {
-                    throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' cleanCache() requires a timeframe argument');
+                    throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' cleanCache() requires a timeframe argument');
                 }
                 if (symbol in this.ohlcvs) {
                     if (timeframe in this.ohlcvs[symbol]) {
@@ -187729,7 +187844,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         _define_property(this, "binaryToBase16", binaryToBase16);
         _define_property(this, "numberToBE", numberToBE);
         _define_property(this, "base16ToBinary", base16ToBinary);
-        _define_property(this, "decryptPrivateKey", _functions_crypto_decrypt_js__rspack_import_17/* .decryptPrivateKey */.i);
+        _define_property(this, "decryptPrivateKey", _functions_crypto_decrypt_js__rspack_import_18/* .decryptPrivateKey */.i);
         _define_property(this, "iso8601", iso8601);
         _define_property(this, "omit", omit);
         _define_property(this, "isJsonEncodedObject", isJsonEncodedObject);
@@ -187887,16 +188002,16 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
 _define_property(BaseExchange, "ccxtVersion", '4.5.98');
 class Exchange extends BaseExchange {
     async closePosition(symbol, side = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' closePosition() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' closePosition() is not supported yet');
     }
     async closeAllPositions(params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' closeAllPositions() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' closeAllPositions() is not supported yet');
     }
     async editOrders(orders, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' editOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' editOrders() is not supported yet');
     }
     async fetchCanceledAndClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchCanceledAndClosedOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchCanceledAndClosedOrders() is not supported yet');
     }
     async fetchPositionHistory(symbol, since = undefined, limit = undefined, params = {}) {
         /**
@@ -187913,7 +188028,7 @@ class Exchange extends BaseExchange {
                 symbol
             ], since, limit, params);
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionHistory () is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionHistory () is not supported yet');
         }
     }
     async fetchPositionsHistory(symbols = undefined, since = undefined, limit = undefined, params = {}) {
@@ -187926,10 +188041,10 @@ class Exchange extends BaseExchange {
          * @param {int} [limit] the maximum amount of candles to fetch, default=1000
          * @param {object} params extra parameters specific to the exchange api endpoint
          * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionsHistory () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionsHistory () is not supported yet');
     }
     async fetchPositionsRisk(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionsRisk() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionsRisk() is not supported yet');
     }
     async fetchPositionsForSymbol(symbol, params = {}) {
         /**
@@ -187939,7 +188054,7 @@ class Exchange extends BaseExchange {
          * @param {string} symbol unified market symbol
          * @param {object} params extra parameters specific to the endpoint
          * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure} with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionsForSymbol() is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionsForSymbol() is not supported yet');
     }
     async fetchPositionsForSymbolWs(symbol, params = {}) {
         /**
@@ -187949,19 +188064,19 @@ class Exchange extends BaseExchange {
          * @param {string} symbol unified market symbol
          * @param {object} params extra parameters specific to the endpoint
          * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure} with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionsForSymbol() is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionsForSymbol() is not supported yet');
     }
     async watchPosition(symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchPosition() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchPosition() is not supported yet');
     }
     async watchMyTradesForSymbols(symbols, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchMyTradesForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchMyTradesForSymbols() is not supported yet');
     }
     async watchTradesForSymbols(symbols, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchTradesForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchTradesForSymbols() is not supported yet');
     }
     async fetchBidsAsks(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchBidsAsks() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchBidsAsks() is not supported yet');
     }
     async fetchMarkPrice(symbol, params = {}) {
         if (this.has['fetchMarkPrices'] !== undefined && this.has['fetchMarkPrices'] !== false) {
@@ -187973,19 +188088,19 @@ class Exchange extends BaseExchange {
             ], params);
             const ticker = this.safeDict(tickers, symbolResolved);
             if (ticker === undefined) {
-                throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchMarkPrices() could not find a ticker for ' + symbolResolved);
+                throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchMarkPrices() could not find a ticker for ' + symbolResolved);
             } else {
                 return ticker;
             }
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMarkPrices() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMarkPrices() is not supported yet');
         }
     }
     async fetchMarkPrices(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMarkPrices() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMarkPrices() is not supported yet');
     }
     async watchBidsAsks(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchBidsAsks() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchBidsAsks() is not supported yet');
     }
     async watchMarkPrice(symbol, params = {}) {
         /**
@@ -187995,7 +188110,7 @@ class Exchange extends BaseExchange {
          * @param {string} symbol unified symbol of the market to fetch the ticker for
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchMarkPrice () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchMarkPrice () is not supported yet');
     }
     async watchMarkPrices(symbols = undefined, params = {}) {
         /**
@@ -188005,25 +188120,25 @@ class Exchange extends BaseExchange {
          * @param {string[]} symbols unified symbol of the market to fetch the ticker for
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchMarkPrices () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchMarkPrices () is not supported yet');
     }
     async fetchL3OrderBook(symbol, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.BadRequest(this.id + ' fetchL3OrderBook() is not supported yet');
+        throw new _errors_js__rspack_import_3.BadRequest(this.id + ' fetchL3OrderBook() is not supported yet');
     }
     async watchOrderBookForSymbols(symbols, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchOrderBookForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchOrderBookForSymbols() is not supported yet');
     }
     async watchOrdersForSymbols(symbols, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchOrdersForSymbols() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchOrdersForSymbols() is not supported yet');
     }
     async cancelAllOrdersWs(symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelAllOrdersWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelAllOrdersWs() is not supported yet');
     }
     async cancelOrderWs(id, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrderWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelOrderWs() is not supported yet');
     }
     async cancelOrdersWs(ids, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrdersWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelOrdersWs() is not supported yet');
     }
     async createLimitBuyOrderWs(symbol, amount, price, params = {}) {
         return await this.createOrderWs(symbol, 'limit', 'buy', amount, price, params);
@@ -188050,7 +188165,7 @@ class Exchange extends BaseExchange {
          */ if (this.has['createMarketOrderWithCostWs'] !== undefined && this.has['createMarketOrderWithCostWs'] !== false || this.has['createMarketBuyOrderWithCostWs'] !== undefined && this.has['createMarketBuyOrderWithCostWs'] !== false && this.has['createMarketSellOrderWithCostWs'] !== undefined && this.has['createMarketSellOrderWithCostWs'] !== false) {
             return await this.createOrderWs(symbol, 'market', side, cost, 1, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createMarketOrderWithCostWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createMarketOrderWithCostWs() is not supported yet');
     }
     async createMarketOrderWs(symbol, side, amount, price = undefined, params = {}) {
         return await this.createOrderWs(symbol, 'market', side, amount, price, params);
@@ -188084,10 +188199,10 @@ class Exchange extends BaseExchange {
         if (this.has['createOrderWithTakeProfitAndStopLossWs'] !== undefined && this.has['createOrderWithTakeProfitAndStopLossWs'] !== false) {
             return await this.createOrderWs(symbol, type, side, amount, price, paramsValue);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createOrderWithTakeProfitAndStopLossWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createOrderWithTakeProfitAndStopLossWs() is not supported yet');
     }
     async createOrderWs(symbol, type, side, amount, price = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createOrderWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createOrderWs() is not supported yet');
     }
     async createOrdersWs(orders, params = {}) {
         /**
@@ -188097,11 +188212,11 @@ class Exchange extends BaseExchange {
          * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-         */ throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createOrdersWs () is not supported yet');
+         */ throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createOrdersWs () is not supported yet');
     }
     async createPostOnlyOrderWs(symbol, type, side, amount, price = undefined, params = {}) {
         if (this.has['createPostOnlyOrderWs'] === undefined || this.has['createPostOnlyOrderWs'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createPostOnlyOrderWs() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createPostOnlyOrderWs() is not supported yet');
         }
         const query = this.extend(params, {
             'postOnly': true
@@ -188110,7 +188225,7 @@ class Exchange extends BaseExchange {
     }
     async createReduceOnlyOrderWs(symbol, type, side, amount, price = undefined, params = {}) {
         if (this.has['createReduceOnlyOrderWs'] === undefined || this.has['createReduceOnlyOrderWs'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createReduceOnlyOrderWs() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createReduceOnlyOrderWs() is not supported yet');
         }
         const query = this.extend(params, {
             'reduceOnly': true
@@ -188119,7 +188234,7 @@ class Exchange extends BaseExchange {
     }
     async createStopLimitOrderWs(symbol, side, amount, price, triggerPrice, params = {}) {
         if (this.has['createStopLimitOrderWs'] === undefined || this.has['createStopLimitOrderWs'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createStopLimitOrderWs() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createStopLimitOrderWs() is not supported yet');
         }
         const query = this.extend(params, {
             'stopPrice': triggerPrice
@@ -188140,7 +188255,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (stopLossPrice === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createStopLossOrderWs() requires a stopLossPrice argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createStopLossOrderWs() requires a stopLossPrice argument');
         }
         const paramsExtended = this.extend(params, {
             'stopLossPrice': stopLossPrice
@@ -188148,11 +188263,11 @@ class Exchange extends BaseExchange {
         if (this.has['createStopLossOrderWs'] !== undefined && this.has['createStopLossOrderWs'] !== false) {
             return await this.createOrderWs(symbol, type, side, amount, price, paramsExtended);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createStopLossOrderWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createStopLossOrderWs() is not supported yet');
     }
     async createStopMarketOrderWs(symbol, side, amount, triggerPrice, params = {}) {
         if (this.has['createStopMarketOrderWs'] === undefined || this.has['createStopMarketOrderWs'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createStopMarketOrderWs() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createStopMarketOrderWs() is not supported yet');
         }
         const query = this.extend(params, {
             'stopPrice': triggerPrice
@@ -188161,10 +188276,10 @@ class Exchange extends BaseExchange {
     }
     async createStopOrderWs(symbol, type, side, amount, price = undefined, triggerPrice = undefined, params = {}) {
         if (this.has['createStopOrderWs'] === undefined || this.has['createStopOrderWs'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createStopOrderWs() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createStopOrderWs() is not supported yet');
         }
         if (triggerPrice === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createStopOrderWs() requires a stopPrice argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createStopOrderWs() requires a stopPrice argument');
         }
         const query = this.extend(params, {
             'stopPrice': triggerPrice
@@ -188185,7 +188300,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (takeProfitPrice === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createTakeProfitOrderWs() requires a takeProfitPrice argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createTakeProfitOrderWs() requires a takeProfitPrice argument');
         }
         const paramsExtended = this.extend(params, {
             'takeProfitPrice': takeProfitPrice
@@ -188193,7 +188308,7 @@ class Exchange extends BaseExchange {
         if (this.has['createTakeProfitOrderWs'] !== undefined && this.has['createTakeProfitOrderWs'] !== false) {
             return await this.createOrderWs(symbol, type, side, amount, price, paramsExtended);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTakeProfitOrderWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTakeProfitOrderWs() is not supported yet');
     }
     async createTrailingAmountOrderWs(symbol, type, side, amount, price = undefined, trailingAmount = undefined, trailingTriggerPrice = undefined, params = {}) {
         /**
@@ -188210,7 +188325,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (trailingAmount === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createTrailingAmountOrderWs() requires a trailingAmount argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createTrailingAmountOrderWs() requires a trailingAmount argument');
         }
         params['trailingAmount'] = trailingAmount;
         if (trailingTriggerPrice !== undefined) {
@@ -188219,7 +188334,7 @@ class Exchange extends BaseExchange {
         if (this.has['createTrailingAmountOrderWs'] !== undefined && this.has['createTrailingAmountOrderWs'] !== false) {
             return await this.createOrderWs(symbol, type, side, amount, price, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTrailingAmountOrderWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTrailingAmountOrderWs() is not supported yet');
     }
     async createTrailingPercentOrderWs(symbol, type, side, amount, price = undefined, trailingPercent = undefined, trailingTriggerPrice = undefined, params = {}) {
         /**
@@ -188236,7 +188351,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (trailingPercent === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createTrailingPercentOrderWs() requires a trailingPercent argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createTrailingPercentOrderWs() requires a trailingPercent argument');
         }
         params['trailingPercent'] = trailingPercent;
         if (trailingTriggerPrice !== undefined) {
@@ -188245,7 +188360,7 @@ class Exchange extends BaseExchange {
         if (this.has['createTrailingPercentOrderWs'] !== undefined && this.has['createTrailingPercentOrderWs'] !== false) {
             return await this.createOrderWs(symbol, type, side, amount, price, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTrailingPercentOrderWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTrailingPercentOrderWs() is not supported yet');
     }
     async createTriggerOrderWs(symbol, type, side, amount, price = undefined, triggerPrice = undefined, params = {}) {
         /**
@@ -188261,7 +188376,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (triggerPrice === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createTriggerOrderWs() requires a triggerPrice argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createTriggerOrderWs() requires a triggerPrice argument');
         }
         const paramsExtended = this.extend(params, {
             'triggerPrice': triggerPrice
@@ -188269,11 +188384,11 @@ class Exchange extends BaseExchange {
         if (this.has['createTriggerOrderWs'] !== undefined && this.has['createTriggerOrderWs'] !== false) {
             return await this.createOrderWs(symbol, type, side, amount, price, paramsExtended);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTriggerOrderWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTriggerOrderWs() is not supported yet');
     }
     async editOrderWs(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         if (amount === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrderWs() requires an amount argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' editOrderWs() requires an amount argument');
         }
         await this.cancelOrderWs(id, symbol);
         return await this.createOrderWs(symbol, type, side, amount, price, params);
@@ -188283,32 +188398,32 @@ class Exchange extends BaseExchange {
             const orders = await this.fetchOrdersWs(symbol, since, limit, params);
             return this.filterBy(orders, 'status', 'closed');
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchClosedOrdersWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchClosedOrdersWs() is not supported yet');
     }
     async fetchMyTradesWs(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMyTradesWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMyTradesWs() is not supported yet');
     }
     async fetchOpenOrdersWs(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.has['fetchOrdersWs'] !== undefined && this.has['fetchOrdersWs'] !== false) {
             const orders = await this.fetchOrdersWs(symbol, since, limit, params);
             return this.filterBy(orders, 'status', 'open');
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOpenOrdersWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOpenOrdersWs() is not supported yet');
     }
     async fetchOrderBookWs(symbol, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrderBookWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrderBookWs() is not supported yet');
     }
     async fetchOrderWs(id, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrderWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrderWs() is not supported yet');
     }
     async fetchOrdersWs(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrdersWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrdersWs() is not supported yet');
     }
     async fetchPositionWs(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositionWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositionWs() is not supported yet');
     }
     async fetchPositionsWs(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositions() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositions() is not supported yet');
     }
     async fetchTickerWs(symbol, params = {}) {
         if (this.has['fetchTickersWs'] !== undefined && this.has['fetchTickersWs'] !== false) {
@@ -188320,23 +188435,23 @@ class Exchange extends BaseExchange {
             ], params);
             const ticker = this.safeDict(tickers, symbolResolved);
             if (ticker === undefined) {
-                throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchTickerWs() could not find a ticker for ' + symbolResolved);
+                throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchTickerWs() could not find a ticker for ' + symbolResolved);
             } else {
                 return ticker;
             }
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTickerWs() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTickerWs() is not supported yet');
         }
     }
     async fetchTickersWs(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTickersWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTickersWs() is not supported yet');
     }
     async fetchTradesWs(symbol, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTradesWs() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTradesWs() is not supported yet');
     }
     async loadOrderBook(client, messageHash, symbol, limit = undefined, params = {}) {
         if (!(symbol in this.orderbooks)) {
-            client.reject(new _errors_js__rspack_import_2.ExchangeError(this.id + ' loadOrderBook() orderbook is not initiated'), messageHash);
+            client.reject(new _errors_js__rspack_import_3.ExchangeError(this.id + ' loadOrderBook() orderbook is not initiated'), messageHash);
             return;
         }
         const maxRetries = this.parseToInt(this.handleOption('watchOrderBook', 'snapshotMaxRetries', 3));
@@ -188357,7 +188472,7 @@ class Exchange extends BaseExchange {
                 }
                 tries++;
             }
-            error = new _errors_js__rspack_import_2.ExchangeError(this.id + ' nonce is behind the cache after ' + maxRetries.toString() + ' tries.');
+            error = new _errors_js__rspack_import_3.ExchangeError(this.id + ' nonce is behind the cache after ' + maxRetries.toString() + ' tries.');
         } catch (e) {
             error = e;
         }
@@ -188378,13 +188493,13 @@ class Exchange extends BaseExchange {
         this.orderbooks[symbol] = this.orderBook(); // clear the orderbook and its cache - issue https://github.com/ccxt/ccxt/issues/26753
     }
     async fetchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTrades() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTrades() is not supported yet');
     }
     async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchTrades() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchTrades() is not supported yet');
     }
     async fetchOrderBook(symbol, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrderBook() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrderBook() is not supported yet');
     }
     async fetchRestOrderBookSafe(symbol, limit = undefined, params = {}) {
         const [fetchSnapshotMaxRetries, fetchParams] = this.handleOptionIntegerAndParams(params, 'watchOrderBook', 'maxRetries', 3);
@@ -188401,7 +188516,7 @@ class Exchange extends BaseExchange {
         return undefined;
     }
     async watchOrderBook(symbol, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchOrderBook() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchOrderBook() is not supported yet');
     }
     async fetchOpenInterest(symbol, params = {}) {
         if (this.has['fetchOpenInterests'] !== undefined && this.has['fetchOpenInterests'] !== false) {
@@ -188411,7 +188526,7 @@ class Exchange extends BaseExchange {
             const openInterest = this.safeDict(openInterests, symbol);
             return openInterest;
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOpenInterest() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOpenInterest() is not supported yet');
         }
     }
     async fetchL2OrderBook(symbol, limit = undefined, params = {}) {
@@ -188432,7 +188547,7 @@ class Exchange extends BaseExchange {
     }
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         if (amount === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrder() requires an amount argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' editOrder() requires an amount argument');
         }
         await this.cancelOrder(id, symbol);
         return await this.createOrder(symbol, type, side, amount, price, params);
@@ -188444,16 +188559,16 @@ class Exchange extends BaseExchange {
         return await this.editOrder('', symbol, type, side, amount, price, extendedParams);
     }
     async fetchPosition(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPosition() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPosition() is not supported yet');
     }
     async watchPositions(symbols = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchPositions() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchPositions() is not supported yet');
     }
     async watchPositionForSymbols(symbols = undefined, since = undefined, limit = undefined, params = {}) {
         return await this.watchPositions(symbols, since, limit, params);
     }
     async fetchPositions(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchPositions() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchPositions() is not supported yet');
     }
     async fetchTicker(symbol, params = {}) {
         if (this.has['fetchTickers'] !== undefined && this.has['fetchTickers'] !== false) {
@@ -188465,25 +188580,25 @@ class Exchange extends BaseExchange {
             ], params);
             const ticker = this.safeDict(tickers, symbolResolved);
             if (ticker === undefined) {
-                throw new _errors_js__rspack_import_2.NullResponse(this.id + ' fetchTickers() could not find a ticker for ' + symbolResolved);
+                throw new _errors_js__rspack_import_3.NullResponse(this.id + ' fetchTickers() could not find a ticker for ' + symbolResolved);
             } else {
                 return ticker;
             }
         } else {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTicker() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTicker() is not supported yet');
         }
     }
     async watchTicker(symbol, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchTicker() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchTicker() is not supported yet');
     }
     async fetchTickers(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTickers() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTickers() is not supported yet');
     }
     async watchTickers(symbols = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchTickers() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchTickers() is not supported yet');
     }
     async fetchOrder(id, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrder() is not supported yet');
     }
     /**
      * @method
@@ -188509,7 +188624,7 @@ class Exchange extends BaseExchange {
         return await this.fetchOrder(this.safeString(order, 'id', ''), this.safeString(order, 'symbol'), params);
     }
     async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createOrder() is not supported yet');
     }
     async createTrailingAmountOrder(symbol, type, side, amount, price = undefined, trailingAmount = undefined, trailingTriggerPrice = undefined, params = {}) {
         /**
@@ -188526,7 +188641,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (trailingAmount === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createTrailingAmountOrder() requires a trailingAmount argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createTrailingAmountOrder() requires a trailingAmount argument');
         }
         params['trailingAmount'] = trailingAmount;
         if (trailingTriggerPrice !== undefined) {
@@ -188535,7 +188650,7 @@ class Exchange extends BaseExchange {
         if (this.has['createTrailingAmountOrder'] !== undefined && this.has['createTrailingAmountOrder'] !== false) {
             return await this.createOrder(symbol, type, side, amount, price, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTrailingAmountOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTrailingAmountOrder() is not supported yet');
     }
     async createTrailingPercentOrder(symbol, type, side, amount, price = undefined, trailingPercent = undefined, trailingTriggerPrice = undefined, params = {}) {
         /**
@@ -188552,7 +188667,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (trailingPercent === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createTrailingPercentOrder() requires a trailingPercent argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createTrailingPercentOrder() requires a trailingPercent argument');
         }
         params['trailingPercent'] = trailingPercent;
         if (trailingTriggerPrice !== undefined) {
@@ -188561,7 +188676,7 @@ class Exchange extends BaseExchange {
         if (this.has['createTrailingPercentOrder'] !== undefined && this.has['createTrailingPercentOrder'] !== false) {
             return await this.createOrder(symbol, type, side, amount, price, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTrailingPercentOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTrailingPercentOrder() is not supported yet');
     }
     async createMarketOrderWithCost(symbol, side, cost, params = {}) {
         /**
@@ -188576,7 +188691,7 @@ class Exchange extends BaseExchange {
          */ if (this.has['createMarketOrderWithCost'] !== undefined && this.has['createMarketOrderWithCost'] !== false || this.has['createMarketBuyOrderWithCost'] !== undefined && this.has['createMarketBuyOrderWithCost'] !== false && this.has['createMarketSellOrderWithCost'] !== undefined && this.has['createMarketSellOrderWithCost'] !== false) {
             return await this.createOrder(symbol, 'market', side, cost, 1, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createMarketOrderWithCost() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createMarketOrderWithCost() is not supported yet');
     }
     async createMarketBuyOrderWithCost(symbol, cost, params = {}) {
         /**
@@ -188590,7 +188705,7 @@ class Exchange extends BaseExchange {
          */ if (this.safeBool(this.options, 'createMarketBuyOrderRequiresPrice', false) || this.has['createMarketBuyOrderWithCost'] !== undefined && this.has['createMarketBuyOrderWithCost'] !== false) {
             return await this.createOrder(symbol, 'market', 'buy', cost, 1, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createMarketBuyOrderWithCost() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createMarketBuyOrderWithCost() is not supported yet');
     }
     async createMarketSellOrderWithCost(symbol, cost, params = {}) {
         /**
@@ -188604,7 +188719,7 @@ class Exchange extends BaseExchange {
          */ if (this.safeBool(this.options, 'createMarketSellOrderRequiresPrice', false) || this.has['createMarketSellOrderWithCost'] !== undefined && this.has['createMarketSellOrderWithCost'] !== false) {
             return await this.createOrder(symbol, 'market', 'sell', cost, 1, params);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createMarketSellOrderWithCost() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createMarketSellOrderWithCost() is not supported yet');
     }
     async createTriggerOrder(symbol, type, side, amount, price = undefined, triggerPrice = undefined, params = {}) {
         /**
@@ -188620,7 +188735,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (triggerPrice === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createTriggerOrder() requires a triggerPrice argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createTriggerOrder() requires a triggerPrice argument');
         }
         const paramsExtended = this.extend(params, {
             'triggerPrice': triggerPrice
@@ -188628,7 +188743,7 @@ class Exchange extends BaseExchange {
         if (this.has['createTriggerOrder'] !== undefined && this.has['createTriggerOrder'] !== false) {
             return await this.createOrder(symbol, type, side, amount, price, paramsExtended);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTriggerOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTriggerOrder() is not supported yet');
     }
     async createStopLossOrder(symbol, type, side, amount, price = undefined, stopLossPrice = undefined, params = {}) {
         /**
@@ -188644,7 +188759,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (stopLossPrice === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createStopLossOrder() requires a stopLossPrice argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createStopLossOrder() requires a stopLossPrice argument');
         }
         const paramsExtended = this.extend(params, {
             'stopLossPrice': stopLossPrice
@@ -188652,7 +188767,7 @@ class Exchange extends BaseExchange {
         if (this.has['createStopLossOrder'] !== undefined && this.has['createStopLossOrder'] !== false) {
             return await this.createOrder(symbol, type, side, amount, price, paramsExtended);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createStopLossOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createStopLossOrder() is not supported yet');
     }
     async createTakeProfitOrder(symbol, type, side, amount, price = undefined, takeProfitPrice = undefined, params = {}) {
         /**
@@ -188668,7 +188783,7 @@ class Exchange extends BaseExchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */ if (takeProfitPrice === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createTakeProfitOrder() requires a takeProfitPrice argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' createTakeProfitOrder() requires a takeProfitPrice argument');
         }
         const paramsExtended = this.extend(params, {
             'takeProfitPrice': takeProfitPrice
@@ -188676,7 +188791,7 @@ class Exchange extends BaseExchange {
         if (this.has['createTakeProfitOrder'] !== undefined && this.has['createTakeProfitOrder'] !== false) {
             return await this.createOrder(symbol, type, side, amount, price, paramsExtended);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTakeProfitOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createTakeProfitOrder() is not supported yet');
     }
     async createOrderWithTakeProfitAndStopLoss(symbol, type, side, amount, price = undefined, takeProfit = undefined, stopLoss = undefined, params = {}) {
         /**
@@ -188704,13 +188819,13 @@ class Exchange extends BaseExchange {
         if (this.has['createOrderWithTakeProfitAndStopLoss'] !== undefined && this.has['createOrderWithTakeProfitAndStopLoss'] !== false) {
             return await this.createOrder(symbol, type, side, amount, price, paramsValue);
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createOrderWithTakeProfitAndStopLoss() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createOrderWithTakeProfitAndStopLoss() is not supported yet');
     }
     async createOrders(orders, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createOrders() is not supported yet');
     }
     async cancelOrder(id, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrder() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelOrder() is not supported yet');
     }
     /**
      * @method
@@ -188727,7 +188842,7 @@ class Exchange extends BaseExchange {
         return await this.cancelOrder('', symbol, extendedParams);
     }
     async cancelOrders(ids, symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelOrders() is not supported yet');
     }
     /**
      * @method
@@ -188744,45 +188859,45 @@ class Exchange extends BaseExchange {
         return await this.cancelOrders([], symbol, extendedParams);
     }
     async cancelAllOrders(symbol = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' cancelAllOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' cancelAllOrders() is not supported yet');
     }
     async cancelUnifiedOrder(order, params = {}) {
         return await this.cancelOrder(this.safeString(order, 'id', ''), this.safeString(order, 'symbol'), params);
     }
     async fetchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.has['fetchOpenOrders'] !== undefined && this.has['fetchOpenOrders'] !== false && this.has['fetchClosedOrders'] !== undefined && this.has['fetchClosedOrders'] !== false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrders() is not supported yet, consider using fetchOpenOrders() and fetchClosedOrders() instead');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrders() is not supported yet, consider using fetchOpenOrders() and fetchClosedOrders() instead');
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrders() is not supported yet');
     }
     async fetchOrderTrades(id, symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOrderTrades() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOrderTrades() is not supported yet');
     }
     async watchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchOrders() is not supported yet');
     }
     async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.has['fetchOrders'] !== undefined && this.has['fetchOrders'] !== false) {
             const orders = await this.fetchOrders(symbol, since, limit, params);
             return this.filterBy(orders, 'status', 'open');
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchOpenOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchOpenOrders() is not supported yet');
     }
     async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.has['fetchOrders'] !== undefined && this.has['fetchOrders'] !== false) {
             const orders = await this.fetchOrders(symbol, since, limit, params);
             return this.filterBy(orders, 'status', 'closed');
         }
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchClosedOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchClosedOrders() is not supported yet');
     }
     async fetchCanceledOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchCanceledOrders() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchCanceledOrders() is not supported yet');
     }
     async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchMyTrades() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchMyTrades() is not supported yet');
     }
     async watchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        throw new _errors_js__rspack_import_2.NotSupported(this.id + ' watchMyTrades() is not supported yet');
+        throw new _errors_js__rspack_import_3.NotSupported(this.id + ' watchMyTrades() is not supported yet');
     }
     async createLimitOrder(symbol, side, amount, price, params = {}) {
         return await this.createOrder(symbol, 'limit', side, amount, price, params);
@@ -188804,7 +188919,7 @@ class Exchange extends BaseExchange {
     }
     async createPostOnlyOrder(symbol, type, side, amount, price = undefined, params = {}) {
         if (this.has['createPostOnlyOrder'] === undefined || this.has['createPostOnlyOrder'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createPostOnlyOrder() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createPostOnlyOrder() is not supported yet');
         }
         const query = this.extend(params, {
             'postOnly': true
@@ -188813,7 +188928,7 @@ class Exchange extends BaseExchange {
     }
     async createReduceOnlyOrder(symbol, type, side, amount, price = undefined, params = {}) {
         if (this.has['createReduceOnlyOrder'] === undefined || this.has['createReduceOnlyOrder'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createReduceOnlyOrder() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createReduceOnlyOrder() is not supported yet');
         }
         const query = this.extend(params, {
             'reduceOnly': true
@@ -188822,10 +188937,10 @@ class Exchange extends BaseExchange {
     }
     async createStopOrder(symbol, type, side, amount, price = undefined, triggerPrice = undefined, params = {}) {
         if (this.has['createStopOrder'] === undefined || this.has['createStopOrder'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createStopOrder() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createStopOrder() is not supported yet');
         }
         if (triggerPrice === undefined) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' create_stop_order() requires a stopPrice argument');
+            throw new _errors_js__rspack_import_3.ArgumentsRequired(this.id + ' create_stop_order() requires a stopPrice argument');
         }
         const query = this.extend(params, {
             'stopPrice': triggerPrice
@@ -188834,7 +188949,7 @@ class Exchange extends BaseExchange {
     }
     async createStopLimitOrder(symbol, side, amount, price, triggerPrice, params = {}) {
         if (this.has['createStopLimitOrder'] === undefined || this.has['createStopLimitOrder'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createStopLimitOrder() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createStopLimitOrder() is not supported yet');
         }
         const query = this.extend(params, {
             'stopPrice': triggerPrice
@@ -188843,7 +188958,7 @@ class Exchange extends BaseExchange {
     }
     async createStopMarketOrder(symbol, side, amount, triggerPrice, params = {}) {
         if (this.has['createStopMarketOrder'] === undefined || this.has['createStopMarketOrder'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createStopMarketOrder() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' createStopMarketOrder() is not supported yet');
         }
         const query = this.extend(params, {
             'stopPrice': triggerPrice
@@ -188852,7 +188967,7 @@ class Exchange extends BaseExchange {
     }
     async fetchTradingFee(symbol, params = {}) {
         if (this.has['fetchTradingFees'] === undefined || this.has['fetchTradingFees'] === false) {
-            throw new _errors_js__rspack_import_2.NotSupported(this.id + ' fetchTradingFee() is not supported yet');
+            throw new _errors_js__rspack_import_3.NotSupported(this.id + ' fetchTradingFee() is not supported yet');
         }
         const fees = await this.fetchTradingFees(params);
         const fee = this.safeDict(fees, symbol);
@@ -188876,6 +188991,7 @@ __webpack_require__.d(__webpack_exports__, {
 4473(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 "use strict";
 /* import */ var _errors_js__rspack_import_0 = __webpack_require__(1453);
+/* import */ var _functions_dynamicImport_js__rspack_import_1 = __webpack_require__(4486);
 function _define_property(obj, key, value) {
     if (key in obj) {
         Object.defineProperty(obj, key, {
@@ -188932,6 +189048,7 @@ function _define_property(obj, key, value) {
 //  This class never moves funds between venues. There is no call to any
 //  funds-transfer endpoint anywhere in it, deliberately and permanently.
 //  ---------------------------------------------------------------------------
+
 
 //  ---------------------------------------------------------------------------
 //  Static text for every violation and verdict code. Kept out of the methods so
@@ -190030,7 +190147,7 @@ const ROUTE_QUERY_KEYS = [
         //  nor Node's own global one can set request headers. Imported dynamically so a browser
         //  bundle that never calls watchRoute does not pull it in.
         try {
-            const loaded = await Promise.resolve(/* import() */).then(__webpack_require__.t.bind(__webpack_require__, 1591, 23));
+            const loaded = await (0,_functions_dynamicImport_js__rspack_import_1/* .dynamicImport */.$)('ws');
             this.webSocketImpl = loaded['default'] !== undefined ? loaded['default'] : loaded;
             return this.webSocketImpl;
         } catch (e) {
@@ -195567,6 +195684,18 @@ __webpack_require__.d(__webpack_exports__, {
 
 
 },
+4486(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
+"use strict";
+// Both bundler hints plus a non-literal specifier prevent Webpack, Rspack, Rollup, esbuild, and Vite from statically resolving Node-only modules.
+const dynamicImport = async (moduleName)=>await import(/* webpackIgnore: true */ /* @vite-ignore */ moduleName);
+
+__webpack_require__.d(__webpack_exports__, {
+}, {
+  $: dynamicImport
+});
+
+
+},
 7770(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 "use strict";
 /* import */ var _scure_base__rspack_import_0 = __webpack_require__(7116);
@@ -196416,7 +196545,9 @@ __webpack_require__.d(__webpack_exports__, {
 420(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 "use strict";
 /* import */ var _platform_js__rspack_import_0 = __webpack_require__(6519);
+/* import */ var _dynamicImport_js__rspack_import_1 = __webpack_require__(4486);
 /*  ------------------------------------------------------------------------ */ 
+
 /*  ------------------------------------------------------------------------ */ let fsSyncModule = null;
 let osSyncModule = null;
 let pathSyncModule = null;
@@ -196428,23 +196559,22 @@ let urlSyncModule = null;
     if (_platform_js__rspack_import_0/* .isNode */.Ll) {
         if (fsSyncModule === null) {
             try {
-                // Dynamic import with rspackIgnore to prevent bundling
-                fsSyncModule = await import(/* webpackIgnore: true */ 'node:fs');
+                fsSyncModule = await (0,_dynamicImport_js__rspack_import_1/* .dynamicImport */.$)('node:fs');
             } catch (e) {} // Silent fail in browser or if fs is unavailable
         }
         if (osSyncModule === null) {
             try {
-                osSyncModule = await import(/* webpackIgnore: true */ 'node:os');
+                osSyncModule = await (0,_dynamicImport_js__rspack_import_1/* .dynamicImport */.$)('node:os');
             } catch (e) {} // Silent fail in browser or if os is unavailable
         }
         if (pathSyncModule === null) {
             try {
-                pathSyncModule = await import(/* webpackIgnore: true */ 'node:path');
+                pathSyncModule = await (0,_dynamicImport_js__rspack_import_1/* .dynamicImport */.$)('node:path');
             } catch (e) {} // Silent fail in browser or if path is unavailable
         }
         if (urlSyncModule === null) {
             try {
-                urlSyncModule = await import(/* webpackIgnore: true */ 'node:url');
+                urlSyncModule = await (0,_dynamicImport_js__rspack_import_1/* .dynamicImport */.$)('node:url');
             } catch (e) {} // Silent fail in browser or if url is unavailable
         }
     }
@@ -198811,13 +198941,14 @@ __webpack_require__.d(__webpack_exports__, {
 },
 3208(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 "use strict";
-/* import */ var _base_errors_js__rspack_import_2 = __webpack_require__(1453);
-/* import */ var _Future_js__rspack_import_1 = __webpack_require__(5560);
+/* import */ var _base_errors_js__rspack_import_3 = __webpack_require__(1453);
+/* import */ var _Future_js__rspack_import_2 = __webpack_require__(5560);
 /* import */ var _base_functions_js__rspack_import_0 = __webpack_require__(6519);
-/* import */ var _base_functions_js__rspack_import_3 = __webpack_require__(6785);
-/* import */ var _base_functions_js__rspack_import_5 = __webpack_require__(7770);
-/* import */ var _base_functions_js__rspack_import_6 = __webpack_require__(2879);
-/* import */ var _scure_base__rspack_import_4 = __webpack_require__(7116);
+/* import */ var _base_functions_js__rspack_import_4 = __webpack_require__(6785);
+/* import */ var _base_functions_js__rspack_import_6 = __webpack_require__(7770);
+/* import */ var _base_functions_js__rspack_import_7 = __webpack_require__(2879);
+/* import */ var _scure_base__rspack_import_5 = __webpack_require__(7116);
+/* import */ var _functions_dynamicImport_js__rspack_import_1 = __webpack_require__(4486);
 function _define_property(obj, key, value) {
     if (key in obj) {
         Object.defineProperty(obj, key, {
@@ -198835,13 +198966,14 @@ function _define_property(obj, key, value) {
 
 
 
+
 // websocket decompression backends are resolved once at startup so the message
 // hot path stays branch-free: node:zlib under Node, the fflate npm package elsewhere.
 // inflate is always raw deflate (no zlib header), hence node's inflateRawSync.
 let gunzipSync = undefined;
 let inflateRawSync = undefined;
 if (_base_functions_js__rspack_import_0/* .isNode */.Ll) {
-    import(/* webpackIgnore: true */ 'node:zlib').then((mod)=>{
+    (0,_functions_dynamicImport_js__rspack_import_1/* .dynamicImport */.$)('node:zlib').then((mod)=>{
         gunzipSync = mod.gunzipSync;
         inflateRawSync = mod.inflateRawSync;
     }).catch(()=>{});
@@ -198866,7 +198998,7 @@ class Client {
     }
     future(messageHash) {
         if (!(messageHash in this.futures)) {
-            this.futures[messageHash] = (0,_Future_js__rspack_import_1/* .Future */.K)();
+            this.futures[messageHash] = (0,_Future_js__rspack_import_2/* .Future */.K)();
         }
         const future = this.futures[messageHash];
         if (messageHash in this.rejections) {
@@ -198913,10 +199045,10 @@ class Client {
     // console.dir (args, { depth: null })
     }
     connect(backoffDelay = 0) {
-        throw new _base_errors_js__rspack_import_2.NotSupported('connect() not implemented yet');
+        throw new _base_errors_js__rspack_import_3.NotSupported('connect() not implemented yet');
     }
     isOpen() {
-        throw new _base_errors_js__rspack_import_2.NotSupported('isOpen() not implemented yet');
+        throw new _base_errors_js__rspack_import_3.NotSupported('isOpen() not implemented yet');
     }
     reset(error) {
         this.clearConnectionTimeout();
@@ -198925,7 +199057,7 @@ class Client {
     }
     onConnectionTimeout() {
         if (!this.isOpen()) {
-            const error = new _base_errors_js__rspack_import_2.RequestTimeout('Connection to ' + this.url + ' failed due to a connection timeout');
+            const error = new _base_errors_js__rspack_import_3.RequestTimeout('Connection to ' + this.url + ' failed due to a connection timeout');
             this.onError(error);
             this.connection.close(1006);
         }
@@ -198954,10 +199086,10 @@ class Client {
     }
     onPingInterval() {
         if (this.keepAlive && this.isOpen()) {
-            const now = (0,_base_functions_js__rspack_import_3/* .milliseconds */.Rz)();
+            const now = (0,_base_functions_js__rspack_import_4/* .milliseconds */.Rz)();
             this.lastPong = this.lastPong || now;
             if (this.lastPong + this.keepAlive * this.maxPingPongMisses < now) {
-                this.onError(new _base_errors_js__rspack_import_2.RequestTimeout('Connection to ' + this.url + ' timed out due to a ping-pong keepalive missing on time'));
+                this.onError(new _base_errors_js__rspack_import_3.RequestTimeout('Connection to ' + this.url + ' timed out due to a ping-pong keepalive missing on time'));
                 // onError rejects the pending futures and the exchange drops
                 // this client from its registry, but the socket itself is
                 // still OPEN: nothing above tears it down, and the server
@@ -198999,7 +199131,7 @@ class Client {
         if (this.verbose) {
             this.log(new Date(), 'onOpen', '|', this.url);
         }
-        this.connectionEstablished = (0,_base_functions_js__rspack_import_3/* .milliseconds */.Rz)();
+        this.connectionEstablished = (0,_base_functions_js__rspack_import_4/* .milliseconds */.Rz)();
         this.isConnected = true;
         this.connected.resolve(this.url);
         // this.connection.terminate () // debugging
@@ -199016,7 +199148,7 @@ class Client {
         }
     }
     onPong() {
-        this.lastPong = (0,_base_functions_js__rspack_import_3/* .milliseconds */.Rz)();
+        this.lastPong = (0,_base_functions_js__rspack_import_4/* .milliseconds */.Rz)();
         if (this.verbose) {
             this.log(new Date(), 'onPong', '|', this.url);
         }
@@ -199025,9 +199157,9 @@ class Client {
         if (this.verbose) {
             this.log(new Date(), 'onError', error.message, '|', this.url);
         }
-        if (!(error instanceof _base_errors_js__rspack_import_2.BaseError)) {
+        if (!(error instanceof _base_errors_js__rspack_import_3.BaseError)) {
             // in case of ErrorEvent from node_modules/ws/lib/event-target.js
-            error = new _base_errors_js__rspack_import_2.NetworkError(error.message);
+            error = new _base_errors_js__rspack_import_3.NetworkError(error.message);
         }
         this.error = error;
         this.reset(this.error);
@@ -199039,9 +199171,9 @@ class Client {
         }
         if (!this.error) {
             // todo: exception types for server-side disconnects
-            this.reset(new _base_errors_js__rspack_import_2.NetworkError('connection closed by remote server, closing code ' + String(event.code)));
+            this.reset(new _base_errors_js__rspack_import_3.NetworkError('connection closed by remote server, closing code ' + String(event.code)));
         }
-        if (this.error instanceof _base_errors_js__rspack_import_2.ExchangeClosedByUser) {
+        if (this.error instanceof _base_errors_js__rspack_import_3.ExchangeClosedByUser) {
             this.reset(this.error);
         }
         if (this.disconnected !== undefined) {
@@ -199061,7 +199193,7 @@ class Client {
             this.log(new Date(), 'sending', message);
         }
         message = typeof message === 'string' ? message : JSON.stringify(message);
-        const future = (0,_Future_js__rspack_import_1/* .Future */.K)();
+        const future = (0,_Future_js__rspack_import_2/* .Future */.K)();
         if (usesNodeWsPackage) {
             // bun's native WebSocket send () does not accept a completion callback
             /* eslint-disable no-inner-declarations */ /* eslint-disable jsdoc/require-jsdoc */ function onSendComplete(error) {
@@ -199079,7 +199211,7 @@ class Client {
         return future;
     }
     close() {
-        throw new _base_errors_js__rspack_import_2.NotSupported('close() not implemented yet');
+        throw new _base_errors_js__rspack_import_3.NotSupported('close() not implemented yet');
     }
     onMessage(messageEvent) {
         // if we use onmessage we get MessageEvent objects
@@ -199095,7 +199227,7 @@ class Client {
                     } else if (this.inflate) {
                         arrayBuffer = inflateRawSync(arrayBuffer);
                     }
-                    message = _scure_base__rspack_import_4/* .utf8.encode */.As.encode(arrayBuffer);
+                    message = _scure_base__rspack_import_5/* .utf8.encode */.As.encode(arrayBuffer);
                 } else {
                     if (this.decompressBinary) {
                         message = message.toString();
@@ -199117,7 +199249,7 @@ class Client {
             return;
         }
         try {
-            if ((0,_base_functions_js__rspack_import_5/* .isJsonEncodedObject */.mC)(message)) {
+            if ((0,_base_functions_js__rspack_import_6/* .isJsonEncodedObject */.mC)(message)) {
                 message = message.toString();
                 message = JSON.parse(message.replace(/:(\d{15,}),/g, ':"$1",'));
             }
@@ -199202,9 +199334,9 @@ class Client {
             gunzip: false,
             inflate: false
         };
-        Object.assign(this, (0,_base_functions_js__rspack_import_6/* .deepExtend */.zw)(defaults, config));
+        Object.assign(this, (0,_base_functions_js__rspack_import_7/* .deepExtend */.zw)(defaults, config));
         // connection-related Future
-        this.connected = (0,_Future_js__rspack_import_1/* .Future */.K)();
+        this.connected = (0,_Future_js__rspack_import_2/* .Future */.K)();
     }
 }
 
@@ -268041,7 +268173,7 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if (this.safeString(marketResolved, 'id') === undefined) {
+        if (this.safeString(marketResolved, 'symbol') === undefined) {
             marketResolved = this.getMarketFromTrade(trade);
         }
         const feeCostString = this.safeString(trade, 'fee');
@@ -269250,7 +269382,7 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if (this.safeString(market, 'id') === undefined) {
+            if (this.safeString(market, 'symbol') === undefined) {
                 market = this.getMarketFromTrade(item);
             }
             const direction = this.safeString(parsedTrade, 'side') === 'buy' ? 'in' : 'out';
@@ -418647,6 +418779,7 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                 'fetchIndexOHLCV': false,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
+                'fetchL3OrderBook': true,
                 'fetchLedger': true,
                 'fetchLedgerEntry': true,
                 'fetchLeverageTiers': false,
@@ -418690,6 +418823,7 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                 'api': {
                     'public': 'https://api.kraken.com',
                     'private': 'https://api.kraken.com',
+                    'funding': 'https://api.kraken.com',
                     'zendesk': 'https://kraken.zendesk.com/api/v2/help_center/en-us/articles'
                 },
                 'www': 'https://www.kraken.com',
@@ -418987,6 +419121,73 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                             'cost': 3
                         },
                         'Earn/Allocations': {
+                            'cost': 3
+                        },
+                        'GetClosedStrategies': {
+                            'cost': 3
+                        },
+                        'GetOpenStrategies': {
+                            'cost': 3
+                        },
+                        'ListAccountTransfers': {
+                            'cost': 3
+                        },
+                        'QueryStrategies': {
+                            'cost': 3
+                        }
+                    }
+                },
+                'funding': {
+                    'get': {
+                        'v1/fees/{method_id}': {
+                            'cost': 3
+                        },
+                        'v1/addresses': {
+                            'cost': 3
+                        },
+                        'v1/assets/{direction}': {
+                            'cost': 3
+                        },
+                        'v2/deposit/addresses': {
+                            'cost': 3
+                        },
+                        'v1/limits/deposit/{asset_class}/{asset}': {
+                            'cost': 3
+                        },
+                        'v1/deposits': {
+                            'cost': 3
+                        },
+                        'v1/methods/{direction}': {
+                            'cost': 3
+                        },
+                        'v1/networks': {
+                            'cost': 3
+                        },
+                        'v1/limits/withdrawal/{asset_class}/{asset}': {
+                            'cost': 3
+                        },
+                        'v1/withdrawals': {
+                            'cost': 3
+                        }
+                    },
+                    'post': {
+                        'v1/addresses': {
+                            'cost': 3
+                        },
+                        'v1/withdrawals': {
+                            'cost': 3
+                        }
+                    },
+                    'put': {
+                        'v1/deposit/address': {
+                            'cost': 3
+                        },
+                        'v1/addresses/{id}': {
+                            'cost': 3
+                        }
+                    },
+                    'delete': {
+                        'v1/addresses/{id}': {
                             'cost': 3
                         }
                     }
@@ -419822,6 +420023,54 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
             orderbook = this.safeDict(result, wsName, orderbook);
         }
         return this.parseOrderBook(orderbook, symbol);
+    }
+    /**
+     * @method
+     * @name kraken#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.kraken.com/api-reference/market-data/query-l3-order-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of price levels to return per side, kraken accepts 0 (the full book), 10, 25, 100, 250 or 1000
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/#/?id=order-book-structure}
+     */ async fetchL3OrderBook(symbol, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const request = {
+            'pair': market['id']
+        };
+        if (limit !== undefined) {
+            request['depth'] = limit;
+        }
+        const response = await this.privatePostLevel3(this.extend(request, params));
+        //
+        // {
+        //     error: [],
+        //     result: {
+        //         pair: 'XBTUSDT',
+        //         bids: [
+        //             {
+        //                 price: '48304.80000',
+        //                 qty: '0.03828557',
+        //                 order_id: 'O757NP-E3KIB-4L2SMS',
+        //                 timestamp: '1796801095369962784'
+        //             },
+        //             ...
+        //         ],
+        //         asks: [
+        //             {
+        //                 price: '48313.60000',
+        //                 qty: '0.08013473',
+        //                 order_id: 'OZGVSH-T6IQP-O73FL4',
+        //                 timestamp: '1796801095893426346'
+        //             },
+        //             ...
+        //         ]
+        //     }
+        // }
+        //
+        const result = this.safeDict(response, 'result');
+        return this.parseOrderBookL3(result, market['symbol'], undefined, 'bids', 'asks', 'price', 'qty', 'order_id');
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -422485,6 +422734,55 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                 // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 url += '?' + this.urlencodeNested(params);
             }
+        } else if (apiName === 'funding') {
+            url = '/funding/' + this.implodeParams(path, params);
+            const paramsOmitted = this.omit(params, this.extractParams(path));
+            this.checkRequiredCredentials();
+            const nonce = this.incrementingNonce().toString();
+            let queryParams = {};
+            let bodyParams = {};
+            if (method === 'GET' || method === 'DELETE') {
+                queryParams = paramsOmitted;
+            } else {
+                const accountId = this.safeString(paramsOmitted, 'account_id');
+                if (accountId !== undefined) {
+                    queryParams['account_id'] = accountId;
+                }
+                bodyParams = this.omit(paramsOmitted, 'account_id');
+            }
+            const query = this.urlencodeNested(queryParams);
+            if (query !== '') {
+                url += '?' + query;
+            }
+            // a request without body parameters is sent without a body, the signature then covers the nonce only
+            let body = undefined;
+            let bodySigned = '';
+            if (!this.isEmpty(bodyParams)) {
+                bodySigned = this.json(bodyParams);
+                body = bodySigned;
+            }
+            const nonceAndBody = nonce + bodySigned;
+            const hash = this.hash(this.encode(nonceAndBody), _noble_hashes_sha2_js__rspack_import_4/* .sha256 */.sc, 'binary');
+            const signaturePayload = this.binaryConcat(this.encode(url), hash);
+            const signature = this.hmac(signaturePayload, this.base64ToBinary(this.secret), _noble_hashes_sha2_js__rspack_import_4/* .sha512 */.Zf, 'base64');
+            const headersSigned = {
+                'API-Key': this.apiKey,
+                'API-Sign': signature,
+                'API-Nonce': nonce
+            };
+            if (body !== undefined) {
+                headersSigned['Content-Type'] = 'application/json';
+            }
+            const baseApiUrl = this.safeString(this.urls['api'], apiName);
+            if (baseApiUrl === undefined) {
+                throw new _base_errors_js__rspack_import_2.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+            }
+            return {
+                'url': baseApiUrl + url,
+                'method': method,
+                'body': body,
+                'headers': headersSigned
+            };
         } else if (apiName === 'private') {
             const price = this.safeString(params, 'price');
             let isTriggerPercent = false;

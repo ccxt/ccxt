@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::aster::Aster;
 use crate::exchange::ExchangeRuntime;
 
@@ -53,62 +54,62 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1Trades` implicit endpoint.
-    pub async fn fapi_public_get_v1_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3Trades` implicit endpoint.
-    pub async fn fapi_public_get_v3_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1HistoricalTrades` implicit endpoint.
-    pub async fn fapi_public_get_v1_historical_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_historical_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_historical_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3HistoricalTrades` implicit endpoint.
-    pub async fn fapi_public_get_v3_historical_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_historical_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_historical_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1AggTrades` implicit endpoint.
-    pub async fn fapi_public_get_v1_agg_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_agg_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_agg_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3AggTrades` implicit endpoint.
-    pub async fn fapi_public_get_v3_agg_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_agg_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_agg_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1Klines` implicit endpoint.
-    pub async fn fapi_public_get_v1_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_klines", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3Klines` implicit endpoint.
-    pub async fn fapi_public_get_v3_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_klines", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1IndexPriceKlines` implicit endpoint.
-    pub async fn fapi_public_get_v1_index_price_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_index_price_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_index_price_klines", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3IndexPriceKlines` implicit endpoint.
-    pub async fn fapi_public_get_v3_index_price_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_index_price_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_index_price_klines", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1MarkPriceKlines` implicit endpoint.
-    pub async fn fapi_public_get_v1_mark_price_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_mark_price_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_mark_price_klines", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3MarkPriceKlines` implicit endpoint.
-    pub async fn fapi_public_get_v3_mark_price_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_mark_price_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_mark_price_klines", optional_args).await
     }
 
@@ -123,27 +124,27 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1FundingRate` implicit endpoint.
-    pub async fn fapi_public_get_v1_funding_rate(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_funding_rate(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_funding_rate", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3FundingRate` implicit endpoint.
-    pub async fn fapi_public_get_v3_funding_rate(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_funding_rate(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_funding_rate", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1FundingInfo` implicit endpoint.
-    pub async fn fapi_public_get_v1_funding_info(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_funding_info(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_funding_info", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3FundingInfo` implicit endpoint.
-    pub async fn fapi_public_get_v3_funding_info(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_funding_info(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_funding_info", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1Ticker24hr` implicit endpoint.
-    pub async fn fapi_public_get_v1_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_ticker24hr", optional_args).await
     }
 
@@ -153,32 +154,32 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1TickerPrice` implicit endpoint.
-    pub async fn fapi_public_get_v1_ticker_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_ticker_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_ticker_price", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3TickerPrice` implicit endpoint.
-    pub async fn fapi_public_get_v3_ticker_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_ticker_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_ticker_price", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1TickerBookTicker` implicit endpoint.
-    pub async fn fapi_public_get_v1_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_ticker_book_ticker", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV3TickerBookTicker` implicit endpoint.
-    pub async fn fapi_public_get_v3_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v3_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v3_ticker_book_ticker", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1AdlQuantile` implicit endpoint.
-    pub async fn fapi_public_get_v1_adl_quantile(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_adl_quantile(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_adl_quantile", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPublicGetV1ForceOrders` implicit endpoint.
-    pub async fn fapi_public_get_v1_force_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_public_get_v1_force_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_public_get_v1_force_orders", optional_args).await
     }
 
@@ -228,32 +229,32 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV1OpenOrders` implicit endpoint.
-    pub async fn fapi_private_get_v1_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v1_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v1_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3OpenOrders` implicit endpoint.
-    pub async fn fapi_private_get_v3_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV1AllOrders` implicit endpoint.
-    pub async fn fapi_private_get_v1_all_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v1_all_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v1_all_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3AllOrders` implicit endpoint.
-    pub async fn fapi_private_get_v3_all_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_all_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_all_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV2Balance` implicit endpoint.
-    pub async fn fapi_private_get_v2_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v2_balance(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v2_balance", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3Balance` implicit endpoint.
-    pub async fn fapi_private_get_v3_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_balance(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_balance", optional_args).await
     }
 
@@ -263,52 +264,52 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV1PositionMarginHistory` implicit endpoint.
-    pub async fn fapi_private_get_v1_position_margin_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v1_position_margin_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v1_position_margin_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3PositionMarginHistory` implicit endpoint.
-    pub async fn fapi_private_get_v3_position_margin_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_position_margin_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_position_margin_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV2PositionRisk` implicit endpoint.
-    pub async fn fapi_private_get_v2_position_risk(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v2_position_risk(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v2_position_risk", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3PositionRisk` implicit endpoint.
-    pub async fn fapi_private_get_v3_position_risk(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_position_risk(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_position_risk", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV1UserTrades` implicit endpoint.
-    pub async fn fapi_private_get_v1_user_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v1_user_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v1_user_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3UserTrades` implicit endpoint.
-    pub async fn fapi_private_get_v3_user_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_user_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_user_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV1Income` implicit endpoint.
-    pub async fn fapi_private_get_v1_income(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v1_income(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v1_income", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3Income` implicit endpoint.
-    pub async fn fapi_private_get_v3_income(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_income(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_income", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV1LeverageBracket` implicit endpoint.
-    pub async fn fapi_private_get_v1_leverage_bracket(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v1_leverage_bracket(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v1_leverage_bracket", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3LeverageBracket` implicit endpoint.
-    pub async fn fapi_private_get_v3_leverage_bracket(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_leverage_bracket(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_leverage_bracket", optional_args).await
     }
 
@@ -323,17 +324,17 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3AdlQuantile` implicit endpoint.
-    pub async fn fapi_private_get_v3_adl_quantile(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_adl_quantile(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_adl_quantile", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3ForceOrders` implicit endpoint.
-    pub async fn fapi_private_get_v3_force_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_force_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_force_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3Mmp` implicit endpoint.
-    pub async fn fapi_private_get_v3_mmp(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_mmp(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_mmp", optional_args).await
     }
 
@@ -348,12 +349,12 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3Agent` implicit endpoint.
-    pub async fn fapi_private_get_v3_agent(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_agent(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_agent", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateGetV3Builder` implicit endpoint.
-    pub async fn fapi_private_get_v3_builder(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_get_v3_builder(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_get_v3_builder", optional_args).await
     }
 
@@ -428,12 +429,12 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivatePostV1BatchOrders` implicit endpoint.
-    pub async fn fapi_private_post_v1_batch_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_post_v1_batch_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_post_v1_batch_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivatePostV3BatchOrders` implicit endpoint.
-    pub async fn fapi_private_post_v3_batch_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_post_v3_batch_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_post_v3_batch_orders", optional_args).await
     }
 
@@ -498,7 +499,7 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivatePostV3Mmp` implicit endpoint.
-    pub async fn fapi_private_post_v3_mmp(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_post_v3_mmp(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_post_v3_mmp", optional_args).await
     }
 
@@ -558,7 +559,7 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivatePostV3UpdateStrategyOrder` implicit endpoint.
-    pub async fn fapi_private_post_v3_update_strategy_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_post_v3_update_strategy_order(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_post_v3_update_strategy_order", optional_args).await
     }
 
@@ -593,12 +594,12 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivateDeleteV1BatchOrders` implicit endpoint.
-    pub async fn fapi_private_delete_v1_batch_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_delete_v1_batch_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_delete_v1_batch_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateDeleteV3BatchOrders` implicit endpoint.
-    pub async fn fapi_private_delete_v3_batch_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_delete_v3_batch_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_delete_v3_batch_orders", optional_args).await
     }
 
@@ -608,12 +609,12 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `fapiPrivateDeleteV3GuardedBatchOrders` implicit endpoint.
-    pub async fn fapi_private_delete_v3_guarded_batch_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_delete_v3_guarded_batch_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_delete_v3_guarded_batch_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiPrivateDeleteV3Mmp` implicit endpoint.
-    pub async fn fapi_private_delete_v3_mmp(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_private_delete_v3_mmp(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_private_delete_v3_mmp", optional_args).await
     }
 
@@ -658,37 +659,37 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV1Trades` implicit endpoint.
-    pub async fn sapi_public_get_v1_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v1_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v1_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV1HistoricalTrades` implicit endpoint.
-    pub async fn sapi_public_get_v1_historical_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v1_historical_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v1_historical_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV1AggTrades` implicit endpoint.
-    pub async fn sapi_public_get_v1_agg_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v1_agg_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v1_agg_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV1Klines` implicit endpoint.
-    pub async fn sapi_public_get_v1_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v1_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v1_klines", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV1Ticker24hr` implicit endpoint.
-    pub async fn sapi_public_get_v1_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v1_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v1_ticker24hr", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV1TickerPrice` implicit endpoint.
-    pub async fn sapi_public_get_v1_ticker_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v1_ticker_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v1_ticker_price", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV1TickerBookTicker` implicit endpoint.
-    pub async fn sapi_public_get_v1_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v1_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v1_ticker_book_ticker", optional_args).await
     }
 
@@ -718,22 +719,22 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV3Trades` implicit endpoint.
-    pub async fn sapi_public_get_v3_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v3_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v3_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV3HistoricalTrades` implicit endpoint.
-    pub async fn sapi_public_get_v3_historical_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v3_historical_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v3_historical_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV3AggTrades` implicit endpoint.
-    pub async fn sapi_public_get_v3_agg_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v3_agg_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v3_agg_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV3Klines` implicit endpoint.
-    pub async fn sapi_public_get_v3_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v3_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v3_klines", optional_args).await
     }
 
@@ -743,12 +744,12 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV3TickerPrice` implicit endpoint.
-    pub async fn sapi_public_get_v3_ticker_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v3_ticker_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v3_ticker_price", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPublicGetV3TickerBookTicker` implicit endpoint.
-    pub async fn sapi_public_get_v3_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_public_get_v3_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_public_get_v3_ticker_book_ticker", optional_args).await
     }
 
@@ -768,17 +769,17 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `sapiPrivateGetV1OpenOrders` implicit endpoint.
-    pub async fn sapi_private_get_v1_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_get_v1_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_get_v1_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPrivateGetV1AllOrders` implicit endpoint.
-    pub async fn sapi_private_get_v1_all_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_get_v1_all_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_get_v1_all_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPrivateGetV1TransactionHistory` implicit endpoint.
-    pub async fn sapi_private_get_v1_transaction_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_get_v1_transaction_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_get_v1_transaction_history", optional_args).await
     }
 
@@ -788,7 +789,7 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `sapiPrivateGetV1UserTrades` implicit endpoint.
-    pub async fn sapi_private_get_v1_user_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_get_v1_user_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_get_v1_user_trades", optional_args).await
     }
 
@@ -803,12 +804,12 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `sapiPrivateGetV3OpenOrders` implicit endpoint.
-    pub async fn sapi_private_get_v3_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_get_v3_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_get_v3_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiPrivateGetV3AllOrders` implicit endpoint.
-    pub async fn sapi_private_get_v3_all_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_get_v3_all_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_get_v3_all_orders", optional_args).await
     }
 
@@ -818,7 +819,7 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `sapiPrivateGetV3UserTrades` implicit endpoint.
-    pub async fn sapi_private_get_v3_user_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_get_v3_user_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_get_v3_user_trades", optional_args).await
     }
 
@@ -893,7 +894,7 @@ impl Aster {
     }
 
     /// Auto-generated wrapper for the `sapiPrivateDeleteV3AllOpenOrders` implicit endpoint.
-    pub async fn sapi_private_delete_v3_all_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_delete_v3_all_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_delete_v3_all_open_orders", optional_args).await
     }
 

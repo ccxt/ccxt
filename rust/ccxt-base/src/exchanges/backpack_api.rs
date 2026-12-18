@@ -8,27 +8,28 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::backpack::Backpack;
 use crate::exchange::ExchangeRuntime;
 
 impl Backpack {
     /// Auto-generated wrapper for the `publicGetApiV1Assets` implicit endpoint.
-    pub async fn public_get_api_v1_assets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_assets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_assets", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Collateral` implicit endpoint.
-    pub async fn public_get_api_v1_collateral(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_collateral(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_collateral", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1BorrowLendMarkets` implicit endpoint.
-    pub async fn public_get_api_v1_borrow_lend_markets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_borrow_lend_markets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_borrow_lend_markets", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1BorrowLendMarketsHistory` implicit endpoint.
-    pub async fn public_get_api_v1_borrow_lend_markets_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_borrow_lend_markets_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_borrow_lend_markets_history", optional_args).await
     }
 
@@ -38,7 +39,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Markets` implicit endpoint.
-    pub async fn public_get_api_v1_markets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_markets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_markets", optional_args).await
     }
 
@@ -53,7 +54,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Tickers` implicit endpoint.
-    pub async fn public_get_api_v1_tickers(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_tickers(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_tickers", optional_args).await
     }
 
@@ -63,32 +64,32 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Prediction` implicit endpoint.
-    pub async fn public_get_api_v1_prediction(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_prediction(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_prediction", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1PredictionTags` implicit endpoint.
-    pub async fn public_get_api_v1_prediction_tags(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_prediction_tags(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_prediction_tags", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1MarketSessions` implicit endpoint.
-    pub async fn public_get_api_v1_market_sessions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_market_sessions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_market_sessions", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1MarketHolidays` implicit endpoint.
-    pub async fn public_get_api_v1_market_holidays(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_market_holidays(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_market_holidays", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1StockSessions` implicit endpoint.
-    pub async fn public_get_api_v1_stock_sessions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_stock_sessions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_stock_sessions", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1StockHolidays` implicit endpoint.
-    pub async fn public_get_api_v1_stock_holidays(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_stock_holidays(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_stock_holidays", optional_args).await
     }
 
@@ -98,27 +99,27 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Securities` implicit endpoint.
-    pub async fn public_get_api_v1_securities(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_securities(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_securities", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Klines` implicit endpoint.
-    pub async fn public_get_api_v1_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_klines", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1MarkPrices` implicit endpoint.
-    pub async fn public_get_api_v1_mark_prices(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_mark_prices(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_mark_prices", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1OpenInterest` implicit endpoint.
-    pub async fn public_get_api_v1_open_interest(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_open_interest(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_open_interest", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1FundingRates` implicit endpoint.
-    pub async fn public_get_api_v1_funding_rates(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_funding_rates(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_funding_rates", optional_args).await
     }
 
@@ -133,22 +134,22 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Time` implicit endpoint.
-    pub async fn public_get_api_v1_time(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_time(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_time", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Wallets` implicit endpoint.
-    pub async fn public_get_api_v1_wallets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_wallets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_wallets", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1Trades` implicit endpoint.
-    pub async fn public_get_api_v1_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetApiV1TradesHistory` implicit endpoint.
-    pub async fn public_get_api_v1_trades_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_v1_trades_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_v1_trades_history", optional_args).await
     }
 
@@ -173,7 +174,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1BorrowLendPositions` implicit endpoint.
-    pub async fn private_get_api_v1_borrow_lend_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_borrow_lend_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_borrow_lend_positions", optional_args).await
     }
 
@@ -193,7 +194,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1CapitalDeposits` implicit endpoint.
-    pub async fn private_get_wapi_v1_capital_deposits(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_capital_deposits(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_capital_deposits", optional_args).await
     }
 
@@ -203,87 +204,87 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1CapitalWithdrawals` implicit endpoint.
-    pub async fn private_get_wapi_v1_capital_withdrawals(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_capital_withdrawals(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_capital_withdrawals", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1Position` implicit endpoint.
-    pub async fn private_get_api_v1_position(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_position(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_position", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryBorrowLend` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_borrow_lend(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_borrow_lend(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_borrow_lend", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryInterest` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_interest(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_interest(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_interest", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryBorrowLendPositions` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_borrow_lend_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_borrow_lend_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_borrow_lend_positions", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryDust` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_dust(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_dust(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_dust", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryFills` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_fills(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_fills(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_fills", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryFunding` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_funding(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_funding(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_funding", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryPosition` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_position(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_position(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_position", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryOrders` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1Rfqs` implicit endpoint.
-    pub async fn private_get_api_v1_rfqs(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_rfqs(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_rfqs", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryRfq` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_rfq(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_rfq(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_rfq", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryQuote` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_quote(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_quote(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_quote", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryRfqFill` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_rfq_fill(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_rfq_fill(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_rfq_fill", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryQuoteFill` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_quote_fill(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_quote_fill(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_quote_fill", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistorySettlement` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_settlement(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_settlement(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_settlement", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWapiV1HistoryStrategies` implicit endpoint.
-    pub async fn private_get_wapi_v1_history_strategies(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_wapi_v1_history_strategies(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_wapi_v1_history_strategies", optional_args).await
     }
 
@@ -293,7 +294,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1Strategies` implicit endpoint.
-    pub async fn private_get_api_v1_strategies(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_strategies(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_strategies", optional_args).await
     }
 
@@ -303,7 +304,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1Orders` implicit endpoint.
-    pub async fn private_get_api_v1_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_orders", optional_args).await
     }
 
@@ -328,7 +329,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `privatePostApiV1Orders` implicit endpoint.
-    pub async fn private_post_api_v1_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_api_v1_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_api_v1_orders", optional_args).await
     }
 
@@ -363,7 +364,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `privateDeleteApiV1Orders` implicit endpoint.
-    pub async fn private_delete_api_v1_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_api_v1_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_api_v1_orders", optional_args).await
     }
 
@@ -373,7 +374,7 @@ impl Backpack {
     }
 
     /// Auto-generated wrapper for the `privateDeleteApiV1Strategies` implicit endpoint.
-    pub async fn private_delete_api_v1_strategies(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_api_v1_strategies(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_api_v1_strategies", optional_args).await
     }
 

@@ -514,7 +514,7 @@ public partial class bitstamp : Exchange
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if ((this.safeString(marketResolved, "id") == null))
+        if ((this.safeString(marketResolved, "symbol") == null))
         {
             marketResolved = this.getMarketFromTrade(((IDictionary<string, object>)trade));
         }
@@ -1783,7 +1783,7 @@ public partial class bitstamp : Exchange
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if ((this.safeString(market, "id") == null))
+            if ((this.safeString(market, "symbol") == null))
             {
                 market = this.getMarketFromTrade(item);
             }

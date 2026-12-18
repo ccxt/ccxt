@@ -7,7 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.kraken import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, MarketInterface, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, MarketInterface, Num, Order, OrderBook, OrderBookL3, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import InvalidAddress
@@ -88,6 +88,7 @@ class kraken(Exchange, ImplicitAPI):
                 'fetchIndexOHLCV': False,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
+                'fetchL3OrderBook': True,
                 'fetchLedger': True,
                 'fetchLedgerEntry': True,
                 'fetchLeverageTiers': False,
@@ -131,6 +132,7 @@ class kraken(Exchange, ImplicitAPI):
                 'api': {
                     'public': 'https://api.kraken.com',
                     'private': 'https://api.kraken.com',
+                    'funding': 'https://api.kraken.com',
                     'zendesk': 'https://kraken.zendesk.com/api/v2/help_center/en-us/articles',
                 },
                 'www': 'https://www.kraken.com',
@@ -374,6 +376,73 @@ class kraken(Exchange, ImplicitAPI):
                             'cost': 3,
                         },
                         'Earn/Allocations': {
+                            'cost': 3,
+                        },
+                        'GetClosedStrategies': {
+                            'cost': 3,
+                        },
+                        'GetOpenStrategies': {
+                            'cost': 3,
+                        },
+                        'ListAccountTransfers': {
+                            'cost': 3,
+                        },
+                        'QueryStrategies': {
+                            'cost': 3,
+                        },
+                    },
+                },
+                'funding': {
+                    'get': {
+                        'v1/fees/{method_id}': {
+                            'cost': 3,
+                        },
+                        'v1/addresses': {
+                            'cost': 3,
+                        },
+                        'v1/assets/{direction}': {
+                            'cost': 3,
+                        },
+                        'v2/deposit/addresses': {
+                            'cost': 3,
+                        },
+                        'v1/limits/deposit/{asset_class}/{asset}': {
+                            'cost': 3,
+                        },
+                        'v1/deposits': {
+                            'cost': 3,
+                        },
+                        'v1/methods/{direction}': {
+                            'cost': 3,
+                        },
+                        'v1/networks': {
+                            'cost': 3,
+                        },
+                        'v1/limits/withdrawal/{asset_class}/{asset}': {
+                            'cost': 3,
+                        },
+                        'v1/withdrawals': {
+                            'cost': 3,
+                        },
+                    },
+                    'post': {
+                        'v1/addresses': {
+                            'cost': 3,
+                        },
+                        'v1/withdrawals': {
+                            'cost': 3,
+                        },
+                    },
+                    'put': {
+                        'v1/deposit/address': {
+                            'cost': 3,
+                        },
+                        'v1/addresses/{id}': {
+                            'cost': 3,
+                        },
+                    },
+                    'delete': {
+                        'v1/addresses/{id}': {
                             'cost': 3,
                         },
                     },
@@ -1179,6 +1248,54 @@ class kraken(Exchange, ImplicitAPI):
         if wsName is not None:
             orderbook = self.safe_dict(result, wsName, orderbook)
         return self.parse_order_book(orderbook, symbol)
+
+    async def fetch_l3_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBookL3:
+        """
+        fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+
+        https://docs.kraken.com/api-reference/market-data/query-l3-order-book
+
+        :param str symbol: unified market symbol
+        :param int [limit]: max number of price levels to return per side, kraken accepts 0 (the full book), 10, 25, 100, 250 or 1000
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order book structure <https://docs.ccxt.com/#/?id=order-book-structure>`
+        """
+        await self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'pair': market['id'],
+        }
+        if limit is not None:
+            request['depth'] = limit
+        response = await self.privatePostLevel3(self.extend(request, params))
+        #
+        # {
+        #     error: [],
+        #     result: {
+        #         pair: 'XBTUSDT',
+        #         bids: [
+        #             {
+        #                 price: '48304.80000',
+        #                 qty: '0.03828557',
+        #                 order_id: 'O757NP-E3KIB-4L2SMS',
+        #                 timestamp: '1796801095369962784'
+        #             },
+        #             ...
+        #         ],
+        #         asks: [
+        #             {
+        #                 price: '48313.60000',
+        #                 qty: '0.08013473',
+        #                 order_id: 'OZGVSH-T6IQP-O73FL4',
+        #                 timestamp: '1796801095893426346'
+        #             },
+        #             ...
+        #         ]
+        #     }
+        # }
+        #
+        result = self.safe_dict(response, 'result')
+        return self.parse_order_book_l3(result, market['symbol'], None, 'bids', 'asks', 'price', 'qty', 'order_id')
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -3653,6 +3770,49 @@ class kraken(Exchange, ImplicitAPI):
             if len(params) > 0:
                 # rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 url += '?' + self.urlencode_nested(params)
+        elif apiName == 'funding':
+            url = '/funding/' + self.implode_params(path, params)
+            paramsOmitted = self.omit(params, self.extract_params(path))
+            self.check_required_credentials()
+            nonce = str(self.incrementing_nonce())
+            queryParams = {}
+            bodyParams = {}
+            if (method == 'GET') or (method == 'DELETE'):
+                queryParams = paramsOmitted
+            else:
+                accountId = self.safe_string(paramsOmitted, 'account_id')
+                if accountId is not None:
+                    queryParams['account_id'] = accountId
+                bodyParams = self.omit(paramsOmitted, 'account_id')
+            query = self.urlencode_nested(queryParams)
+            if query != '':
+                url += '?' + query
+            # a request without body parameters is sent without a body, the signature then covers the nonce only
+            body = None
+            bodySigned = ''
+            if not self.is_empty(bodyParams):
+                bodySigned = self.json(bodyParams)
+                body = bodySigned
+            nonceAndBody = nonce + bodySigned
+            hash = self.hash(self.encode(nonceAndBody), 'sha256', 'binary')
+            signaturePayload = (self.encode(url) + hash)
+            signature = self.hmac(signaturePayload, self.base64_to_binary(self.secret), hashlib.sha512, 'base64')
+            headersSigned = {
+                'API-Key': self.apiKey,
+                'API-Sign': signature,
+                'API-Nonce': nonce,
+            }
+            if body is not None:
+                headersSigned['Content-Type'] = 'application/json'
+            baseApiUrl = self.safe_string(self.urls['api'], apiName)
+            if baseApiUrl is None:
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+            return {
+                'url': baseApiUrl + url,
+                'method': method,
+                'body': body,
+                'headers': headersSigned,
+            }
         elif apiName == 'private':
             price = self.safe_string(params, 'price')
             isTriggerPercent = False

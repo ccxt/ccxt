@@ -638,7 +638,7 @@ public class Bitstamp extends BitstampApi {
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if (((this.safeString(marketResolved, "id")) == null)) {
+        if (((this.safeString(marketResolved, "symbol")) == null)) {
             marketResolved = this.getMarketFromTrade((Map<String, Object>) (Object) (trade));
         }
         String feeCostString = this.safeString(trade, "fee");
@@ -1954,7 +1954,7 @@ public class Bitstamp extends BitstampApi {
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if (((this.safeString(market, "id")) == null)) {
+            if (((this.safeString(market, "symbol")) == null)) {
                 market = this.getMarketFromTrade(item);
             }
             String direction = (((java.util.Objects.equals(this.safeString(parsedTrade, "side"), "buy"))) ? ("in") : ("out"));

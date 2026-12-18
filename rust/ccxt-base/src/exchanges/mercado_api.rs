@@ -8,12 +8,13 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::mercado::Mercado;
 use crate::exchange::ExchangeRuntime;
 
 impl Mercado {
     /// Auto-generated wrapper for the `publicGetCoins` implicit endpoint.
-    pub async fn public_get_coins(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_coins(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_coins", optional_args).await
     }
 
@@ -28,17 +29,17 @@ impl Mercado {
     }
 
     /// Auto-generated wrapper for the `publicGetCoinTrades` implicit endpoint.
-    pub async fn public_get_coin_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_coin_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_coin_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCoinTradesFrom` implicit endpoint.
-    pub async fn public_get_coin_trades_from(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_coin_trades_from(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_coin_trades_from", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCoinTradesFromTo` implicit endpoint.
-    pub async fn public_get_coin_trades_from_to(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_coin_trades_from_to(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_coin_trades_from_to", optional_args).await
     }
 

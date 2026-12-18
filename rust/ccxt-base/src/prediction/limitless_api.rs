@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::limitless::Limitless;
 use crate::exchange::ExchangeRuntime;
 
@@ -23,7 +24,7 @@ impl Limitless {
     }
 
     /// Auto-generated wrapper for the `limitlessPublicGetCategories` implicit endpoint.
-    pub async fn limitless_public_get_categories(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn limitless_public_get_categories(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("limitless_public_get_categories", optional_args).await
     }
 
@@ -38,7 +39,7 @@ impl Limitless {
     }
 
     /// Auto-generated wrapper for the `limitlessPublicGetMarketsActiveSlugs` implicit endpoint.
-    pub async fn limitless_public_get_markets_active_slugs(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn limitless_public_get_markets_active_slugs(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("limitless_public_get_markets_active_slugs", optional_args).await
     }
 
@@ -88,7 +89,7 @@ impl Limitless {
     }
 
     /// Auto-generated wrapper for the `limitlessPublicGetNavigation` implicit endpoint.
-    pub async fn limitless_public_get_navigation(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn limitless_public_get_navigation(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("limitless_public_get_navigation", optional_args).await
     }
 
@@ -103,7 +104,7 @@ impl Limitless {
     }
 
     /// Auto-generated wrapper for the `limitlessPublicGetPropertyKeys` implicit endpoint.
-    pub async fn limitless_public_get_property_keys(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn limitless_public_get_property_keys(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("limitless_public_get_property_keys", optional_args).await
     }
 
@@ -113,7 +114,7 @@ impl Limitless {
     }
 
     /// Auto-generated wrapper for the `limitlessPublicGetPropertyKeysIdOptions` implicit endpoint.
-    pub async fn limitless_public_get_property_keys_id_options(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn limitless_public_get_property_keys_id_options(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("limitless_public_get_property_keys_id_options", optional_args).await
     }
 
@@ -143,7 +144,7 @@ impl Limitless {
     }
 
     /// Auto-generated wrapper for the `limitlessPrivateGetMarketsSlugUserOrders` implicit endpoint.
-    pub async fn limitless_private_get_markets_slug_user_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn limitless_private_get_markets_slug_user_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("limitless_private_get_markets_slug_user_orders", optional_args).await
     }
 
@@ -198,7 +199,7 @@ impl Limitless {
     }
 
     /// Auto-generated wrapper for the `limitlessPrivateGetAuthApiTokens` implicit endpoint.
-    pub async fn limitless_private_get_auth_api_tokens(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn limitless_private_get_auth_api_tokens(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("limitless_private_get_auth_api_tokens", optional_args).await
     }
 

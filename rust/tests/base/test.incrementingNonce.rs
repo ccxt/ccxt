@@ -2,18 +2,31 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIncrementingNonce() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut seed = 9999999999999i64;
-    { let __v = Value::Int(seed); std::sync::Arc::make_mut(&mut exchange.options).insert(Value::Str("lastNonce".into()).to_string(), __v); };
-    let mut first = exchange.incrementing_nonce();
-    let mut second = exchange.incrementing_nonce();
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let seed = 9999999999999i64;
+    { let __v = Value::Int(seed); Arc::make_mut(&mut exchange.options).insert("lastNonce".to_string(), __v); };
+    let first = exchange.incrementing_nonce();
+    let second = exchange.incrementing_nonce();
     assert!((first > seed));
-    assert!((Value::Int(second) == Value::Int((first + 1i64))));
+    assert!((&Value::Int(second) == &Value::Int((first + 1i64))));
     assert!((second > first));
 }

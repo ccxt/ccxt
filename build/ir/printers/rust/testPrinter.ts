@@ -58,10 +58,10 @@ function rustParamType(ty: Ty): string {
     case 'f64': return 'f64';
     case '&str': return '&str';
     case 'Option<&str>': return 'Option<&str>';
-    case 'Option<&Dict>': return 'Option<&ccxt::value::Dict>';
-    case 'Option<&List>': return 'Option<&ccxt::value::List>';
-    case 'Exchange': return 'ccxt::exchange::Exchange';
-    case '&Exchange': return '&ccxt::exchange::Exchange';
+    case 'Option<&Dict>': return 'Option<&Dict>';
+    case 'Option<&List>': return 'Option<&List>';
+    case 'Exchange': return 'Exchange';
+    case '&Exchange': return '&Exchange';
     default: return 'Value';
     }
 }
@@ -70,7 +70,7 @@ function rustFieldType(ty: Ty): string {
     case 'bool': return 'bool';
     case '&str': return "&'static str";
     case 'String': return 'String';
-    case 'List': return 'ccxt::value::List';
+    case 'List': return 'List';
     case 'Vec<Value>': return 'Vec<Value>';
     default: return 'Value';
     }
@@ -146,10 +146,10 @@ const UNUSED_EXCHANGE_ARG0 = new Set([
     'preloadWsMessages', 'wsHasQueuedMessages',
     'callMethod', 'callMethodSync', 'callExchangeMethodDynamicallySync',
 ]);
-const BOOK = 'ccxt::pro::order_book::Book';
-const SIDE = 'ccxt::pro::order_book::Side';
-const SHARED = 'crate::tests_support::shared';
-const DISPATCH = 'crate::live_dispatch';
+const BOOK = 'Book';
+const SIDE = 'Side';
+const SHARED = 'shared';
+const DISPATCH = 'live_dispatch';
 
 // Shared borrowed ABI for the 24 cross-file Exchange/base validators (only called
 // by transpiled exchange/exchange_ws tests, never by exchange/mod.rs call_test).
@@ -1601,14 +1601,14 @@ export class RustTestPrinter {
             : (main && fn.name === 'getExchangeCode' ? 'Option<String>'
             : main && fn.name === 'getMarketsFromExchange' ? 'Dict'
             : 'Value');
-        const rustRetTy = this.returnTy === 'Dict' ? 'ccxt::value::Dict' : this.returnTy;
+        const rustRetTy = this.returnTy === 'Dict' ? 'Dict' : this.returnTy;
         this.open(`${visibility}${fn.isAsync ? 'async ' : ''}fn ${name}(${params.join(', ')})${this.returnsValue ? ` -> ${rustRetTy}` : ''}`);
         for (const sh of shadowParams) {
             this.line(`let ${rustIdent(sh.name)} = ${sh.expr};`);
         }
         for (const [pName, ownedKind] of this.analysis.ownedReassignParams) {
             const ident = rustIdent(pName);
-            this.line(`let mut __${ident}_owned: ${ownedKind === 'Dict' ? 'ccxt::value::Dict' : 'Value'};`);
+            this.line(`let mut __${ident}_owned: ${ownedKind === 'Dict' ? 'Dict' : 'Value'};`);
             this.line(`let mut ${ident} = ${ident};`);
         }
         fn.params.slice(required).forEach((p, i) => {
@@ -1616,7 +1616,7 @@ export class RustTestPrinter {
             const isMut = this.analysis.reassigned.has(p.name) || this.analysis.mutatedContainers.has(p.name) || this.analysis.needsMutValue.has(p.name);
             const def = p.defaultValue ? unwrapped(p.defaultValue) : undefined;
             if (!isMut && def?.kind === 'boolLit') {
-                this.line(`let ${ident} = match optional_args.get(${i}) { None | Some(Value::Null) => ${def.value}, Some(v) => crate::test_helpers::Truthy::truthy(v) };`);
+                this.line(`let ${ident} = match optional_args.get(${i}) { None | Some(Value::Null) => ${def.value}, Some(v) => Truthy::truthy(v) };`);
                 this.vars.set(p.name, 'bool');
             } else if (!isMut && def?.kind === 'dictLit' && def.entries.length === 0) {
                 this.line(`let ${ident} = get_arg_dict(optional_args, ${i});`);
@@ -1633,7 +1633,7 @@ export class RustTestPrinter {
                 this.vars.set(p.name, 'Value');
             }
         });
-        if (fn.name === 'testCryptography') this.line('let exchange = crate::tests_support::make_exchange(Value::Null);');
+        if (fn.name === 'testCryptography') this.line('let exchange = make_exchange(Value::Null);');
         this.statements(fn.body);
         if (this.returnsValue && fn.body.at(-1)?.kind !== 'returnStmt') {
             this.line(this.returnTy === 'Option<String>' ? 'None' : this.returnTy === 'Dict' ? 'Default::default()' : 'Value::Null');
@@ -1692,7 +1692,7 @@ export class RustTestPrinter {
                                 return;
                             }
                             this.vars.set(s.name, '&Value');
-                            this.line(`let ${name} = ${this.place(u.target)}.get(${this.int(key)} as usize).unwrap_or(&ccxt::value::NULL);`);
+                            this.line(`let ${name} = ${this.place(u.target)}.get(${this.int(key)} as usize).unwrap_or(&NULL);`);
                             return;
                         }
                         if (tgtTy === 'Option<&List>') {
@@ -1702,17 +1702,17 @@ export class RustTestPrinter {
                                 return;
                             }
                             this.vars.set(s.name, '&Value');
-                            this.line(`let ${name} = ${this.place(u.target)}.and_then(|a| a.get(${this.int(key)} as usize)).unwrap_or(&ccxt::value::NULL);`);
+                            this.line(`let ${name} = ${this.place(u.target)}.and_then(|a| a.get(${this.int(key)} as usize)).unwrap_or(&NULL);`);
                             return;
                         }
                         if (tgtTy === 'Dict' && key.kind === 'strLit') {
                             this.vars.set(s.name, '&Value');
-                            this.line(`let ${name} = ${this.place(u.target)}.get(${quote(key.value)}).unwrap_or(&ccxt::value::NULL);`);
+                            this.line(`let ${name} = ${this.place(u.target)}.get(${quote(key.value)}).unwrap_or(&NULL);`);
                             return;
                         }
                         if (tgtTy === 'Option<&Dict>' && key.kind === 'strLit') {
                             this.vars.set(s.name, '&Value');
-                            this.line(`let ${name} = ${this.place(u.target)}.and_then(|d| d.get(${quote(key.value)})).unwrap_or(&ccxt::value::NULL);`);
+                            this.line(`let ${name} = ${this.place(u.target)}.and_then(|d| d.get(${quote(key.value)})).unwrap_or(&NULL);`);
                             return;
                         }
                     }
@@ -1903,12 +1903,12 @@ export class RustTestPrinter {
             const canBorrow = tgtName && !this.analysis.reassigned.has(tgtName) && !this.analysis.mutatedContainers.has(tgtName)
                 && !this.analysis.reassigned.has(s.varName) && !this.analysis.mutatedContainers.has(s.varName);
             if (canBorrow) {
-                const items = `${this.mapIter(s.object)}.flat_map(indexmap::IndexMap::keys).map(String::as_str)`;
+                const items = `${this.mapIter(s.object)}.flat_map(IndexMap::keys).map(String::as_str)`;
                 this.open(`for ${rustIdent(s.varName)} in ${items}`);
                 this.loopBody(s.varName, '&str', s.body);
                 return;
             }
-            const items = `${this.mapIter(s.object)}.flat_map(indexmap::IndexMap::keys).map(|k| k.as_str().to_owned()).collect::<Vec<String>>()`;
+            const items = `${this.mapIter(s.object)}.flat_map(IndexMap::keys).map(|k| k.as_str().to_owned()).collect::<Vec<String>>()`;
             this.open(`for ${rustIdent(s.varName)} in ${items}`);
             this.loopBody(s.varName, 'String', s.body);
             return;
@@ -1920,12 +1920,12 @@ export class RustTestPrinter {
                 const canBorrow = tgtName && !this.analysis.reassigned.has(tgtName) && !this.analysis.mutatedContainers.has(tgtName)
                     && !this.analysis.reassigned.has(s.varName) && !this.analysis.mutatedContainers.has(s.varName);
                 if (canBorrow) {
-                    const items = `${this.mapIter(iter.target)}.flat_map(indexmap::IndexMap::keys).map(String::as_str)`;
+                    const items = `${this.mapIter(iter.target)}.flat_map(IndexMap::keys).map(String::as_str)`;
                     this.open(`for ${rustIdent(s.varName)} in ${items}`);
                     this.loopBody(s.varName, '&str', s.body);
                     return;
                 }
-                const items = `${this.mapIter(iter.target)}.flat_map(indexmap::IndexMap::keys).map(|k| k.as_str().to_owned()).collect::<Vec<String>>()`;
+                const items = `${this.mapIter(iter.target)}.flat_map(IndexMap::keys).map(|k| k.as_str().to_owned()).collect::<Vec<String>>()`;
                 this.open(`for ${rustIdent(s.varName)} in ${items}`);
                 this.loopBody(s.varName, 'String', s.body);
                 return;
@@ -1954,7 +1954,7 @@ export class RustTestPrinter {
                 this.loopBody(s.varName, '&Value', s.body);
                 return;
             }
-            const items = `(if let Value::Arr(__a) = ${this.value(iter)} { std::sync::Arc::unwrap_or_clone(__a) } else { Vec::new() })`;
+            const items = `(if let Value::Arr(__a) = ${this.value(iter)} { Arc::unwrap_or_clone(__a) } else { Vec::new() })`;
             const mutVar = this.analysis.reassigned.has(s.varName) || this.analysis.mutatedContainers.has(s.varName) || this.analysis.needsMutValue.has(s.varName) ? 'mut ' : '';
             this.open(`for ${mutVar}${rustIdent(s.varName)} in ${items}`);
             this.loopBody(s.varName, 'Value', s.body);
@@ -1995,12 +1995,12 @@ export class RustTestPrinter {
         const start = this.lines.length;
         this.level++;
         this.statements(s.tryBody);
-        if (scope.returns) this.line(`None::<${this.returnTy === 'Option<String>' ? 'Option<String>' : this.returnTy === 'Dict' ? 'ccxt::value::Dict' : 'Value'}>`);
+        if (scope.returns) this.line(`None::<${this.returnTy === 'Option<String>' ? 'Option<String>' : this.returnTy === 'Dict' ? 'Dict' : 'Value'}>`);
         const body = this.lines.splice(start);
         this.level--;
         this.boundary = outer;
-        const unwind = scope.async ? 'futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async' :
-            'std::panic::catch_unwind(std::panic::AssertUnwindSafe(||';
+        const unwind = scope.async ? 'FutureExt::catch_unwind(AssertUnwindSafe(async' :
+            'std::panic::catch_unwind(AssertUnwindSafe(||';
         this.open(`let __result = ${unwind}`);
         this.lines.push(...body);
         this.close(scope.async ? ')).await;' : '));');
@@ -2017,7 +2017,7 @@ export class RustTestPrinter {
             const saved = this.vars;
             if (s.catchVar) {
                 this.vars = new Map(saved).set(s.catchVar, 'CaughtError');
-                this.line(`let ${rustIdent(s.catchVar)} = ccxt::error::CaughtError::from_panic(__panic);`);
+                this.line(`let ${rustIdent(s.catchVar)} = CaughtError::from_panic(__panic);`);
             }
             this.statements(s.catchBody);
             this.vars = saved;
@@ -2031,9 +2031,9 @@ export class RustTestPrinter {
         const flag = call.method === 'testRequestStatically' ? 'requestTestsFailed' : 'responseTestsFailed';
         const future = this.selfCall(call);
         if (this.boundary) this.boundary.async = true;
-        this.open(`if let Err(__e) = std::panic::AssertUnwindSafe(${future}).catch_unwind().await`);
+        this.open(`if let Err(__e) = AssertUnwindSafe(${future}).catch_unwind().await`);
         this.line(`self.${flag} = true;`);
-        this.line('let __m = ccxt::error::CaughtError::from_panic(__e);');
+        this.line('let __m = CaughtError::from_panic(__e);');
         this.line('dump(&[Value::from(format!("[TEST_FAILURE] {}", __m))]);');
         this.close();
     }
@@ -2048,7 +2048,7 @@ export class RustTestPrinter {
         const exNull = directVarName(exchange) ? 'Value::Null' : this.value(exchange);
         this.line(`preloadWsMessages(${exNull}, ${this.value(url)}, ${this.value(messages)});`);
         if (sequence && second.kind === 'methodCall' && second.method === 'watchAndAssertSequence') {
-            this.line(`let ${name} = std::sync::Arc::new(vec![Value::Bool(true), ${this.value(second)}]);`);
+            this.line(`let ${name} = Arc::new(vec![Value::Bool(true), ${this.value(second)}]);`);
         } else if (first.kind === 'funcCall' && first.name === 'callExchangeMethodDynamically') {
             const watch = this.value(first);
             this.line(`let mut __watch = ${watch};`);
@@ -2061,7 +2061,7 @@ export class RustTestPrinter {
             this.line('__count += 1;');
             this.close();
             this.close();
-            this.line(`let ${name} = std::sync::Arc::new(vec![__watch, Value::Bool(true)]);`);
+            this.line(`let ${name} = Arc::new(vec![__watch, Value::Bool(true)]);`);
         } else throw new Error('Unexpected static WS injection sequence');
         this.vars.set(name, 'List');
         return true;
@@ -2117,10 +2117,10 @@ export class RustTestPrinter {
         const u = unwrapped(e);
         if (u.kind === 'arrayLit') {
             if (u.elements.some(el => el.spread)) throw new Error('Unsupported test array spread');
-            if (!u.elements.length) return 'ccxt::value::List::default()';
-            return `std::sync::Arc::new(vec![${u.elements.map(el => this.value(el.expr)).join(', ')}])`;
+            if (!u.elements.length) return 'List::default()';
+            return `Arc::new(vec![${u.elements.map(el => this.value(el.expr)).join(', ')}])`;
         }
-        return `std::sync::Arc::new(Vec::<Value>::new())`;
+        return `Arc::new(Vec::<Value>::new())`;
     }
     private dictLitEntries(e: Extract<IRExpr, { kind: 'dictLit' }>): string {
         return e.entries.map(entry => {
@@ -2137,12 +2137,12 @@ export class RustTestPrinter {
         }).join(', ');
     }
     private dictLitValue(e: Extract<IRExpr, { kind: 'dictLit' }>): string {
-        if (!e.entries.length) return 'Value::Map(indexmap::IndexMap::new())';
-        return `Value::Map(indexmap::IndexMap::from([${this.dictLitEntries(e)}]))`;
+        if (!e.entries.length) return 'Value::Map(IndexMap::new())';
+        return `Value::Map(IndexMap::from([${this.dictLitEntries(e)}]))`;
     }
     private dictLitArc(e: Extract<IRExpr, { kind: 'dictLit' }>): string {
-        if (!e.entries.length) return 'ccxt::value::Dict::default()';
-        return `std::sync::Arc::new(indexmap::IndexMap::from([${this.dictLitEntries(e)}]))`;
+        if (!e.entries.length) return 'Dict::default()';
+        return `Arc::new(IndexMap::from([${this.dictLitEntries(e)}]))`;
     }
 
     private mutValRef(e: IRExpr): string {
@@ -2153,32 +2153,32 @@ export class RustTestPrinter {
     // with NO leading unary `&` (avoiding Rust's `&x.m()` == `&(x.m())` precedence trap).
     private valueRef(e: IRExpr): string {
         const u = unwrapped(e);
-        if (u.kind === 'nullLit') return 'ccxt::value::NULL';
+        if (u.kind === 'nullLit') return 'NULL';
         const ty = this.localTy(u);
         if (ty === 'Value' || ty === '&Value' || ty === '&mut Value') return this.place(u);
         if (u.kind === 'arrGet' || u.kind === 'dictGet') {
             const tgtTy = this.localTy(u.target);
             const key = u.kind === 'dictGet' ? u.key : u.index;
             if (tgtTy === 'List' || tgtTy === 'Vec<Value>') {
-                return `${this.place(u.target)}.get(${this.int(key)} as usize).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.get(${this.int(key)} as usize).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Option<&List>') {
-                return `${this.place(u.target)}.and_then(|a| a.get(${this.int(key)} as usize)).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.and_then(|a| a.get(${this.int(key)} as usize)).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Dict' && key.kind === 'strLit') {
-                return `${this.place(u.target)}.get(${quote(key.value)}).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.get(${quote(key.value)}).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Option<&Dict>' && key.kind === 'strLit') {
-                return `${this.place(u.target)}.and_then(|d| d.get(${quote(key.value)})).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.and_then(|d| d.get(${quote(key.value)})).unwrap_or(&NULL)`;
             }
         }
         if (u.kind === 'propGet' && u.target.kind !== 'thisRef') {
             const tgtTy = this.localTy(u.target);
             if (tgtTy === 'Dict') {
-                return `${this.place(u.target)}.get(${quote(u.prop)}).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.get(${quote(u.prop)}).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Option<&Dict>') {
-                return `${this.place(u.target)}.and_then(|d| d.get(${quote(u.prop)})).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.and_then(|d| d.get(${quote(u.prop)})).unwrap_or(&NULL)`;
             }
         }
         return this.value(u);
@@ -2188,7 +2188,7 @@ export class RustTestPrinter {
     // NEVER chain `.method()` directly onto the result of `borrowValue` — use `valueRef` instead.
     private borrowValue(e: IRExpr): string {
         const u = unwrapped(e);
-        if (u.kind === 'nullLit') return '&ccxt::value::NULL';
+        if (u.kind === 'nullLit') return '&NULL';
         const ty = this.localTy(u);
         if (ty === '&Value') return this.place(u);
         if (ty === '&mut Value') return `&*${this.place(u)}`;
@@ -2197,25 +2197,25 @@ export class RustTestPrinter {
             const tgtTy = this.localTy(u.target);
             const key = u.kind === 'dictGet' ? u.key : u.index;
             if (tgtTy === 'List' || tgtTy === 'Vec<Value>') {
-                return `${this.place(u.target)}.get(${this.int(key)} as usize).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.get(${this.int(key)} as usize).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Option<&List>') {
-                return `${this.place(u.target)}.and_then(|a| a.get(${this.int(key)} as usize)).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.and_then(|a| a.get(${this.int(key)} as usize)).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Dict' && key.kind === 'strLit') {
-                return `${this.place(u.target)}.get(${quote(key.value)}).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.get(${quote(key.value)}).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Option<&Dict>' && key.kind === 'strLit') {
-                return `${this.place(u.target)}.and_then(|d| d.get(${quote(key.value)})).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.and_then(|d| d.get(${quote(key.value)})).unwrap_or(&NULL)`;
             }
         }
         if (u.kind === 'propGet' && u.target.kind !== 'thisRef') {
             const tgtTy = this.localTy(u.target);
             if (tgtTy === 'Dict') {
-                return `${this.place(u.target)}.get(${quote(u.prop)}).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.get(${quote(u.prop)}).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Option<&Dict>') {
-                return `${this.place(u.target)}.and_then(|d| d.get(${quote(u.prop)})).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.and_then(|d| d.get(${quote(u.prop)})).unwrap_or(&NULL)`;
             }
         }
         return `&${this.value(u)}`;
@@ -2251,16 +2251,16 @@ export class RustTestPrinter {
             const tgtTy = this.localTy(u.target);
             const key = u.kind === 'dictGet' ? u.key : u.index;
             if (tgtTy === 'List' || tgtTy === 'Vec<Value>') {
-                return `${this.place(u.target)}.get(${this.int(key)} as usize).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.get(${this.int(key)} as usize).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Option<&List>') {
-                return `${this.place(u.target)}.and_then(|a| a.get(${this.int(key)} as usize)).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.and_then(|a| a.get(${this.int(key)} as usize)).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Dict' && key.kind === 'strLit') {
-                return `${this.place(u.target)}.get(${quote(key.value)}).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.get(${quote(key.value)}).unwrap_or(&NULL)`;
             }
             if (tgtTy === 'Option<&Dict>' && key.kind === 'strLit') {
-                return `${this.place(u.target)}.and_then(|d| d.get(${quote(key.value)})).unwrap_or(&ccxt::value::NULL)`;
+                return `${this.place(u.target)}.and_then(|d| d.get(${quote(key.value)})).unwrap_or(&NULL)`;
             }
         }
         if (u.kind === 'funcCall' && u.name === 'getRootException') return this.display(u.args[0]);
@@ -2284,13 +2284,13 @@ export class RustTestPrinter {
         return this.borrowValue(e);
     }
 
-    // Produces an `impl ccxt::value::ScalarArg` argument without cloning.
+    // Produces an `impl ScalarArg` argument without cloning.
     private scalarArg(e: IRExpr): string {
         const u = unwrapped(e);
         if (u.kind === 'strLit') return quote(u.value);
         if (u.kind === 'intLit') return `${u.raw ?? u.value}i64`;
         if (u.kind === 'floatLit') return `${u.value}f64`;
-        if (u.kind === 'nullLit') return '&ccxt::value::NULL';
+        if (u.kind === 'nullLit') return '&NULL';
         const ty = this.localTy(u);
         if (ty === '&mut Value') return `&*${this.place(u)}`;
         if (ty === '&Value' || ty === '&str' || ty === 'i64' || ty === 'f64' || ty === 'Option<i64>' || ty === 'Option<&str>') {
@@ -2456,16 +2456,16 @@ export class RustTestPrinter {
             case 'Option<&str>': return `${name}.is_some_and(|s| !s.is_empty())`;
             case 'Option<&Dict>': return `${name}.is_some_and(|d| !d.is_empty())`;
             case 'Option<&List>': return `${name}.is_some_and(|a| !a.is_empty())`;
-            case 'Value': return `crate::test_helpers::Truthy::truthy(&${name})`;
-            case '&Value': return `crate::test_helpers::Truthy::truthy(${name})`;
-            case '&mut Value': return `crate::test_helpers::Truthy::truthy(&*${name})`;
+            case 'Value': return `Truthy::truthy(&${name})`;
+            case '&Value': return `Truthy::truthy(${name})`;
+            case '&mut Value': return `Truthy::truthy(&*${name})`;
             default: break;
             }
         }
         if (u.kind === 'arrGet' || u.kind === 'dictGet') {
             const tgtTy = this.localTy(u.target);
             if (tgtTy === 'List' || tgtTy === 'Vec<Value>' || tgtTy === 'Option<&List>' || tgtTy === 'Dict' || tgtTy === 'Option<&Dict>') {
-                return `crate::test_helpers::Truthy::truthy(${this.borrowValue(u)})`;
+                return `Truthy::truthy(${this.borrowValue(u)})`;
             }
         }
         const v = this.render(u);
@@ -2478,8 +2478,8 @@ export class RustTestPrinter {
         case 'Option<i64>': return `${v.code}.is_some_and(|n| n != 0)`;
         case 'Option<String>': return `${v.code}.as_deref().is_some_and(|s| !s.is_empty())`;
         case 'Option<&str>': return `${v.code}.is_some_and(|s| !s.is_empty())`;
-        case '&Value': return `crate::test_helpers::Truthy::truthy(${v.code})`;
-        default: return `crate::test_helpers::Truthy::truthy(&${boxed(v)})`;
+        case '&Value': return `Truthy::truthy(${v.code})`;
+        default: return `Truthy::truthy(&${boxed(v)})`;
         }
     }
     private int(e: IRExpr): string {
@@ -2634,7 +2634,7 @@ export class RustTestPrinter {
         case 'dictLit': return expr(this.dictLitValue(e));
         case 'varRef': {
             if (e.cryptoAlgo) return expr(quote(e.cryptoAlgo), '&str');
-            if (e.isClassOrConst) return expr(`ccxt::runtime::${e.name}`, 'i64');
+            if (e.isClassOrConst) return expr(e.name, 'i64');
             return this.local(e, this.vars.get(e.name) ?? 'Value');
         }
         case 'thisRef': throw new Error('Test runner cannot be passed as a Value');
@@ -2712,26 +2712,26 @@ export class RustTestPrinter {
             return expr(`${this.valueRef(e.target)}.as_map().is_some_and(|d| d.contains_key(${keyStr}))`, 'bool');
         }
         case 'dictKeys':
-            return expr(`std::sync::Arc::new(${this.mapIter(e.target)}.flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())`, 'List');
+            return expr(`Arc::new(${this.mapIter(e.target)}.flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())`, 'List');
         case 'dictValues': {
             const u = unwrapped(e.target);
             const ty = this.localTy(u);
             if (ty === 'Dict' && this.canMove(u)) {
-                return expr(`std::sync::Arc::new(std::sync::Arc::unwrap_or_clone(${this.place(u)}).into_values().collect::<Vec<Value>>())`, 'List');
+                return expr(`Arc::new(Arc::unwrap_or_clone(${this.place(u)}).into_values().collect::<Vec<Value>>())`, 'List');
             }
             if (ty === 'Value' && this.canMove(u)) {
-                return expr(`std::sync::Arc::new(if let Value::Dict(__m) = ${this.place(u)} { std::sync::Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() })`, 'List');
+                return expr(`Arc::new(if let Value::Dict(__m) = ${this.place(u)} { Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() })`, 'List');
             }
             if (ty === undefined) {
-                return expr(`std::sync::Arc::new(if let Value::Dict(__m) = ${this.value(u)} { std::sync::Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() })`, 'List');
+                return expr(`Arc::new(if let Value::Dict(__m) = ${this.value(u)} { Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() })`, 'List');
             }
-            return expr(`std::sync::Arc::new(${this.mapIter(u)}.flat_map(indexmap::IndexMap::values).cloned().collect::<Vec<Value>>())`, 'List');
+            return expr(`Arc::new(${this.mapIter(u)}.flat_map(IndexMap::values).cloned().collect::<Vec<Value>>())`, 'List');
         }
         case 'strIncludes': return expr(`${this.str(e.target)}.contains(${this.str(e.search)})`, 'bool');
         case 'strIndexOf': return expr(`${this.str(e.target)}.find(${this.str(e.search)}).map_or(-1i64, |i| i as i64)`, 'i64');
         case 'strStartsWith': return expr(`${this.str(e.target)}.starts_with(${this.str(e.prefix)})`, 'bool');
         case 'strEndsWith': return expr(`${this.str(e.target)}.ends_with(${this.str(e.suffix)})`, 'bool');
-        case 'strSplit': return expr(`std::sync::Arc::new(${this.str(e.target)}.split(${this.str(e.sep)}).map(Value::from).collect::<Vec<Value>>())`, 'List');
+        case 'strSplit': return expr(`Arc::new(${this.str(e.target)}.split(${this.str(e.sep)}).map(Value::from).collect::<Vec<Value>>())`, 'List');
         case 'strReplace': case 'strReplaceAll': {
             const replace = e.kind === 'strReplace' ? 'replacen' : 'replace';
             return expr(`${this.str(e.target)}.${replace}(${this.str(e.search)}, ${this.str(e.replacement)}${replace === 'replacen' ? ', 1' : ''})`, 'String');
@@ -2771,8 +2771,8 @@ export class RustTestPrinter {
             const dest = this.place(e.target);
             const ty = this.localTy(e.target);
             if (ty === 'Vec<Value>') return expr(`${dest}.push(${item})`, '()');
-            if (ty === 'List') return expr(`{ let item = ${item}; std::sync::Arc::make_mut(&mut ${dest}).push(item); }`, '()');
-            return expr(`{ let item = ${item}; if let Value::Arr(a) = ${this.mutValRef(e.target)} { std::sync::Arc::make_mut(a).push(item); } }`, '()');
+            if (ty === 'List') return expr(`{ let item = ${item}; Arc::make_mut(&mut ${dest}).push(item); }`, '()');
+            return expr(`{ let item = ${item}; if let Value::Arr(a) = ${this.mutValRef(e.target)} { Arc::make_mut(a).push(item); } }`, '()');
         }
         case 'arrIncludes': {
             const ty = this.localTy(e.target);
@@ -2855,10 +2855,10 @@ export class RustTestPrinter {
             const method = e.method === 'stringDiv' && e.args.length === 3 ? 'stringDivPrec' : e.method;
             const renderedArgs = e.args.map((a, idx) =>
                 method === 'stringDivPrec' && idx === 2 ? this.borrowValue(a) : this.preciseArg(a));
-            return expr(`ccxt::precise::Precise::${method}(${renderedArgs.join(', ')})`);
+            return expr(`Precise::${method}(${renderedArgs.join(', ')})`);
         }
         case 'newExpr': {
-            if (e.className === 'ccxt.Exchange') return expr(`crate::tests_support::make_exchange(${e.args[0] ? this.value(e.args[0]) : 'Value::Null'})`, 'Exchange');
+            if (e.className === 'ccxt.Exchange') return expr(`make_exchange(${e.args[0] ? this.value(e.args[0]) : 'Value::Null'})`, 'Exchange');
             if (e.className.startsWith('ArrayCache')) return expr(`${e.className}::new(${e.args[0] ? this.intoValueArg(e.args[0]) : 'Value::Null'})`, 'Cache');
             if (['IndexedOrderBook', 'CountedOrderBook', 'OrderBook'].includes(e.className)) {
                 return expr(`${BOOK}::from_value(${e.className}::new(${e.args[0] ? this.value(e.args[0]) : 'Value::Null'}, ${e.args[1] ? this.value(e.args[1]) : 'Value::Null'}))`, 'Book');
@@ -3128,26 +3128,26 @@ export class RustTestPrinter {
         const target = unwrapped(e.target);
         if (target.kind === 'propGet' && this.localTy(target.target) === 'Exchange') {
             const field = `${this.place(target.target)}.${rustIdent(target.prop)}`;
-            return expr(`{ let __v = ${value}; std::sync::Arc::make_mut(&mut ${field}).insert(${key}, __v); }`, '()');
+            return expr(`{ let __v = ${value}; Arc::make_mut(&mut ${field}).insert(${key}, __v); }`, '()');
         }
         let dest: string;
         if (target.kind === 'propGet' && target.target.kind !== 'thisRef' || target.kind === 'dictGet') {
             const sub = target.kind === 'propGet' ? quote(target.prop) : this.str(target.key);
             const outerTy = this.localTy(target.target);
             if (outerTy === 'Dict') {
-                dest = `if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut ${this.place(target.target)}).get_mut(${sub}) { std::sync::Arc::make_mut(__d).insert(__k, __v); }`;
+                dest = `if let Some(Value::Dict(__d)) = Arc::make_mut(&mut ${this.place(target.target)}).get_mut(${sub}) { Arc::make_mut(__d).insert(__k, __v); }`;
             } else {
-                dest = `if let Value::Dict(__outer) = ${this.mutValRef(target.target)} { if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(__outer).get_mut(${sub}) { std::sync::Arc::make_mut(__d).insert(__k, __v); } }`;
+                dest = `if let Value::Dict(__outer) = ${this.mutValRef(target.target)} { if let Some(Value::Dict(__d)) = Arc::make_mut(__outer).get_mut(${sub}) { Arc::make_mut(__d).insert(__k, __v); } }`;
             }
         } else if (e.kind === 'arrSet') {
             const tty = this.localTy(target);
-            if (tty === 'List') dest = `std::sync::Arc::make_mut(&mut ${this.place(target)})[__k] = __v;`;
+            if (tty === 'List') dest = `Arc::make_mut(&mut ${this.place(target)})[__k] = __v;`;
             else if (tty === 'Vec<Value>') dest = `${this.place(target)}[__k] = __v;`;
-            else dest = `if let Value::Arr(__a) = ${this.mutValRef(target)} { std::sync::Arc::make_mut(__a)[__k] = __v; }`;
+            else dest = `if let Value::Arr(__a) = ${this.mutValRef(target)} { Arc::make_mut(__a)[__k] = __v; }`;
         } else {
             const tty = this.localTy(target);
-            if (tty === 'Dict') dest = `std::sync::Arc::make_mut(&mut ${this.place(target)}).insert(__k, __v);`;
-            else dest = `if let Value::Dict(__d) = ${this.mutValRef(target)} { std::sync::Arc::make_mut(__d).insert(__k, __v); }`;
+            if (tty === 'Dict') dest = `Arc::make_mut(&mut ${this.place(target)}).insert(__k, __v);`;
+            else dest = `if let Value::Dict(__d) = ${this.mutValRef(target)} { Arc::make_mut(__d).insert(__k, __v); }`;
         }
         return expr(`{ let __k = ${key}; let __v = ${value}; ${dest} }`, '()');
     }
@@ -3390,7 +3390,7 @@ export class RustTestPrinter {
             return expr(this.wrapLets(lets, name === 'callExchangeMethodDynamically' ? this.awaitCall(call) : call));
         }
         case 'ecdsa': return expr(`exchange.ecdsa(${this.str(a)}, ${this.str(b)}, ${this.str(c)}, ${this.optStr(d)})`, 'Dict');
-        case 'eddsa': return expr(`exchange.eddsa(match ${this.value(a)} { Value::Arr(__b) => ccxt::value::Bytes(__b), _ => Default::default() }, ${this.value(b)}, ${this.str(c)})`, 'String');
+        case 'eddsa': return expr(`exchange.eddsa(match ${this.value(a)} { Value::Arr(__b) => Bytes(__b), _ => Default::default() }, ${this.value(b)}, ${this.str(c)})`, 'String');
         case 'rsa': return expr(`exchange.rsa(${this.str(a)}, ${this.str(b)}, ${this.str(c)})`, 'String');
         case 'totp': return expr(`exchange.totp(${this.str(a)})`, 'String');
         case 'jwt': {
@@ -3495,7 +3495,7 @@ export class RustTestPrinter {
 
         if (method === 'safe_string' && (e.args.length === 2 || (e.args.length === 3 && (unwrapped(c).kind === 'strLit' || unwrapped(c).kind === 'nullLit')))) {
             const def = e.args.length === 3 && unwrapped(c).kind === 'strLit'
-                ? `&[&${quote((unwrapped(c) as Extract<IRExpr, { kind: 'strLit' }>).value)} as &dyn ccxt::value::ScalarArg]`
+                ? `&[&${quote((unwrapped(c) as Extract<IRExpr, { kind: 'strLit' }>).value)} as &dyn ScalarArg]`
                 : '&[]';
             return expr(`${recv}.safe_string_opt(${this.keyReadArg(a)}, ${this.scalarArg(b)}, ${def})`, 'Option<String>');
         }
@@ -3507,7 +3507,7 @@ export class RustTestPrinter {
         }
         if (method === 'in_array') {
             if (base) return expr(`${recv}.in_array(${this.needleArg(a)}, ${this.containerArg(b)})`, 'bool');
-            return expr(`{ let __n = ${this.needleArg(a)}; ccxt::exchange_stubs::ContainerArg::any_item(&(${this.containerArg(b)}), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }`, 'bool');
+            return expr(`{ let __n = ${this.needleArg(a)}; ContainerArg::any_item(&(${this.containerArg(b)}), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }`, 'bool');
         }
         if (base && method === 'omit') {
             const tail = e.args.slice(2).map(arg => this.value(arg)).join(', ');
@@ -3614,7 +3614,7 @@ export class RustTestPrinter {
         const [a, b, c, d, headers, body, response, requestHeaders, requestBody] = e.args;
         switch (method) {
         case 'convert_expire_date': return expr(`${recv}.${method}(${this.optStr(a)})`);
-        case 'safe_market': return expr(`if let Value::Dict(d) = ccxt::types::IntoRaw::into_raw(${recv}.safe_market(${this.optStr(a)}, None, &[])) { d } else { Default::default() }`, 'Dict');
+        case 'safe_market': return expr(`if let Value::Dict(d) = IntoRaw::into_raw(${recv}.safe_market(${this.optStr(a)}, None, &[])) { d } else { Default::default() }`, 'Dict');
         case 'safe_position': return expr(`${recv}.safe_position(${this.dict(a)})`, 'Dict');
         case 'filter_by_array': return expr(`${recv}.filter_by_array(${this.value(a)}, ${this.value(b)}, ${this.value(c)}, &[${d ? this.value(d) : ''}])`);
         case 'safe_order':
@@ -3643,7 +3643,7 @@ export class RustTestPrinter {
         case 'handle_market_type_and_params': case 'handle_margin_mode_and_params': {
             const args = [this.value(a)];
             if (method === 'handle_market_type_and_params') {
-                args.push(b.kind === 'nullLit' ? 'None' : `<Option<ccxt::types::Market> as ccxt::types::FromRaw>::from_raw(${this.value(b)}).as_ref()`);
+                args.push(b.kind === 'nullLit' ? 'None' : `<Option<Market> as FromRaw>::from_raw(${this.value(b)}).as_ref()`);
             }
             args.push(`&[${e.args.slice(args.length).map(x => this.borrowValue(x)).join(', ')}]`);
             return `${recv}.${method}(${args.join(', ')})`;
