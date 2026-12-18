@@ -1787,12 +1787,8 @@ public partial class kalshi : PredictionExchange
         {
             defaultTif = "good_till_canceled";
         }
-        (string?, IDictionary<string, object>) _tuple5 = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "time_in_force", defaultTif);
-        string timeInForce = _tuple5.Item1;
-        IDictionary<string, object> paramsTimeInForce = _tuple5.Item2;
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(paramsTimeInForce, "createOrder", "self_trade_prevention_type", "taker_at_cross");
-        string stp = _tuple6.Item1;
-        IDictionary<string, object> paramsSelfTradePreventionType = _tuple6.Item2;
+        (string timeInForce, IDictionary<string, object> paramsTimeInForce) = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "time_in_force", defaultTif);
+        (string stp, IDictionary<string, object> paramsSelfTradePreventionType) = this.handleOptionStringAndParams(paramsTimeInForce, "createOrder", "self_trade_prevention_type", "taker_at_cross");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "ticker", ticker }, { "side", bookSide }, { "count", this.numberToString(amount) }, { "time_in_force", timeInForce }, { "self_trade_prevention_type", stp } };
         if ((yesPrice != null))
         {

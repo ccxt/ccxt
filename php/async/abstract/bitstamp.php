@@ -10,3637 +10,3637 @@ abstract class bitstamp extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_ohlc_pair($params = array()) {
+    public function public_get_ohlc_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ohlc/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_order_book_pair($params = array()) {
+    public function public_get_order_book_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order_book/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_ticker($params = array()) {
+    public function public_get_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_ticker_hour_pair($params = array()) {
+    public function public_get_ticker_hour_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker_hour/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_ticker_pair($params = array()) {
+    public function public_get_ticker_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_transactions_pair($params = array()) {
+    public function public_get_transactions_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transactions/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_trading_pairs_info($params = array()) {
+    public function public_get_trading_pairs_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trading-pairs-info/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_markets($params = array()) {
+    public function public_get_markets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_currencies($params = array()) {
+    public function public_get_currencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currencies/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_eur_usd($params = array()) {
+    public function public_get_eur_usd($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eur_usd/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_travel_rule_vasps($params = array()) {
+    public function public_get_travel_rule_vasps($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/vasps/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_funding_rate_market_symbol($params = array()) {
+    public function public_get_funding_rate_market_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding_rate/{market_symbol}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_funding_rate_history_pair($params = array()) {
+    public function public_get_funding_rate_history_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding_rate_history/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_derivatives_market_hours($params = array()) {
+    public function public_get_derivatives_market_hours($params = array()): \React\Promise\PromiseInterface {
         return $this->request('derivatives/market_hours/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_derivatives_market_hours_market_symbol($params = array()) {
+    public function public_get_derivatives_market_hours_market_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('derivatives/market_hours/{market_symbol}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_margin_tiers($params = array()) {
+    public function public_get_margin_tiers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin_tiers/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_travel_rule_contacts($params = array()) {
+    public function private_get_travel_rule_contacts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/contacts/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_contacts_contact_uuid($params = array()) {
+    public function private_get_contacts_contact_uuid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('contacts/{contact_uuid}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_travel_rule_utxo_xpub_registrations($params = array()) {
+    public function private_get_travel_rule_utxo_xpub_registrations($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/utxo/xpub_registrations/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_travel_rule_utxo_xpub_registrations_registration_id($params = array()) {
+    public function private_get_travel_rule_utxo_xpub_registrations_registration_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/utxo/xpub_registrations/{registration_id}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_travel_rule_address_verification($params = array()) {
+    public function private_get_travel_rule_address_verification($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/address_verification/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_travel_rule_contacts_contact_uuid($params = array()) {
+    public function private_get_travel_rule_contacts_contact_uuid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/contacts/{contact_uuid}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_travel_rule_satoshi_test($params = array()) {
+    public function private_get_travel_rule_satoshi_test($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/satoshi_test/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_travel_rule_satoshi_test_satoshi_test_uid($params = array()) {
+    public function private_get_travel_rule_satoshi_test_satoshi_test_uid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/satoshi_test/{satoshi_test_uid}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_crypto_transactions_deposits($params = array()) {
+    public function private_get_crypto_transactions_deposits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crypto-transactions/deposits/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_earn_subscriptions($params = array()) {
+    public function private_get_earn_subscriptions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/subscriptions/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_earn_transactions($params = array()) {
+    public function private_get_earn_transactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/transactions/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_trade_history($params = array()) {
+    public function private_get_trade_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_history/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_trade_history_pair($params = array()) {
+    public function private_get_trade_history_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_history/{pair}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_my_markets($params = array()) {
+    public function private_get_my_markets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('my_markets/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_open_positions($params = array()) {
+    public function private_get_open_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_positions/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_open_positions_market_symbol($params = array()) {
+    public function private_get_open_positions_market_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_positions/{market_symbol}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_position_status_position_id($params = array()) {
+    public function private_get_position_status_position_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_status/{position_id}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_position_history($params = array()) {
+    public function private_get_position_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_history/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_position_history_market_symbol($params = array()) {
+    public function private_get_position_history_market_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_history/{market_symbol}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_position_settlement_transactions($params = array()) {
+    public function private_get_position_settlement_transactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_settlement_transactions/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_position_settlement_transactions_transaction_id($params = array()) {
+    public function private_get_position_settlement_transactions_transaction_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_settlement_transactions/{transaction_id}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_margin_info($params = array()) {
+    public function private_get_margin_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin_info/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_leverage_settings($params = array()) {
+    public function private_get_leverage_settings($params = array()): \React\Promise\PromiseInterface {
         return $this->request('leverage_settings/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_collateral_currencies($params = array()) {
+    public function private_get_collateral_currencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('collateral_currencies/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_account_balances($params = array()) {
+    public function private_post_account_balances($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account_balances/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_account_balances_currency($params = array()) {
+    public function private_post_account_balances_currency($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account_balances/{currency}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_balance($params = array()) {
+    public function private_post_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('balance/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_balance_pair($params = array()) {
+    public function private_post_balance_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('balance/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_bch_withdrawal($params = array()) {
+    public function private_post_bch_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('bch_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_bch_address($params = array()) {
+    public function private_post_bch_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('bch_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_user_transactions($params = array()) {
+    public function private_post_user_transactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('user_transactions/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_user_transactions_pair($params = array()) {
+    public function private_post_user_transactions_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('user_transactions/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_crypto_transactions($params = array()) {
+    public function private_post_crypto_transactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crypto-transactions/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function private_post_crypto_transactions_deposits_deposit_id($params = array()) {
+    public function private_post_crypto_transactions_deposits_deposit_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crypto-transactions/deposits/{deposit_id}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_crypto_transactions_deposits_deposit_id_reject($params = array()) {
+    public function private_post_crypto_transactions_deposits_deposit_id_reject($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crypto-transactions/deposits/{deposit_id}/reject/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_open_order($params = array()) {
+    public function private_post_open_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_order', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_open_orders($params = array()) {
+    public function private_post_open_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_orders/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_open_orders_all($params = array()) {
+    public function private_post_open_orders_all($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_orders/all/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_open_orders_pair($params = array()) {
+    public function private_post_open_orders_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_orders/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_replace_order($params = array()) {
+    public function private_post_replace_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('replace_order/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_order_status($params = array()) {
+    public function private_post_order_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order_status/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cancel_order($params = array()) {
+    public function private_post_cancel_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel_order/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cancel_all_orders($params = array()) {
+    public function private_post_cancel_all_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel_all_orders/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cancel_all_orders_pair($params = array()) {
+    public function private_post_cancel_all_orders_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel_all_orders/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_buy_pair($params = array()) {
+    public function private_post_buy_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('buy/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_buy_market_pair($params = array()) {
+    public function private_post_buy_market_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('buy/market/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_buy_instant_pair($params = array()) {
+    public function private_post_buy_instant_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('buy/instant/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sell_pair($params = array()) {
+    public function private_post_sell_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sell/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sell_market_pair($params = array()) {
+    public function private_post_sell_market_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sell/market/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sell_instant_pair($params = array()) {
+    public function private_post_sell_instant_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sell/instant/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_transfer_to_main($params = array()) {
+    public function private_post_transfer_to_main($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfer-to-main/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_transfer_from_main($params = array()) {
+    public function private_post_transfer_from_main($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfer-from-main/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_my_trading_pairs($params = array()) {
+    public function private_post_my_trading_pairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('my_trading_pairs/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_fees_trading($params = array()) {
+    public function private_post_fees_trading($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees/trading/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_fees_trading_market_symbol($params = array()) {
+    public function private_post_fees_trading_market_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees/trading/{market_symbol}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_fees_withdrawal($params = array()) {
+    public function private_post_fees_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees/withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_fees_withdrawal_currency($params = array()) {
+    public function private_post_fees_withdrawal_currency($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees/withdrawal/{currency}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_withdrawal_requests($params = array()) {
+    public function private_post_withdrawal_requests($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawal-requests/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_withdrawal_open($params = array()) {
+    public function private_post_withdrawal_open($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawal/open/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_withdrawal_status($params = array()) {
+    public function private_post_withdrawal_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawal/status/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_withdrawal_cancel($params = array()) {
+    public function private_post_withdrawal_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawal/cancel/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_liquidation_address_new($params = array()) {
+    public function private_post_liquidation_address_new($params = array()): \React\Promise\PromiseInterface {
         return $this->request('liquidation_address/new/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_liquidation_address_info($params = array()) {
+    public function private_post_liquidation_address_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('liquidation_address/info/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_instant_convert_address_new($params = array()) {
+    public function private_post_instant_convert_address_new($params = array()): \React\Promise\PromiseInterface {
         return $this->request('instant_convert_address/new/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_instant_convert_address_info($params = array()) {
+    public function private_post_instant_convert_address_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('instant_convert_address/info/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_close_position($params = array()) {
+    public function private_post_close_position($params = array()): \React\Promise\PromiseInterface {
         return $this->request('close_position/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_close_positions($params = array()) {
+    public function private_post_close_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('close_positions/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function private_post_adjust_position_collateral($params = array()) {
+    public function private_post_adjust_position_collateral($params = array()): \React\Promise\PromiseInterface {
         return $this->request('adjust_position_collateral/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_collateral_change_impact($params = array()) {
+    public function private_post_collateral_change_impact($params = array()): \React\Promise\PromiseInterface {
         return $this->request('collateral_change_impact/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_estimated_order_impact($params = array()) {
+    public function private_post_estimated_order_impact($params = array()): \React\Promise\PromiseInterface {
         return $this->request('estimated_order_impact/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_leverage_settings($params = array()) {
+    public function private_post_leverage_settings($params = array()): \React\Promise\PromiseInterface {
         return $this->request('leverage_settings/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_btc_unconfirmed($params = array()) {
+    public function private_post_btc_unconfirmed($params = array()): \React\Promise\PromiseInterface {
         return $this->request('btc_unconfirmed/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_websockets_token($params = array()) {
+    public function private_post_websockets_token($params = array()): \React\Promise\PromiseInterface {
         return $this->request('websockets_token/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_revoke_all_api_keys($params = array()) {
+    public function private_post_revoke_all_api_keys($params = array()): \React\Promise\PromiseInterface {
         return $this->request('revoke_all_api_keys/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_get_max_order_amount($params = array()) {
+    public function private_post_get_max_order_amount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('get_max_order_amount/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_order_data($params = array()) {
+    public function private_post_order_data($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order_data/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_account_order_data($params = array()) {
+    public function private_post_account_order_data($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account_order_data/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_currency_withdrawal($params = array()) {
+    public function private_post_currency_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('{currency}_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_currency_address($params = array()) {
+    public function private_post_currency_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('{currency}_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_btc_withdrawal($params = array()) {
+    public function private_post_btc_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('btc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_btc_address($params = array()) {
+    public function private_post_btc_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('btc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ripple_withdrawal($params = array()) {
+    public function private_post_ripple_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ripple_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ripple_address($params = array()) {
+    public function private_post_ripple_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ripple_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ltc_withdrawal($params = array()) {
+    public function private_post_ltc_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ltc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ltc_address($params = array()) {
+    public function private_post_ltc_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ltc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_eth_withdrawal($params = array()) {
+    public function private_post_eth_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eth_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_eth_address($params = array()) {
+    public function private_post_eth_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eth_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_xrp_withdrawal($params = array()) {
+    public function private_post_xrp_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('xrp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_xrp_address($params = array()) {
+    public function private_post_xrp_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('xrp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_xlm_withdrawal($params = array()) {
+    public function private_post_xlm_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('xlm_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_xlm_address($params = array()) {
+    public function private_post_xlm_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('xlm_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_pax_withdrawal($params = array()) {
+    public function private_post_pax_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pax_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_pax_address($params = array()) {
+    public function private_post_pax_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pax_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_link_withdrawal($params = array()) {
+    public function private_post_link_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('link_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_link_address($params = array()) {
+    public function private_post_link_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('link_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_usdc_withdrawal($params = array()) {
+    public function private_post_usdc_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('usdc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_usdc_address($params = array()) {
+    public function private_post_usdc_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('usdc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_omg_withdrawal($params = array()) {
+    public function private_post_omg_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('omg_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_omg_address($params = array()) {
+    public function private_post_omg_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('omg_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_dai_withdrawal($params = array()) {
+    public function private_post_dai_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dai_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_dai_address($params = array()) {
+    public function private_post_dai_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dai_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_knc_withdrawal($params = array()) {
+    public function private_post_knc_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('knc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_knc_address($params = array()) {
+    public function private_post_knc_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('knc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_mkr_withdrawal($params = array()) {
+    public function private_post_mkr_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mkr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_mkr_address($params = array()) {
+    public function private_post_mkr_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mkr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_zrx_withdrawal($params = array()) {
+    public function private_post_zrx_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('zrx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_zrx_address($params = array()) {
+    public function private_post_zrx_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('zrx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_gusd_withdrawal($params = array()) {
+    public function private_post_gusd_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gusd_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_gusd_address($params = array()) {
+    public function private_post_gusd_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gusd_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_aave_withdrawal($params = array()) {
+    public function private_post_aave_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('aave_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_aave_address($params = array()) {
+    public function private_post_aave_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('aave_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_bat_withdrawal($params = array()) {
+    public function private_post_bat_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('bat_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_bat_address($params = array()) {
+    public function private_post_bat_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('bat_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_uma_withdrawal($params = array()) {
+    public function private_post_uma_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('uma_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_uma_address($params = array()) {
+    public function private_post_uma_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('uma_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_snx_withdrawal($params = array()) {
+    public function private_post_snx_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('snx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_snx_address($params = array()) {
+    public function private_post_snx_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('snx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_uni_withdrawal($params = array()) {
+    public function private_post_uni_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('uni_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_uni_address($params = array()) {
+    public function private_post_uni_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('uni_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_yfi_withdrawal($params = array()) {
+    public function private_post_yfi_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('yfi_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_yfi_address($params = array()) {
+    public function private_post_yfi_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('yfi_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_audio_withdrawal($params = array()) {
+    public function private_post_audio_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('audio_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_audio_address($params = array()) {
+    public function private_post_audio_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('audio_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_crv_withdrawal($params = array()) {
+    public function private_post_crv_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crv_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_crv_address($params = array()) {
+    public function private_post_crv_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crv_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_algo_withdrawal($params = array()) {
+    public function private_post_algo_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('algo_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_algo_address($params = array()) {
+    public function private_post_algo_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('algo_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_comp_withdrawal($params = array()) {
+    public function private_post_comp_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('comp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_comp_address($params = array()) {
+    public function private_post_comp_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('comp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_grt_withdrawal($params = array()) {
+    public function private_post_grt_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('grt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_grt_address($params = array()) {
+    public function private_post_grt_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('grt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_usdt_withdrawal($params = array()) {
+    public function private_post_usdt_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('usdt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_usdt_address($params = array()) {
+    public function private_post_usdt_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('usdt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_eurt_withdrawal($params = array()) {
+    public function private_post_eurt_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eurt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_eurt_address($params = array()) {
+    public function private_post_eurt_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eurt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_matic_withdrawal($params = array()) {
+    public function private_post_matic_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('matic_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_matic_address($params = array()) {
+    public function private_post_matic_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('matic_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sushi_withdrawal($params = array()) {
+    public function private_post_sushi_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sushi_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sushi_address($params = array()) {
+    public function private_post_sushi_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sushi_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_chz_withdrawal($params = array()) {
+    public function private_post_chz_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('chz_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_chz_address($params = array()) {
+    public function private_post_chz_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('chz_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_enj_withdrawal($params = array()) {
+    public function private_post_enj_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('enj_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_enj_address($params = array()) {
+    public function private_post_enj_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('enj_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_alpha_withdrawal($params = array()) {
+    public function private_post_alpha_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('alpha_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_alpha_address($params = array()) {
+    public function private_post_alpha_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('alpha_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ftt_withdrawal($params = array()) {
+    public function private_post_ftt_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ftt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ftt_address($params = array()) {
+    public function private_post_ftt_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ftt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_storj_withdrawal($params = array()) {
+    public function private_post_storj_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('storj_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_storj_address($params = array()) {
+    public function private_post_storj_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('storj_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_axs_withdrawal($params = array()) {
+    public function private_post_axs_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('axs_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_axs_address($params = array()) {
+    public function private_post_axs_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('axs_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sand_withdrawal($params = array()) {
+    public function private_post_sand_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sand_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sand_address($params = array()) {
+    public function private_post_sand_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sand_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_hbar_withdrawal($params = array()) {
+    public function private_post_hbar_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('hbar_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_hbar_address($params = array()) {
+    public function private_post_hbar_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('hbar_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_rgt_withdrawal($params = array()) {
+    public function private_post_rgt_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rgt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_rgt_address($params = array()) {
+    public function private_post_rgt_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rgt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_fet_withdrawal($params = array()) {
+    public function private_post_fet_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fet_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_fet_address($params = array()) {
+    public function private_post_fet_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fet_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_skl_withdrawal($params = array()) {
+    public function private_post_skl_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('skl_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_skl_address($params = array()) {
+    public function private_post_skl_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('skl_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cel_withdrawal($params = array()) {
+    public function private_post_cel_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cel_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cel_address($params = array()) {
+    public function private_post_cel_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cel_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sxp_withdrawal($params = array()) {
+    public function private_post_sxp_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sxp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sxp_address($params = array()) {
+    public function private_post_sxp_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sxp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ada_withdrawal($params = array()) {
+    public function private_post_ada_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ada_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ada_address($params = array()) {
+    public function private_post_ada_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ada_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_slp_withdrawal($params = array()) {
+    public function private_post_slp_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('slp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_slp_address($params = array()) {
+    public function private_post_slp_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('slp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ftm_withdrawal($params = array()) {
+    public function private_post_ftm_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ftm_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ftm_address($params = array()) {
+    public function private_post_ftm_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ftm_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_perp_withdrawal($params = array()) {
+    public function private_post_perp_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_perp_address($params = array()) {
+    public function private_post_perp_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_dydx_withdrawal($params = array()) {
+    public function private_post_dydx_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dydx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_dydx_address($params = array()) {
+    public function private_post_dydx_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dydx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_gala_withdrawal($params = array()) {
+    public function private_post_gala_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gala_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_gala_address($params = array()) {
+    public function private_post_gala_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gala_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_shib_withdrawal($params = array()) {
+    public function private_post_shib_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('shib_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_shib_address($params = array()) {
+    public function private_post_shib_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('shib_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_amp_withdrawal($params = array()) {
+    public function private_post_amp_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('amp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_amp_address($params = array()) {
+    public function private_post_amp_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('amp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sgb_withdrawal($params = array()) {
+    public function private_post_sgb_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sgb_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sgb_address($params = array()) {
+    public function private_post_sgb_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sgb_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_avax_withdrawal($params = array()) {
+    public function private_post_avax_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('avax_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_avax_address($params = array()) {
+    public function private_post_avax_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('avax_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wbtc_withdrawal($params = array()) {
+    public function private_post_wbtc_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wbtc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wbtc_address($params = array()) {
+    public function private_post_wbtc_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wbtc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ctsi_withdrawal($params = array()) {
+    public function private_post_ctsi_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ctsi_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ctsi_address($params = array()) {
+    public function private_post_ctsi_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ctsi_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cvx_withdrawal($params = array()) {
+    public function private_post_cvx_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cvx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cvx_address($params = array()) {
+    public function private_post_cvx_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cvx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_imx_withdrawal($params = array()) {
+    public function private_post_imx_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('imx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_imx_address($params = array()) {
+    public function private_post_imx_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('imx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_nexo_withdrawal($params = array()) {
+    public function private_post_nexo_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('nexo_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_nexo_address($params = array()) {
+    public function private_post_nexo_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('nexo_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ust_withdrawal($params = array()) {
+    public function private_post_ust_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ust_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ust_address($params = array()) {
+    public function private_post_ust_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ust_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ant_withdrawal($params = array()) {
+    public function private_post_ant_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ant_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ant_address($params = array()) {
+    public function private_post_ant_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ant_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_gods_withdrawal($params = array()) {
+    public function private_post_gods_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gods_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_gods_address($params = array()) {
+    public function private_post_gods_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gods_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_rad_withdrawal($params = array()) {
+    public function private_post_rad_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rad_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_rad_address($params = array()) {
+    public function private_post_rad_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rad_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_band_withdrawal($params = array()) {
+    public function private_post_band_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('band_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_band_address($params = array()) {
+    public function private_post_band_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('band_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_inj_withdrawal($params = array()) {
+    public function private_post_inj_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('inj_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_inj_address($params = array()) {
+    public function private_post_inj_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('inj_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_rly_withdrawal($params = array()) {
+    public function private_post_rly_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rly_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_rly_address($params = array()) {
+    public function private_post_rly_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rly_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_rndr_withdrawal($params = array()) {
+    public function private_post_rndr_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rndr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_rndr_address($params = array()) {
+    public function private_post_rndr_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rndr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_vega_withdrawal($params = array()) {
+    public function private_post_vega_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vega_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_vega_address($params = array()) {
+    public function private_post_vega_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vega_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_1inch_withdrawal($params = array()) {
+    public function private_post_1inch_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('1inch_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_1inch_address($params = array()) {
+    public function private_post_1inch_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('1inch_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ens_withdrawal($params = array()) {
+    public function private_post_ens_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ens_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ens_address($params = array()) {
+    public function private_post_ens_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ens_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_mana_withdrawal($params = array()) {
+    public function private_post_mana_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mana_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_mana_address($params = array()) {
+    public function private_post_mana_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mana_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_lrc_withdrawal($params = array()) {
+    public function private_post_lrc_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('lrc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_lrc_address($params = array()) {
+    public function private_post_lrc_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('lrc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ape_withdrawal($params = array()) {
+    public function private_post_ape_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ape_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ape_address($params = array()) {
+    public function private_post_ape_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ape_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_mpl_withdrawal($params = array()) {
+    public function private_post_mpl_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mpl_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_mpl_address($params = array()) {
+    public function private_post_mpl_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mpl_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_euroc_withdrawal($params = array()) {
+    public function private_post_euroc_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('euroc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_euroc_address($params = array()) {
+    public function private_post_euroc_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('euroc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sol_withdrawal($params = array()) {
+    public function private_post_sol_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sol_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sol_address($params = array()) {
+    public function private_post_sol_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sol_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_dot_withdrawal($params = array()) {
+    public function private_post_dot_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dot_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_dot_address($params = array()) {
+    public function private_post_dot_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dot_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_near_withdrawal($params = array()) {
+    public function private_post_near_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('near_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_near_address($params = array()) {
+    public function private_post_near_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('near_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_doge_withdrawal($params = array()) {
+    public function private_post_doge_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('doge_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_doge_address($params = array()) {
+    public function private_post_doge_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('doge_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_flr_withdrawal($params = array()) {
+    public function private_post_flr_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('flr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_flr_address($params = array()) {
+    public function private_post_flr_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('flr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_dgld_withdrawal($params = array()) {
+    public function private_post_dgld_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dgld_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_dgld_address($params = array()) {
+    public function private_post_dgld_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dgld_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ldo_withdrawal($params = array()) {
+    public function private_post_ldo_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ldo_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ldo_address($params = array()) {
+    public function private_post_ldo_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ldo_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_travel_rule_contacts($params = array()) {
+    public function private_post_travel_rule_contacts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/contacts/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_travel_rule_addresses($params = array()) {
+    public function private_post_travel_rule_addresses($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/addresses/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_travel_rule_satoshi_test($params = array()) {
+    public function private_post_travel_rule_satoshi_test($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/satoshi_test/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_travel_rule_utxo_xpub_registrations($params = array()) {
+    public function private_post_travel_rule_utxo_xpub_registrations($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/utxo/xpub_registrations/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_travel_rule_utxo_xpub_registrations_registration_id_revoke($params = array()) {
+    public function private_post_travel_rule_utxo_xpub_registrations_registration_id_revoke($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/utxo/xpub_registrations/{registration_id}/revoke/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_earn_subscribe($params = array()) {
+    public function private_post_earn_subscribe($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/subscribe/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_earn_subscriptions_setting($params = array()) {
+    public function private_post_earn_subscriptions_setting($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/subscriptions/setting/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_earn_unsubscribe($params = array()) {
+    public function private_post_earn_unsubscribe($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/unsubscribe/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wecan_withdrawal($params = array()) {
+    public function private_post_wecan_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wecan_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wecan_address($params = array()) {
+    public function private_post_wecan_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wecan_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trac_withdrawal($params = array()) {
+    public function private_post_trac_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trac_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trac_address($params = array()) {
+    public function private_post_trac_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trac_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_eurcv_withdrawal($params = array()) {
+    public function private_post_eurcv_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eurcv_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_eurcv_address($params = array()) {
+    public function private_post_eurcv_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eurcv_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_pyusd_withdrawal($params = array()) {
+    public function private_post_pyusd_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pyusd_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_pyusd_address($params = array()) {
+    public function private_post_pyusd_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pyusd_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_lmwr_withdrawal($params = array()) {
+    public function private_post_lmwr_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('lmwr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_lmwr_address($params = array()) {
+    public function private_post_lmwr_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('lmwr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_pepe_withdrawal($params = array()) {
+    public function private_post_pepe_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pepe_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_pepe_address($params = array()) {
+    public function private_post_pepe_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pepe_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_blur_withdrawal($params = array()) {
+    public function private_post_blur_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('blur_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_blur_address($params = array()) {
+    public function private_post_blur_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('blur_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_vext_withdrawal($params = array()) {
+    public function private_post_vext_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vext_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_vext_address($params = array()) {
+    public function private_post_vext_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vext_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cspr_withdrawal($params = array()) {
+    public function private_post_cspr_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cspr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_cspr_address($params = array()) {
+    public function private_post_cspr_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cspr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_vchf_withdrawal($params = array()) {
+    public function private_post_vchf_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vchf_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_vchf_address($params = array()) {
+    public function private_post_vchf_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vchf_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_veur_withdrawal($params = array()) {
+    public function private_post_veur_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('veur_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_veur_address($params = array()) {
+    public function private_post_veur_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('veur_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_truf_withdrawal($params = array()) {
+    public function private_post_truf_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('truf_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_truf_address($params = array()) {
+    public function private_post_truf_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('truf_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wif_withdrawal($params = array()) {
+    public function private_post_wif_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wif_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wif_address($params = array()) {
+    public function private_post_wif_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wif_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_smt_withdrawal($params = array()) {
+    public function private_post_smt_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('smt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_smt_address($params = array()) {
+    public function private_post_smt_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('smt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sui_withdrawal($params = array()) {
+    public function private_post_sui_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sui_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_sui_address($params = array()) {
+    public function private_post_sui_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sui_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_jup_withdrawal($params = array()) {
+    public function private_post_jup_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('jup_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_jup_address($params = array()) {
+    public function private_post_jup_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('jup_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ondo_withdrawal($params = array()) {
+    public function private_post_ondo_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ondo_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_ondo_address($params = array()) {
+    public function private_post_ondo_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ondo_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_boba_withdrawal($params = array()) {
+    public function private_post_boba_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('boba_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_boba_address($params = array()) {
+    public function private_post_boba_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('boba_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_pyth_withdrawal($params = array()) {
+    public function private_post_pyth_withdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pyth_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_pyth_address($params = array()) {
+    public function private_post_pyth_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pyth_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetOhlcPair($params = array()) {
+    public function publicGetOhlcPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ohlc/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetOrderBookPair($params = array()) {
+    public function publicGetOrderBookPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order_book/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTicker($params = array()) {
+    public function publicGetTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTickerHourPair($params = array()) {
+    public function publicGetTickerHourPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker_hour/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTickerPair($params = array()) {
+    public function publicGetTickerPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTransactionsPair($params = array()) {
+    public function publicGetTransactionsPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transactions/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTradingPairsInfo($params = array()) {
+    public function publicGetTradingPairsInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trading-pairs-info/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetMarkets($params = array()) {
+    public function publicGetMarkets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetCurrencies($params = array()) {
+    public function publicGetCurrencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currencies/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetEurUsd($params = array()) {
+    public function publicGetEurUsd($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eur_usd/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTravelRuleVasps($params = array()) {
+    public function publicGetTravelRuleVasps($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/vasps/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetFundingRateMarketSymbol($params = array()) {
+    public function publicGetFundingRateMarketSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding_rate/{market_symbol}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetFundingRateHistoryPair($params = array()) {
+    public function publicGetFundingRateHistoryPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding_rate_history/{pair}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetDerivativesMarketHours($params = array()) {
+    public function publicGetDerivativesMarketHours($params = array()): \React\Promise\PromiseInterface {
         return $this->request('derivatives/market_hours/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetDerivativesMarketHoursMarketSymbol($params = array()) {
+    public function publicGetDerivativesMarketHoursMarketSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('derivatives/market_hours/{market_symbol}/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetMarginTiers($params = array()) {
+    public function publicGetMarginTiers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin_tiers/', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetTravelRuleContacts($params = array()) {
+    public function privateGetTravelRuleContacts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/contacts/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetContactsContactUuid($params = array()) {
+    public function privateGetContactsContactUuid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('contacts/{contact_uuid}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetTravelRuleUtxoXpubRegistrations($params = array()) {
+    public function privateGetTravelRuleUtxoXpubRegistrations($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/utxo/xpub_registrations/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTravelRuleUtxoXpubRegistrationsRegistrationId($params = array()) {
+    public function privateGetTravelRuleUtxoXpubRegistrationsRegistrationId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/utxo/xpub_registrations/{registration_id}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTravelRuleAddressVerification($params = array()) {
+    public function privateGetTravelRuleAddressVerification($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/address_verification/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTravelRuleContactsContactUuid($params = array()) {
+    public function privateGetTravelRuleContactsContactUuid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/contacts/{contact_uuid}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetTravelRuleSatoshiTest($params = array()) {
+    public function privateGetTravelRuleSatoshiTest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/satoshi_test/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTravelRuleSatoshiTestSatoshiTestUid($params = array()) {
+    public function privateGetTravelRuleSatoshiTestSatoshiTestUid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/satoshi_test/{satoshi_test_uid}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetCryptoTransactionsDeposits($params = array()) {
+    public function privateGetCryptoTransactionsDeposits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crypto-transactions/deposits/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetEarnSubscriptions($params = array()) {
+    public function privateGetEarnSubscriptions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/subscriptions/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetEarnTransactions($params = array()) {
+    public function privateGetEarnTransactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/transactions/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetTradeHistory($params = array()) {
+    public function privateGetTradeHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_history/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetTradeHistoryPair($params = array()) {
+    public function privateGetTradeHistoryPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_history/{pair}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetMyMarkets($params = array()) {
+    public function privateGetMyMarkets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('my_markets/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetOpenPositions($params = array()) {
+    public function privateGetOpenPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_positions/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetOpenPositionsMarketSymbol($params = array()) {
+    public function privateGetOpenPositionsMarketSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_positions/{market_symbol}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetPositionStatusPositionId($params = array()) {
+    public function privateGetPositionStatusPositionId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_status/{position_id}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetPositionHistory($params = array()) {
+    public function privateGetPositionHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_history/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetPositionHistoryMarketSymbol($params = array()) {
+    public function privateGetPositionHistoryMarketSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_history/{market_symbol}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetPositionSettlementTransactions($params = array()) {
+    public function privateGetPositionSettlementTransactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_settlement_transactions/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetPositionSettlementTransactionsTransactionId($params = array()) {
+    public function privateGetPositionSettlementTransactionsTransactionId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position_settlement_transactions/{transaction_id}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetMarginInfo($params = array()) {
+    public function privateGetMarginInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin_info/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetLeverageSettings($params = array()) {
+    public function privateGetLeverageSettings($params = array()): \React\Promise\PromiseInterface {
         return $this->request('leverage_settings/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetCollateralCurrencies($params = array()) {
+    public function privateGetCollateralCurrencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('collateral_currencies/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAccountBalances($params = array()) {
+    public function privatePostAccountBalances($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account_balances/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAccountBalancesCurrency($params = array()) {
+    public function privatePostAccountBalancesCurrency($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account_balances/{currency}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBalance($params = array()) {
+    public function privatePostBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('balance/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBalancePair($params = array()) {
+    public function privatePostBalancePair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('balance/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBchWithdrawal($params = array()) {
+    public function privatePostBchWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('bch_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBchAddress($params = array()) {
+    public function privatePostBchAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('bch_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostUserTransactions($params = array()) {
+    public function privatePostUserTransactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('user_transactions/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostUserTransactionsPair($params = array()) {
+    public function privatePostUserTransactionsPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('user_transactions/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCryptoTransactions($params = array()) {
+    public function privatePostCryptoTransactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crypto-transactions/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function privatePostCryptoTransactionsDepositsDepositId($params = array()) {
+    public function privatePostCryptoTransactionsDepositsDepositId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crypto-transactions/deposits/{deposit_id}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCryptoTransactionsDepositsDepositIdReject($params = array()) {
+    public function privatePostCryptoTransactionsDepositsDepositIdReject($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crypto-transactions/deposits/{deposit_id}/reject/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostOpenOrder($params = array()) {
+    public function privatePostOpenOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_order', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostOpenOrders($params = array()) {
+    public function privatePostOpenOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_orders/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostOpenOrdersAll($params = array()) {
+    public function privatePostOpenOrdersAll($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_orders/all/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostOpenOrdersPair($params = array()) {
+    public function privatePostOpenOrdersPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('open_orders/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostReplaceOrder($params = array()) {
+    public function privatePostReplaceOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('replace_order/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostOrderStatus($params = array()) {
+    public function privatePostOrderStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order_status/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCancelOrder($params = array()) {
+    public function privatePostCancelOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel_order/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCancelAllOrders($params = array()) {
+    public function privatePostCancelAllOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel_all_orders/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCancelAllOrdersPair($params = array()) {
+    public function privatePostCancelAllOrdersPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel_all_orders/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBuyPair($params = array()) {
+    public function privatePostBuyPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('buy/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBuyMarketPair($params = array()) {
+    public function privatePostBuyMarketPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('buy/market/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBuyInstantPair($params = array()) {
+    public function privatePostBuyInstantPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('buy/instant/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSellPair($params = array()) {
+    public function privatePostSellPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sell/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSellMarketPair($params = array()) {
+    public function privatePostSellMarketPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sell/market/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSellInstantPair($params = array()) {
+    public function privatePostSellInstantPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sell/instant/{pair}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTransferToMain($params = array()) {
+    public function privatePostTransferToMain($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfer-to-main/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTransferFromMain($params = array()) {
+    public function privatePostTransferFromMain($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfer-from-main/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostMyTradingPairs($params = array()) {
+    public function privatePostMyTradingPairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('my_trading_pairs/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostFeesTrading($params = array()) {
+    public function privatePostFeesTrading($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees/trading/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFeesTradingMarketSymbol($params = array()) {
+    public function privatePostFeesTradingMarketSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees/trading/{market_symbol}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostFeesWithdrawal($params = array()) {
+    public function privatePostFeesWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees/withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFeesWithdrawalCurrency($params = array()) {
+    public function privatePostFeesWithdrawalCurrency($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees/withdrawal/{currency}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostWithdrawalRequests($params = array()) {
+    public function privatePostWithdrawalRequests($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawal-requests/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWithdrawalOpen($params = array()) {
+    public function privatePostWithdrawalOpen($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawal/open/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWithdrawalStatus($params = array()) {
+    public function privatePostWithdrawalStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawal/status/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWithdrawalCancel($params = array()) {
+    public function privatePostWithdrawalCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawal/cancel/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLiquidationAddressNew($params = array()) {
+    public function privatePostLiquidationAddressNew($params = array()): \React\Promise\PromiseInterface {
         return $this->request('liquidation_address/new/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLiquidationAddressInfo($params = array()) {
+    public function privatePostLiquidationAddressInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('liquidation_address/info/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostInstantConvertAddressNew($params = array()) {
+    public function privatePostInstantConvertAddressNew($params = array()): \React\Promise\PromiseInterface {
         return $this->request('instant_convert_address/new/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostInstantConvertAddressInfo($params = array()) {
+    public function privatePostInstantConvertAddressInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('instant_convert_address/info/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostClosePosition($params = array()) {
+    public function privatePostClosePosition($params = array()): \React\Promise\PromiseInterface {
         return $this->request('close_position/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostClosePositions($params = array()) {
+    public function privatePostClosePositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('close_positions/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function privatePostAdjustPositionCollateral($params = array()) {
+    public function privatePostAdjustPositionCollateral($params = array()): \React\Promise\PromiseInterface {
         return $this->request('adjust_position_collateral/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCollateralChangeImpact($params = array()) {
+    public function privatePostCollateralChangeImpact($params = array()): \React\Promise\PromiseInterface {
         return $this->request('collateral_change_impact/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEstimatedOrderImpact($params = array()) {
+    public function privatePostEstimatedOrderImpact($params = array()): \React\Promise\PromiseInterface {
         return $this->request('estimated_order_impact/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLeverageSettings($params = array()) {
+    public function privatePostLeverageSettings($params = array()): \React\Promise\PromiseInterface {
         return $this->request('leverage_settings/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBtcUnconfirmed($params = array()) {
+    public function privatePostBtcUnconfirmed($params = array()): \React\Promise\PromiseInterface {
         return $this->request('btc_unconfirmed/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWebsocketsToken($params = array()) {
+    public function privatePostWebsocketsToken($params = array()): \React\Promise\PromiseInterface {
         return $this->request('websockets_token/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRevokeAllApiKeys($params = array()) {
+    public function privatePostRevokeAllApiKeys($params = array()): \React\Promise\PromiseInterface {
         return $this->request('revoke_all_api_keys/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGetMaxOrderAmount($params = array()) {
+    public function privatePostGetMaxOrderAmount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('get_max_order_amount/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostOrderData($params = array()) {
+    public function privatePostOrderData($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order_data/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAccountOrderData($params = array()) {
+    public function privatePostAccountOrderData($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account_order_data/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCurrencyWithdrawal($params = array()) {
+    public function privatePostCurrencyWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('{currency}_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCurrencyAddress($params = array()) {
+    public function privatePostCurrencyAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('{currency}_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBtcWithdrawal($params = array()) {
+    public function privatePostBtcWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('btc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBtcAddress($params = array()) {
+    public function privatePostBtcAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('btc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRippleWithdrawal($params = array()) {
+    public function privatePostRippleWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ripple_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRippleAddress($params = array()) {
+    public function privatePostRippleAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ripple_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLtcWithdrawal($params = array()) {
+    public function privatePostLtcWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ltc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLtcAddress($params = array()) {
+    public function privatePostLtcAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ltc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEthWithdrawal($params = array()) {
+    public function privatePostEthWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eth_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEthAddress($params = array()) {
+    public function privatePostEthAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eth_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostXrpWithdrawal($params = array()) {
+    public function privatePostXrpWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('xrp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostXrpAddress($params = array()) {
+    public function privatePostXrpAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('xrp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostXlmWithdrawal($params = array()) {
+    public function privatePostXlmWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('xlm_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostXlmAddress($params = array()) {
+    public function privatePostXlmAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('xlm_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPaxWithdrawal($params = array()) {
+    public function privatePostPaxWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pax_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPaxAddress($params = array()) {
+    public function privatePostPaxAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pax_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLinkWithdrawal($params = array()) {
+    public function privatePostLinkWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('link_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLinkAddress($params = array()) {
+    public function privatePostLinkAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('link_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUsdcWithdrawal($params = array()) {
+    public function privatePostUsdcWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('usdc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUsdcAddress($params = array()) {
+    public function privatePostUsdcAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('usdc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostOmgWithdrawal($params = array()) {
+    public function privatePostOmgWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('omg_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostOmgAddress($params = array()) {
+    public function privatePostOmgAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('omg_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDaiWithdrawal($params = array()) {
+    public function privatePostDaiWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dai_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDaiAddress($params = array()) {
+    public function privatePostDaiAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dai_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostKncWithdrawal($params = array()) {
+    public function privatePostKncWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('knc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostKncAddress($params = array()) {
+    public function privatePostKncAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('knc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostMkrWithdrawal($params = array()) {
+    public function privatePostMkrWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mkr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostMkrAddress($params = array()) {
+    public function privatePostMkrAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mkr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostZrxWithdrawal($params = array()) {
+    public function privatePostZrxWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('zrx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostZrxAddress($params = array()) {
+    public function privatePostZrxAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('zrx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGusdWithdrawal($params = array()) {
+    public function privatePostGusdWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gusd_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGusdAddress($params = array()) {
+    public function privatePostGusdAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gusd_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAaveWithdrawal($params = array()) {
+    public function privatePostAaveWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('aave_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAaveAddress($params = array()) {
+    public function privatePostAaveAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('aave_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBatWithdrawal($params = array()) {
+    public function privatePostBatWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('bat_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBatAddress($params = array()) {
+    public function privatePostBatAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('bat_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUmaWithdrawal($params = array()) {
+    public function privatePostUmaWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('uma_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUmaAddress($params = array()) {
+    public function privatePostUmaAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('uma_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSnxWithdrawal($params = array()) {
+    public function privatePostSnxWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('snx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSnxAddress($params = array()) {
+    public function privatePostSnxAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('snx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUniWithdrawal($params = array()) {
+    public function privatePostUniWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('uni_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUniAddress($params = array()) {
+    public function privatePostUniAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('uni_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostYfiWithdrawal($params = array()) {
+    public function privatePostYfiWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('yfi_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostYfiAddress($params = array()) {
+    public function privatePostYfiAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('yfi_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAudioWithdrawal($params = array()) {
+    public function privatePostAudioWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('audio_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAudioAddress($params = array()) {
+    public function privatePostAudioAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('audio_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCrvWithdrawal($params = array()) {
+    public function privatePostCrvWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crv_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCrvAddress($params = array()) {
+    public function privatePostCrvAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('crv_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAlgoWithdrawal($params = array()) {
+    public function privatePostAlgoWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('algo_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAlgoAddress($params = array()) {
+    public function privatePostAlgoAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('algo_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCompWithdrawal($params = array()) {
+    public function privatePostCompWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('comp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCompAddress($params = array()) {
+    public function privatePostCompAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('comp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGrtWithdrawal($params = array()) {
+    public function privatePostGrtWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('grt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGrtAddress($params = array()) {
+    public function privatePostGrtAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('grt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUsdtWithdrawal($params = array()) {
+    public function privatePostUsdtWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('usdt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUsdtAddress($params = array()) {
+    public function privatePostUsdtAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('usdt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEurtWithdrawal($params = array()) {
+    public function privatePostEurtWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eurt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEurtAddress($params = array()) {
+    public function privatePostEurtAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eurt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostMaticWithdrawal($params = array()) {
+    public function privatePostMaticWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('matic_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostMaticAddress($params = array()) {
+    public function privatePostMaticAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('matic_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSushiWithdrawal($params = array()) {
+    public function privatePostSushiWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sushi_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSushiAddress($params = array()) {
+    public function privatePostSushiAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sushi_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostChzWithdrawal($params = array()) {
+    public function privatePostChzWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('chz_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostChzAddress($params = array()) {
+    public function privatePostChzAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('chz_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEnjWithdrawal($params = array()) {
+    public function privatePostEnjWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('enj_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEnjAddress($params = array()) {
+    public function privatePostEnjAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('enj_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAlphaWithdrawal($params = array()) {
+    public function privatePostAlphaWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('alpha_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAlphaAddress($params = array()) {
+    public function privatePostAlphaAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('alpha_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFttWithdrawal($params = array()) {
+    public function privatePostFttWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ftt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFttAddress($params = array()) {
+    public function privatePostFttAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ftt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostStorjWithdrawal($params = array()) {
+    public function privatePostStorjWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('storj_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostStorjAddress($params = array()) {
+    public function privatePostStorjAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('storj_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAxsWithdrawal($params = array()) {
+    public function privatePostAxsWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('axs_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAxsAddress($params = array()) {
+    public function privatePostAxsAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('axs_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSandWithdrawal($params = array()) {
+    public function privatePostSandWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sand_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSandAddress($params = array()) {
+    public function privatePostSandAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sand_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostHbarWithdrawal($params = array()) {
+    public function privatePostHbarWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('hbar_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostHbarAddress($params = array()) {
+    public function privatePostHbarAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('hbar_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRgtWithdrawal($params = array()) {
+    public function privatePostRgtWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rgt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRgtAddress($params = array()) {
+    public function privatePostRgtAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rgt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFetWithdrawal($params = array()) {
+    public function privatePostFetWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fet_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFetAddress($params = array()) {
+    public function privatePostFetAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fet_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSklWithdrawal($params = array()) {
+    public function privatePostSklWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('skl_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSklAddress($params = array()) {
+    public function privatePostSklAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('skl_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCelWithdrawal($params = array()) {
+    public function privatePostCelWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cel_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCelAddress($params = array()) {
+    public function privatePostCelAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cel_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSxpWithdrawal($params = array()) {
+    public function privatePostSxpWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sxp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSxpAddress($params = array()) {
+    public function privatePostSxpAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sxp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAdaWithdrawal($params = array()) {
+    public function privatePostAdaWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ada_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAdaAddress($params = array()) {
+    public function privatePostAdaAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ada_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSlpWithdrawal($params = array()) {
+    public function privatePostSlpWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('slp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSlpAddress($params = array()) {
+    public function privatePostSlpAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('slp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFtmWithdrawal($params = array()) {
+    public function privatePostFtmWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ftm_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFtmAddress($params = array()) {
+    public function privatePostFtmAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ftm_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPerpWithdrawal($params = array()) {
+    public function privatePostPerpWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPerpAddress($params = array()) {
+    public function privatePostPerpAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDydxWithdrawal($params = array()) {
+    public function privatePostDydxWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dydx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDydxAddress($params = array()) {
+    public function privatePostDydxAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dydx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGalaWithdrawal($params = array()) {
+    public function privatePostGalaWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gala_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGalaAddress($params = array()) {
+    public function privatePostGalaAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gala_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostShibWithdrawal($params = array()) {
+    public function privatePostShibWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('shib_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostShibAddress($params = array()) {
+    public function privatePostShibAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('shib_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAmpWithdrawal($params = array()) {
+    public function privatePostAmpWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('amp_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAmpAddress($params = array()) {
+    public function privatePostAmpAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('amp_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSgbWithdrawal($params = array()) {
+    public function privatePostSgbWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sgb_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSgbAddress($params = array()) {
+    public function privatePostSgbAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sgb_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAvaxWithdrawal($params = array()) {
+    public function privatePostAvaxWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('avax_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAvaxAddress($params = array()) {
+    public function privatePostAvaxAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('avax_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWbtcWithdrawal($params = array()) {
+    public function privatePostWbtcWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wbtc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWbtcAddress($params = array()) {
+    public function privatePostWbtcAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wbtc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCtsiWithdrawal($params = array()) {
+    public function privatePostCtsiWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ctsi_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCtsiAddress($params = array()) {
+    public function privatePostCtsiAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ctsi_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCvxWithdrawal($params = array()) {
+    public function privatePostCvxWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cvx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCvxAddress($params = array()) {
+    public function privatePostCvxAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cvx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostImxWithdrawal($params = array()) {
+    public function privatePostImxWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('imx_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostImxAddress($params = array()) {
+    public function privatePostImxAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('imx_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostNexoWithdrawal($params = array()) {
+    public function privatePostNexoWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('nexo_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostNexoAddress($params = array()) {
+    public function privatePostNexoAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('nexo_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUstWithdrawal($params = array()) {
+    public function privatePostUstWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ust_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUstAddress($params = array()) {
+    public function privatePostUstAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ust_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAntWithdrawal($params = array()) {
+    public function privatePostAntWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ant_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAntAddress($params = array()) {
+    public function privatePostAntAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ant_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGodsWithdrawal($params = array()) {
+    public function privatePostGodsWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gods_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostGodsAddress($params = array()) {
+    public function privatePostGodsAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gods_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRadWithdrawal($params = array()) {
+    public function privatePostRadWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rad_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRadAddress($params = array()) {
+    public function privatePostRadAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rad_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBandWithdrawal($params = array()) {
+    public function privatePostBandWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('band_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBandAddress($params = array()) {
+    public function privatePostBandAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('band_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostInjWithdrawal($params = array()) {
+    public function privatePostInjWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('inj_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostInjAddress($params = array()) {
+    public function privatePostInjAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('inj_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRlyWithdrawal($params = array()) {
+    public function privatePostRlyWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rly_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRlyAddress($params = array()) {
+    public function privatePostRlyAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rly_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRndrWithdrawal($params = array()) {
+    public function privatePostRndrWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rndr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostRndrAddress($params = array()) {
+    public function privatePostRndrAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rndr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostVegaWithdrawal($params = array()) {
+    public function privatePostVegaWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vega_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostVegaAddress($params = array()) {
+    public function privatePostVegaAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vega_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePost1inchWithdrawal($params = array()) {
+    public function privatePost1inchWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('1inch_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePost1inchAddress($params = array()) {
+    public function privatePost1inchAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('1inch_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEnsWithdrawal($params = array()) {
+    public function privatePostEnsWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ens_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEnsAddress($params = array()) {
+    public function privatePostEnsAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ens_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostManaWithdrawal($params = array()) {
+    public function privatePostManaWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mana_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostManaAddress($params = array()) {
+    public function privatePostManaAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mana_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLrcWithdrawal($params = array()) {
+    public function privatePostLrcWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('lrc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLrcAddress($params = array()) {
+    public function privatePostLrcAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('lrc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostApeWithdrawal($params = array()) {
+    public function privatePostApeWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ape_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostApeAddress($params = array()) {
+    public function privatePostApeAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ape_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostMplWithdrawal($params = array()) {
+    public function privatePostMplWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mpl_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostMplAddress($params = array()) {
+    public function privatePostMplAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('mpl_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEurocWithdrawal($params = array()) {
+    public function privatePostEurocWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('euroc_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEurocAddress($params = array()) {
+    public function privatePostEurocAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('euroc_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSolWithdrawal($params = array()) {
+    public function privatePostSolWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sol_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSolAddress($params = array()) {
+    public function privatePostSolAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sol_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDotWithdrawal($params = array()) {
+    public function privatePostDotWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dot_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDotAddress($params = array()) {
+    public function privatePostDotAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dot_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostNearWithdrawal($params = array()) {
+    public function privatePostNearWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('near_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostNearAddress($params = array()) {
+    public function privatePostNearAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('near_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDogeWithdrawal($params = array()) {
+    public function privatePostDogeWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('doge_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDogeAddress($params = array()) {
+    public function privatePostDogeAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('doge_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFlrWithdrawal($params = array()) {
+    public function privatePostFlrWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('flr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFlrAddress($params = array()) {
+    public function privatePostFlrAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('flr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDgldWithdrawal($params = array()) {
+    public function privatePostDgldWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dgld_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDgldAddress($params = array()) {
+    public function privatePostDgldAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('dgld_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLdoWithdrawal($params = array()) {
+    public function privatePostLdoWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ldo_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLdoAddress($params = array()) {
+    public function privatePostLdoAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ldo_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTravelRuleContacts($params = array()) {
+    public function privatePostTravelRuleContacts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/contacts/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTravelRuleAddresses($params = array()) {
+    public function privatePostTravelRuleAddresses($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/addresses/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTravelRuleSatoshiTest($params = array()) {
+    public function privatePostTravelRuleSatoshiTest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/satoshi_test/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTravelRuleUtxoXpubRegistrations($params = array()) {
+    public function privatePostTravelRuleUtxoXpubRegistrations($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/utxo/xpub_registrations/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTravelRuleUtxoXpubRegistrationsRegistrationIdRevoke($params = array()) {
+    public function privatePostTravelRuleUtxoXpubRegistrationsRegistrationIdRevoke($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/utxo/xpub_registrations/{registration_id}/revoke/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEarnSubscribe($params = array()) {
+    public function privatePostEarnSubscribe($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/subscribe/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEarnSubscriptionsSetting($params = array()) {
+    public function privatePostEarnSubscriptionsSetting($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/subscriptions/setting/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEarnUnsubscribe($params = array()) {
+    public function privatePostEarnUnsubscribe($params = array()): \React\Promise\PromiseInterface {
         return $this->request('earn/unsubscribe/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWecanWithdrawal($params = array()) {
+    public function privatePostWecanWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wecan_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWecanAddress($params = array()) {
+    public function privatePostWecanAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wecan_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTracWithdrawal($params = array()) {
+    public function privatePostTracWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trac_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTracAddress($params = array()) {
+    public function privatePostTracAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trac_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEurcvWithdrawal($params = array()) {
+    public function privatePostEurcvWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eurcv_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostEurcvAddress($params = array()) {
+    public function privatePostEurcvAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('eurcv_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPyusdWithdrawal($params = array()) {
+    public function privatePostPyusdWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pyusd_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPyusdAddress($params = array()) {
+    public function privatePostPyusdAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pyusd_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLmwrWithdrawal($params = array()) {
+    public function privatePostLmwrWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('lmwr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLmwrAddress($params = array()) {
+    public function privatePostLmwrAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('lmwr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPepeWithdrawal($params = array()) {
+    public function privatePostPepeWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pepe_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPepeAddress($params = array()) {
+    public function privatePostPepeAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pepe_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBlurWithdrawal($params = array()) {
+    public function privatePostBlurWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('blur_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBlurAddress($params = array()) {
+    public function privatePostBlurAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('blur_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostVextWithdrawal($params = array()) {
+    public function privatePostVextWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vext_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostVextAddress($params = array()) {
+    public function privatePostVextAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vext_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCsprWithdrawal($params = array()) {
+    public function privatePostCsprWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cspr_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCsprAddress($params = array()) {
+    public function privatePostCsprAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cspr_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostVchfWithdrawal($params = array()) {
+    public function privatePostVchfWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vchf_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostVchfAddress($params = array()) {
+    public function privatePostVchfAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vchf_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostVeurWithdrawal($params = array()) {
+    public function privatePostVeurWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('veur_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostVeurAddress($params = array()) {
+    public function privatePostVeurAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('veur_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTrufWithdrawal($params = array()) {
+    public function privatePostTrufWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('truf_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTrufAddress($params = array()) {
+    public function privatePostTrufAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('truf_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWifWithdrawal($params = array()) {
+    public function privatePostWifWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wif_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWifAddress($params = array()) {
+    public function privatePostWifAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wif_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSmtWithdrawal($params = array()) {
+    public function privatePostSmtWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('smt_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSmtAddress($params = array()) {
+    public function privatePostSmtAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('smt_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSuiWithdrawal($params = array()) {
+    public function privatePostSuiWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sui_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSuiAddress($params = array()) {
+    public function privatePostSuiAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sui_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostJupWithdrawal($params = array()) {
+    public function privatePostJupWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('jup_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostJupAddress($params = array()) {
+    public function privatePostJupAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('jup_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostOndoWithdrawal($params = array()) {
+    public function privatePostOndoWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ondo_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostOndoAddress($params = array()) {
+    public function privatePostOndoAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ondo_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBobaWithdrawal($params = array()) {
+    public function privatePostBobaWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('boba_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBobaAddress($params = array()) {
+    public function privatePostBobaAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('boba_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPythWithdrawal($params = array()) {
+    public function privatePostPythWithdrawal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pyth_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPythAddress($params = array()) {
+    public function privatePostPythAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pyth_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
 }

@@ -24,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Luno extends LunoApi {
     public Luno() {
@@ -40,23 +39,20 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://www.luno.com/en/developers/api#tag/Send/operation/ListSupportedNetworks
-     * @param {dict} [params] extra parameters specific to the exchange API endpoint
      * @returns {dict} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (!(Boolean.TRUE.equals(this.checkRequiredCredentials(false)))) {
             return new HashMap<String, Object>();
         }
-        Map<String, Object> response = (this.privateGetSendNetworks(parameters)).join();
+        Map<String, Object> response = (this.privateGetSendNetworks(params)).join();
         //
         //     {
         //         "networks": [
@@ -69,18 +65,18 @@ public class Luno extends LunoApi {
         //         ]
         //     }
         //
-        List<Object> currenciesData = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> currenciesData = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> grouped = this.groupBy(currenciesData, "native_currency");
         List<String> keys = new ArrayList<String>((grouped).keySet());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
             List<Object> chains = (List<Object>) (((grouped) == null ? null : (grouped).get(key)));
-            String id = this.safeString(this.safeDict(chains, 0L, (Map<String, Object>) null), "native_currency");
+            String id = this.safeString(this.safeDict(chains, 0L, null), "native_currency");
             String code = this.safeCurrencyCode(id, null);
             Map<String, Object> networks = new HashMap<String, Object>();
             for (int j = 0; j < (int) ((long) (chains).size()); j++) {
-                Map<String, Object> networkEntry = this.safeDict(chains, j, (Map<String, Object>) null);
+                Map<String, Object> networkEntry = this.safeDict(chains, j, null);
                 String networkId = this.safeString(networkEntry, "name");
                 String networkCode = this.networkIdToCode(networkId, code);
                 if (((networkCode) != null)) {
@@ -136,20 +132,16 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchMarkets
      * @description retrieves data on all markets for luno
      * @see https://www.luno.com/en/developers/api#tag/Market/operation/Markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.exchangeGetMarkets(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.exchangeGetMarkets(params)).join();
         //
         //     {
         //         "markets":[
@@ -170,7 +162,7 @@ public class Luno extends LunoApi {
         //     }
         //
         List<Object> result = new ArrayList<Object>();
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "markets", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(response, "markets", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (markets).size()); i++) {
             Object market = ((markets) == null || (i) < 0 || (i) >= (markets).size() ? null : (markets).get(i));
             String id = this.safeString(market, "market_id");
@@ -264,21 +256,18 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://www.luno.com/en/developers/api#tag/Accounts/operation/getBalances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.privateGetBalance(parameters)).join();
-        List<Object> wallets = (List<Object>) (Object) (this.safeList(response, "balance", new ArrayList<Object>()));
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.privateGetBalance(params)).join();
+        List<Object> wallets = this.safeList(response, "balance", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (wallets).size()); i++) {
             Object account = ((wallets) == null || (i) < 0 || (i) >= (wallets).size() ? null : (wallets).get(i));
@@ -292,17 +281,17 @@ public class Luno extends LunoApi {
             _m0.put("info", account);
             (result).add(_m0);
         }
-        return result;
+        return BaseExchange.toArray(result, Account.class, Account::new);
     }
 
     public Balances parseBalance(Map<String, Object> response) {
-        List<Object> wallets = (List<Object>) (Object) (this.safeList(response, "balance", new ArrayList<Object>()));
+        List<Object> wallets = this.safeList(response, "balance", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         result.put("timestamp", null);
         result.put("datetime", null);
         for (int i = 0; i < (int) ((long) (wallets).size()); i++) {
-            Map<String, Object> wallet = this.safeDict(wallets, i, (Map<String, Object>) null);
+            Map<String, Object> wallet = this.safeDict(wallets, i, null);
             String currencyId = this.safeString(wallet, "asset");
             String code = this.safeCurrencyCode(currencyId, null);
             String reserved = this.safeString(wallet, "reserved");
@@ -326,23 +315,19 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.luno.com/en/developers/api#tag/Accounts/operation/getBalances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetBalance(parameters)).join();
+        Map<String, Object> response = (this.privateGetBalance(params)).join();
         //
         //     {
         //         "balance": [
@@ -353,36 +338,30 @@ public class Luno extends LunoApi {
         //         ]
         //     }
         //
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name luno#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetOrderBookFull
      * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetOrderBook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (((((((limit) != null)) && (((limit) != null && ((limit).longValue() <= (100L))))))) ? ((this.publicGetOrderbookTop(query)).join()) : ((this.publicGetOrderbook(query)).join()));
         Long timestamp = this.safeInteger(response, "timestamp");
-        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", "price", "volume", null);
+        return new OrderBook(this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", "price", "volume", null));
     }
 
     public String parseOrderStatus(String status) {
@@ -426,7 +405,7 @@ public class Luno extends LunoApi {
         Double baseFee = this.safeNumber(order, "fee_base", null);
         String filled = this.safeString(order, "base");
         String cost = this.safeString(order, "counter");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((quoteFee) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", quoteFee);
@@ -465,41 +444,36 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/GetOrder
-     * @param {string} id order id
      * @param {string} symbol not used by luno fetchOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Map<String, Object> response = (this.privateGetOrdersId(this.extend(request, parameters))).join();
-        return this.parseOrder(response, (Map<String, Object>) null);
+        Map<String, Object> response = (this.privateGetOrdersId(this.extend(request, params))).join();
+        return new Order(this.parseOrder(response, null));
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersByState(String state, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStateCore(state, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByState(String state, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStateCore(state, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersByStateCore(String state, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByStateCore(String state, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((state) != null)) {
             (request).put("state", state);
         }
@@ -507,69 +481,49 @@ public class Luno extends LunoApi {
             market = this.market(symbol);
             (request).put("pair", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.privateGetListorders(this.extend(request, parameters))).join();
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privateGetListorders(this.extend(request, params))).join();
+        List<Object> orders = this.safeList(response, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name luno#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/ListOrders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByState(null, symbol, since, limit, parameters)).join();
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByState(null, symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name luno#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/ListOrders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByState("PENDING", symbol, since, limit, parameters)).join();
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByState("PENDING", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name luno#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/ListOrders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByState("COMPLETE", symbol, since, limit, parameters)).join();
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByState("COMPLETE", symbol, since, limit, params)).join();
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -611,26 +565,22 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetTickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.publicGetTickers(parameters)).join();
-        List<Object> rawTickers = (List<Object>) (Object) (this.safeList(response, "tickers", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetTickers(params)).join();
+        List<Object> rawTickers = this.safeList(response, "tickers", new ArrayList<Object>());
         Map<String, Object> tickers = this.indexBy(rawTickers, "pair");
         List<String> ids = new ArrayList<String>((tickers).keySet());
         Map<String, Object> result = new HashMap<String, Object>();
@@ -640,31 +590,26 @@ public class Luno extends LunoApi {
             String symbol = this.safeString(market, "symbol", "");
             (result).put(symbol, this.parseTicker(this.safeDict(tickers, id, new HashMap<String, Object>()), market));
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name luno#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetTicker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTicker(this.extend(request, params))).join();
         // {
         //     "pair":"XBTAUD",
         //     "timestamp":1642201439301,
@@ -674,7 +619,7 @@ public class Luno extends LunoApi {
         //     "rolling_24_hour_volume":"1.89510000",
         //     "status":"ACTIVE"
         // }
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -768,22 +713,15 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.luno.com/en/developers/api#tag/Market/operation/ListTrades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -793,7 +731,7 @@ public class Luno extends LunoApi {
         if (((since) != null)) {
             (request).put("since", since);
         }
-        Map<String, Object> response = (this.publicGetTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTrades(this.extend(request, params))).join();
         //
         //      {
         //          "trades":[
@@ -807,29 +745,22 @@ public class Luno extends LunoApi {
         //          ]
         //      }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "trades", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(response, "trades", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name luno#fetchOHLCV
      * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetCandles
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -846,7 +777,7 @@ public class Luno extends LunoApi {
             Long duration = Long.valueOf(((1000L * 1000L) * (long) (this.parseTimeframe(timeframe))));
             (request).put("since", (java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
         }
-        Map<String, Object> response = (this.exchangePrivateGetCandles(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.exchangePrivateGetCandles(this.extend(request, params))).join();
         //
         //     {
         //          "candles": [
@@ -863,8 +794,8 @@ public class Luno extends LunoApi {
         //          "pair": "XBTEUR"
         //     }
         //
-        List<Object> ohlcvs = (List<Object>) (Object) (this.safeList(response, "candles", new ArrayList<Object>()));
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false);
+        List<Object> ohlcvs = this.safeList(response, "candles", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -880,22 +811,15 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/ListUserTrades
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -911,7 +835,7 @@ public class Luno extends LunoApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetListtrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetListtrades(this.extend(request, params))).join();
         //
         //      {
         //          "trades":[
@@ -933,32 +857,27 @@ public class Luno extends LunoApi {
         //          ]
         //      }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "trades", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(response, "trades", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name luno#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/getFeeInfo
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetFeeInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFeeInfo(this.extend(request, params))).join();
         //
         //     {
         //          "maker_fee": "0.00250000",
@@ -973,29 +892,24 @@ public class Luno extends LunoApi {
         _m0.put("taker", this.safeNumber(response, "taker_fee", null));
         _m0.put("percentage", null);
         _m0.put("tierBased", null);
-        return _m0;
+        return new TradingFeeInterface(_m0);
     }
 
     /**
-     * @method
-     * @name luno#createOrder
      * @description create a trade order
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/PostMarketOrder
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/PostLimitOrder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1017,7 +931,7 @@ public class Luno extends LunoApi {
             (request).put("price", this.priceToPrecision(precisionSymbol, price));
             (request).put("type", (((java.util.Objects.equals(side, "buy"))) ? ("BID") : ("ASK")));
         }
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (((java.util.Objects.equals(type, "market"))) ? ((this.privatePostMarketorder(query)).join()) : ((this.privatePostPostorder(query)).join()));
         if (((response) == null)) {
             throw new NullResponse((this.id + " createOrder() returned empty response"));
@@ -1026,31 +940,25 @@ public class Luno extends LunoApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("id", orderId);
-        return this.safeOrder(_m0, market);
+        return new Order(this.safeOrder(_m0, market));
     }
 
     /**
-     * @method
-     * @name luno#cancelOrder
      * @description cancels an open order
      * @see https://www.luno.com/en/developers/api#tag/Orders/operation/StopOrder
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.privatePostStoporder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostStoporder(this.extend(request, params))).join();
         //
         //    {
         //        "success": true
@@ -1058,56 +966,52 @@ public class Luno extends LunoApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
-    public CompletableFuture<List<LedgerEntry>> fetchLedgerByEntries(String code, Long entry, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerByEntriesCore(code, entry, limit, parameters));
+    public CompletableFuture<List<LedgerEntry>> fetchLedgerByEntries(String code, Long entry, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerByEntriesCore(code, entry, limit, params));
     }
 
-    private List<LedgerEntry> fetchLedgerByEntriesCore(String code, Long entry, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerByEntriesCore(String code, Long entry, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // by default without entry number or limit number, return most recent entry
         Long entryValue = (((((entry) == null))) ? (Long.valueOf((-(1L)))) : (entry));
         Long limitValue = (((((limit) == null))) ? (Long.valueOf(1L)) : (limit));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("min_row", entryValue);
         request.put("max_row", this.sum(entryValue, limitValue));
-        return (this.fetchLedger(code, null, limitValue, this.extend(request, parameters))).join();
+        return (this.fetchLedger(code, null, limitValue, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name luno#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://www.luno.com/en/developers/api#tag/Accounts/operation/ListTransactions
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
-        String id = this.safeString(parameters, "id");
-        Long minRowParam = this.safeInteger(parameters, "min_row");
-        Long maxRowParam = this.safeInteger(parameters, "max_row");
+        Map<String, Object> currency = null;
+        String id = this.safeString(params, "id");
+        Long minRowParam = this.safeInteger(params, "min_row");
+        Long maxRowParam = this.safeInteger(params, "max_row");
         if (((id) == null)) {
             if (((code) == null)) {
                 throw new ArgumentsRequired((this.id + " fetchLedger() requires a currency code argument if no account id specified in params"));
             }
             currency = this.currency(code);
             Map<String, Object> accountsByCurrencyCode = this.indexBy(this.accounts, "currency");
-            Map<String, Object> account = this.safeDict(accountsByCurrencyCode, code, (Map<String, Object>) null);
+            Map<String, Object> account = this.safeDict(accountsByCurrencyCode, code, null);
             if (((account) == null)) {
                 throw new ExchangeError(((this.id + " fetchLedger() could not find account id for ") + code));
             }
@@ -1116,8 +1020,8 @@ public class Luno extends LunoApi {
         if ((((((((minRowParam) == null)) || (((maxRowParam) == null))))) && ((((((minRowParam) != null)) || (((maxRowParam) != null))))))) {
             throw new ExchangeError((this.id + " fetchLedger() require both params 'max_row' and 'min_row' or neither to be defined"));
         }
-        Long maxRowBase = this.safeInteger(parameters, "max_row", 0L);
-        Long minRowBase = this.safeInteger(parameters, "min_row", (-(1000L)));
+        Long maxRowBase = this.safeInteger(params, "max_row", 0L);
+        Long minRowBase = this.safeInteger(params, "min_row", (-(1000L)));
         Boolean limitApplies = (((((limit) != null))) && ((((limit) != null && (((java.util.Objects.requireNonNullElse(maxRowBase, 0L).longValue() - java.util.Objects.requireNonNullElse(minRowBase, 0L).longValue())) > (limit).longValue())))));
         Long min_row = (((((((Boolean.TRUE.equals(limitApplies)) && ((((limit) != null))))) && (((maxRowBase) != null && ((maxRowBase).longValue() <= (0L))))))) ? (Long.valueOf((java.util.Objects.requireNonNullElse(maxRowBase, 0L).longValue() - java.util.Objects.requireNonNullElse(limit, 0L).longValue()))) : (minRowBase));
         Long max_row = maxRowBase;
@@ -1132,9 +1036,9 @@ public class Luno extends LunoApi {
         request.put("id", id);
         request.put("min_row", min_row);
         request.put("max_row", max_row);
-        Map<String, Object> response = (this.privateGetAccountsIdTransactions(this.extend(parameters, request))).join();
-        List<Object> entries = (List<Object>) (Object) (this.safeList(response, "transactions", new ArrayList<Object>()));
-        return this.parseLedger(entries, currency, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privateGetAccountsIdTransactions(this.extend(params, request))).join();
+        List<Object> entries = this.safeList(response, "transactions", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseLedger(entries, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseLedgerComment(String comment) {
@@ -1223,30 +1127,26 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#createDepositAddress
      * @description create a currency deposit address
      * @see https://www.luno.com/en/developers/api#tag/Receive/operation/createFundingAddress
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.name] an optional name for the new address
      * @param {int} [params.account_id] an optional account id for the new address
      * @param {int} [params.network] the blockchain network id to use
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privatePostFundingAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostFundingAddress(this.extend(request, params))).join();
         //
         //     {
         //         "account_id": "string",
@@ -1267,33 +1167,28 @@ public class Luno extends LunoApi {
         //         "total_unconfirmed": "string"
         //     }
         //
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     /**
-     * @method
-     * @name luno#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.luno.com/en/developers/api#tag/Receive/operation/getFundingAddress
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.address] a specific cryptocurrency address to retrieve
      * @param {int} [params.network] the blockchain network id to use
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateGetFundingAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFundingAddress(this.extend(request, params))).join();
         //
         //     {
         //         "account_id": "string",
@@ -1314,7 +1209,7 @@ public class Luno extends LunoApi {
         //         "total_unconfirmed": "string"
         //     }
         //
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -1350,22 +1245,17 @@ public class Luno extends LunoApi {
     }
 
     /**
-     * @method
-     * @name luno#fetchDepositWithdrawFee
      * @description fetch the fee for sending (withdrawing) a currency to a specific address; luno quotes the network fee per destination, so an address is required, see https://github.com/ccxt/ccxt/issues/25830
      * @see https://www.luno.com/en/developers/api#tag/Send/operation/SendFee
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.address the destination address luno should quote the send fee for (required by the exchange)
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFee> fetchDepositWithdrawFee(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeeCore(code, parameters)).thenApply(DepositWithdrawFee::new);
+    public CompletableFuture<DepositWithdrawFee> fetchDepositWithdrawFee(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeeCore(code, params));
     }
 
-    private Object fetchDepositWithdrawFeeCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String address = this.safeString(parameters, "address");
+    private DepositWithdrawFee fetchDepositWithdrawFeeCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String address = this.safeString(params, "address");
         if (((address) == null)) {
             throw new ArgumentsRequired((this.id + " fetchDepositWithdrawFee() requires an \"address\" parameter - luno quotes the send fee per destination address"));
         }
@@ -1373,7 +1263,7 @@ public class Luno extends LunoApi {
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateGetSendFee(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetSendFee(this.extend(request, params))).join();
         //
         //     {
         //         "currency": "XBT",
@@ -1385,21 +1275,21 @@ public class Luno extends LunoApi {
         _m0.put("fee", this.safeNumber(response, "fee", null));
         _m0.put("percentage", false);
         (result).put("withdraw", _m0);
-        return this.assignDefaultDepositWithdrawFees(result, currency);
+        return new DepositWithdrawFee(this.assignDefaultDepositWithdrawFees(result, currency));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
-        String url = ((((apiUrl + "/") + this.version) + "/") + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        String url = ((((apiUrl + "/") + this.version) + "/") + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
+        Map<String, Object> requestHeaders = null;
         if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
             url = (url + ("?" + this.urlencode(query)));
         }

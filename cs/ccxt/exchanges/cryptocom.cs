@@ -26,9 +26,7 @@ public partial class cryptocom : Exchange
         {
             return new Dictionary<string, object>() {};
         }
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "skipFetchCurrencies", false);
-        bool? skipFetchCurrencies = _tuple1.Item1;
-        IDictionary<string, object> paramsSkipFetchCurrencies = _tuple1.Item2;
+        (bool? skipFetchCurrencies, IDictionary<string, object> paramsSkipFetchCurrencies) = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "skipFetchCurrencies", false);
         if ((skipFetchCurrencies == true))
         {
             // sub-accounts can't access this endpoint
@@ -319,7 +317,7 @@ public partial class cryptocom : Exchange
         }
         string symbolValue = this.symbol(symbol);
         ccxt.Tickers tickers = await this.FetchTickers(new List<object>() { symbolValue }, parameters);
-        ccxt.Ticker ticker = ((symbolValue) is string _key3 && (tickers).tickers?.TryGetValue(_key3, out var _item2) == true ? _item2 : default(ccxt.Ticker));
+        ccxt.Ticker ticker = ((symbolValue) is string _key2 && (tickers).tickers?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.Ticker));
         return ticker;
     }
 
@@ -343,9 +341,7 @@ public partial class cryptocom : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate);
@@ -436,9 +432,7 @@ public partial class cryptocom : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = _tuple5.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate);
@@ -507,9 +501,7 @@ public partial class cryptocom : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple6.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 300);
@@ -779,12 +771,8 @@ public partial class cryptocom : Exchange
         }
         string broker = this.safeString(this.options, "broker", "CCXT");
         request["broker_id"] = broker;
-        IList<object> _tuple7 = this.handleMarketTypeAndParams("createOrder", market, parameters);
-        string marketType = ((string)_tuple7[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple7[1]);
-        (string?, IDictionary<string, object>) _tuple8 = this.customHandleMarginModeAndParams("createOrder", paramsMarketType);
-        string marginMode = _tuple8.Item1;
-        IDictionary<string, object> paramsValue = _tuple8.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("createOrder", market, parameters);
+        (string marginMode, IDictionary<string, object> paramsValue) = this.customHandleMarginModeAndParams("createOrder", paramsMarketType);
         if ((((marketType == "margin")) || ((marginMode != null))))
         {
             request["spot_margin"] = "MARGIN";
@@ -1168,9 +1156,7 @@ public partial class cryptocom : Exchange
         {
             // use createmarketBuy logic here
             string quoteAmount = null;
-            (bool?, IDictionary<string, object>) _tuple9 = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            bool? createMarketBuyOrderRequiresPrice = _tuple9.Item1;
-            IDictionary<string, object> paramsCreateMarketBuy = _tuple9.Item2;
+            (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsCreateMarketBuy) = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             double? cost = this.safeNumber2(paramsCreateMarketBuy, "cost", "notional");
             paramsMarketBuy = this.omit(paramsCreateMarketBuy, "cost");
             if ((cost != null))
@@ -1485,9 +1471,7 @@ public partial class cryptocom : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple10 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple10.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple10.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, 100);
@@ -1548,7 +1532,7 @@ public partial class cryptocom : Exchange
         return this.parseTrades(trades, market, since, limit);
     }
 
-    public virtual List<object> parseAddress(string addressString)
+    public virtual (string?, string?) parseAddress(string addressString)
     {
         if (((addressString != null) && ((addressString).IndexOf("?") > 0L)))
         {
@@ -1557,9 +1541,9 @@ public partial class cryptocom : Exchange
             string rawTag = ((string)addressParts[1]);
             List<object> splitted = new List<object>((rawTag).Split(new string[] { "=" }, StringSplitOptions.None));
             string tag = this.safeString(splitted, 1);
-            return new List<object>() { address, tag };
+            return (address, tag);
         }
-        return new List<object>() { addressString, null };
+        return (addressString, null);
     }
 
     /**
@@ -1577,9 +1561,7 @@ public partial class cryptocom : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple11 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple11[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -1591,9 +1573,7 @@ public partial class cryptocom : Exchange
         {
             request["address_tag"] = tagWithdrawTag;
         }
-        (string?, IDictionary<string, object>) _tuple12 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple12.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple12.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string networkId = this.networkCodeToId(networkCode, code);
         if ((networkId != null))
         {
@@ -1672,9 +1652,7 @@ public partial class cryptocom : Exchange
             string addressString = this.safeString(value, "address");
             string currencyId = this.safeString(value, "currency");
             string responseCode = this.safeCurrencyCode(currencyId);
-            IList<object> _tuple13 = this.parseAddress(addressString);
-            string address = ((string)_tuple13[0]);
-            string tag = ((string)_tuple13[1]);
+            (string address, string tag) = this.parseAddress(addressString);
             this.checkAddress(address);
             string networkId = this.safeString(value, "network");
             string network = this.networkIdToCode(networkId, responseCode);
@@ -1707,12 +1685,12 @@ public partial class cryptocom : Exchange
             string network = this.safeString(this.networkAliases, networkParam, networkParam);
             if ((network != null && (depositAddresses).depositAddresses?.ContainsKey(network) == true))
             {
-                return ((network) is string _key15 && (depositAddresses).depositAddresses?.TryGetValue(_key15, out var _item14) == true ? _item14 : default(ccxt.DepositAddress));
+                return ((network) is string _key4 && (depositAddresses).depositAddresses?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.DepositAddress));
             }
         }
         ccxt.DepositAddresses addressesCopy = depositAddresses;
-        List<object> keys = ((addressesCopy).depositAddresses is { } _keys16 ? new List<object>(_keys16.Keys) : new List<object>());
-        return ((this.safeString(keys, 0)) is string _key18 && (depositAddresses).depositAddresses?.TryGetValue(_key18, out var _item17) == true ? _item17 : default(ccxt.DepositAddress));
+        List<object> keys = ((addressesCopy).depositAddresses is { } _keys5 ? new List<object>(_keys5.Keys) : new List<object>());
+        return ((this.safeString(keys, 0)) is string _key7 && (depositAddresses).depositAddresses?.TryGetValue(_key7, out var _item6) == true ? _item6 : default(ccxt.DepositAddress));
     }
 
     /**
@@ -2122,9 +2100,7 @@ public partial class cryptocom : Exchange
             status = this.parseDepositStatus(rawStatus);
         }
         string addressString = this.safeString(transaction, "address");
-        IList<object> _tuple19 = this.parseAddress(addressString);
-        string address = ((string)_tuple19[0]);
-        string tag = ((string)_tuple19[1]);
+        (string address, string tag) = this.parseAddress(addressString);
         string currencyId = this.safeString(transaction, "currency");
         string code = this.safeCurrencyCode(currencyId, currency);
         Int64? timestamp = this.safeInteger(transaction, "create_time");
@@ -2152,9 +2128,7 @@ public partial class cryptocom : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "margin");
         string marginMode = null;
         IDictionary<string, object> paramsMarginMode = null;
-        (string?, IDictionary<string, object>) _tuple20 = this.handleMarginModeAndParams(methodName, paramsOmitted);
-        marginMode = _tuple20.Item1;
-        paramsMarginMode = _tuple20.Item2;
+        (marginMode, paramsMarginMode) = this.handleMarginModeAndParams(methodName, paramsOmitted);
         if ((marginMode != null))
         {
             if ((marginMode != "cross"))
@@ -2466,9 +2440,7 @@ public partial class cryptocom : Exchange
         }
         string type = null;
         IDictionary<string, object> paramsMarketType = null;
-        IList<object> _tuple21 = this.handleMarketTypeAndParams("fetchSettlementHistory", market, parameters);
-        type = ((string)_tuple21[0]);
-        paramsMarketType = ((IDictionary<string, object>)_tuple21[1]);
+        (type, paramsMarketType) = this.handleMarketTypeAndParams("fetchSettlementHistory", market, parameters);
         this.checkRequiredArgument("fetchSettlementHistory", type, "type", new List<object>() { "future", "option", "WARRANT", "FUTURE" });
         if ((type == "option"))
         {
@@ -2622,9 +2594,7 @@ public partial class cryptocom : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple22 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple22.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple22.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, 1000);

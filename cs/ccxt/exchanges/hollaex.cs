@@ -584,9 +584,7 @@ public partial class hollaex : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "resolution", this.safeString(this.timeframes, timeframe, timeframe) } };
         bool paginate = false;
         Int64 maxLimit = 500L;
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", paginate);
-        bool? paginateOption = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginateOption, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", paginate);
         if ((paginateOption == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
@@ -1561,9 +1559,7 @@ public partial class hollaex : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple2 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple2[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -1725,7 +1721,7 @@ public partial class hollaex : Exchange
                 requestPath += ("?" + this.urlencode(query));
             }
         }
-        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item3) == true ? _item3 : null));
+        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

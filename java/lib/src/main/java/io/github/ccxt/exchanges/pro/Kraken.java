@@ -21,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Kraken extends io.github.ccxt.exchanges.Kraken {
     public Kraken() {
@@ -36,8 +35,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", true); put("watchOrderBook", true); put("watchOrderBookForSymbols", true); put("watchOrders", true); put("watchTicker", true); put("watchTickers", true); put("watchBidsAsks", true); put("watchTrades", true); put("watchTradesForSymbols", true); put("unWatchOHLCV", true); put("unWatchTrades", true); put("unWatchTradesForSymbols", true); put("createOrderWs", true); put("editOrderWs", true); put("cancelOrderWs", true); put("cancelOrdersWs", true); put("cancelAllOrdersWs", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://ws.kraken.com"); put("private", "wss://ws-auth.kraken.com"); put("privateV2", "wss://ws-auth.kraken.com/v2"); put("publicV2", "wss://ws.kraken.com/v2"); put("beta", "wss://beta-ws.kraken.com"); put("beta-private", "wss://beta-ws-auth.kraken.com"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("tradesLimit", 1000L); put("OHLCVLimit", 1000L); put("ordersLimit", 1000L); put("symbolsByOrderId", new HashMap<String, Object>()); put("watchOrderBook", new HashMap<String, Object>() {{ put("checksum", false); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); put("keepAlive", 6000L); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("Event(s) not found", BadRequest.class); }}); put("broad", new HashMap<String, Object>() {{ put("Already subscribed", BadRequest.class); put("Currency pair not in ISO 4217-A3 format", BadSymbol.class); put("Currency pair not supported", BadSymbol.class); put("Malformed request", BadRequest.class); put("Pair field must be an array", BadRequest.class); put("Pair field unsupported for this subscription type", BadRequest.class); put("Pair(s) not found", BadSymbol.class); put("Subscription book depth must be an integer", BadRequest.class); put("Subscription depth not supported", BadRequest.class); put("Subscription field must be an object", BadRequest.class); put("Subscription name invalid", BadRequest.class); put("Subscription object unsupported field", BadRequest.class); put("Subscription ohlc interval must be an integer", BadRequest.class); put("Subscription ohlc interval not supported", BadRequest.class); put("Subscription ohlc requires interval", BadRequest.class); put("EAccount:Invalid permissions", PermissionDenied.class); put("EAuth:Account temporary disabled", AccountSuspended.class); put("EAuth:Account unconfirmed", AuthenticationError.class); put("EAuth:Rate limit exceeded", RateLimitExceeded.class); put("EAuth:Too many requests", RateLimitExceeded.class); put("EDatabase: Internal error (to be deprecated)", ExchangeError.class); put("EGeneral:Internal error[:<code>]", ExchangeError.class); put("EGeneral:Invalid arguments", BadRequest.class); put("EOrder:Cannot open opposing position", InvalidOrder.class); put("EOrder:Cannot open position", InvalidOrder.class); put("EOrder:Insufficient funds (insufficient user funds)", InsufficientFunds.class); put("EOrder:Insufficient margin (exchange does not have sufficient funds to allow margin trading)", InsufficientFunds.class); put("EOrder:Invalid price", InvalidOrder.class); put("EOrder:Margin allowance exceeded", InvalidOrder.class); put("EOrder:Margin level too low", InvalidOrder.class); put("EOrder:Margin position size exceeded (client would exceed the maximum position size for this pair)", InvalidOrder.class); put("EOrder:Order minimum not met (volume too low)", InvalidOrder.class); put("EOrder:Orders limit exceeded", InvalidOrder.class); put("EOrder:Positions limit exceeded", InvalidOrder.class); put("EOrder:Rate limit exceeded", RateLimitExceeded.class); put("EOrder:Scheduled orders limit exceeded", InvalidOrder.class); put("EOrder:Unknown position", OrderNotFound.class); put("EOrder:Unknown order", OrderNotFound.class); put("EOrder:Invalid order", InvalidOrder.class); put("EService:Deadline elapsed", ExchangeNotAvailable.class); put("EService:Market in cancel_only mode", NotSupported.class); put("EService:Market in limit_only mode", NotSupported.class); put("EService:Market in post_only mode", NotSupported.class); put("EService:Unavailable", ExchangeNotAvailable.class); put("ETrade:Invalid request", BadRequest.class); put("ESession:Invalid session", AuthenticationError.class); }}); }}); }}); }});
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> orderRequestWs(String method, String symbol, String type, Map<String, Object> request, Map<String, Object> orderParams, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<Map<String, Object>, Map<String, Object>> orderRequestWs(String method, String symbol, String type, Map<String, Object> request, Map<String, Object> orderParams, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean isLimitOrder = ((type) != null && (type).endsWith("limit"));
         if (Boolean.TRUE.equals(isLimitOrder)) {
             if (((price) == null)) {
@@ -46,7 +45,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
             (orderParams).put("limit_price", this.parseToNumeric(this.priceToPrecision(symbol, price)));
         }
         Boolean isMarket = (java.util.Objects.equals(type, "market"));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(isMarket, false, parameters);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(isMarket, false, params);
         Boolean postOnly = _arr0.first();
         Map<String, Object> paramsPostOnly = _arr0.second();
         if (Boolean.TRUE.equals(postOnly)) {
@@ -213,24 +212,19 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
     }
 
     /**
-     * @method
-     * @name kraken#createOrderWs
      * @description create a trade order
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/add_order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrderWs(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderWsCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrderWs(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderWsCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderWsCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderWsCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String token = (this.authenticate(new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
@@ -248,10 +242,10 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         request.put("method", "add_order");
         request.put("params", orderParams);
         request.put("req_id", requestId);
-        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.orderRequestWs("createOrderWs", symbol, type, request, orderParams, amount, price, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.orderRequestWs("createOrderWs", symbol, type, request, orderParams, amount, price, params);
         Map<String, Object> requestValue = _arr2.first();
         Map<String, Object> paramsValue = _arr2.second();
-        return (this.<Map<String, Object>>watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash, null)).join();
+        return new Order((this.<Map<String, Object>>watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash, null)).join());
     }
 
     public void handleCreateEditOrder(Client client, Map<String, Object> message) {
@@ -288,25 +282,19 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
     }
 
     /**
-     * @method
-     * @name kraken#editOrderWs
      * @description edit a trade order
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/amend_order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrderWs(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderWsCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrderWs(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderWsCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderWsCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderWsCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String token = (this.authenticate(new HashMap<String, Object>())).join();
         Map<String, Object> _d0 = ((Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("api"))));
@@ -321,28 +309,24 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         request.put("method", "amend_order");
         request.put("params", orderParams);
         request.put("req_id", requestId);
-        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.orderRequestWs("editOrderWs", symbol, type, request, orderParams, amount, price, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.orderRequestWs("editOrderWs", symbol, type, request, orderParams, amount, price, params);
         Map<String, Object> requestValue = _arr2.first();
         Map<String, Object> paramsValue = _arr2.second();
-        return (this.<Map<String, Object>>watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash, null)).join();
+        return new Order((this.<Map<String, Object>>watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash, null)).join());
     }
 
     /**
-     * @method
-     * @name kraken#cancelOrdersWs
      * @description cancel multiple orders
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/cancel_order
      * @param {string[]} ids order ids
      * @param {string} [symbol] unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) != null)) {
             throw new NotSupported((this.id + " cancelOrdersWs () does not support cancelling orders for a specific symbol."));
         }
@@ -359,25 +343,19 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         _m2.put("token", token);
         request.put("params", _m2);
         request.put("req_id", requestId);
-        return (this.<List<Object>>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return BaseExchange.toArray((this.<List<Object>>watch(url, messageHash, this.extend(request, params), messageHash, null)).join(), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name kraken#cancelOrderWs
      * @description cancels an open order
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/cancel_order
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrderWs(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderWsCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrderWs(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderWsCore(id, symbol, params));
     }
 
-    private Object cancelOrderWsCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderWsCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) != null)) {
             throw new NotSupported((this.id + " cancelOrderWs () does not support cancelling orders for a specific symbol."));
         }
@@ -394,7 +372,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         _m2.put("token", token);
         request.put("params", _m2);
         request.put("req_id", requestId);
-        return (this.<Map<String, Object>>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return new Order((this.<Map<String, Object>>watch(url, messageHash, this.extend(request, params), messageHash, null)).join());
     }
 
     public void handleCancelOrder(Client client, Map<String, Object> message) {
@@ -415,20 +393,16 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
     }
 
     /**
-     * @method
-     * @name kraken#cancelAllOrdersWs
      * @description cancel all open orders
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/cancel_all
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, params));
     }
 
-    private Object cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersWsCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) != null)) {
             throw new NotSupported((this.id + " cancelAllOrdersWs () does not support cancelling orders in a specific market."));
         }
@@ -444,7 +418,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         _m2.put("token", token);
         request.put("params", _m2);
         request.put("req_id", requestId);
-        return (this.<List<Object>>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return BaseExchange.toArray((this.<List<Object>>watch(url, messageHash, this.extend(request, params), messageHash, null)).join(), Order.class, Order::new);
     }
 
     public void handleCancelAllOrders(Client client, Map<String, Object> message) {
@@ -487,8 +461,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
-        Map<String, Object> ticker = this.safeDict(data, 0L, (Map<String, Object>) null);
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
+        Map<String, Object> ticker = this.safeDict(data, 0L, null);
         String symbol = this.safeString(ticker, "symbol");
         String messageHash = this.getMessageHash("ticker", null, symbol);
         String vwap = this.safeString(ticker, "vwap");
@@ -542,8 +516,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
-        Map<String, Object> trade = this.safeDict(data, 0L, (Map<String, Object>) null);
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
+        Map<String, Object> trade = this.safeDict(data, 0L, null);
         String symbol = this.safeString(trade, "symbol");
         String messageHash = this.getMessageHash("trade", null, symbol);
         if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
@@ -582,8 +556,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
-        Map<String, Object> first = this.safeDict(data, 0L, (Map<String, Object>) null);
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
+        Map<String, Object> first = this.safeDict(data, 0L, null);
         String marketId = this.safeString(first, "symbol");
         String symbol = this.safeSymbol(marketId, null, null, null);
         String interval = this.safeString(first, "interval");
@@ -599,7 +573,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp stored = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((_d0) == null ? null : (_d0).get(timeframe)));
         Long ohlcvsLength = Long.valueOf((long) (data).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(ohlcvsLength, 0L).intValue(); i++) {
-            Map<String, Object> candle = this.safeDict(data, i, (Map<String, Object>) null);
+            Map<String, Object> candle = this.safeDict(data, i, null);
             String datetime = this.safeString(candle, "interval_begin");
             Long timestamp = this.parse8601(datetime);
             List<Object> parsed = new ArrayList<Object>(Arrays.asList(timestamp, this.safeNumber(candle, "open", null), this.safeNumber(candle, "high", null), this.safeNumber(candle, "low", null), this.safeNumber(candle, "close", null), this.safeNumber(candle, "volume", null)));
@@ -614,168 +588,136 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
     }
 
     /**
-     * @method
-     * @name kraken#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String symbolValue = this.symbol(symbol);
-        Map<String, Object> tickers = (this.watchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
-        return ((tickers) == null ? null : (tickers).get(symbolValue));
+        Map<String, Object> tickers = (this.watchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
+        return new Ticker(((tickers) == null ? null : (tickers).get(symbolValue)));
     }
 
     /**
-     * @method
-     * @name kraken#watchTickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ticker
      * @param {string[]} symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
-        Map<String, Object> ticker = (Map<String, Object>) (Object) ((this.watchMultiHelper("ticker", "ticker", symbolsNormalized, (Map<String, Object>) null, parameters)).join());
+        Map<String, Object> ticker = (Map<String, Object>) (Object) ((this.watchMultiHelper("ticker", "ticker", symbolsNormalized, null, params)).join());
         if (this.newUpdates) {
             Map<String, Object> result = new HashMap<String, Object>();
             String tickerSymbol = this.safeString(ticker, "symbol");
             if (((tickerSymbol) != null)) {
                 (result).put(tickerSymbol, ticker);
             }
-            return result;
+            return new Tickers(result);
         }
-        return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
+        return new Tickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized, true));
     }
 
     /**
-     * @method
-     * @name kraken#watchBidsAsks
      * @description watches best bid & ask for symbols
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ticker
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, params));
     }
 
-    private Object watchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
-        (parameters).put("event_trigger", "bbo");
-        Map<String, Object> ticker = (Map<String, Object>) (Object) ((this.watchMultiHelper("bidask", "ticker", symbolsNormalized, (Map<String, Object>) null, parameters)).join());
+        (params).put("event_trigger", "bbo");
+        Map<String, Object> ticker = (Map<String, Object>) (Object) ((this.watchMultiHelper("bidask", "ticker", symbolsNormalized, null, params)).join());
         if (this.newUpdates) {
             Map<String, Object> result = new HashMap<String, Object>();
             String tickerSymbol = this.safeString(ticker, "symbol");
             if (((tickerSymbol) != null)) {
                 (result).put(tickerSymbol, ticker);
             }
-            return result;
+            return new Tickers(result);
         }
-        return this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true);
+        return new Tickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true));
     }
 
     /**
-     * @method
-     * @name kraken#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name kraken#watchTradesForSymbols
      * @description get the list of most recent trades for a list of symbols
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
      * @param {string[]} symbols unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, params));
     }
 
-    private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchMultiHelper("trade", "trade", symbols, (Map<String, Object>) null, parameters)).join());
+    private List<Trade> watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchMultiHelper("trade", "trade", symbols, null, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
-            Map<String, Object> first = this.safeDict(trades, 0L, (Map<String, Object>) null);
+            Map<String, Object> first = this.safeDict(trades, 0L, null);
             String tradeSymbol = this.safeString(first, "symbol");
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, tradeSymbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name kraken#unWatchTrades
      * @description stop watching the list of most recent trades for a particular symbol
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
      * @param {string} symbol unified symbol of the market to stop watching the trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.unWatchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unWatchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
     }
 
     /**
-     * @method
-     * @name kraken#unWatchTradesForSymbols
      * @description stop watching the list of most recent trades for a list of symbols
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/trade
      * @param {string[]} symbols unified symbols of the markets to stop watching the trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchTradesForSymbols(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesForSymbolsCore(symbols, parameters));
+    public CompletableFuture<Object> unWatchTradesForSymbols(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesForSymbolsCore(symbols, params));
     }
 
-    private Object unWatchTradesForSymbolsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesForSymbolsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, false);
-        List<String> unsubMessageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> unsubMessageHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             (unsubMessageHashes).add(("unsubscribe:" + this.getMessageHash("trade", null, this.symbol(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i))))));
         }
@@ -786,7 +728,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         _m0.put("symbol", symbolsNormalized);
         request.put("params", _m0);
         request.put("req_id", this.requestId());
-        (request).put("params", this.deepExtend(((request) == null ? null : (request).get("params")), parameters));
+        (request).put("params", this.deepExtend(((request) == null ? null : (request).get("params")), params));
         Map<String, Object> _d1 = ((Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("api"))));
         String url = (String) (((Object) (((_d1) == null ? null : (_d1).get("ws"))) instanceof Map<?, ?> _map2 ? _map2.get("publicV2") : null));
         // kraken acknowledges each symbol separately, see handleUnsubscriptionStatus
@@ -794,40 +736,29 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
     }
 
     /**
-     * @method
-     * @name kraken#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.watchOrderBookForSymbols(new ArrayList<String>(Arrays.asList(symbol)), limit, parameters)).join();
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new OrderBook((this.watchOrderBookForSymbols(new ArrayList<String>(Arrays.asList(symbol)), limit, params)).join());
     }
 
     /**
-     * @method
-     * @name kraken#watchOrderBookForSymbols
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/book
      * @param {string[]} symbols unified array of symbols
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookForSymbolsCore(symbols, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookForSymbolsCore(symbols, limit, params));
     }
 
-    private Object watchOrderBookForSymbolsCore(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookForSymbolsCore(List<String> symbols, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> requiredParams = new HashMap<String, Object>();
         if (((limit) != null)) {
             if (this.inArray(limit, new ArrayList<Object>(Arrays.asList(10L, 25L, 100L, 500L, 1000L)))) {
@@ -838,29 +769,22 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("limit", limit);
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchMultiHelper("orderbook", "book", symbols, _m0, this.extend(requiredParams, parameters))).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchMultiHelper("orderbook", "book", symbols, _m0, this.extend(requiredParams, params))).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     /**
-     * @method
-     * @name kraken#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ohlc
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
@@ -879,32 +803,28 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         subscribe.put("method", "subscribe");
         subscribe.put("params", candleParams);
         subscribe.put("req_id", requestId);
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
+        Map<String, Object> request = this.deepExtend(subscribe, params);
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, request, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, "timestamp", true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name kraken#unWatchOHLCV
      * @description stop watching historical candlestick data for a market
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ohlc
      * @param {string} symbol unified symbol of the market to stop watching the candles for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
@@ -921,20 +841,20 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         unsubscribe.put("method", "unsubscribe");
         unsubscribe.put("params", candleParams);
         unsubscribe.put("req_id", this.requestId());
-        Map<String, Object> request = this.deepExtend(unsubscribe, parameters);
+        Map<String, Object> request = this.deepExtend(unsubscribe, params);
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("publicV2") : null));
         return (this.<Object>watch(url, unsubMessageHash, request, unsubMessageHash, null)).join();
     }
 
-    public CompletableFuture<Object> loadMarkets(Object reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadMarketsCore(reload, parameters));
+    public CompletableFuture<Object> loadMarkets(Object reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadMarketsCore(reload, params));
     }
 
-    private Object loadMarketsCore(Object reload, Map<String, Object> parameters) {
+    private Object loadMarketsCore(Object reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Object markets = (super.loadMarkets(reload, parameters)).join();
-        Map<String, Object> marketsByWsName = this.safeDict(this.options, "marketsByWsName", (Map<String, Object>) null);
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Object markets = (super.loadMarkets(reload, params)).join();
+        Map<String, Object> marketsByWsName = this.safeDict(this.options, "marketsByWsName", null);
         if ((((((marketsByWsName) == null))) || (((reload) != null && !Boolean.FALSE.equals(reload) && !"".equals(reload))))) {
             marketsByWsName = new HashMap<String, Object>();
             List<String> symbols = this.symbols;
@@ -968,12 +888,12 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         return message;
     }
 
-    public CompletableFuture<Map<String, Object>> watchHeartbeat(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchHeartbeatCore(parameters));
+    public CompletableFuture<Map<String, Object>> watchHeartbeat(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchHeartbeatCore(params));
     }
 
-    private Map<String, Object> watchHeartbeatCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> watchHeartbeatCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String event = "heartbeat";
         Map<String, Object> _d0 = ((Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("api"))));
@@ -1048,11 +968,11 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         //     }
         //
         String type = this.safeString(message, "type");
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
         String symbol = this.safeString(first, "symbol");
-        List<Object> a = (List<Object>) (Object) (this.safeList(first, "asks", new ArrayList<Object>()));
-        List<Object> b = (List<Object>) (Object) (this.safeList(first, "bids", new ArrayList<Object>()));
+        List<Object> a = this.safeList(first, "asks", new ArrayList<Object>());
+        List<Object> b = this.safeList(first, "bids", new ArrayList<Object>());
         Long c = this.safeInteger(first, "checksum");
         String messageHash = this.getMessageHash("orderbook", null, symbol);
         io.github.ccxt.ws.WsOrderBook orderbook = null;
@@ -1095,12 +1015,12 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
             (orderbook).reset(new HashMap<String, Object>());
             io.github.ccxt.ws.OrderBookSide snapshotStoredAsks = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks")));
             io.github.ccxt.ws.OrderBookSide snapshotStoredBids = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
-            List<Object> snapshotAsks = (List<Object>) (Object) (this.safeList(first, "asks", new ArrayList<Object>()));
+            List<Object> snapshotAsks = this.safeList(first, "asks", new ArrayList<Object>());
             Long snapshotAsksLength = Long.valueOf((long) (snapshotAsks).size());
             if (((snapshotAsksLength) != null && ((snapshotAsksLength).longValue() > (0L)))) {
                 this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
             }
-            List<Object> snapshotBids = (List<Object>) (Object) (this.safeList(first, "bids", new ArrayList<Object>()));
+            List<Object> snapshotBids = this.safeList(first, "bids", new ArrayList<Object>());
             Long snapshotBidsLength = Long.valueOf((long) (snapshotBids).size());
             if (((snapshotBidsLength) != null && ((snapshotBidsLength).longValue() > (0L)))) {
                 this.customHandleDeltas(snapshotStoredBids, snapshotBids);
@@ -1111,14 +1031,14 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         // checksum temporarily disabled because the exchange checksum was not reliable
         Boolean checksum = (Boolean) (this.handleOption("watchOrderBook", "checksum", false));
         if (java.util.Objects.equals(checksum, true)) {
-            List<String> payloadArray = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> payloadArray = new ArrayList<String>();
             if (((c) != null)) {
                 io.github.ccxt.ws.OrderBookSide checkAsks = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks")));
                 io.github.ccxt.ws.OrderBookSide checkBids = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
                 // const checkAsks = asks.map ((elem) => [ elem['price'], elem['qty'] ]);
                 // const checkBids = bids.map ((elem) => [ elem['price'], elem['qty'] ]);
                 for (int i = 0; i < 10; i++) {
-                    List<Object> currentAsk = (List<Object>) (Object) (this.safeList(checkAsks, i, new ArrayList<Object>()));
+                    List<Object> currentAsk = this.safeList(checkAsks, i, new ArrayList<Object>());
                     Long currentAskLength = Long.valueOf((long) (currentAsk).size());
                     String formattedAsk = "";
                     if (((currentAskLength) != null && ((currentAskLength).longValue() > (1L)))) {
@@ -1127,7 +1047,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
                     (payloadArray).add(formattedAsk);
                 }
                 for (int i2 = 0; i2 < 10; i2++) {
-                    List<Object> currentBid = (List<Object>) (Object) (this.safeList(checkBids, i2, new ArrayList<Object>()));
+                    List<Object> currentBid = this.safeList(checkBids, i2, new ArrayList<Object>());
                     Long currentBidLength = Long.valueOf((long) (currentBid).size());
                     String formattedBid = "";
                     if (((currentBidLength) != null && ((currentBidLength).longValue() > (1L)))) {
@@ -1152,7 +1072,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
     public void customHandleDeltas(io.github.ccxt.ws.OrderBookSide bookside, List<Object> deltas) {
         // const sortOrder = (key === 'bids') ? true : false;
         for (int j = 0; j < (int) ((long) (deltas).size()); j++) {
-            Map<String, Object> delta = this.safeDict(deltas, j, (Map<String, Object>) null);
+            Map<String, Object> delta = this.safeDict(deltas, j, null);
             Double price = this.safeNumber(delta, "price", null);
             Double amount = this.safeNumber(delta, "qty", null);
             (bookside).store(price, amount);
@@ -1200,17 +1120,17 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         return message;
     }
 
-    public CompletableFuture<String> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<String> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private String authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private String authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _d0 = ((Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("api"))));
         String url = (String) (((Object) (((_d0) == null ? null : (_d0).get("ws"))) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         Client client = this.client(url);
         String authenticated = "authenticated";
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, authenticated, (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, authenticated, null);
         Long now = this.seconds();
         Long start = this.safeInteger(subscription, "start");
         Long expires = this.safeInteger(subscription, "expires", (-(1L)));
@@ -1232,13 +1152,13 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
                 // a flight is already in progress - wake when the leader
                 // settles it: the token is then in the subscriptions bucket
                 ((client).future(messageHash)).getFuture().join();
-                subscription = this.safeDict(client.subscriptions, authenticated, (Map<String, Object>) null);
+                subscription = this.safeDict(client.subscriptions, authenticated, null);
                 return this.safeString(subscription, "token");
             }
             io.github.ccxt.ws.Future future = (client).reusableFuture(messageHash);
             try {
                 // https://docs.kraken.com/api/docs/rest-api/get-websockets-token
-                Map<String, Object> response = (this.privatePostGetWebSocketsToken(parameters)).join();
+                Map<String, Object> response = (this.privatePostGetWebSocketsToken(params)).join();
                 //
                 //     {
                 //         "error":[],
@@ -1250,7 +1170,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
                 //
                 Map<String, Object> _m3 = new HashMap<String, Object>();
                 _m3.put("start", now);
-                subscription = this.extend(this.safeDict(response, "result", (Map<String, Object>) null), _m3);
+                subscription = this.extend(this.safeDict(response, "result", null), _m3);
                 String token = this.safeString(subscription, "token");
                 if (((token) == null)) {
                     // reject instead of caching an empty credential, so
@@ -1270,17 +1190,17 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             (future).getFuture().join();
-            return this.safeString(this.safeDict(client.subscriptions, authenticated, (Map<String, Object>) null), "token");
+            return this.safeString(this.safeDict(client.subscriptions, authenticated, null), "token");
         }
         return this.safeString(subscription, "token");
     }
 
-    public CompletableFuture<List<Object>> watchPrivate(String name, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(name, symbol, since, limit, parameters));
+    public CompletableFuture<List<Object>> watchPrivate(String name, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(name, symbol, since, limit, params));
     }
 
-    private List<Object> watchPrivateCore(String name, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> watchPrivateCore(String name, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String token = (this.authenticate(new HashMap<String, Object>())).join();
         String subscriptionHash = "executions";
@@ -1300,8 +1220,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         _m2.put("token", token);
         subscribe.put("params", _m2);
         subscribe.put("req_id", requestId);
-        if (((parameters) != null)) {
-            (subscribe).put("params", this.deepExtend(((subscribe) == null ? null : (subscribe).get("params")), parameters));
+        if (((params) != null)) {
+            (subscribe).put("params", this.deepExtend(((subscribe) == null ? null : (subscribe).get("params")), params));
         }
         io.github.ccxt.ws.ArrayCache result = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, subscribe, subscriptionHash, null)).join();
         Long limitResolved = limit;
@@ -1312,24 +1232,18 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
     }
 
     /**
-     * @method
-     * @name kraken#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/executions
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (parameters).put("snap_trades", true);
-        return (this.watchPrivate("myTrades", symbol, since, limit, parameters)).join();
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (params).put("snap_trades", true);
+        return BaseExchange.toArray((this.watchPrivate("myTrades", symbol, since, limit, params)).join(), Trade.class, Trade::new);
     }
 
     public void handleMyTrades(Client client, Map<String, Object> message, Map<String, Object> subscription) {
@@ -1364,7 +1278,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         //         "sequence": 10
         //     }
         //
-        List<Object> allTrades = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> allTrades = this.safeList(message, "data", new ArrayList<Object>());
         Long allTradesLength = Long.valueOf((long) (allTrades).size());
         if (((allTradesLength) != null && ((allTradesLength).longValue() > (0L)))) {
             if (((this.myTrades) == null)) {
@@ -1375,7 +1289,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
             Map<String, Object> symbols = new HashMap<String, Object>();
             for (int i = 0; i < (int) ((long) (allTrades).size()); i++) {
                 Map<String, Object> trade = this.safeDict(allTrades, i, new HashMap<String, Object>());
-                Map<String, Object> parsed = this.parseWsTrade(trade, (Map<String, Object>) null);
+                Map<String, Object> parsed = this.parseWsTrade(trade, null);
                 (stored).append(parsed);
                 String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
                 if (((symbol) != null)) {
@@ -1421,8 +1335,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         if (((market) != null)) {
             symbol = this.safeString(market, "symbol");
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
-        List<Object> fees = (List<Object>) (Object) (this.safeList(trade, "fees", (List<Object>) null));
+        Map<String, Object> fee = null;
+        List<Object> fees = this.safeList(trade, "fees", null);
         if (((fees) != null)) {
             Map<String, Object> firstFee = this.safeDict(fees, 0L, new HashMap<String, Object>());
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1455,25 +1369,20 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
     }
 
     /**
-     * @method
-     * @name kraken#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/executions
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of  orde structures to retrieve
      * @param {object} [params] maximum number of orderic to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("snap_orders", true);
-        return (this.watchPrivate("orders", symbol, since, limit, this.extend(parameters, _m0))).join();
+        return BaseExchange.toArray((this.watchPrivate("orders", symbol, since, limit, this.extend(params, _m0))).join(), Order.class, Order::new);
     }
 
     public void handleOrders(Client client, Map<String, Object> message, Map<String, Object> subscription) {
@@ -1504,7 +1413,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         //         "sequence": 8
         //     }
         //
-        List<Object> allOrders = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> allOrders = this.safeList(message, "data", new ArrayList<Object>());
         Long allOrdersLength = Long.valueOf((long) (allOrders).size());
         if (((allOrdersLength) != null && ((allOrdersLength).longValue() > (0L)))) {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
@@ -1517,18 +1426,18 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
             for (int i = 0; i < (int) ((long) (allOrders).size()); i++) {
                 Map<String, Object> order = this.safeDict(allOrders, i, new HashMap<String, Object>());
                 String id = this.safeString(order, "order_id");
-                Map<String, Object> parsed = this.parseWsOrder(order, (Map<String, Object>) null);
+                Map<String, Object> parsed = this.parseWsOrder(order, null);
                 String symbol = this.safeString(order, "symbol");
-                Map<String, Object> previousOrders = this.safeDict(((stored) == null ? null : (stored).hashmap), symbol, (Map<String, Object>) null);
-                Map<String, Object> previousOrder = this.safeDict(previousOrders, id, (Map<String, Object>) null);
+                Map<String, Object> previousOrders = this.safeDict(((stored) == null ? null : (stored).hashmap), symbol, null);
+                Map<String, Object> previousOrder = this.safeDict(previousOrders, id, null);
                 Map<String, Object> newOrder = parsed;
                 if (((previousOrder) != null)) {
                     Map<String, Object> newRawOrder = this.extend(((previousOrder) == null ? null : (previousOrder).get("info")), ((parsed) == null ? null : (parsed).get("info")));
-                    newOrder = this.parseWsOrder(newRawOrder, (Map<String, Object>) null);
+                    newOrder = this.parseWsOrder(newRawOrder, null);
                 }
                 Long length = Long.valueOf((long) (orderRows).size());
                 if (((java.util.Objects.equals(length, limit)) && ((((previousOrder) == null))))) {
-                    Map<String, Object> first = this.safeDict(orderRows, 0L, (Map<String, Object>) null);
+                    Map<String, Object> first = this.safeDict(orderRows, 0L, null);
                     Map<String, Object> symbolsByOrderId = this.safeDict(this.options, "symbolsByOrderId", new HashMap<String, Object>());
                     String firstId = this.safeString(first, "id");
                     if ((((((firstId) != null))) && ((((symbolsByOrderId) != null && (symbolsByOrderId).containsKey(firstId)))))) {
@@ -1621,21 +1530,21 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         return this.safeOrder(_m0, null);
     }
 
-    public CompletableFuture<Object> watchMultiHelper(String unifiedName, String channelName, List<String> symbols, Map<String, Object> subscriptionArgs, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMultiHelperCore(unifiedName, channelName, symbols, subscriptionArgs, parameters));
+    public CompletableFuture<Object> watchMultiHelper(String unifiedName, String channelName, List<String> symbols, Map<String, Object> subscriptionArgs, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMultiHelperCore(unifiedName, channelName, symbols, subscriptionArgs, params));
     }
 
-    private Object watchMultiHelperCore(String unifiedName, String channelName, List<String> symbols, Map<String, Object> subscriptionArgs, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchMultiHelperCore(String unifiedName, String channelName, List<String> symbols, Map<String, Object> subscriptionArgs, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         // symbols are required
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, false);
         if (((symbolsNormalized) == null)) {
             return null;
         }
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
-            String eventTrigger = this.safeString(parameters, "event_trigger");
+            String eventTrigger = this.safeString(params, "event_trigger");
             if (((eventTrigger) != null)) {
                 (messageHashes).add(this.getMessageHash(channelName, null, this.symbol(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)))));
             } else {
@@ -1649,26 +1558,22 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         _m0.put("symbol", symbolsNormalized);
         request.put("params", _m0);
         request.put("req_id", this.requestId());
-        (request).put("params", this.deepExtend(((request) == null ? null : (request).get("params")), parameters));
+        (request).put("params", this.deepExtend(((request) == null ? null : (request).get("params")), params));
         Map<String, Object> _d1 = ((Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("api"))));
         String url = (String) (((Object) (((_d1) == null ? null : (_d1).get("ws"))) instanceof Map<?, ?> _map2 ? _map2.get("publicV2") : null));
         return (this.<Object>watchMultiple(url, messageHashes, request, messageHashes, subscriptionArgs)).join();
     }
 
     /**
-     * @method
-     * @name kraken#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/balances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String token = (this.authenticate(new HashMap<String, Object>())).join();
         String messageHash = "balances";
@@ -1682,8 +1587,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         _m2.put("channel", "balances");
         _m2.put("token", token);
         subscribe.put("params", _m2);
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> request = this.deepExtend(subscribe, params);
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -1720,7 +1625,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         (this.balance).put(type, this.safeDict(this.balance, type, new HashMap<String, Object>()));
         Map<String, Object> balance = this.safeDict(this.balance, type, new HashMap<String, Object>());
         (balance).put("info", message);
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             String currencyId = this.safeString(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), "asset");
             String code = this.safeCurrencyCode(currencyId, null);
@@ -1860,7 +1765,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         String channel = this.safeString(message, "channel");
         if (((channel) != null)) {
             if (java.util.Objects.equals(channel, "executions")) {
-                List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+                List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
                 Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
                 String execType = this.safeString(first, "exec_type");
                 channel = (((java.util.Objects.equals(execType, "trade"))) ? ("myTrades") : ("orders"));

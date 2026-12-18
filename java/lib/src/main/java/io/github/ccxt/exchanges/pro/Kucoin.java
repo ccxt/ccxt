@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     public Kucoin() {
@@ -38,13 +37,13 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("createOrderWs", false); put("editOrderWs", false); put("fetchOpenOrdersWs", false); put("fetchOrderWs", false); put("cancelOrderWs", false); put("cancelOrdersWs", false); put("cancelAllOrdersWs", false); put("watchBidsAsks", true); put("watchFundingRate", true); put("watchMarkPrice", true); put("watchOrderBook", true); put("watchOrders", true); put("watchPosition", true); put("watchPositions", true); put("watchMyTrades", true); put("watchTickers", true); put("watchTicker", true); put("watchTrades", true); put("watchTradesForSymbols", true); put("watchOrderBookForSymbols", true); put("watchBalance", true); put("watchOHLCV", true); put("unWatchFundingRate", true); put("unWatchMarkPrice", true); put("unWatchTicker", true); put("unWatchOHLCV", true); put("unWatchOrderBook", true); put("unWatchTrades", true); put("unWatchTradesForSymbols", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("spot", "wss://x-push-spot.kucoin.com"); put("futures", "wss://x-push-futures.kucoin.com"); put("private", "wss://wsapi-push.kucoin.com"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("utaToken", null); put("utaTokenLastUpdate", 0L); put("utaTokenRefreshInterval", (((1000L * 60L) * 60L) * 24L)); put("tradesLimit", 1000L); put("watchTicker", new HashMap<String, Object>() {{ put("spotMethod", "/market/snapshot"); }}); put("watchOrderBook", new HashMap<String, Object>() {{ put("snapshotDelay", 5L); put("snapshotMaxRetries", 3L); put("utaDepth", "increment"); put("spotMethod", "/market/level2"); put("contractMethod", "/contractMarket/level2"); }}); put("watchMyTrades", new HashMap<String, Object>() {{ put("spotMethod", "/spotMarket/tradeOrders"); }}); put("watchBalance", new HashMap<String, Object>() {{ put("fetchBalanceSnapshot", true); put("awaitBalanceSnapshot", true); }}); put("watchPosition", new HashMap<String, Object>() {{ put("fetchPositionSnapshot", true); put("awaitPositionSnapshot", true); }}); put("watchPositions", new HashMap<String, Object>() {{ put("fetchPositionsSnapshot", true); put("awaitPositionsSnapshot", true); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); }}); }});
     }
 
-    public CompletableFuture<String> negotiate(Boolean privateChannel, Boolean isFuturesMethod, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.negotiateCore(privateChannel, isFuturesMethod, parameters));
+    public CompletableFuture<String> negotiate(Boolean privateChannel, Boolean isFuturesMethod, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.negotiateCore(privateChannel, isFuturesMethod, params));
     }
 
-    private String negotiateCore(Boolean privateChannel, Boolean isFuturesMethod, Map<String, Object> parameters) {
+    private String negotiateCore(Boolean privateChannel, Boolean isFuturesMethod, Map<String, Object> params) {
         if (isFuturesMethod == null) { isFuturesMethod = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String connectId = "public";
         if (Boolean.TRUE.equals(privateChannel)) {
             connectId = "private";
@@ -64,22 +63,22 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         Boolean pending = (((_m0) != null && (_m0).containsKey(connectId)));
         io.github.ccxt.ws.Future future = (client).reusableFuture(connectId);
         if (!(Boolean.TRUE.equals(pending))) {
-            (this.negotiateHelper(privateChannel, connectId, parameters)).join();
+            (this.negotiateHelper(privateChannel, connectId, params)).join();
         }
         return (String) ((future).getFuture().join());
     }
 
-    public CompletableFuture<String> negotiateHelper(Boolean privateChannel, String connectId, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.negotiateHelperCore(privateChannel, connectId, parameters));
+    public CompletableFuture<String> negotiateHelper(Boolean privateChannel, String connectId, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.negotiateHelperCore(privateChannel, connectId, params));
     }
 
-    private String negotiateHelperCore(Boolean privateChannel, String connectId, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private String negotiateHelperCore(Boolean privateChannel, String connectId, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Client flights = this.client("negotiationFlights");
         try {
             Map<String, Object> data = null;
             if (java.util.Objects.equals(connectId, "private")) {
-                Map<String, Object> response = (this.privatePostBulletPrivate(parameters)).join();
+                Map<String, Object> response = (this.privatePostBulletPrivate(params)).join();
                 //
                 //     {
                 //         "code": "200000",
@@ -99,17 +98,17 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
                 //
                 data = this.safeDict(response, "data", new HashMap<String, Object>());
             } else if (java.util.Objects.equals(connectId, "public")) {
-                Map<String, Object> response2 = (this.publicPostBulletPublic(parameters)).join();
+                Map<String, Object> response2 = (this.publicPostBulletPublic(params)).join();
                 data = this.safeDict(response2, "data", new HashMap<String, Object>());
             } else if (java.util.Objects.equals(connectId, "privateFutures")) {
-                Map<String, Object> response3 = (this.futuresPrivatePostBulletPrivate(parameters)).join();
+                Map<String, Object> response3 = (this.futuresPrivatePostBulletPrivate(params)).join();
                 data = this.safeDict(response3, "data", new HashMap<String, Object>());
             } else {
-                Map<String, Object> response4 = (this.futuresPublicPostBulletPublic(parameters)).join();
+                Map<String, Object> response4 = (this.futuresPublicPostBulletPublic(params)).join();
                 data = this.safeDict(response4, "data", new HashMap<String, Object>());
             }
-            List<Object> instanceServers = (List<Object>) (Object) (this.safeList(data, "instanceServers", new ArrayList<Object>()));
-            Map<String, Object> firstInstanceServer = this.safeDict(instanceServers, 0L, (Map<String, Object>) null);
+            List<Object> instanceServers = this.safeList(data, "instanceServers", new ArrayList<Object>());
+            Map<String, Object> firstInstanceServer = this.safeDict(instanceServers, 0L, null);
             Long pingInterval = this.safeInteger(firstInstanceServer, "pingInterval");
             String endpoint = this.safeString(firstInstanceServer, "endpoint");
             if (((endpoint) == null)) {
@@ -140,19 +139,19 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         return requestId;
     }
 
-    public CompletableFuture<Object> subscribe(String url, String messageHash, String subscriptionHash, Map<String, Object> parameters, Map<String, Object> subscription) {
-        return BaseExchange.supplyAsync(() -> this.subscribeCore(url, messageHash, subscriptionHash, parameters, subscription));
+    public CompletableFuture<Object> subscribe(String url, String messageHash, String subscriptionHash, Map<String, Object> params, Map<String, Object> subscription) {
+        return BaseExchange.supplyAsync(() -> this.subscribeCore(url, messageHash, subscriptionHash, params, subscription));
     }
 
-    private Object subscribeCore(String url, String messageHash, String subscriptionHash, Map<String, Object> parameters, Map<String, Object> subscription) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object subscribeCore(String url, String messageHash, String subscriptionHash, Map<String, Object> params, Map<String, Object> subscription) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String requestId = String.valueOf(this.requestId());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", requestId);
         request.put("type", "subscribe");
         request.put("topic", subscriptionHash);
         request.put("response", true);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         Client client = this.client(url);
         Map<String, Object> _m0 = client.subscriptions;
         if (!((((_m0) != null && (_m0).containsKey(subscriptionHash))))) {
@@ -161,12 +160,12 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         return (this.<Object>watch(url, messageHash, message, subscriptionHash, subscription)).join();
     }
 
-    public CompletableFuture<Object> subscribePublicUta(String messageHash, String channel, String symbol, Map<String, Object> parameters, Map<String, Object> subscription) {
-        return BaseExchange.supplyAsync(() -> this.subscribePublicUtaCore(messageHash, channel, symbol, parameters, subscription));
+    public CompletableFuture<Object> subscribePublicUta(String messageHash, String channel, String symbol, Map<String, Object> params, Map<String, Object> subscription) {
+        return BaseExchange.supplyAsync(() -> this.subscribePublicUtaCore(messageHash, channel, symbol, params, subscription));
     }
 
-    private Object subscribePublicUtaCore(String messageHash, String channel, String symbol, Map<String, Object> parameters, Map<String, Object> subscription) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object subscribePublicUtaCore(String messageHash, String channel, String symbol, Map<String, Object> params, Map<String, Object> subscription) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String requestId = String.valueOf(this.requestId());
         Map<String, Object> market = this.market(symbol);
         String urlType = "spot";
@@ -185,7 +184,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         request.put("channel", channel);
         request.put("tradeType", tradeType);
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         String url = this.safeString(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null), urlType);
         Client client = this.client(url);
         Map<String, Object> _m1 = client.subscriptions;
@@ -195,12 +194,12 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         return (this.<Object>watch((url), messageHash, message, messageHash, subscription)).join();
     }
 
-    public CompletableFuture<Object> subscribePrivateUta(List<String> messageHashes, String subscribeHash, String channel, String symbol, Map<String, Object> parameters, Map<String, Object> subscription) {
-        return BaseExchange.supplyAsync(() -> this.subscribePrivateUtaCore(messageHashes, subscribeHash, channel, symbol, parameters, subscription));
+    public CompletableFuture<Object> subscribePrivateUta(List<String> messageHashes, String subscribeHash, String channel, String symbol, Map<String, Object> params, Map<String, Object> subscription) {
+        return BaseExchange.supplyAsync(() -> this.subscribePrivateUtaCore(messageHashes, subscribeHash, channel, symbol, params, subscription));
     }
 
-    private Object subscribePrivateUtaCore(List<String> messageHashes, String subscribeHash, String channel, String symbol, Map<String, Object> parameters, Map<String, Object> subscription) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object subscribePrivateUtaCore(List<String> messageHashes, String subscribeHash, String channel, String symbol, Map<String, Object> params, Map<String, Object> subscription) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String requestId = String.valueOf(this.requestId());
         String action = "subscribe";
@@ -216,7 +215,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             Map<String, Object> market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         String url = (this.getUtaUrl()).join();
         Client client = this.client(url);
         Map<String, Object> _m0 = client.subscriptions;
@@ -284,28 +283,28 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         return this.safeString(this.options, "utaToken");
     }
 
-    public CompletableFuture<Object> unSubscribe(String url, String messageHash, String topic, String subscriptionHash, Map<String, Object> parameters, Map<String, Object> subscription) {
-        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(url, messageHash, topic, subscriptionHash, parameters, subscription));
+    public CompletableFuture<Object> unSubscribe(String url, String messageHash, String topic, String subscriptionHash, Map<String, Object> params, Map<String, Object> subscription) {
+        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(url, messageHash, topic, subscriptionHash, params, subscription));
     }
 
-    private Object unSubscribeCore(String url, String messageHash, String topic, String subscriptionHash, Map<String, Object> parameters, Map<String, Object> subscription) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.unSubscribeMultiple(url, new ArrayList<String>(Arrays.asList(messageHash)), topic, new ArrayList<String>(Arrays.asList(subscriptionHash)), parameters, subscription)).join();
+    private Object unSubscribeCore(String url, String messageHash, String topic, String subscriptionHash, Map<String, Object> params, Map<String, Object> subscription) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unSubscribeMultiple(url, new ArrayList<String>(Arrays.asList(messageHash)), topic, new ArrayList<String>(Arrays.asList(subscriptionHash)), params, subscription)).join();
     }
 
-    public CompletableFuture<Object> subscribeMultiple(String url, List<String> messageHashes, String topic, List<String> subscriptionHashes, Map<String, Object> parameters, Map<String, Object> subscription) {
-        return BaseExchange.supplyAsync(() -> this.subscribeMultipleCore(url, messageHashes, topic, subscriptionHashes, parameters, subscription));
+    public CompletableFuture<Object> subscribeMultiple(String url, List<String> messageHashes, String topic, List<String> subscriptionHashes, Map<String, Object> params, Map<String, Object> subscription) {
+        return BaseExchange.supplyAsync(() -> this.subscribeMultipleCore(url, messageHashes, topic, subscriptionHashes, params, subscription));
     }
 
-    private Object subscribeMultipleCore(String url, List<String> messageHashes, String topic, List<String> subscriptionHashes, Map<String, Object> parameters, Map<String, Object> subscription) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object subscribeMultipleCore(String url, List<String> messageHashes, String topic, List<String> subscriptionHashes, Map<String, Object> params, Map<String, Object> subscription) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String requestId = String.valueOf(this.requestId());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", requestId);
         request.put("type", "subscribe");
         request.put("topic", topic);
         request.put("response", true);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         Client client = this.client(url);
         for (int i = 0; i < (int) ((long) (subscriptionHashes).size()); i++) {
             String subscriptionHash = this.safeString(subscriptionHashes, i, "");
@@ -317,19 +316,19 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         return (this.<Object>watchMultiple(url, messageHashes, message, subscriptionHashes, subscription)).join();
     }
 
-    public CompletableFuture<Object> unSubscribeMultiple(String url, List<String> messageHashes, String topic, List<String> subscriptionHashes, Map<String, Object> parameters, Map<String, Object> subscription) {
-        return BaseExchange.supplyAsync(() -> this.unSubscribeMultipleCore(url, messageHashes, topic, subscriptionHashes, parameters, subscription));
+    public CompletableFuture<Object> unSubscribeMultiple(String url, List<String> messageHashes, String topic, List<String> subscriptionHashes, Map<String, Object> params, Map<String, Object> subscription) {
+        return BaseExchange.supplyAsync(() -> this.unSubscribeMultipleCore(url, messageHashes, topic, subscriptionHashes, params, subscription));
     }
 
-    private Object unSubscribeMultipleCore(String url, List<String> messageHashes, String topic, List<String> subscriptionHashes, Map<String, Object> parameters, Map<String, Object> subscription) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unSubscribeMultipleCore(String url, List<String> messageHashes, String topic, List<String> subscriptionHashes, Map<String, Object> params, Map<String, Object> subscription) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String requestId = String.valueOf(this.requestId());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", requestId);
         request.put("type", "unsubscribe");
         request.put("topic", topic);
         request.put("response", true);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         if (((subscription) != null)) {
             (subscription).put(requestId, requestId);
         }
@@ -345,36 +344,31 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.kucoin.com/docs-new/3470063w0
      * @see https://www.kucoin.com/docs-new/3470081w0
      * @see https://www.kucoin.com/docs-new/3470222w0
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = ("ticker:" + symbolValue);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchTicker", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchTicker", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         if (Boolean.TRUE.equals(uta)) {
             messageHash = ("uta:" + messageHash);
             String channel = "ticker";
-            return (Map<String, Object>) (Object) ((this.subscribePublicUta(messageHash, channel, symbolValue, paramsUta, (Map<String, Object>) null)).join());
+            return new Ticker((Map<String, Object>) (Object) ((this.subscribePublicUta(messageHash, channel, symbolValue, paramsUta, null)).join()));
         }
         Boolean isFuturesMethod = (Boolean) (((market) == null ? null : (market).get("contract")));
         String url = (this.negotiate(false, isFuturesMethod, new HashMap<String, Object>())).join();
@@ -387,34 +381,29 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         if (!java.util.Objects.equals(isFuturesMethod, true)) {
             topic = ((spotMethod + ":") + tickerMarketId);
         }
-        return (Map<String, Object>) (Object) ((this.subscribe(url, messageHash, topic, query, (Map<String, Object>) null)).join());
+        return new Ticker((Map<String, Object>) (Object) ((this.subscribe(url, messageHash, topic, query, null)).join()));
     }
 
     /**
-     * @method
-     * @name kucoin#unWatchTicker
      * @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.kucoin.com/docs-new/3470063w0
      * @see https://www.kucoin.com/docs-new/3470081w0
      * @see https://www.kucoin.com/docs-new/3470222w0
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, params));
     }
 
-    private Object unWatchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         Boolean isFuturesMethod = (Boolean) (((market) == null ? null : (market).get("contract")));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "unWatchTicker", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "unWatchTicker", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         Map<String, Object> subscription = new HashMap<String, Object>();
@@ -447,31 +436,27 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchTickers
      * @see https://www.kucoin.com/docs-new/3470063w0
      * @see https://www.kucoin.com/docs-new/3470064w0
      * @see https://www.kucoin.com/docs-new/3470081w0
      * @see https://www.kucoin.com/docs-new/3470222w0
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] *spot markets only* either '/market/snapshot' or '/market/ticker' default is '/market/ticker'
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, false);
         Map<String, Object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchTickers", firstMarket, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchTickers", firstMarket, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsMarketType, "watchTickers", "uta", false);
@@ -493,8 +478,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         if (Boolean.TRUE.equals(isFuturesMethod)) {
             query = paramsUta;
         }
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> topics = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
+        List<String> topics = new ArrayList<String>();
         if (((symbolsNormalized) != null)) {
             for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
                 String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
@@ -507,11 +492,11 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         String url = (this.negotiate(false, isFuturesMethod, new HashMap<String, Object>())).join();
         if (((symbolsNormalized) == null)) {
             String allTopic = (method + ":all");
-            return this.getWatchedTickers((Map<String, Object>) (Object) ((this.subscribe(url, messageHash, allTopic, query, (Map<String, Object>) null)).join()), symbolsNormalized);
+            return new Tickers(this.getWatchedTickers((Map<String, Object>) (Object) ((this.subscribe(url, messageHash, allTopic, query, null)).join()), symbolsNormalized));
         }
         List<String> marketIds = this.marketIds(symbolsNormalized);
         String symbolsTopic = ((method + ":") + String.join(",", marketIds));
-        return this.getWatchedTickers((Map<String, Object>) (Object) ((this.subscribeMultiple(url, messageHashes, symbolsTopic, topics, query, (Map<String, Object>) null)).join()), symbolsNormalized);
+        return new Tickers(this.getWatchedTickers((Map<String, Object>) (Object) ((this.subscribeMultiple(url, messageHashes, symbolsTopic, topics, query, null)).join()), symbolsNormalized));
     }
 
     public Map<String, Object> getWatchedTickers(Map<String, Object> update, List<String> symbolsNormalized) {
@@ -529,12 +514,12 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         return result;
     }
 
-    public CompletableFuture<Map<String, Object>> subscribePublicMultipleUta(List<String> messageHashes, String channel, List<String> symbols, Map<String, Object> parameters, Map<String, Object> subscription) {
-        return BaseExchange.supplyAsync(() -> this.subscribePublicMultipleUtaCore(messageHashes, channel, symbols, parameters, subscription));
+    public CompletableFuture<Map<String, Object>> subscribePublicMultipleUta(List<String> messageHashes, String channel, List<String> symbols, Map<String, Object> params, Map<String, Object> subscription) {
+        return BaseExchange.supplyAsync(() -> this.subscribePublicMultipleUtaCore(messageHashes, channel, symbols, params, subscription));
     }
 
-    private Map<String, Object> subscribePublicMultipleUtaCore(List<String> messageHashes, String channel, List<String> symbols, Map<String, Object> parameters, Map<String, Object> subscription) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> subscribePublicMultipleUtaCore(List<String> messageHashes, String channel, List<String> symbols, Map<String, Object> params, Map<String, Object> subscription) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String requestId = String.valueOf(this.requestId());
         Map<String, Object> market = this.getMarketFromSymbols(symbols);
         Boolean isContract = this.safeBool(market, "contract", false);
@@ -554,7 +539,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         request.put("channel", channel);
         request.put("tradeType", tradeType);
         request.put("symbols", this.marketIds(symbols));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         String url = this.safeString(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null), urlType);
         Client client = this.client(url);
         String messageHashWithSymbols = ((channel + ":") + String.join(",", symbols));
@@ -565,29 +550,29 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         return (this.<Map<String, Object>>watchMultiple((url), messageHashes, message, messageHashes, subscription)).join();
     }
 
-    public CompletableFuture<Tickers> watchUtaTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchUtaTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchUtaTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchUtaTickersCore(symbols, params));
     }
 
-    private Object watchUtaTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchUtaTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, false);
         String messageHash = "uta:ticker";
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             String symbol = this.safeString(symbolsNormalized, i);
             Map<String, Object> market = this.market(symbol);
             String subMessageHash = ((messageHash + ":") + ((market) == null ? null : (market).get("symbol")));
             (messageHashes).add(subMessageHash);
         }
-        Map<String, Object> tickers = (this.subscribePublicMultipleUta(messageHashes, "ticker", symbolsNormalized, parameters, (Map<String, Object>) null)).join();
+        Map<String, Object> tickers = (this.subscribePublicMultipleUta(messageHashes, "ticker", symbolsNormalized, params, null)).join();
         if (this.newUpdates) {
-            return tickers;
+            return new Tickers(tickers);
         }
-        return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
+        return new Tickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized, true));
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -667,7 +652,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         String topic = this.safeString(message, "topic");
         String _s0 = (topic);
         if ((((long) ((_s0) == null ? -1 : (_s0).indexOf("contractMarket"))) < (0L))) {
-            Map<String, Object> market = (Map<String, Object>) null;
+            Map<String, Object> market = null;
             if (((topic) != null)) {
                 List<String> parts = new ArrayList<String>(Arrays.asList((topic).split(java.util.regex.Pattern.quote(":"), -1)));
                 String first = this.safeString(parts, 1L);
@@ -718,7 +703,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
         String marketId = this.safeString(data, "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, "-", null);
+        Map<String, Object> market = this.safeMarket(marketId, null, "-", null);
         Map<String, Object> ticker = this.parseTicker(data, market);
         (this.tickers).put(String.valueOf(((market) == null ? null : (market).get("symbol"))), ticker);
         (client).resolve(ticker, ("ticker:" + this.safeString(market, "symbol", "")));
@@ -799,21 +784,17 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchBidsAsks
      * @see https://www.kucoin.com/docs-new/3470067w0
      * @see https://www.kucoin.com/docs-new/3470080w0
      * @description watches best bid & ask for symbols
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, params));
     }
 
-    private Object watchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -824,24 +805,24 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         if (Boolean.TRUE.equals(isFuturesMethod)) {
             channelName = "/contractMarket/tickerV2:";
         }
-        Map<String, Object> ticker = (this.watchMultiHelper("watchBidsAsks", channelName, isFuturesMethod, symbolsNormalized, parameters)).join();
+        Map<String, Object> ticker = (this.watchMultiHelper("watchBidsAsks", channelName, isFuturesMethod, symbolsNormalized, params)).join();
         if (this.newUpdates) {
             Map<String, Object> tickers = new HashMap<String, Object>();
             String tickerSymbol = this.safeString(ticker, "symbol");
             if (((tickerSymbol) != null)) {
                 (tickers).put(tickerSymbol, ticker);
             }
-            return tickers;
+            return new Tickers(tickers);
         }
-        return this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true);
+        return new Tickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true));
     }
 
-    public CompletableFuture<Ticker> watchMultiHelper(String methodName, String channelName, Boolean isFuturesChannel, List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMultiHelperCore(methodName, channelName, isFuturesChannel, symbols, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchMultiHelper(String methodName, String channelName, Boolean isFuturesChannel, List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMultiHelperCore(methodName, channelName, isFuturesChannel, symbols, params));
     }
 
-    private Object watchMultiHelperCore(String methodName, String channelName, Boolean isFuturesChannel, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchMultiHelperCore(String methodName, String channelName, Boolean isFuturesChannel, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -850,7 +831,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         if (((length) != null && ((length).longValue() > (100L)))) {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() accepts a maximum of 100 symbols"));
         }
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(length, 0L).intValue(); i++) {
             String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
             Map<String, Object> market = this.market(symbol);
@@ -865,8 +846,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         request.put("type", "subscribe");
         request.put("topic", (channelName + joined));
         request.put("response", true);
-        Map<String, Object> message = this.extend(request, parameters);
-        return (this.<Map<String, Object>>watchMultiple(url, messageHashes, message, messageHashes, null)).join();
+        Map<String, Object> message = this.extend(request, params);
+        return new Ticker((this.<Map<String, Object>>watchMultiple(url, messageHashes, message, messageHashes, null)).join());
     }
 
     public void handleBidAsk(Client client, Map<String, Object> message) {
@@ -898,7 +879,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         //   }
         // }
         //
-        Map<String, Object> parsedTicker = this.parseWsBidAsk(message, (Map<String, Object>) null);
+        Map<String, Object> parsedTicker = this.parseWsBidAsk(message, null);
         String symbol = this.safeString(parsedTicker, "symbol", "");
         (this.bidsasks).put((symbol), parsedTicker);
         String messageHash = ("bidask@" + symbol);
@@ -914,8 +895,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
             String symbol = this.safeString(marketResolved, "symbol");
             Map<String, Object> data = this.safeDict(ticker, "data", new HashMap<String, Object>());
-            List<Object> ask = (List<Object>) (Object) (this.safeList(data, "asks", new ArrayList<Object>()));
-            List<Object> bid = (List<Object>) (Object) (this.safeList(data, "bids", new ArrayList<Object>()));
+            List<Object> ask = this.safeList(data, "asks", new ArrayList<Object>());
+            List<Object> bid = this.safeList(data, "bids", new ArrayList<Object>());
             Long timestamp = this.safeInteger(data, "timestamp");
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("symbol", symbol);
@@ -948,27 +929,20 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.kucoin.com/docs-new/3470071w0
      * @see https://www.kucoin.com/docs-new/3470086w0
      * @see https://www.kucoin.com/docs-new/3470223w0
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -976,20 +950,20 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String period = this.safeString(this.timeframes, timeframe, timeframe);
         String messageHash = ((("candles:" + symbolValue) + ":") + timeframe);
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.subscribeOHLCV(market, messageHash, period, parameters)).join();
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.subscribeOHLCV(market, messageHash, period, params)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
-    public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp> subscribeOHLCV(Map<String, Object> market, String messageHash, String period, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribeOHLCVCore(market, messageHash, period, parameters));
+    public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp> subscribeOHLCV(Map<String, Object> market, String messageHash, String period, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.subscribeOHLCVCore(market, messageHash, period, params));
     }
 
-    private io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp subscribeOHLCVCore(Map<String, Object> market, String messageHash, String period, Map<String, Object> parameters) {
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
+    private io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp subscribeOHLCVCore(Map<String, Object> market, String messageHash, String period, Map<String, Object> params) {
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchOHLCV", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         if (Boolean.TRUE.equals(uta)) {
@@ -998,7 +972,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             String symbolValue = this.safeString(market, "symbol", "");
             Map<String, Object> extendedParams = new HashMap<String, Object>();
             extendedParams.put("interval", period);
-            return (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.subscribePublicUta(utaHash, channel, symbolValue, this.extend(extendedParams, paramsUta), (Map<String, Object>) null)).join());
+            return (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.subscribePublicUta(utaHash, channel, symbolValue, this.extend(extendedParams, paramsUta), null)).join());
         }
         Boolean isFuturesMethod = (Boolean) (((market) == null ? null : (market).get("contract")));
         String url = (this.negotiate(false, isFuturesMethod, new HashMap<String, Object>())).join();
@@ -1008,36 +982,31 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         }
         String marketId = this.safeString(market, "id", "");
         String topic = (((channelName + marketId) + "_") + period);
-        return (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.subscribe(url, messageHash, topic, paramsUta, (Map<String, Object>) null)).join());
+        return (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.subscribe(url, messageHash, topic, paramsUta, null)).join());
     }
 
     /**
-     * @method
-     * @name kucoin#unWatchOHLCV
      * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.kucoin.com/docs-new/3470071w0
      * @see https://www.kucoin.com/docs-new/3470086w0
      * @see https://www.kucoin.com/docs-new/3470223w0
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         Boolean uta = false;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "unWatchOHLCV", "uta", uta);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "unWatchOHLCV", "uta", uta);
         Boolean utaOption = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         String period = this.safeString(this.timeframes, timeframe, timeframe);
@@ -1117,7 +1086,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
         String marketId = this.safeString(data, "symbol");
-        List<Object> candles = (List<Object>) (Object) (this.safeList(data, "candles", new ArrayList<Object>()));
+        List<Object> candles = this.safeList(data, "candles", new ArrayList<Object>());
         String topic = this.safeString(message, "topic");
         List<String> parts = new ArrayList<String>(Arrays.asList(((topic)).split(java.util.regex.Pattern.quote("_"), -1)));
         String interval = this.safeString(parts, 1L);
@@ -1192,27 +1161,20 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.kucoin.com/docs-new/3470072w0
      * @see https://www.kucoin.com/docs-new/3470084w0
      * @see https://www.kucoin.com/docs-new/3470224w0
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean uta = false;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", uta);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchTrades", "uta", uta);
         Boolean utaOption = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         if (Boolean.TRUE.equals(utaOption)) {
@@ -1221,36 +1183,30 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             String symbolResolved = (String) (((market) == null ? null : (market).get("symbol")));
             String messageHash = ("uta:trades:" + symbolResolved);
             String channel = "trade";
-            io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta, (Map<String, Object>) null)).join());
-            Map<String, Object> first = this.safeDict(trades, 0L, (Map<String, Object>) null);
+            io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta, null)).join());
+            Map<String, Object> first = this.safeDict(trades, 0L, null);
             String tradeSymbol = this.safeString(first, "symbol");
             Long limitResolved = limit;
             if (this.newUpdates) {
                 limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, tradeSymbol, limit);
             }
-            return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+            return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
         }
-        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, paramsUta)).join();
+        return BaseExchange.toArray((this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, paramsUta)).join(), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name kucoin#watchTradesForSymbols
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.kucoin.com/docs-new/3470072w0
      * @see https://www.kucoin.com/docs-new/3470084w0
      * @param {string[]} symbols
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, params));
     }
 
-    private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long symbolsLength = Long.valueOf((long) (symbols).size());
         if (java.util.Objects.equals(symbolsLength, 0L)) {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -1263,8 +1219,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         Boolean isFuturesMethod = this.safeBool(firstMarket, "contract", false);
         List<String> marketIds = this.marketIds(symbolsNormalized);
         String url = (this.negotiate(false, isFuturesMethod, new HashMap<String, Object>())).join();
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> subscriptionHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
+        List<String> subscriptionHashes = new ArrayList<String>();
         String channelName = "/market/match:";
         if (Boolean.TRUE.equals(isFuturesMethod)) {
             channelName = "/contractMarket/execution:";
@@ -1276,32 +1232,28 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             String marketId = this.safeString(marketIds, i, "");
             (subscriptionHashes).add((channelName + marketId));
         }
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, parameters, (Map<String, Object>) null)).join());
-        Map<String, Object> first = this.safeDict(trades, 0L, (Map<String, Object>) null);
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, params, null)).join());
+        Map<String, Object> first = this.safeDict(trades, 0L, null);
         String tradeSymbol = this.safeString(first, "symbol");
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, tradeSymbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name kucoin#unWatchTradesForSymbols
      * @description unWatches trades stream
      * @see https://www.kucoin.com/docs-new/3470072w0
      * @see https://www.kucoin.com/docs-new/3470084w0
      * @param {string} symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<Object> unWatchTradesForSymbols(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesForSymbolsCore(symbols, parameters));
+    public CompletableFuture<Object> unWatchTradesForSymbols(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesForSymbolsCore(symbols, params));
     }
 
-    private Object unWatchTradesForSymbolsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesForSymbolsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1310,8 +1262,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         Map<String, Object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         Boolean isFuturesMethod = this.safeBool(firstMarket, "contract", false);
         String url = (this.negotiate(false, isFuturesMethod, new HashMap<String, Object>())).join();
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> subscriptionHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
+        List<String> subscriptionHashes = new ArrayList<String>();
         String channelName = "/market/match:";
         if (Boolean.TRUE.equals(isFuturesMethod)) {
             channelName = "/contractMarket/execution:";
@@ -1333,29 +1285,24 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         subscription.put("topic", "trades");
         subscription.put("unsubscribe", true);
         subscription.put("symbols", symbolsNormalized);
-        return (this.unSubscribeMultiple(url, messageHashes, topic, messageHashes, parameters, subscription)).join();
+        return (this.unSubscribeMultiple(url, messageHashes, topic, messageHashes, params, subscription)).join();
     }
 
     /**
-     * @method
-     * @name kucoin#unWatchTrades
      * @description unWatches trades stream
      * @see https://www.kucoin.com/docs-new/3470072w0
      * @see https://www.kucoin.com/docs-new/3470084w0
      * @see https://www.kucoin.com/docs-new/3470224w0
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean uta = false;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", uta);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchTrades", "uta", uta);
         Boolean utaOption = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         if (Boolean.TRUE.equals(utaOption)) {
@@ -1472,7 +1419,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         String marketId = this.safeString(trade, "s");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         Long timestamp = this.safeIntegerProduct2(trade, "M", "E", 0.000001);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(trade, "f");
         if (((feeCost) != null)) {
             String feeCurrencyId = this.safeString(trade, "fC");
@@ -1500,8 +1447,6 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchOrderBook
      * @see https://www.kucoin.com/docs-new/3470069w0 // spot level 5
      * @see https://www.kucoin.com/docs-new/3470070w0 // spot level 50
      * @see https://www.kucoin.com/docs-new/3470068w0 // spot incremental
@@ -1510,25 +1455,21 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
      * @see https://www.kucoin.com/docs-new/3470082w0 // futures incremental
      * @see https://www.kucoin.com/docs-new/3470221w0 // uta
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         //
         // https://docs.kucoin.com/#level-2-market-data
         // cache the ws level2 stream, fetch the REST snapshot, then replay only the cached deltas whose
         // sequence follows the snapshot; price 0 → skip (bump sequence), size 0 → remove the price level
         //
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchOrderBook", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         if (Boolean.TRUE.equals(uta)) {
@@ -1553,14 +1494,12 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             _m3.put("depth", depth);
             Map<String, Object> paramsExtended = this.extend(paramsDepth, _m3);
             Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribePublicUta(messageHash, channel, symbolResolved, paramsExtended, subscription)).join());
-            return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+            return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
         }
-        return (this.watchOrderBookForSymbols(new ArrayList<String>(Arrays.asList(symbol)), limit, paramsUta)).join();
+        return new OrderBook((this.watchOrderBookForSymbols(new ArrayList<String>(Arrays.asList(symbol)), limit, paramsUta)).join());
     }
 
     /**
-     * @method
-     * @name kucoin#unWatchOrderBook
      * @see https://www.kucoin.com/docs-new/3470069w0 // spot level 5
      * @see https://www.kucoin.com/docs-new/3470070w0 // spot level 50
      * @see https://www.kucoin.com/docs-new/3470068w0 // spot incremental
@@ -1569,19 +1508,16 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
      * @see https://www.kucoin.com/docs-new/3470082w0 // futures incremental
      * @see https://www.kucoin.com/docs-new/3470221w0 // uta
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
     }
 
-    private Object unWatchOrderBookCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "unWatchOrderBook", "uta", false);
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "unWatchOrderBook", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         if (Boolean.TRUE.equals(uta)) {
@@ -1610,8 +1546,6 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchOrderBookForSymbols
      * @see https://www.kucoin.com/docs-new/3470069w0 // spot level 5
      * @see https://www.kucoin.com/docs-new/3470070w0 // spot level 50
      * @see https://www.kucoin.com/docs-new/3470068w0 // spot incremental
@@ -1621,16 +1555,13 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
      * @see https://www.kucoin.com/docs-new/3470221w0 // uta
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @param {string[]} symbols unified array of symbols
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookForSymbolsCore(symbols, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookForSymbolsCore(symbols, limit, params));
     }
 
-    private Object watchOrderBookForSymbolsCore(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookForSymbolsCore(List<String> symbols, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long symbolsLength = Long.valueOf((long) (symbols).size());
         if (java.util.Objects.equals(symbolsLength, 0L)) {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
@@ -1656,7 +1587,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         if (Boolean.TRUE.equals(isFuturesMethod)) {
             optionName = "contractMethod";
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(parameters, "watchOrderBook", optionName, "method", defaultMethod);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(params, "watchOrderBook", optionName, "method", defaultMethod);
         String methodOption = _arr0.first();
         Map<String, Object> paramsMethod = _arr0.second();
         String method = methodOption;
@@ -1669,8 +1600,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             }
         }
         String topic = ((method + ":") + String.join(",", marketIds));
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> subscriptionHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
+        List<String> subscriptionHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
             (messageHashes).add(("orderbook:" + symbol));
@@ -1686,12 +1617,10 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             subscription = _m1;
         }
         Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, paramsMethod, subscription)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     /**
-     * @method
-     * @name kucoin#unWatchOrderBookForSymbols
      * @see https://www.kucoin.com/docs-new/3470069w0 // spot level 5
      * @see https://www.kucoin.com/docs-new/3470070w0 // spot level 50
      * @see https://www.kucoin.com/docs-new/3470068w0 // spot incremental
@@ -1700,18 +1629,16 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
      * @see https://www.kucoin.com/docs-new/3470082w0 // futures incremental
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @param {string[]} symbols unified array of symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' or '/contractMarket/level2' or '/contractMarket/level2Depth5' or '/contractMarket/level2Depth50' default is '/market/level2' for spot and '/contractMarket/level2' for futures
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<Object> unWatchOrderBookForSymbols(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookForSymbolsCore(symbols, parameters));
+    public CompletableFuture<Object> unWatchOrderBookForSymbols(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookForSymbolsCore(symbols, params));
     }
 
-    private Object unWatchOrderBookForSymbolsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Long limit = this.safeInteger(parameters, "limit");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "limit");
+    private Object unWatchOrderBookForSymbolsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Long limit = this.safeInteger(params, "limit");
+        Map<String, Object> paramsOmitted = this.omit(params, "limit");
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1741,8 +1668,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             }
         }
         String topic = ((method + ":") + String.join(",", marketIds));
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> subscriptionHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
+        List<String> subscriptionHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
             (messageHashes).add(("unsubscribe:orderbook:" + symbol));
@@ -1803,13 +1730,13 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         //         "subject": "level2"
         //     }
         //
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(message, "data", null);
         String topic = this.safeString(message, "topic");
         List<String> topicParts = new ArrayList<String>(Arrays.asList(((topic)).split(java.util.regex.Pattern.quote(":"), -1)));
         String topicSymbol = this.safeString(topicParts, 1L);
         String topicChannel = this.safeString(topicParts, 0L);
         String marketId = this.safeString(data, "symbol", topicSymbol);
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", null);
+        String symbol = this.safeSymbol(marketId, null, "-", null);
         String messageHash = ("orderbook:" + symbol);
         // let orderbook = this.safeDict (this.orderbooks, symbol);
         String _s0 = (topic);
@@ -1819,7 +1746,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             }
             Map<String, Object> storedBook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
             ((io.github.ccxt.ws.WsOrderBook) (storedBook)).reset(null);
-            (storedBook).put("symbol", this.safeSymbol(marketId, (Map<String, Object>) null, "-", null));
+            (storedBook).put("symbol", this.safeSymbol(marketId, null, "-", null));
         } else {
             if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
                 (this.orderbooks).put(symbol, this.orderBook());
@@ -1918,7 +1845,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     public Long getCacheIndex(Object orderbook, Object cache) {
-        Map<String, Object> firstDelta = this.safeDict(cache, 0L, (Map<String, Object>) null);
+        Map<String, Object> firstDelta = this.safeDict(cache, 0L, null);
         Long nonce = this.safeInteger(orderbook, "nonce");
         Long firstDeltaStart = this.safeIntegerN(firstDelta, new ArrayList<String>(Arrays.asList("sequenceStart", "sequence", "O")));
         if ((((((nonce) == null))) || ((((firstDeltaStart) == null))))) {
@@ -1929,7 +1856,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             return Long.valueOf((-(1L)));
         }
         for (int i = 0; i < (int) ((long) ((List<?>) (cache)).size()); i++) {
-            Map<String, Object> delta = this.safeDict(cache, i, (Map<String, Object>) null);
+            Map<String, Object> delta = this.safeDict(cache, i, null);
             Long deltaStart = this.safeIntegerN(delta, new ArrayList<String>(Arrays.asList("sequenceStart", "sequence", "O")));
             Long deltaEnd = this.safeIntegerN(delta, new ArrayList<String>(Arrays.asList("sequenceEnd", "sequence", "C")));
             if ((((((deltaStart) == null))) || ((((deltaEnd) == null))))) {
@@ -1971,10 +1898,10 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
                 (storedAsks).storeArray(value);
             }
         } else {
-            Map<String, Object> changes = this.safeDict(delta, "changes", (Map<String, Object>) null);
+            Map<String, Object> changes = this.safeDict(delta, "changes", null);
             Object data = (((((changes) != null))) ? (changes) : (delta));
-            List<Object> bids = (List<Object>) (Object) (this.safeList(data, "bids", new ArrayList<Object>()));
-            List<Object> asks = (List<Object>) (Object) (this.safeList(data, "asks", new ArrayList<Object>()));
+            List<Object> bids = this.safeList(data, "bids", new ArrayList<Object>());
+            List<Object> asks = this.safeList(data, "asks", new ArrayList<Object>());
             this.handleBidAsks(storedBids, bids);
             this.handleBidAsks(storedAsks, asks);
         }
@@ -2039,7 +1966,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         Boolean isUnSub = this.safeBool(subscription, "unsubscribe", false);
         if (Boolean.TRUE.equals(isUnSub)) {
             List<String> messageHashes = (List<String>) (Object) (this.safeStringList(subscription, new ArrayList<String>(Arrays.asList("messageHashes"))));
-            List<String> subMessageHashes = (List<String>) (Object) (this.safeList(subscription, "subMessageHashes", new ArrayList<Object>()));
+            List<String> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>());
             if (((messageHashes) != null)) {
                 for (int i = 0; i < (int) ((long) (messageHashes).size()); i++) {
                     String messageHash = this.safeString(messageHashes, i);
@@ -2050,7 +1977,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             String topic = this.safeString(subscription, "topic");
             if (java.util.Objects.equals(topic, "fundingRate")) {
                 // todo: add fundingRate topic to cleanCache
-                List<Object> symbols = (List<Object>) (Object) (this.safeList(subscription, "symbols", new ArrayList<Object>()));
+                List<Object> symbols = this.safeList(subscription, "symbols", new ArrayList<Object>());
                 for (int i2 = 0; i2 < (int) ((long) (symbols).size()); i2++) {
                     String symbol = this.safeString(symbols, i2, "");
                     if (((this.fundingRates) != null && (this.fundingRates).containsKey(symbol))) {
@@ -2089,37 +2016,30 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://www.kucoin.com/docs-new/3470074w0 // spot regular orders
      * @see https://www.kucoin.com/docs-new/3470139w0 // spot trigger orders
      * @see https://www.kucoin.com/docs-new/3470090w0 // contract regular orders
      * @see https://www.kucoin.com/docs-new/3470091w0 // contract trigger orders
      * @see https://www.kucoin.com/docs-new/3470228w0 // uta orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta)
      * @param {boolean} [params.trigger] trigger orders are watched if true
      * @param {string} [params.type] 'spot' or 'swap' (default is 'spot' if symbol is not provided)
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Boolean utaEnabled = (this.isUTAEnabled(new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchOrders", "uta", utaEnabled);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchOrders", "uta", utaEnabled);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -2141,11 +2061,11 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             if (((symbolResolved) == null)) {
                 channel = (channel + "All");
             }
-            io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById utaOrders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribePrivateUta(new ArrayList<String>(Arrays.asList(messageHash)), messageHash, channel, symbolResolved, paramsExtended, (Map<String, Object>) null)).join());
+            io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById utaOrders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribePrivateUta(new ArrayList<String>(Arrays.asList(messageHash)), messageHash, channel, symbolResolved, paramsExtended, null)).join());
             if (this.newUpdates) {
                 limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(utaOrders, symbolResolved, limit);
             }
-            return this.filterBySymbolSinceLimit(utaOrders, symbolResolved, since, limitResolved, true);
+            return BaseExchange.toArray(this.filterBySymbolSinceLimit(utaOrders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
         }
         Boolean trigger = this.safeBool2(paramsUta, "stop", "trigger", null);
         Map<String, Object> paramsOmitted = this.omit(paramsUta, new ArrayList<String>(Arrays.asList("stop", "trigger")));
@@ -2167,11 +2087,11 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("privateChannel", true);
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribe(url, messageHash, topic, this.extend(request, paramsMarketType), (Map<String, Object>) null)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribe(url, messageHash, topic, this.extend(request, paramsMarketType), null)).join());
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     public String getOrdersMessageHashSuffix(String topic) {
@@ -2412,7 +2332,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         if (((tradeId) != null)) {
             this.handleMyTrade(client, message);
         }
-        Map<String, Object> parsed = this.parseWsOrder(data, (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parseWsOrder(data, null);
         String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
         String orderId = (String) (((parsed) == null ? null : (parsed).get("id")));
         String triggerPrice = this.safeString(parsed, "triggerPrice");
@@ -2424,7 +2344,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         }
         io.github.ccxt.ws.ArrayCache cachedOrders = (io.github.ccxt.ws.ArrayCache) (((Boolean.TRUE.equals(isTriggerOrder)) ? (this.triggerOrders) : (this.orders)));
         Map<String, Object> orders = this.safeDict(((cachedOrders) == null ? null : (cachedOrders).hashmap), symbol, new HashMap<String, Object>());
-        Map<String, Object> order = this.safeDict(orders, orderId, (Map<String, Object>) null);
+        Map<String, Object> order = this.safeDict(orders, orderId, null);
         if (((order) != null)) {
             if (java.util.Objects.equals(this.safeString(order, "status"), "closed")) {
                 (parsed).put("status", "closed");
@@ -2516,7 +2436,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "d", new HashMap<String, Object>());
-        Map<String, Object> parsed = this.parseWsUtaOrder(data, (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parseWsUtaOrder(data, null);
         if (((this.orders) == null)) {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
             this.orders = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
@@ -2529,30 +2449,24 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchMyTrades
      * @description watches information on multiple trades made by the user on spot
      * @see https://www.kucoin.com/docs-new/3470074w0
      * @see https://www.kucoin.com/docs-new/3470090w0
      * @see https://www.kucoin.com/docs-new/3470264w0
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta)
      * @param {string} [params.method] *classic (non-uta) account only* '/spotMarket/tradeOrders' or '/spot/tradeFills' or '/contractMarket/tradeOrders', default is '/spotMarket/tradeOrders'
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -2560,7 +2474,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         if (((market) != null)) {
             symbolResolved = (String) (((market) == null ? null : (market).get("symbol")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchMyTrades", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean isFuturesMethod = ((((!java.util.Objects.equals(marketType, "spot"))) && ((!java.util.Objects.equals(marketType, "margin")))));
@@ -2569,21 +2483,21 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true), Trade.class, Trade::new);
     }
 
-    public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById> subscribeMyTrades(Boolean isFuturesMethod, String symbolResolved, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribeMyTradesCore(isFuturesMethod, symbolResolved, parameters));
+    public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById> subscribeMyTrades(Boolean isFuturesMethod, String symbolResolved, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.subscribeMyTradesCore(isFuturesMethod, symbolResolved, params));
     }
 
-    private io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById subscribeMyTradesCore(Boolean isFuturesMethod, String symbolResolved, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById subscribeMyTradesCore(Boolean isFuturesMethod, String symbolResolved, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String messageHash = "myTrades";
         if (((symbolResolved) != null)) {
             messageHash = ((messageHash + ":") + symbolResolved);
         }
         Boolean utaEnabled = (this.isUTAEnabled(new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchMyTrades", "uta", utaEnabled);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchMyTrades", "uta", utaEnabled);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         if (Boolean.TRUE.equals(uta)) {
@@ -2592,7 +2506,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             Map<String, Object> paramsExtended = this.extend(paramsUta, _m1);
             messageHash = ("uta:" + messageHash);
             String channel = "execution.lite";
-            return (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribePrivateUta(new ArrayList<String>(Arrays.asList(messageHash)), channel, channel, null, paramsExtended, (Map<String, Object>) null)).join());
+            return (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribePrivateUta(new ArrayList<String>(Arrays.asList(messageHash)), channel, channel, null, paramsExtended, null)).join());
         }
         String url = (this.negotiate(true, isFuturesMethod, new HashMap<String, Object>())).join();
         String defaultTopic = "/spotMarket/tradeOrders";
@@ -2612,7 +2526,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             String suffix = this.getMyTradesMessageHashSuffix(topic);
             messageHash = (messageHash + suffix);
         }
-        return (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribe(url, messageHash, topic, this.extend(request, paramsTopic), (Map<String, Object>) null)).join());
+        return (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribe(url, messageHash, topic, this.extend(request, paramsTopic), null)).join());
     }
 
     public String getMyTradesMessageHashSuffix(String topic) {
@@ -2656,8 +2570,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             this.myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
-        Map<String, Object> parsed = this.parseWsTrade(data, (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(message, "data", null);
+        Map<String, Object> parsed = this.parseWsTrade(data, null);
         io.github.ccxt.ws.ArrayCache myTrades = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
         (myTrades).append(parsed);
         String messageHash = "myTrades";
@@ -2783,28 +2697,24 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.kucoin.com/docs-new/3470075w0 // spot balance
      * @see https://www.kucoin.com/docs-new/3470092w0 // contract balance
      * @see https://www.kucoin.com/docs-new/3470231w0 // uta balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta)
      * @param {string} [params.type] *classic (non-uta) account only* 'spot' or 'swap' (default is 'spot')
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Boolean uta = (this.isUTAEnabled(new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchBalance", "uta", uta);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchBalance", "uta", uta);
         Boolean utaOption = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         String defaultType = "spot";
@@ -2831,7 +2741,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             Map<String, Object> extendedParams = new HashMap<String, Object>();
             extendedParams.put("accountType", uniformType);
             String channel = "balance";
-            return (Map<String, Object>) (Object) ((this.subscribePrivateUta(new ArrayList<String>(Arrays.asList(messageHash)), uniformType, channel, null, this.extend(extendedParams, paramsOmitted), (Map<String, Object>) null)).join());
+            return new Balances((Map<String, Object>) (Object) ((this.subscribePrivateUta(new ArrayList<String>(Arrays.asList(messageHash)), uniformType, channel, null, this.extend(extendedParams, paramsOmitted), null)).join()));
         } else {
             String subscriptionHash = "/account/balance";
             if (Boolean.TRUE.equals(isClassicFuturesMethod)) {
@@ -2849,7 +2759,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             if (!((((_m1) != null && (_m1).containsKey(subscriptionHash))))) {
                 (client.subscriptions).put(requestId, subscriptionHash);
             }
-            return (this.<Map<String, Object>>watch(url, messageHash, message, uniformType, null)).join();
+            return new Balances((this.<Map<String, Object>>watch(url, messageHash, message, uniformType, null)).join());
         }
     }
 
@@ -2885,10 +2795,10 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
 
     private Object loadBalanceSnapshotCore(Client client, String messageHash, String type) {
         Boolean uta = (java.util.Objects.equals(type, "unified"));
-        Map<String, Object> parameters = new HashMap<String, Object>();
-        parameters.put("type", type);
-        parameters.put("uta", uta);
-        Map<String, Object> response = (this.fetchBalance(parameters)).join();
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("type", type);
+        params.put("uta", uta);
+        Map<String, Object> response = (this.fetchBalance(params)).join();
         (this.balance).put(type, this.extend(response, this.safeDict(this.balance, type, new HashMap<String, Object>())));
         // don't remove the future from the .futures cache
         Map<String, io.github.ccxt.ws.Future> _m0 = client.futures;
@@ -3051,20 +2961,15 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchPosition
      * @description watch open positions for a specific symbol
      * @see https://www.kucoin.com/docs-new/3470093w0
-     * @param {string|undefined} symbol unified market symbol
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public CompletableFuture<Position> watchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> watchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPositionCore(symbol, params));
     }
 
-    private Object watchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position watchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " watchPosition() requires a symbol argument"));
         }
@@ -3086,34 +2991,28 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         Map<String, Object> currentPosition = this.getCurrentPosition(symbol);
         if ((((((java.util.Objects.equals(fetchPositionSnapshot, true))) && ((java.util.Objects.equals(awaitPositionSnapshot, true))))) && ((((currentPosition) == null))))) {
             Map<String, Object> snapshot = (Map<String, Object>) (Object) (((client).future(("fetchPositionSnapshot:" + symbol))).getFuture().join());
-            return snapshot;
+            return new Position(snapshot);
         }
-        return (Map<String, Object>) (Object) ((this.subscribe(url, messageHash, topic, this.extend(request, parameters), (Map<String, Object>) null)).join());
+        return new Position((Map<String, Object>) (Object) ((this.subscribe(url, messageHash, topic, this.extend(request, params), null)).join()));
     }
 
     /**
-     * @method
-     * @name kucoin#watchPositions
      * @see https://www.kucoin.com/docs-new/3470233w0
      * @description watch all open positions
-     * @param {string[]} [symbols] list of unified market symbols
      * @param {int} [since] the earliest time in ms to fetch positions for
-     * @param {int} [limit] the maximum number of positions to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta)
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, params));
     }
 
-    private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Boolean uta = (this.isUTAEnabled(new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchPositions", "uta", uta);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchPositions", "uta", uta);
         Boolean utaOption = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         String tradeType = "TRADE";
@@ -3121,7 +3020,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
             tradeType = "UNIFIED";
         }
         String messageHash = "positions";
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if (((symbolsNormalized) == null)) {
             (messageHashes).add(messageHash);
@@ -3139,26 +3038,26 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (this.positions);
         if ((((((java.util.Objects.equals(fetchPositionSnapshot, true))) && ((java.util.Objects.equals(awaitPositionSnapshot, true))))) && ((((cache) == null))))) {
             List<Object> snapshot = (List<Object>) (Object) (((client).future("fetchPositionsSnapshot")).getFuture().join());
-            return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
+            return BaseExchange.toArray(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true), Position.class, Position::new);
         }
         String channel = "positionAll";
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("tradeType", tradeType);
         Map<String, Object> paramsExtended = this.extend(paramsUta, _m1);
-        List<Object> newPositions = (List<Object>) (Object) ((this.subscribePrivateUta(messageHashes, channel, channel, null, paramsExtended, (Map<String, Object>) null)).join());
+        List<Object> newPositions = (List<Object>) (Object) ((this.subscribePrivateUta(messageHashes, channel, channel, null, paramsExtended, null)).join());
         if (this.newUpdates) {
-            return newPositions;
+            return BaseExchange.toArray(newPositions, Position.class, Position::new);
         }
-        return this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true);
+        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
     public Map<String, Object> getCurrentPosition(String symbol) {
         if (((this.positions) == null)) {
-            return (Map<String, Object>) null;
+            return null;
         }
         Map<String, Object> symbolCache = this.safeDict(((this.positions) instanceof io.github.ccxt.ws.ArrayCache ? ((io.github.ccxt.ws.ArrayCache) (this.positions)).hashmap : ((this.positions) == null ? null : ((Map<?, ?>) (this.positions)).get("hashmap"))), symbol, new HashMap<String, Object>());
         List<Object> values = new ArrayList<Object>((symbolCache).values());
-        return this.safeDict(values, 0L, (Map<String, Object>) null);
+        return this.safeDict(values, 0L, null);
     }
 
     public void setPositionsCache(Client client, Boolean uta) {
@@ -3334,7 +3233,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         String topic = this.safeString(message, "topic", "");
         List<String> parts = new ArrayList<String>(Arrays.asList((topic).split(java.util.regex.Pattern.quote(":"), -1)));
         String marketId = this.safeString(parts, 1L);
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "", null);
+        String symbol = this.safeSymbol(marketId, null, "", null);
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (this.positions);
         Map<String, Object> currentPosition = this.getCurrentPosition(symbol);
         String messageHash = ("position:" + symbol);
@@ -3390,7 +3289,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         String symbol = this.safeSymbol(marketId, null, null, null);
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (this.positions);
         Map<String, Object> currentPosition = this.getCurrentPosition(symbol);
-        Map<String, Object> newPosition = this.parseWsUtaPosition(data, (Map<String, Object>) null);
+        Map<String, Object> newPosition = this.parseWsUtaPosition(data, null);
         Map<String, Object> updates = new HashMap<String, Object>();
         List<String> keys = new ArrayList<String>((newPosition).keySet());
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
@@ -3471,44 +3370,34 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchFundingRate
      * @description watch the current funding rate
      * @see https://www.kucoin.com/docs-new/3470270w0
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> watchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> watchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchFundingRateCore(symbol, params));
     }
 
-    private Object watchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate watchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String symbolValue = this.safeSymbol(symbol, null, null, null);
         String channel = "funding-fee";
         String messageHash = ("fundingRate:" + symbolValue);
-        return (Map<String, Object>) (Object) ((this.subscribePublicUta(messageHash, channel, symbolValue, parameters, (Map<String, Object>) null)).join());
+        return new FundingRate((Map<String, Object>) (Object) ((this.subscribePublicUta(messageHash, channel, symbolValue, params, null)).join()));
     }
 
     /**
-     * @method
-     * @name kucoin#unWatchFundingRate
      * @description unWatches the current funding rate for a symbol
      * @see https://www.kucoin.com/docs-new/3470270w0
-     * @param {string} symbol unified symbol of the market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<Object> unWatchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchFundingRateCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchFundingRateCore(symbol, params));
     }
 
-    private Object unWatchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3522,7 +3411,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         subscription.put("unsubscribe", true);
         subscription.put("subMessageHashes", new ArrayList<String>(Arrays.asList(subMessageHash)));
         subscription.put("messageHashes", new ArrayList<String>(Arrays.asList(unSubMessageHash)));
-        return (this.subscribePublicUta(unSubMessageHash, channel, symbolValue, parameters, subscription)).join();
+        return (this.subscribePublicUta(unSubMessageHash, channel, symbolValue, params, subscription)).join();
     }
 
     public void handleUtaFundingRate(Client client, Map<String, Object> message) {
@@ -3542,7 +3431,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "d", new HashMap<String, Object>());
-        Map<String, Object> fundingRate = this.parseWsFundingRate(data, (Map<String, Object>) null);
+        Map<String, Object> fundingRate = this.parseWsFundingRate(data, null);
         String symbol = (String) (((fundingRate) == null ? null : (fundingRate).get("symbol")));
         if (((symbol) != null)) {
             (this.fundingRates).put(symbol, fundingRate);
@@ -3590,44 +3479,34 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
     }
 
     /**
-     * @method
-     * @name kucoin#watchMarkPrice
      * @description watches a mark price for a specific market
      * @see https://www.kucoin.com/docs-new/3470272w0
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchMarkPrice(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMarkPriceCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchMarkPrice(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMarkPriceCore(symbol, params));
     }
 
-    private Object watchMarkPriceCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchMarkPriceCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String symbolValue = this.safeSymbol(symbol, null, null, null);
         String channel = "mark-price";
         String messageHash = ("uta:ticker:" + symbolValue);
-        return (Map<String, Object>) (Object) ((this.subscribePublicUta(messageHash, channel, symbolValue, parameters, (Map<String, Object>) null)).join());
+        return new Ticker((Map<String, Object>) (Object) ((this.subscribePublicUta(messageHash, channel, symbolValue, params, null)).join()));
     }
 
     /**
-     * @method
-     * @name kucoin#unWatchMarkPrice
      * @description unWatches a mark price for a specific market
      * @see https://www.kucoin.com/docs-new/3470272w0
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Object> unWatchMarkPrice(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchMarkPriceCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchMarkPrice(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchMarkPriceCore(symbol, params));
     }
 
-    private Object unWatchMarkPriceCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchMarkPriceCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3641,7 +3520,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
         subscription.put("unsubscribe", true);
         subscription.put("subMessageHashes", new ArrayList<String>(Arrays.asList(subMessageHash)));
         subscription.put("messageHashes", new ArrayList<String>(Arrays.asList(unSubMessageHash)));
-        return (this.subscribePublicUta(unSubMessageHash, channel, symbolValue, parameters, subscription)).join();
+        return (this.subscribePublicUta(unSubMessageHash, channel, symbolValue, params, subscription)).join();
     }
 
     public void handleSubject(Client client, Map<String, Object> message) {

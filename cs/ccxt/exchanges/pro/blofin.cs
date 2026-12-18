@@ -176,12 +176,8 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple2 = this.handleParamString(parameters, "callerMethodName", "watchOrderBookForSymbols");
-        string callerMethodName = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple2[1]);
-        (string?, IDictionary<string, object>) _tuple3 = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodName, "channel", "books");
-        string channelName = _tuple3.Item1;
-        IDictionary<string, object> paramsChannel = _tuple3.Item2;
+        (string callerMethodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "watchOrderBookForSymbols");
+        (string channelName, IDictionary<string, object> paramsChannel) = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodName, "channel", "books");
         // due to some problem, temporarily disable other channels
         if ((channelName != "books"))
         {
@@ -261,7 +257,7 @@ public partial class blofin : ccxt.blofin
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         ccxt.Tickers result = await this.WatchTickers(new List<object>() { symbolValue }, parameters);
-        return ((symbolValue) is string _key5 && (result).tickers?.TryGetValue(_key5, out var _item4) == true ? _item4 : default(ccxt.Ticker));
+        return ((symbolValue) is string _key3 && (result).tickers?.TryGetValue(_key3, out var _item2) == true ? _item2 : default(ccxt.Ticker));
     }
 
     /**
@@ -317,7 +313,7 @@ public partial class blofin : ccxt.blofin
         for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             ccxt.Ticker ticker = this.parseTicker(this.safeDict(data, i, new Dictionary<string, object>() {}));
-            string symbol = (ticker.symbol is { Length: > 0 } _text6 ? _text6 : "");
+            string symbol = (ticker.symbol is { Length: > 0 } _text4 ? _text4 : "");
             this.tickers[(symbol)] = ccxt.BaseExchange.FromTicker(ticker);
             if ((channelName != null))
             {
@@ -346,10 +342,8 @@ public partial class blofin : ccxt.blofin
         IList<object> symbolsList = this.marketSymbols(symbols, null, false);
         Dictionary<string, object> firstMarket = this.market(((string)symbolsList[0]));
         string channel = "tickers";
-        IList<object> _tuple7 = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters);
-        string marketType = ((string)_tuple7[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple7[1]);
-        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item8) == true ? _item8 : null), marketType, new Dictionary<string, object>() {});
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters);
+        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item5) == true ? _item5 : null), marketType, new Dictionary<string, object>() {});
         string url = this.safeString(typeUrls, "public");
         List<object> messageHashes = new List<object>();
         List<object> args = new List<object>();
@@ -380,11 +374,11 @@ public partial class blofin : ccxt.blofin
         for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             ccxt.Ticker ticker = this.parseWsBidAsk(this.safeDict(data, i, new Dictionary<string, object>() {}));
-            Dictionary<string, object> _payload9 = ccxt.BaseExchange.FromTicker(ticker);
-            string symbol = (ticker.symbol is { Length: > 0 } _text10 ? _text10 : "");
+            Dictionary<string, object> _payload6 = ccxt.BaseExchange.FromTicker(ticker);
+            string symbol = (ticker.symbol is { Length: > 0 } _text7 ? _text7 : "");
             string messageHash = ("bidask:" + symbol);
-            this.bidsasks[(symbol)] = _payload9;
-            client.resolve(_payload9, messageHash);
+            this.bidsasks[(symbol)] = _payload6;
+            client.resolve(_payload6, messageHash);
         }
     }
 
@@ -414,8 +408,8 @@ public partial class blofin : ccxt.blofin
         parameters ??= new Dictionary<string, object>();
         parameters["callerMethodName"] = "watchOHLCV";
         Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = await this.WatchOHLCVForSymbols(new List<object>() { new List<object>() { symbol, timeframe } }, since, limit, parameters);
-        Dictionary<string, List<ccxt.OHLCV>> symbolResult = ((symbol) is string _key12 && result?.TryGetValue(_key12, out var _item11) == true && _item11 is Dictionary<string, List<ccxt.OHLCV>> _found13 ? _found13 : new Dictionary<string, List<ccxt.OHLCV>>());
-        return ((timeframe) is string _key15 && symbolResult?.TryGetValue(_key15, out var _item14) == true && _item14 is List<ccxt.OHLCV> _found16 ? _found16 : new List<ccxt.OHLCV>());
+        Dictionary<string, List<ccxt.OHLCV>> symbolResult = ((symbol) is string _key9 && result?.TryGetValue(_key9, out var _item8) == true && _item8 is Dictionary<string, List<ccxt.OHLCV>> _found10 ? _found10 : new Dictionary<string, List<ccxt.OHLCV>>());
+        return ((timeframe) is string _key12 && symbolResult?.TryGetValue(_key12, out var _item11) == true && _item11 is List<ccxt.OHLCV> _found13 ? _found13 : new List<ccxt.OHLCV>());
     }
 
     /**
@@ -441,10 +435,10 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple17 = await this.watchMultipleWrapper<IList<object>>(true, "candle", "watchOHLCVForSymbols", symbolsAndTimeframes, parameters);
-        string symbol = ((string)_tuple17[0]);
-        string timeframe = ((string)_tuple17[1]);
-        ccxt.pro.ArrayCacheByTimestamp candles = ((ccxt.pro.ArrayCacheByTimestamp)_tuple17[2]);
+        IList<object> _tuple14 = await this.watchMultipleWrapper<IList<object>>(true, "candle", "watchOHLCVForSymbols", symbolsAndTimeframes, parameters);
+        string symbol = ((string)_tuple14[0]);
+        string timeframe = ((string)_tuple14[1]);
+        ccxt.pro.ArrayCacheByTimestamp candles = ((ccxt.pro.ArrayCacheByTimestamp)_tuple14[2]);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -519,14 +513,14 @@ public partial class blofin : ccxt.blofin
         {
             return;
         }
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && unifiedTimeframe != null && symbolOhlcvs.ContainsKey(unifiedTimeframe)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            this.ohlcvs[symbol] = ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : new Dictionary<string, object>() {});
-            ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null)[unifiedTimeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : new Dictionary<string, object>() {});
+            ((symbol) is string _key20 && this.ohlcvs?.TryGetValue(_key20, out var _item19) == true ? _item19 : null)[unifiedTimeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((unifiedTimeframe) is string _key27 && ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : null)?.TryGetValue(_key27, out var _item26) == true && _item26 is ccxt.pro.ArrayCacheByTimestamp _found28 ? _found28 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((unifiedTimeframe) is string _key24 && ((symbol) is string _key22 && this.ohlcvs?.TryGetValue(_key22, out var _item21) == true ? _item21 : null)?.TryGetValue(_key24, out var _item23) == true && _item23 is ccxt.pro.ArrayCacheByTimestamp _found25 ? _found25 : null);
         for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             List<object> candle = this.safeList(data, i, new List<object>() {});
@@ -554,9 +548,7 @@ public partial class blofin : ccxt.blofin
             await this.loadMarkets();
         }
         await this.authenticate();
-        IList<object> _tuple29 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string marketType = ((string)_tuple29[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple29[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
         if ((marketType == "spot"))
         {
             throw new NotSupported((this.id + " watchBalance() is not supported for spot markets yet"));
@@ -564,7 +556,7 @@ public partial class blofin : ccxt.blofin
         string messageHash = (marketType + ":balance");
         Dictionary<string, object> sub = new Dictionary<string, object>() { { "channel", "account" } };
         Dictionary<string, object> request = this.getSubscriptionRequest(new List<object>() { sub });
-        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item30) == true ? _item30 : null), marketType, new Dictionary<string, object>() {});
+        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item26) == true ? _item26 : null), marketType, new Dictionary<string, object>() {});
         string url = this.safeString(typeUrls, "private");
         return ccxt.BaseExchange.ToBalances(await this.watch<object>(url, messageHash, this.deepExtend(request, paramsMarketType), messageHash));
     }
@@ -732,7 +724,7 @@ public partial class blofin : ccxt.blofin
         {
             ccxt.Order order = this.parseWsOrder(this.safeDict(data, i, new Dictionary<string, object>() {}));
             orders.append(ccxt.BaseExchange.FromOrder(order));
-            symbols.Add((order.symbol is { Length: > 0 } _text31 ? _text31 : ""));
+            symbols.Add((order.symbol is { Length: > 0 } _text27 ? _text27 : ""));
         }
         // resolve only after the whole frame is stored, so a consumer that runs concurrently (go) never sees it half applied
         for (int i = 0; i < (symbols).Count; i++)
@@ -825,13 +817,11 @@ public partial class blofin : ccxt.blofin
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple32 = this.handleMarketTypeAndParams("watchFundingRate", market, parameters);
-        string marketType = ((string)_tuple32[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple32[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchFundingRate", market, parameters);
         string messageHash = ("fundingRate:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         Dictionary<string, object> requestParams = new Dictionary<string, object>() { { "channel", "funding-rate" }, { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> request = this.getSubscriptionRequest(new List<object>() { requestParams });
-        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item33) == true ? _item33 : null), marketType, new Dictionary<string, object>() {});
+        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item28) == true ? _item28 : null), marketType, new Dictionary<string, object>() {});
         string url = this.safeString(typeUrls, "public");
         return new ccxt.FundingRate(await this.watch<IDictionary<string, object>>(url, messageHash, this.deepExtend(request, paramsMarketType), messageHash));
     }
@@ -870,9 +860,7 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple34 = this.handleParamString(parameters, "callerMethodName", callerMethodName);
-        string callerMethodNameOption = ((string)_tuple34[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple34[1]);
+        (string callerMethodNameOption, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", callerMethodName);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         bool isOHLCV = ((channelName == "candle"));
         IList<object> symbolsRaw = ((((isOHLCV && ((symbolsArray != null))))) ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray);
@@ -883,9 +871,7 @@ public partial class blofin : ccxt.blofin
         {
             firstMarket = this.market(firstSymbol);
         }
-        IList<object> _tuple35 = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
-        string marketType = ((string)_tuple35[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple35[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
         if ((marketType == null))
         {
             throw new NotSupported((((this.id + " ") + callerMethodNameOption) + "() could not resolve the market type"));
@@ -936,7 +922,7 @@ public partial class blofin : ccxt.blofin
         {
             privateOrPublic = "public";
         }
-        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item36) == true ? _item36 : null), marketType, new Dictionary<string, object>() {});
+        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item29) == true ? _item29 : null), marketType, new Dictionary<string, object>() {});
         string url = this.safeString(typeUrls, privateOrPublic);
         return await this.watchMultiple<T>(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
     }
@@ -949,9 +935,7 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple37 = this.handleParamString(parameters, "callerMethodName", callerMethodName);
-        string callerMethodNameOption = ((string)_tuple37[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple37[1]);
+        (string callerMethodNameOption, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", callerMethodName);
         bool isOHLCV = ((channelName == "candle"));
         IList<object> symbols = new List<object>() {};
         if (isOHLCV)
@@ -963,9 +947,7 @@ public partial class blofin : ccxt.blofin
             symbols = this.marketSymbols(symbolsArray, null, false, true);
         }
         Dictionary<string, object> firstMarket = this.market(this.safeString(symbols, 0));
-        IList<object> _tuple38 = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
-        string marketType = ((string)_tuple38[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple38[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
         if ((marketType != "swap"))
         {
             throw new NotSupported((((((this.id + " ") + callerMethodNameOption) + "() does not support ") + marketType) + " markets yet"));
@@ -987,7 +969,7 @@ public partial class blofin : ccxt.blofin
             messageHashes.Add(((("unsubscribe:" + channel) + ":") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "op", "unsubscribe" }, { "args", topics } };
-        string url = ((string)this.safeValue(((this.urlsApiSections?.TryGetValue("ws", out var _item39) == true ? _item39 : null)?.TryGetValue("swap", out var _item40) == true ? _item40 : null), "public"));
+        string url = ((string)this.safeValue(((this.urlsApiSections?.TryGetValue("ws", out var _item30) == true ? _item30 : null)?.TryGetValue("swap", out var _item31) == true ? _item31 : null), "public"));
         return await this.watchMultiple<T>(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
     }
 
@@ -1102,7 +1084,7 @@ public partial class blofin : ccxt.blofin
         this.checkRequiredCredentials();
         string messageHash = "authenticate_hash";
         string marketType = "swap";
-        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item41) == true ? _item41 : null), marketType, new Dictionary<string, object>() {});
+        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item32) == true ? _item32 : null), marketType, new Dictionary<string, object>() {});
         string url = this.safeString(typeUrls, "private");
         WebSocketClient client = this.client(url);
         ccxt.BaseExchange.Future future = client.reusableFuture(messageHash);

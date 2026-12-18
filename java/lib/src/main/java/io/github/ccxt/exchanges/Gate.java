@@ -66,19 +66,16 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#loadUnifiedStatus
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @description returns unifiedAccount so the user can check if the unified account is enabled
      * @see https://www.gate.com/docs/developers/apiv4/#retrieve-user-account-information
      * @returns {boolean} true or false if the enabled unified account is enabled or not and sets the unifiedAccount option if it is undefined
      */
-    public CompletableFuture<Boolean> loadUnifiedStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadUnifiedStatusCore(parameters));
+    public CompletableFuture<Boolean> loadUnifiedStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadUnifiedStatusCore(params));
     }
 
-    private Boolean loadUnifiedStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean loadUnifiedStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean unifiedAccount = this.safeBool(this.options, "unifiedAccount", null);
         if (((unifiedAccount) == null)) {
             try {
@@ -95,7 +92,7 @@ public class Gate extends GateApi {
                 //         "copy_trading_role": 0
                 //     }
                 //
-                Map<String, Object> response = (this.privateAccountGetDetail(parameters)).join();
+                Map<String, Object> response = (this.privateAccountGetDetail(params)).join();
                 Map<String, Object> result = this.safeDict(response, "key", new HashMap<String, Object>());
                 (this.options).put("unifiedAccount", java.util.Objects.equals(this.safeInteger(result, "mode"), 2L));
             } catch (Throwable _ex0) {
@@ -108,30 +105,27 @@ public class Gate extends GateApi {
         return unified;
     }
 
-    public CompletableFuture<Map<String, Object>> upgradeUnifiedTradeAccount(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.upgradeUnifiedTradeAccountCore(parameters));
+    public CompletableFuture<Map<String, Object>> upgradeUnifiedTradeAccount(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.upgradeUnifiedTradeAccountCore(params));
     }
 
-    private Map<String, Object> upgradeUnifiedTradeAccountCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.privateUnifiedPutUnifiedMode(parameters)).join();
+    private Map<String, Object> upgradeUnifiedTradeAccountCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.privateUnifiedPutUnifiedMode(params)).join();
     }
 
     /**
-     * @method
-     * @name gate#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://www.gate.com/docs/developers/apiv4/#get-server-current-time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicSpotGetTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicSpotGetTime(params)).join();
         //
         //     {
         //         "server_time": 1731447921098
@@ -216,23 +210,19 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchMarkets
      * @description retrieves data on all markets for gate
      * @see https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts-2                                         // future
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       // option
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
@@ -241,36 +231,36 @@ public class Gate extends GateApi {
         }
         List<CompletableFuture<?>> rawPromises = new ArrayList<CompletableFuture<?>>();
         Object fetchMarketsOptions = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
-        List<Object> types = (List<Object>) (Object) (this.safeList(fetchMarketsOptions, "types", new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option"))));
+        List<Object> types = this.safeList(fetchMarketsOptions, "types", new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option")));
         for (int i = 0; i < (int) ((long) (types).size()); i++) {
             String marketType = this.safeString(types, i);
             if (java.util.Objects.equals(marketType, "spot")) {
                 // if (!sandboxMode) {
                 // gate doesn't have a sandbox for spot markets
-                (rawPromises).add(this.fetchSpotMarkets(parameters));
+                (rawPromises).add(this.fetchSpotMarkets(params));
             } else if (java.util.Objects.equals(marketType, "swap")) {
-                (rawPromises).add(this.fetchSwapMarkets(parameters));
+                (rawPromises).add(this.fetchSwapMarkets(params));
             } else if (java.util.Objects.equals(marketType, "future")) {
-                (rawPromises).add(this.fetchFutureMarkets(parameters));
+                (rawPromises).add(this.fetchFutureMarkets(params));
             } else if (java.util.Objects.equals(marketType, "option")) {
-                (rawPromises).add(this.fetchOptionMarkets(parameters));
+                (rawPromises).add(this.fetchOptionMarkets(params));
             }
         }
         List<Object> results = (CompletableFuture.allOf(rawPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(rawPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         return this.arraysConcat(results);
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(params));
     }
 
-    private Object fetchSpotMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        CompletableFuture<?> marginPromise = (CompletableFuture<?>) (Object) (this.publicMarginGetCurrencyPairs(parameters));
-        CompletableFuture<?> spotMarketsPromise = (CompletableFuture<?>) (Object) (this.publicSpotGetCurrencyPairs(parameters));
+    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        CompletableFuture<?> marginPromise = (CompletableFuture<?>) (Object) (this.publicMarginGetCurrencyPairs(params));
+        CompletableFuture<?> spotMarketsPromise = (CompletableFuture<?>) (Object) (this.publicSpotGetCurrencyPairs(params));
         List<Object> responses = (CompletableFuture.allOf(marginPromise, spotMarketsPromise).thenApply(_v0 -> (List<Object>) new ArrayList<Object>(Arrays.asList((marginPromise).join(), (spotMarketsPromise).join())))).join();
-        List<Object> marginResponse = (List<Object>) (Object) (this.safeList(responses, 0L, new ArrayList<Object>()));
-        List<Object> spotMarkets = (List<Object>) (Object) (this.safeList(responses, 1L, new ArrayList<Object>()));
+        List<Object> marginResponse = this.safeList(responses, 0L, new ArrayList<Object>());
+        List<Object> spotMarkets = this.safeList(responses, 1L, new ArrayList<Object>());
         Map<String, Object> marginMarkets = this.indexBy(marginResponse, "id");
         //
         //  Spot
@@ -323,7 +313,7 @@ public class Gate extends GateApi {
         for (int i = 0; i < (int) ((long) (spotMarkets).size()); i++) {
             Map<String, Object> spotMarket = this.safeDict(spotMarkets, i, new HashMap<String, Object>());
             String id = this.safeString(spotMarket, "id");
-            Map<String, Object> marginMarket = this.safeDict(marginMarkets, id, (Map<String, Object>) null);
+            Map<String, Object> marginMarket = this.safeDict(marginMarkets, id, null);
             Map<String, Object> market = this.deepExtend(marginMarket, spotMarket);
             List<String> idParts = new ArrayList<String>(Arrays.asList(((id)).split(java.util.regex.Pattern.quote("_"), -1)));
             String baseId = this.safeString(idParts, 0L);
@@ -395,15 +385,15 @@ public class Gate extends GateApi {
             _m1.put("info", market);
             (result).add(_m1);
         }
-        return result;
+        return BaseExchange.toArray(result, MarketInterface.class, MarketInterface::new);
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> result = new ArrayList<Object>();
         List<String> swapSettlementCurrencies = this.getSettlementCurrencies("swap", "fetchMarkets");
         if (Boolean.TRUE.equals(this.safeBool(this.options, "sandboxMode", false))) {
@@ -413,7 +403,7 @@ public class Gate extends GateApi {
             String settleId = this.safeString(swapSettlementCurrencies, c);
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("settle", settleId);
-            List<Object> response = (this.publicFuturesGetSettleContracts(this.extend(request, parameters))).join();
+            List<Object> response = (this.publicFuturesGetSettleContracts(this.extend(request, params))).join();
             for (int i = 0; i < (int) ((long) (response).size()); i++) {
                 Map<String, Object> contract = this.safeDict(response, i, new HashMap<String, Object>());
                 Map<String, Object> parsedMarket = this.parseContractMarket(contract, settleId);
@@ -425,12 +415,12 @@ public class Gate extends GateApi {
         return (List<MarketInterface>) (Object) (result);
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchFutureMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFutureMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchFutureMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFutureMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchFutureMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchFutureMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "sandboxMode", false))) {
             return new ArrayList<MarketInterface>();
         }
@@ -440,7 +430,7 @@ public class Gate extends GateApi {
             String settleId = this.safeString(futureSettlementCurrencies, c);
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("settle", settleId);
-            List<Object> response = (this.publicDeliveryGetSettleContracts(this.extend(request, parameters))).join();
+            List<Object> response = (this.publicDeliveryGetSettleContracts(this.extend(request, params))).join();
             for (int i = 0; i < (int) ((long) (response).size()); i++) {
                 Map<String, Object> contract = this.safeDict(response, i, new HashMap<String, Object>());
                 Map<String, Object> parsedMarket = this.parseContractMarket(contract, settleId);
@@ -652,17 +642,17 @@ public class Gate extends GateApi {
         return ((_raw7) == null ? null : new MarketInterface(_raw7));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchOptionMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchOptionMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionMarketsCore(params));
     }
 
-    private Object fetchOptionMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchOptionMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> result = new ArrayList<Object>();
         List<String> underlyings = (this.fetchOptionUnderlyings()).join();
         for (int i = 0; i < (int) ((long) (underlyings).size()); i++) {
             String underlying = this.safeString(underlyings, i, "");
-            Map<String, Object> query = this.extend(new HashMap<String, Object>(), parameters);
+            Map<String, Object> query = this.extend(new HashMap<String, Object>(), params);
             (query).put("underlying", underlying);
             List<Object> response = (this.publicOptionsGetContracts(query)).join();
             //
@@ -789,7 +779,7 @@ public class Gate extends GateApi {
                 (result).add(_m0);
             }
         }
-        return result;
+        return BaseExchange.toArray(result, MarketInterface.class, MarketInterface::new);
     }
 
     public CompletableFuture<List<String>> fetchOptionUnderlyings() {
@@ -807,7 +797,7 @@ public class Gate extends GateApi {
         //        }
         //    ]
         //
-        List<String> underlyings = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> underlyings = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (underlyingsResponse).size()); i++) {
             String name = this.safeString(this.safeDict(underlyingsResponse, i, new HashMap<String, Object>()), "name");
             if (((name) != null)) {
@@ -817,12 +807,9 @@ public class Gate extends GateApi {
         return underlyings;
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> prepareRequest(Map<String, Object> market, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<Map<String, Object>, Map<String, Object>> prepareRequest(Map<String, Object> market, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @ignore
-         * @method
-         * @name gate#prepareRequest
          * @description Fills request params contract, settle, currency_pair, market and account where applicable
          * @param {object} market CCXT market, required when type is undefined
          * @param {string} type 'spot', 'swap', or 'future', required when market is undefined
@@ -848,28 +835,25 @@ public class Gate extends GateApi {
                 if (Boolean.TRUE.equals(swap)) {
                     defaultSettle = "usdt";
                 }
-                String settle = this.safeStringLower(parameters, "settle", defaultSettle);
+                String settle = this.safeStringLower(params, "settle", defaultSettle);
                 (request).put("settle", settle);
-                return new Pair<>(request, this.omit(parameters, "settle"));
+                return new Pair<>(request, this.omit(params, "settle"));
             }
         }
-        return new Pair<>(request, parameters);
+        return new Pair<>(request, params);
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> spotOrderPrepareRequest(Map<String, Object> market, Boolean trigger, Map<String, Object> parameters) {
+    public Pair<Map<String, Object>, Map<String, Object>> spotOrderPrepareRequest(Map<String, Object> market, Boolean trigger, Map<String, Object> params) {
         if (trigger == null) { trigger = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @ignore
-         * @method
-         * @name gate#multiOrderSpotPrepareRequest
          * @description Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
          * @param {object} market CCXT market
          * @param {bool} trigger true if for a trigger order
          * @param {object} [params] request parameters
          * @returns the api request object, and the new params object with non-needed parameters removed
          */
-        Pair<String, Map<String, Object>> _arr0 = this.getMarginMode(trigger, parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.getMarginMode(trigger, params);
         String marginMode = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -883,20 +867,17 @@ public class Gate extends GateApi {
         return new Pair<>(request, query);
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> multiOrderSpotPrepareRequest(Map<String, Object> market, Boolean trigger, Map<String, Object> parameters) {
+    public Pair<Map<String, Object>, Map<String, Object>> multiOrderSpotPrepareRequest(Map<String, Object> market, Boolean trigger, Map<String, Object> params) {
         if (trigger == null) { trigger = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @ignore
-         * @method
-         * @name gate#multiOrderSpotPrepareRequest
          * @description Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
          * @param {object} market CCXT market
          * @param {bool} trigger true if for a trigger order
          * @param {object} [params] request parameters
          * @returns the api request object, and the new params object with non-needed parameters removed
          */
-        Pair<String, Map<String, Object>> _arr0 = this.getMarginMode(trigger, parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.getMarginMode(trigger, params);
         String marginMode = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -912,19 +893,16 @@ public class Gate extends GateApi {
         return new Pair<>(request, query);
     }
 
-    public Pair<String, Map<String, Object>> getMarginMode(Boolean trigger, Map<String, Object> parameters) {
+    public Pair<String, Map<String, Object>> getMarginMode(Boolean trigger, Map<String, Object> params) {
         /**
-         * @ignore
-         * @method
-         * @name gate#getMarginMode
          * @description Gets the margin type for this api call
          * @param {bool} trigger True if for a trigger order
          * @param {object} [params] Request params
          * @returns The marginMode and the updated request params with marginMode removed, marginMode value is the value that can be read by the "account" property specified in gates api docs
          */
         String defaultMarginMode = this.safeStringLower2(this.options, "defaultMarginMode", "marginMode", "spot");
-        String marginMode = this.safeStringLower2(parameters, "marginMode", "account", defaultMarginMode);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("marginMode", "account")));
+        String marginMode = this.safeStringLower2(params, "marginMode", "account", defaultMarginMode);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("marginMode", "account")));
         if (java.util.Objects.equals(marginMode, "cross")) {
             marginMode = "cross_margin";
         } else if (java.util.Objects.equals(marginMode, "isolated")) {
@@ -958,25 +936,22 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-currency-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // sandbox/testnet only supports future markets
-        Map<String, Object> apiBackup = this.safeDict(this.urls, "apiBackup", (Map<String, Object>) null);
+        Map<String, Object> apiBackup = this.safeDict(this.urls, "apiBackup", null);
         if (((apiBackup) != null)) {
             return new HashMap<String, Object>();
         }
-        List<Object> response = (this.publicSpotGetCurrencies(parameters)).join();
+        List<Object> response = (this.publicSpotGetCurrencies(params)).join();
         //
         //    [
         //      {
@@ -1027,7 +1002,7 @@ public class Gate extends GateApi {
         if (Boolean.TRUE.equals(this.isLeveragedCurrency(leveragedId, false, null))) {
             type = "leveraged";
         }
-        List<Object> chains = (List<Object>) (Object) (this.safeList(rawCurrency, "chains", new ArrayList<Object>()));
+        List<Object> chains = this.safeList(rawCurrency, "chains", new ArrayList<Object>());
         Map<String, Object> networks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (chains).size()); j++) {
             Object chain = ((chains) == null || (j) < 0 || (j) >= (chains).size() ? null : (chains).get(j));
@@ -1072,20 +1047,15 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-contract-information
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1093,7 +1063,7 @@ public class Gate extends GateApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new BadSymbol((this.id + " fetchFundingRate() supports swap contracts only"));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> response = (this.publicFuturesGetSettleContractsContract(this.extend(request, query))).join();
@@ -1141,34 +1111,30 @@ public class Gate extends GateApi {
         //        }
         //    ]
         //
-        return this.parseFundingRate(response, (Map<String, Object>) null);
+        return new FundingRate(this.parseFundingRate(response, null));
     }
 
     /**
-     * @method
-     * @name gate#fetchFundingRates
      * @description fetch the funding rate for multiple markets
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbolsNormalized) != null)) {
             String firstSymbol = this.safeString(symbolsNormalized, 0L);
             market = this.market(firstSymbol);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, "swap", parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, "swap", params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> query = _arr0.second();
         List<Object> response = (this.publicFuturesGetSettleContracts(this.extend(request, query))).join();
@@ -1216,7 +1182,7 @@ public class Gate extends GateApi {
         //        }
         //    ]
         //
-        return this.parseFundingRates(response, symbolsNormalized);
+        return new FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1304,20 +1270,20 @@ public class Gate extends GateApi {
         return this.safeString(intervals, interval, interval);
     }
 
-    public CompletableFuture<Map<String, Object>> fetchNetworkDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchNetworkDepositAddressCore(code, parameters));
+    public CompletableFuture<Map<String, Object>> fetchNetworkDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchNetworkDepositAddressCore(code, params));
     }
 
-    private Map<String, Object> fetchNetworkDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchNetworkDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateWalletGetDepositAddress(this.extend(request, parameters))).join();
-        List<Object> addresses = (List<Object>) (Object) (this.safeList(response, "multichain_addresses", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateWalletGetDepositAddress(this.extend(request, params))).join();
+        List<Object> addresses = this.safeList(response, "multichain_addresses", new ArrayList<Object>());
         String currencyId = this.safeString(response, "currency");
         String codeValue = this.safeCurrencyCode(currencyId, null);
         Map<String, Object> result = new HashMap<String, Object>();
@@ -1351,59 +1317,52 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchDepositAddressesByNetwork
      * @description fetch a dictionary of addresses for a currency, indexed by network
      * @see https://www.gate.com/docs/developers/apiv4/en/#generate-currency-deposit-address
      * @param {string} code unified currency code of the currency for the deposit address
      * @param {object} [params] extra parameters specific to the api endpoint
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
-    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters));
+    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, params));
     }
 
-    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateWalletGetDepositAddress(this.extend(request, parameters))).join();
-        List<Object> chains = (List<Object>) (Object) (this.safeList(response, "multichain_addresses", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateWalletGetDepositAddress(this.extend(request, params))).join();
+        List<Object> chains = this.safeList(response, "multichain_addresses", new ArrayList<Object>());
         String currencyId = this.safeString(response, "currency");
         currency = this.safeCurrency(currencyId, currency);
-        List<Object> parsed = this.parseDepositAddresses(chains, (List<String>) null, false, new HashMap<String, Object>());
+        List<Object> parsed = this.parseDepositAddresses(chains, null, false, new HashMap<String, Object>());
         return this.indexBy(parsed, "network");
     }
 
     /**
-     * @method
-     * @name gate#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.gate.com/docs/developers/apiv4/en/#generate-currency-deposit-address
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] unified network code (not used directly by gate.com but used by ccxt to filter the response)
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> chainsIndexedByIdRaw = (this.fetchDepositAddressesByNetwork(code, paramsNetworkCode)).join();
         String selectedNetworkIdOrCode = (String) (this.selectNetworkKeyFromNetworks(code, networkCode, chainsIndexedByIdRaw, true));
-        return this.safeDict(chainsIndexedByIdRaw, selectedNetworkIdOrCode, (Map<String, Object>) null);
+        return new DepositAddress(this.safeDict(chainsIndexedByIdRaw, selectedNetworkIdOrCode, null));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -1429,27 +1388,22 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-fees
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency_pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateWalletGetFee(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateWalletGetFee(this.extend(request, params))).join();
         //
         //    {
         //        "user_id": 1486602,
@@ -1464,27 +1418,24 @@ public class Gate extends GateApi {
         //        "futures_maker_fee": "0"
         //    }
         //
-        return this.parseTradingFee(response, market);
+        return new TradingFeeInterface(this.parseTradingFee(response, market));
     }
 
     /**
-     * @method
-     * @name gate#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-fees
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateWalletGetFee(parameters)).join();
+        Map<String, Object> response = (this.privateWalletGetFee(params)).join();
         //
         //    {
         //        "user_id": 1486602,
@@ -1499,7 +1450,7 @@ public class Gate extends GateApi {
         //        "futures_maker_fee": "0"
         //    }
         //
-        return this.parseTradingFees(response);
+        return new TradingFees(this.parseTradingFees(response));
     }
 
     public Map<String, Object> parseTradingFees(Map<String, Object> response) {
@@ -1557,26 +1508,21 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchTransactionFees
-     * @deprecated
      * @description please use fetchDepositWithdrawFees instead
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-withdrawal-status
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     @Deprecated
-    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters));
+    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, params));
     }
 
-    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateWalletGetWithdrawStatus(parameters)).join();
+        List<Object> response = (this.privateWalletGetWithdrawStatus(params)).join();
         //
         //    {
         //        "currency": "MTN",
@@ -1603,7 +1549,7 @@ public class Gate extends GateApi {
             if ((((((codes) != null))) && (!(this.inArray(code, codes))))) {
                 continue;
             }
-            Map<String, Object> withdrawFixOnChains = this.safeDict(entry, "withdraw_fix_on_chains", (Map<String, Object>) null);
+            Map<String, Object> withdrawFixOnChains = this.safeDict(entry, "withdraw_fix_on_chains", null);
             if (((withdrawFixOnChains) == null)) {
                 withdrawFees = this.safeNumber(entry, "withdraw_fix", null);
             } else {
@@ -1628,24 +1574,20 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-withdrawal-status
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateWalletGetWithdrawStatus(parameters)).join();
+        List<Object> response = (this.privateWalletGetWithdrawStatus(params)).join();
         //
         //    [
         //        {
@@ -1665,7 +1607,7 @@ public class Gate extends GateApi {
         //        }
         //    ]
         //
-        return this.parseDepositWithdrawFees(response, codes, "currency");
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(response, codes, "currency"));
     }
 
     public Map<String, Object> parseDepositWithdrawFee(Object fee, Map<String, Object> currency) {
@@ -1686,7 +1628,7 @@ public class Gate extends GateApi {
         //        }
         //    }
         //
-        Map<String, Object> withdrawFixOnChains = this.safeDict(fee, "withdraw_fix_on_chains", (Map<String, Object>) null);
+        Map<String, Object> withdrawFixOnChains = this.safeDict(fee, "withdraw_fix_on_chains", null);
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", fee);
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1725,33 +1667,28 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history-2
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // let defaultType = 'future';
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String symbolResolved = (String) ((((((market) != null))) ? (((market) == null ? null : (market).get("symbol"))) : (null)));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchFundingHistory", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchFundingHistory", market, params, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, type, query);
@@ -1779,10 +1716,10 @@ public class Gate extends GateApi {
         //
         if (java.util.Objects.equals(type, "swap")) {
             List<Object> swapHistory = (this.privateFuturesGetSettleAccountBook(this.extend(request, requestParams))).join();
-            return this.parseFundingHistories(swapHistory, symbolResolved, since, limit);
+            return BaseExchange.toArray(this.parseFundingHistories(swapHistory, symbolResolved, since, limit), FundingHistory.class, FundingHistory::new);
         } else if (java.util.Objects.equals(type, "future")) {
             List<Object> futureHistory = (this.privateDeliveryGetSettleAccountBook(this.extend(request, requestParams))).join();
-            return this.parseFundingHistories(futureHistory, symbolResolved, since, limit);
+            return BaseExchange.toArray(this.parseFundingHistories(futureHistory, symbolResolved, since, limit), FundingHistory.class, FundingHistory::new);
         }
         throw new NotSupported((this.id + " fetchFundingHistory() only support swap & future market type"));
     }
@@ -1790,11 +1727,11 @@ public class Gate extends GateApi {
     public List<Object> parseFundingHistories(List<Object> response, String symbol, Long since, Long limit) {
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> entry = this.safeDict(response, i, (Map<String, Object>) null);
-            Map<String, Object> funding = this.parseFundingHistory(entry, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(response, i, null);
+            Map<String, Object> funding = this.parseFundingHistory(entry, null);
             (result).add(funding);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        List<Object> sorted = this.sortBy(result, "timestamp");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
 
@@ -1823,24 +1760,18 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-market-depth-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1853,7 +1784,7 @@ public class Gate extends GateApi {
         //         'with_id': true, // return order book ID
         //     };
         //
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, (String) (((market) == null ? null : (market).get("type"))), parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, (String) (((market) == null ? null : (market).get("type"))), params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (((limit) != null)) {
@@ -1941,7 +1872,7 @@ public class Gate extends GateApi {
         Long nonce = this.safeInteger(response, "id");
         Map<String, Object> result = this.parseOrderBook(response, symbol, timestamp, "bids", "asks", priceKey, amountKey, null);
         (result).put("nonce", nonce);
-        return result;
+        return new OrderBook(result);
     }
 
     public CompletableFuture<Map<String, Object>> requestOrderBook(Map<String, Object> market, Map<String, Object> request) {
@@ -1962,36 +1893,31 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-currency-pair-ticker-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> query = _arr0.second();
         List<Object> response = (this.requestTickers(market, request, query)).join();
-        Map<String, Object> ticker = (Map<String, Object>) null;
+        Map<String, Object> ticker = null;
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("option")))) {
             String optionMarketId = (String) (((market) == null ? null : (market).get("id")));
             for (int i = 0; i < (int) ((long) (response).size()); i++) {
-                Map<String, Object> entry = this.safeDict(response, i, (Map<String, Object>) null);
+                Map<String, Object> entry = this.safeDict(response, i, null);
                 String entryName = this.safeString(entry, "name");
                 if (java.util.Objects.equals(entryName, optionMarketId)) {
                     ticker = entry;
@@ -1999,12 +1925,12 @@ public class Gate extends GateApi {
                 }
             }
         } else {
-            ticker = this.safeDict(response, 0L, (Map<String, Object>) null);
+            ticker = this.safeDict(response, 0L, null);
         }
         if (((ticker) == null)) {
             throw new NullResponse((this.id + " fetchTicker() returned empty response"));
         }
-        return this.parseTicker(this.extend(new HashMap<String, Object>(), ticker), market);
+        return new Ticker(this.parseTicker(this.extend(new HashMap<String, Object>(), ticker), market));
     }
 
     public CompletableFuture<List<Object>> requestTickers(Map<String, Object> market, Map<String, Object> request, Map<String, Object> query) {
@@ -2146,45 +2072,41 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-currency-pair-ticker-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         String first = this.safeString(symbolsNormalized, 0L);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((first) != null)) {
             market = this.market(first);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest((Map<String, Object>) null, type, query);
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(null, type, query);
         Map<String, Object> request = _arr1.first();
         Map<String, Object> requestParams = _arr1.second();
         (request).put("timezone", "utc0");
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin")))) {
-            return this.parseTickers((this.publicSpotGetTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers((this.publicSpotGetTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>()));
         } else if (java.util.Objects.equals(type, "swap")) {
-            return this.parseTickers((this.publicFuturesGetSettleTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers((this.publicFuturesGetSettleTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>()));
         } else if (java.util.Objects.equals(type, "future")) {
-            return this.parseTickers((this.publicDeliveryGetSettleTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers((this.publicDeliveryGetSettleTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>()));
         } else if (java.util.Objects.equals(type, "option")) {
             if (((symbolsNormalized) == null)) {
                 throw new ArgumentsRequired((this.id + " fetchTickers() requires a symbols argument"));
@@ -2192,7 +2114,7 @@ public class Gate extends GateApi {
             String marketId = this.safeString(market, "id");
             List<String> optionParts = new ArrayList<String>(Arrays.asList(((marketId)).split(java.util.regex.Pattern.quote("-"), -1)));
             (request).put("underlying", this.safeString(optionParts, 0L));
-            return this.parseTickers((this.publicOptionsGetTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers((this.publicOptionsGetTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>()));
         }
         throw new NotSupported((this.id + " fetchTickers() not support this market type, provide symbols or set params[\"defaultType\"] to one from spot/margin/swap/future/option"));
     }
@@ -2210,8 +2132,6 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchBalance
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-unified-account-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-spot-trading-accounts
      * @see https://www.gate.com/docs/developers/apiv4/en/#margin-account-list
@@ -2225,27 +2145,26 @@ public class Gate extends GateApi {
      * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
      * @param {string} [params.symbol] margin only - unified ccxt symbol
      * @param {boolean} [params.unifiedAccount] default false, set to true for fetching the unified account balance
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        String symbol = this.safeString(parameters, "symbol");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "symbol");
+        String symbol = this.safeString(params, "symbol");
+        Map<String, Object> paramsOmitted = this.omit(params, "symbol");
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(paramsOmitted, "fetchBalance", "unifiedAccount", false);
         Boolean isUnifiedAccount = _arr0.first();
         Map<String, Object> paramsUnifiedAccount = _arr0.second();
-        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, paramsUnifiedAccount, null);
+        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchBalance", null, paramsUnifiedAccount, null);
         String type = _arr1.first();
         Map<String, Object> query = _arr1.second();
-        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.prepareRequest((Map<String, Object>) null, type, query);
+        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.prepareRequest(null, type, query);
         Map<String, Object> request = _arr2.first();
         Map<String, Object> requestParams = _arr2.second();
         Pair<String, Map<String, Object>> _arr3 = this.getMarginMode(false, requestParams);
@@ -2479,9 +2398,9 @@ public class Gate extends GateApi {
         //         "leverage": "2"
         //     }
         //
-        Map<String, Object> dictInfo = this.safeDict(infoBox, "dict", (Map<String, Object>) null);
+        Map<String, Object> dictInfo = this.safeDict(infoBox, "dict", null);
         if (((dictInfo) != null)) {
-            Map<String, Object> balances = this.safeDict(dictInfo, "balances", (Map<String, Object>) null);
+            Map<String, Object> balances = this.safeDict(dictInfo, "balances", null);
             List<Object> flatBalances = new ArrayList<Object>();
             if (((balances) != null)) {
                 // inject currency and create an artificial balance object
@@ -2502,7 +2421,7 @@ public class Gate extends GateApi {
             (result).put("info", dictInfo);
         }
         for (int i2 = 0; i2 < (int) ((long) (data).size()); i2++) {
-            Map<String, Object> entry = this.extend(new HashMap<String, Object>(), this.safeDict(data, i2, (Map<String, Object>) null));
+            Map<String, Object> entry = this.extend(new HashMap<String, Object>(), this.safeDict(data, i2, null));
             if (Boolean.TRUE.equals(isolated)) {
                 Map<String, Object> base = this.safeDict(entry, "base", new HashMap<String, Object>());
                 Map<String, Object> quote = this.safeDict(entry, "quote", new HashMap<String, Object>());
@@ -2515,46 +2434,40 @@ public class Gate extends GateApi {
                 (result).put(code, this.parseBalanceHelper(entry));
             }
         }
-        return this.safeBalance(result);
+        return new Balances(this.safeBalance(result));
     }
 
     /**
-     * @method
-     * @name gate#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.gate.com/docs/developers/apiv4/en/#market-k-line-chart                       // spot
      * @see https://www.gate.com/docs/developers/apiv4/en/#futures-market-k-line-chart               // swap
      * @see https://www.gate.com/docs/developers/apiv4/en/#futures-market-k-line-chart-2             // future
      * @see https://www.gate.com/docs/developers/apiv4/en/#options-contract-market-candlestick-chart // option
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch, limit is conflicted with since and params["until"], If either since and params["until"] is specified, request will be rejected
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.price] "mark" or "index" for mark price and index price candles
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume (units in quote currency)
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000L)).join()), OHLCV.class, OHLCV::new);
         }
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("option")))) {
-            return (this.fetchOptionOHLCV(symbol, timeframe, since, limit, paramsPaginate)).join();
+            return BaseExchange.toArray((this.fetchOptionOHLCV(symbol, timeframe, since, limit, paramsPaginate)).join(), OHLCV.class, OHLCV::new);
         }
         String price = this.safeString(paramsPaginate, "price", "");
         Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, null, paramsPaginate);
@@ -2603,30 +2516,30 @@ public class Gate extends GateApi {
             }
             if (Boolean.TRUE.equals(((market) == null ? null : (market).get("future")))) {
                 List<Object> futureCandles = (this.publicDeliveryGetSettleCandlesticks(this.extend(request, paramsContract))).join();
-                return this.parseOHLCVs(this.toArray(futureCandles), market, timeframe, since, limitValue, false);
+                return BaseExchange.toArray(this.parseOHLCVs(this.toArray(futureCandles), market, timeframe, since, limitValue, false), OHLCV.class, OHLCV::new);
             } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
                 List<Object> swapCandles = (this.publicFuturesGetSettleCandlesticks(this.extend(request, paramsContract))).join();
-                return this.parseOHLCVs(this.toArray(swapCandles), market, timeframe, since, limitValue, false);
+                return BaseExchange.toArray(this.parseOHLCVs(this.toArray(swapCandles), market, timeframe, since, limitValue, false), OHLCV.class, OHLCV::new);
             }
-            return this.parseOHLCVs(new ArrayList<Object>(), market, timeframe, since, limitValue, false);
+            return BaseExchange.toArray(this.parseOHLCVs(new ArrayList<Object>(), market, timeframe, since, limitValue, false), OHLCV.class, OHLCV::new);
         }
         List<Object> spotCandles = (this.publicSpotGetCandlesticks(this.extend(request, paramsOmitted))).join();
-        return this.parseOHLCVs(this.toArray(spotCandles), market, timeframe, since, limitValue, false);
+        return BaseExchange.toArray(this.parseOHLCVs(this.toArray(spotCandles), market, timeframe, since, limitValue, false), OHLCV.class, OHLCV::new);
     }
 
-    public CompletableFuture<List<Object>> fetchOptionOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionOHLCVCore(symbol, timeframe, since, limit, parameters));
+    public CompletableFuture<List<Object>> fetchOptionOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private List<Object> fetchOptionOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchOptionOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         // separated option logic because the from, to and limit parameters weren't functioning
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> paramsValue = _arr0.second();
         (request).put("interval", this.safeString(this.timeframes, timeframe, timeframe));
@@ -2635,35 +2548,31 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 1000L, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 1000L, true)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
@@ -2701,8 +2610,8 @@ public class Gate extends GateApi {
             _m2.put("datetime", this.iso8601(timestamp));
             (rates).add(_m2);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -2739,35 +2648,28 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-market-transaction-records
      * @see https://www.gate.com/docs/developers/apiv4/en/#futures-market-transaction-records
      * @see https://www.gate.com/docs/developers/apiv4/en/#futures-market-transaction-records-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#market-trade-records
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchTrades", this::fetchTrades, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchTrades", this::fetchTrades, symbol, since, limit, paramsPaginate, null, true)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> market = this.market(symbol);
         //
@@ -2845,38 +2747,30 @@ public class Gate extends GateApi {
         //     ]
         //
         if (((java.util.Objects.equals(((market) == null ? null : (market).get("type")), "spot")) || (java.util.Objects.equals(((market) == null ? null : (market).get("type")), "margin")))) {
-            return this.parseTrades((this.publicSpotGetTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades((this.publicSpotGetTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            return this.parseTrades((this.publicFuturesGetSettleTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades((this.publicFuturesGetSettleTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("future")))) {
-            return this.parseTrades((this.publicDeliveryGetSettleTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades((this.publicDeliveryGetSettleTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else if (java.util.Objects.equals(((market) == null ? null : (market).get("type")), "option")) {
-            return this.parseTrades((this.publicOptionsGetTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades((this.publicOptionsGetTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
         throw new NotSupported((this.id + " fetchTrades() not support this market type."));
     }
 
     /**
-     * @method
-     * @name gate#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrderTrades() requires a symbol argument"));
         }
@@ -2908,17 +2802,11 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchMyTrades
      * @description Fetch personal trading history
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
      * @param {string} [params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
      * @param {int} [params.until] The latest timestamp, in ms, that fetched trades were made
@@ -2930,28 +2818,27 @@ public class Gate extends GateApi {
      * @param {int} [params.count_total] *contract only* whether to return total number matched, default to 0(no return)
      * @param {bool} [params.unifiedAccount] set to true for fetching trades in a unified account
      * @param {bool} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join()), Trade.class, Trade::new);
         }
         String marginMode = null;
         Map<String, Object> request = new HashMap<String, Object>();
         Map<String, Object> query = null;
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -3050,13 +2937,13 @@ public class Gate extends GateApi {
         //     ]
         //
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin")))) {
-            return this.parseTrades((this.privateSpotGetMyTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades((this.privateSpotGetMyTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else if (java.util.Objects.equals(type, "swap")) {
-            return this.parseTrades((this.privateFuturesGetSettleMyTradesTimerange(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades((this.privateFuturesGetSettleMyTradesTimerange(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else if (java.util.Objects.equals(type, "future")) {
-            return this.parseTrades((this.privateDeliveryGetSettleMyTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades((this.privateDeliveryGetSettleMyTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else if (java.util.Objects.equals(type, "option")) {
-            return this.parseTrades((this.privateOptionsGetMyTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades((this.privateOptionsGetMyTrades(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
         throw new NotSupported((this.id + " fetchMyTrades() not support this market type."));
     }
@@ -3236,35 +3123,28 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-deposit-records
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] end time in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchDeposits", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchDeposits", this::fetchDeposits, code, since, limit, paramsPaginate, null, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchDeposits", this::fetchDeposits, code, since, limit, paramsPaginate, null, true)).join(), Transaction.class, Transaction::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
@@ -3281,39 +3161,32 @@ public class Gate extends GateApi {
         Map<String, Object> requestUntil = _arr1.first();
         Map<String, Object> paramsUntil = _arr1.second();
         List<Object> response = (this.privateWalletGetDeposits(this.extend(requestUntil, paramsUntil))).join();
-        return this.parseTransactions(response, currency, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, null, null, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name gate#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-withdrawal-records
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] end time in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchWithdrawals", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchWithdrawals", this::fetchWithdrawals, code, since, limit, paramsPaginate, null, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchWithdrawals", this::fetchWithdrawals, code, since, limit, paramsPaginate, null, true)).join(), Transaction.class, Transaction::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
@@ -3330,28 +3203,23 @@ public class Gate extends GateApi {
         Map<String, Object> requestUntil = _arr1.first();
         Map<String, Object> paramsUntil = _arr1.second();
         List<Object> response = (this.privateWalletGetWithdrawals(this.extend(requestUntil, paramsUntil))).join();
-        return this.parseTransactions(response, currency, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, null, null, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name gate#withdraw
      * @description make a withdrawal
      * @see https://www.gate.com/docs/developers/apiv4/en/#withdraw
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -3382,7 +3250,7 @@ public class Gate extends GateApi {
         //        "memo": null
         //    }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public String parseTransactionStatus(String status) {
@@ -3525,8 +3393,6 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#createOrder
      * @description Create an order on the exchange
      * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-order
      * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order
@@ -3540,7 +3406,6 @@ public class Gate extends GateApi {
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount the amount of currency to trade
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params]  extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
      * @param {string} [params.timeInForce] "GTC", "IOC", or "PO"
      * @param {float} [params.stopLossPrice] The price at which a stop loss order is triggered at
@@ -3560,26 +3425,26 @@ public class Gate extends GateApi {
      * @param {string} [params.clientOrderId] the clientOrderId of the order
      * @returns {object|undefined} [An order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Boolean trigger = this.safeBool(parameters, "trigger", null);
-        Double triggerPrice = this.safeNumber2(parameters, "triggerPrice", "stopPrice", null);
-        Double stopLossPrice = this.safeNumber(parameters, "stopLossPrice", triggerPrice);
-        String takeProfitPrice = this.safeString(parameters, "takeProfitPrice");
+        Boolean trigger = this.safeBool(params, "trigger", null);
+        Double triggerPrice = this.safeNumber2(params, "triggerPrice", "stopPrice", null);
+        Double stopLossPrice = this.safeNumber(params, "stopLossPrice", triggerPrice);
+        String takeProfitPrice = this.safeString(params, "takeProfitPrice");
         Boolean isStopLossOrder = ((stopLossPrice) != null);
         Boolean isTakeProfitOrder = ((takeProfitPrice) != null);
         Boolean isTpsl = ((Boolean.TRUE.equals(isStopLossOrder)) || (Boolean.TRUE.equals(isTakeProfitOrder)));
         Boolean nonTriggerOrder = ((!(Boolean.TRUE.equals(isTpsl))) && ((((trigger) == null))));
-        Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, params);
         // const response = await this[method] (this.deepExtend (request, params));
         //
         // spot
@@ -3647,33 +3512,33 @@ public class Gate extends GateApi {
         if ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("margin"))))))) {
             if (Boolean.TRUE.equals(nonTriggerOrder)) {
                 Map<String, Object> spotOrder = (this.privateSpotPostOrders(orderRequest)).join();
-                return this.parseOrder(spotOrder, market);
+                return new Order(this.parseOrder(spotOrder, market));
             }
             Map<String, Object> spotTrigger = (this.privateSpotPostPriceOrders(orderRequest)).join();
-            return this.parseOrder(spotTrigger, market);
+            return new Order(this.parseOrder(spotTrigger, market));
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             if (Boolean.TRUE.equals(nonTriggerOrder)) {
                 Map<String, Object> swapOrder = (this.privateFuturesPostSettleOrders(orderRequest)).join();
-                return this.parseOrder(swapOrder, market);
+                return new Order(this.parseOrder(swapOrder, market));
             }
             Map<String, Object> swapTrigger = (this.privateFuturesPostSettlePriceOrders(orderRequest)).join();
-            return this.parseOrder(swapTrigger, market);
+            return new Order(this.parseOrder(swapTrigger, market));
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("future")))) {
             if (Boolean.TRUE.equals(nonTriggerOrder)) {
                 Map<String, Object> futureOrder = (this.privateDeliveryPostSettleOrders(orderRequest)).join();
-                return this.parseOrder(futureOrder, market);
+                return new Order(this.parseOrder(futureOrder, market));
             }
             Map<String, Object> futureTrigger = (this.privateDeliveryPostSettlePriceOrders(orderRequest)).join();
-            return this.parseOrder(futureTrigger, market);
+            return new Order(this.parseOrder(futureTrigger, market));
         }
         Map<String, Object> optionOrder = (this.privateOptionsPostOrders(orderRequest)).join();
-        return this.parseOrder(optionOrder, market);
+        return new Order(this.parseOrder(optionOrder, market));
     }
 
-    public List<Object> createOrdersRequest(List<Object> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> createOrdersRequest(List<Object> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> ordersRequests = new ArrayList<Object>();
-        List<String> orderSymbols = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> orderSymbols = new ArrayList<String>();
         Long ordersLength = Long.valueOf((long) (orders).size());
         if (java.util.Objects.equals(ordersLength, 0L)) {
             throw new BadRequest((this.id + " createOrders() requires at least one order"));
@@ -3682,7 +3547,7 @@ public class Gate extends GateApi {
             throw new BadRequest((this.id + " createOrders() accepts a maximum of 10 orders at a time"));
         }
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol");
             (orderSymbols).add(marketId);
             String type = this.safeString(rawOrder, "type");
@@ -3690,7 +3555,7 @@ public class Gate extends GateApi {
             Double amount = this.safeNumber(rawOrder, "amount", null);
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
-            Map<String, Object> extendedParams = this.extend(orderParams, parameters);
+            Map<String, Object> extendedParams = this.extend(orderParams, params);
             String triggerValue = this.safeStringN(orderParams, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")));
             if (((triggerValue) != null)) {
                 throw new NotSupported((this.id + " createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)"));
@@ -3708,26 +3573,22 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#createOrders
      * @description create a list of trade orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#batch-place-orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#place-batch-futures-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        List<Object> ordersRequests = this.createOrdersRequest((List<Object>) (Object) (orders), parameters);
+        List<Object> ordersRequests = this.createOrdersRequest((List<Object>) (orders), params);
         String symbol = null;
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
             if (((i) == (0L))) {
@@ -3736,11 +3597,11 @@ public class Gate extends GateApi {
         }
         Map<String, Object> market = this.market(symbol);
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            return this.parseOrders((this.privateSpotPostBatchOrders(ordersRequests)).join(), null, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.privateSpotPostBatchOrders(ordersRequests)).join(), null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            return this.parseOrders((this.privateFuturesPostSettleBatchOrders(ordersRequests)).join(), null, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.privateFuturesPostSettleBatchOrders(ordersRequests)).join(), null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
-        return new ArrayList<Object>();
+        return BaseExchange.toArray(new ArrayList<Object>(), Order.class, Order::new);
     }
 
     public Boolean isGateFuturesContractWithDecimalSize(Map<String, Object> market) {
@@ -3758,8 +3619,8 @@ public class Gate extends GateApi {
         return amountString;
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -3768,19 +3629,19 @@ public class Gate extends GateApi {
         }
         Map<String, Object> market = this.market(symbol);
         Boolean contract = (Boolean) (((market) == null ? null : (market).get("contract")));
-        Boolean trigger = this.safeBool(parameters, "trigger", null);
-        Double triggerPrice = this.safeNumber2(parameters, "triggerPrice", "stopPrice", null);
-        Double stopLossPrice = this.safeNumber(parameters, "stopLossPrice", triggerPrice);
-        Double takeProfitPrice = this.safeNumber(parameters, "takeProfitPrice", null);
+        Boolean trigger = this.safeBool(params, "trigger", null);
+        Double triggerPrice = this.safeNumber2(params, "triggerPrice", "stopPrice", null);
+        Double stopLossPrice = this.safeNumber(params, "stopLossPrice", triggerPrice);
+        Double takeProfitPrice = this.safeNumber(params, "takeProfitPrice", null);
         Boolean isStopLossOrder = ((stopLossPrice) != null);
         Boolean isTakeProfitOrder = ((takeProfitPrice) != null);
         Boolean isTpsl = ((Boolean.TRUE.equals(isStopLossOrder)) || (Boolean.TRUE.equals(isTakeProfitOrder)));
         if (((Boolean.TRUE.equals(isStopLossOrder)) && (Boolean.TRUE.equals(isTakeProfitOrder)))) {
             throw new ExchangeError((this.id + " createOrder() stopLossPrice and takeProfitPrice cannot both be defined"));
         }
-        Boolean reduceOnly = this.safeBool(parameters, "reduceOnly", null);
-        String exchangeSpecificTimeInForce = this.safeStringLowerN(parameters, new ArrayList<String>(Arrays.asList("timeInForce", "tif", "time_in_force")));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(type, "market"), java.util.Objects.equals(exchangeSpecificTimeInForce, "poc"), parameters);
+        Boolean reduceOnly = this.safeBool(params, "reduceOnly", null);
+        String exchangeSpecificTimeInForce = this.safeStringLowerN(params, new ArrayList<String>(Arrays.asList("timeInForce", "tif", "time_in_force")));
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(type, "market"), java.util.Objects.equals(exchangeSpecificTimeInForce, "poc"), params);
         Boolean postOnly = _arr0.first();
         Map<String, Object> paramsPostOnly = _arr0.second();
         String timeInForce = this.handleTimeInForce(paramsPostOnly);
@@ -4020,22 +3881,17 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
      * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.unifiedAccount] set to true for creating a unified account order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4046,14 +3902,14 @@ public class Gate extends GateApi {
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("createMarketBuyOrderRequiresPrice", false);
-        Map<String, Object> paramsExtended = this.extend(parameters, _m0);
-        return (this.createOrder(symbol, "market", "buy", cost, null, paramsExtended)).join();
+        Map<String, Object> paramsExtended = this.extend(params, _m0);
+        return new Order((this.createOrder(symbol, "market", "buy", cost, null, paramsExtended)).join());
     }
 
-    public Map<String, Object> editOrderRequest(String id, String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> editOrderRequest(String id, String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("editOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("editOrder", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         String accountParsed = null;
@@ -4097,33 +3953,27 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#editOrder
      * @description edit a trade order, gate currently only supports the modification of the price or amount fields
      * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
      * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.unifiedAccount] set to true for editing an order in a unified account
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> extendedRequest = this.editOrderRequest(id, symbol, type, side, amount, price, parameters);
+        Map<String, Object> extendedRequest = this.editOrderRequest(id, symbol, type, side, amount, price, params);
         //
         //     {
         //         "id": "243233276443",
@@ -4157,10 +4007,10 @@ public class Gate extends GateApi {
         //
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
             Map<String, Object> spotOrder = (this.privateSpotPatchOrdersOrderId(extendedRequest)).join();
-            return this.parseOrder(spotOrder, market);
+            return new Order(this.parseOrder(spotOrder, market));
         }
         Map<String, Object> swapOrder = (this.privateFuturesPutSettleOrdersOrderId(extendedRequest)).join();
-        return this.parseOrder(swapOrder, market);
+        return new Order(this.parseOrder(swapOrder, market));
     }
 
     public String parseOrderStatus(String status) {
@@ -4513,7 +4363,7 @@ public class Gate extends GateApi {
         String datetime = this.iso8601(timestamp);
         String absoluteAmount = Precise.stringAbs(amount);
         String absoluteCost = Precise.stringAbs(cost);
-        Map<String, Object> feeValue = ((Boolean.TRUE.equals(multipleFeeCurrencies)) ? (null) : (this.safeDict(fees, 0L, (Map<String, Object>) null)));
+        Map<String, Object> feeValue = ((Boolean.TRUE.equals(multipleFeeCurrencies)) ? (null) : (this.safeDict(fees, 0L, null)));
         List<Object> feesValue = ((Boolean.TRUE.equals(multipleFeeCurrencies)) ? (fees) : (new ArrayList<Object>()));
         Map<String, Object> _m4 = new HashMap<String, Object>();
         _m4.put("id", orderId);
@@ -4542,14 +4392,14 @@ public class Gate extends GateApi {
         return this.safeOrder(_m4, market);
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> fetchOrderRequest(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> market = (Map<String, Object>) null;
+    public Pair<Map<String, Object>, Map<String, Object>> fetchOrderRequest(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Boolean trigger = this.safeBoolN(parameters, new ArrayList<String>(Arrays.asList("trigger", "is_stop_order", "stop")), false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("is_stop_order", "stop", "trigger")));
+        Boolean trigger = this.safeBoolN(params, new ArrayList<String>(Arrays.asList("trigger", "is_stop_order", "stop")), false);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("is_stop_order", "stop", "trigger")));
         String clientOrderIdRaw = this.safeString2(paramsOmitted, "text", "clientOrderId");
         String orderId = id;
         if (((clientOrderIdRaw) != null)) {
@@ -4583,8 +4433,6 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchOrder
      * @description Retrieves information on an order
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details
@@ -4593,7 +4441,6 @@ public class Gate extends GateApi {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
-     * @param {string} id Order id
      * @param {string} symbol Unified market symbol, *required for spot and margin*
      * @param {object} [params] Parameters specified by the exchange api
      * @param {bool} [params.trigger] True if the order being fetched is a trigger order
@@ -4601,84 +4448,75 @@ public class Gate extends GateApi {
      * @param {string} [params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
      * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future
      * @param {bool} [params.unifiedAccount] set to true for fetching a unified account order
-     * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _p0 = this.handleMarketTypeAndParams("fetchOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _p0 = this.handleMarketTypeAndParams("fetchOrder", market, params, null);
         String type = ((_p0) == null ? null : (_p0).first());
-        Boolean trigger = this.safeBoolN(parameters, new ArrayList<String>(Arrays.asList("trigger", "is_stop_order", "stop")), false);
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.fetchOrderRequest(id, symbol, parameters);
+        Boolean trigger = this.safeBoolN(params, new ArrayList<String>(Arrays.asList("trigger", "is_stop_order", "stop")), false);
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.fetchOrderRequest(id, symbol, params);
         Map<String, Object> request = _arr1.first();
         Map<String, Object> requestParams = _arr1.second();
         Map<String, Object> orderRequest = this.extend(request, requestParams);
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin")))) {
             if (Boolean.TRUE.equals(trigger)) {
                 Map<String, Object> spotTrigger = (this.privateSpotGetPriceOrdersOrderId(orderRequest)).join();
-                return this.parseOrder(spotTrigger, market);
+                return new Order(this.parseOrder(spotTrigger, market));
             }
             Map<String, Object> spotOrder = (this.privateSpotGetOrdersOrderId(orderRequest)).join();
-            return this.parseOrder(spotOrder, market);
+            return new Order(this.parseOrder(spotOrder, market));
         } else if (java.util.Objects.equals(type, "swap")) {
             if (Boolean.TRUE.equals(trigger)) {
                 Map<String, Object> swapTrigger = (this.privateFuturesGetSettlePriceOrdersOrderId(orderRequest)).join();
-                return this.parseOrder(swapTrigger, market);
+                return new Order(this.parseOrder(swapTrigger, market));
             }
             Map<String, Object> swapOrder = (this.privateFuturesGetSettleOrdersOrderId(orderRequest)).join();
-            return this.parseOrder(swapOrder, market);
+            return new Order(this.parseOrder(swapOrder, market));
         } else if (java.util.Objects.equals(type, "future")) {
             if (Boolean.TRUE.equals(trigger)) {
                 Map<String, Object> futureTrigger = (this.privateDeliveryGetSettlePriceOrdersOrderId(orderRequest)).join();
-                return this.parseOrder(futureTrigger, market);
+                return new Order(this.parseOrder(futureTrigger, market));
             }
             Map<String, Object> futureOrder = (this.privateDeliveryGetSettleOrdersOrderId(orderRequest)).join();
-            return this.parseOrder(futureOrder, market);
+            return new Order(this.parseOrder(futureOrder, market));
         } else if (java.util.Objects.equals(type, "option")) {
             Map<String, Object> optionOrder = (this.privateOptionsGetOrdersOrderId(orderRequest)).join();
-            return this.parseOrder(optionOrder, market);
+            return new Order(this.parseOrder(optionOrder, market));
         }
         throw new NotSupported((this.id + " fetchOrder() not support this market type"));
     }
 
     /**
-     * @method
-     * @name gate#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] true for fetching trigger orders
      * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
      * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used
      * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (List<Object>) (Object) ((this.fetchOrdersByStatus("open", symbol, since, limit, parameters)).join());
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return BaseExchange.toArray((List<Object>) (Object) ((this.fetchOrdersByStatus("open", symbol, since, limit, params)).join()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name gate#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
@@ -4688,37 +4526,32 @@ public class Gate extends GateApi {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] true for fetching trigger orders
      * @param {string} [params.type] spot, swap or future, if not provided this.options['defaultType'] is used
      * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
      * @param {boolean} [params.historical] *swap only* true for using historical endpoint
      * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchClosedOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
             // see https://github.com/ccxt/ccxt/issues/22825
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchClosedOrders", this::fetchClosedOrders, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchClosedOrders", this::fetchClosedOrders, symbol, since, limit, paramsPaginate, null, true)).join()), Order.class, Order::new);
         }
         Long until = this.safeInteger(paramsPaginate, "until");
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -4729,7 +4562,7 @@ public class Gate extends GateApi {
         Boolean useHistorical = _arr2.first();
         Map<String, Object> paramsHistorical = _arr2.second();
         if (((!(Boolean.TRUE.equals(useHistorical))) && (((((((((since) == null)) && (((until) == null))))) || ((!java.util.Objects.equals(type, "swap")))))))) {
-            return (List<Object>) (Object) ((this.fetchOrdersByStatus("finished", symbolResolved, since, limit, paramsHistorical)).join());
+            return BaseExchange.toArray((List<Object>) (Object) ((this.fetchOrdersByStatus("finished", symbolResolved, since, limit, paramsHistorical)).join()), Order.class, Order::new);
         }
         Pair<Map<String, Object>, Map<String, Object>> _arr3 = this.prepareRequest(market, type, this.omit(paramsHistorical, "type"));
         Map<String, Object> request = _arr3.first();
@@ -4744,16 +4577,16 @@ public class Gate extends GateApi {
             (request).put("limit", limit);
         }
         List<Object> response = (this.privateFuturesGetSettleOrdersTimerange(this.extend(request, this.omit(paramsRequest, "until")))).join();
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> prepareOrdersByStatusRequest(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> market = (Map<String, Object>) null;
+    public Pair<Map<String, Object>, Map<String, Object>> prepareOrdersByStatusRequest(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<?> _arr0 = (List<?>) (this.handleParamBool2(parameters, "trigger", "stop", null));
+        List<?> _arr0 = (List<?>) (this.handleParamBool2(params, "trigger", "stop", null));
         Boolean trigger = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsTrigger = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchOrdersByStatus", market, paramsTrigger, null);
@@ -4795,32 +4628,32 @@ public class Gate extends GateApi {
         return new Pair<>(request, finalParams);
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersByStatusCore(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByStatusCore(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String symbolResolved = (String) ((((((market) != null))) ? (((market) == null ? null : (market).get("symbol"))) : (null)));
-        Boolean triggerValue = this.safeBool2(parameters, "trigger", "stop", null);
+        Boolean triggerValue = this.safeBool2(params, "trigger", "stop", null);
         Boolean trigger = java.util.Objects.equals(triggerValue, true);
-        Pair<String, Map<String, Object>> _p0 = this.handleMarketTypeAndParams("fetchOrdersByStatus", market, parameters, null);
+        Pair<String, Map<String, Object>> _p0 = this.handleMarketTypeAndParams("fetchOrdersByStatus", market, params, null);
         String type = ((_p0) == null ? null : (_p0).first());
         // don't omit here, omits done in prepareOrdersByStatusRequest
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, params);
         Map<String, Object> request = _arr1.first();
         Map<String, Object> requestParams = _arr1.second();
         List<Object> result = (this.requestOrdersByStatus(type, status, trigger, this.extend(request, requestParams))).join();
         List<Object> orders = this.parseOrders(result, market, since, limit, new HashMap<String, Object>());
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limit, false), Order.class, Order::new);
     }
 
     public CompletableFuture<List<Object>> requestOrdersByStatus(String type, String status, Boolean trigger, Map<String, Object> request) {
@@ -4985,7 +4818,7 @@ public class Gate extends GateApi {
             List<Object> spotResult = new ArrayList<Object>();
             for (int i = 0; i < (int) ((long) (response).size()); i++) {
                 Map<String, Object> responseEntry = this.safeDict(response, i, new HashMap<String, Object>());
-                List<Object> ordersInner = (List<Object>) (Object) (this.safeList(responseEntry, "orders", new ArrayList<Object>()));
+                List<Object> ordersInner = this.safeList(responseEntry, "orders", new ArrayList<Object>());
                 spotResult = this.arrayConcat(spotResult, ordersInner);
             }
             return spotResult;
@@ -5006,8 +4839,6 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#cancelOrder
      * @description Cancels an open order
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order
@@ -5016,29 +4847,26 @@ public class Gate extends GateApi {
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
-     * @param {string} id Order id
-     * @param {string} symbol Unified market symbol
      * @param {object} [params] Parameters specified by the exchange api
      * @param {bool} [params.trigger] True if the order to be cancelled is a trigger order
      * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
-     * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Boolean trigger = this.safeBoolN(parameters, new ArrayList<String>(Arrays.asList("is_stop_order", "stop", "trigger")), false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("is_stop_order", "stop", "trigger")));
+        Boolean trigger = this.safeBoolN(params, new ArrayList<String>(Arrays.asList("is_stop_order", "stop", "trigger")), false);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("is_stop_order", "stop", "trigger")));
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
@@ -5132,54 +4960,49 @@ public class Gate extends GateApi {
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin")))) {
             if (Boolean.TRUE.equals(trigger)) {
                 Map<String, Object> spotTrigger = (this.privateSpotDeletePriceOrdersOrderId(orderRequest)).join();
-                return this.parseOrder(spotTrigger, market);
+                return new Order(this.parseOrder(spotTrigger, market));
             }
             Map<String, Object> spotOrder = (this.privateSpotDeleteOrdersOrderId(orderRequest)).join();
-            return this.parseOrder(spotOrder, market);
+            return new Order(this.parseOrder(spotOrder, market));
         } else if (java.util.Objects.equals(type, "swap")) {
             if (Boolean.TRUE.equals(trigger)) {
                 Map<String, Object> swapTrigger = (this.privateFuturesDeleteSettlePriceOrdersOrderId(orderRequest)).join();
-                return this.parseOrder(swapTrigger, market);
+                return new Order(this.parseOrder(swapTrigger, market));
             }
             Map<String, Object> swapOrder = (this.privateFuturesDeleteSettleOrdersOrderId(orderRequest)).join();
-            return this.parseOrder(swapOrder, market);
+            return new Order(this.parseOrder(swapOrder, market));
         } else if (java.util.Objects.equals(type, "future")) {
             if (Boolean.TRUE.equals(trigger)) {
                 Map<String, Object> futureTrigger = (this.privateDeliveryDeleteSettlePriceOrdersOrderId(orderRequest)).join();
-                return this.parseOrder(futureTrigger, market);
+                return new Order(this.parseOrder(futureTrigger, market));
             }
             Map<String, Object> futureOrder = (this.privateDeliveryDeleteSettleOrdersOrderId(orderRequest)).join();
-            return this.parseOrder(futureOrder, market);
+            return new Order(this.parseOrder(futureOrder, market));
         } else if (java.util.Objects.equals(type, "option")) {
             Map<String, Object> optionOrder = (this.privateOptionsDeleteOrdersOrderId(orderRequest)).join();
-            return this.parseOrder(optionOrder, market);
+            return new Order(this.parseOrder(optionOrder, market));
         }
         throw new NotSupported((this.id + " cancelOrder() not support this market type"));
     }
 
     /**
-     * @method
-     * @name gate#cancelOrders
      * @description cancel multiple orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-batch-orders-by-specified-id-list
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-batch-orders-by-specified-id-list-2
      * @param {string[]} ids order ids
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -5189,8 +5012,8 @@ public class Gate extends GateApi {
         } else {
             defaultSettle = this.safeString(market, "settle");
         }
-        String settle = this.safeStringLower(parameters, "settle", defaultSettle);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrders", market, parameters, null);
+        String settle = this.safeStringLower(params, "settle", defaultSettle);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrders", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean isSpot = (java.util.Objects.equals(type, "spot"));
@@ -5207,7 +5030,7 @@ public class Gate extends GateApi {
                 orderItem.put("symbol", marketSymbol);
                 (ordersRequests).add(orderItem);
             }
-            return (this.cancelOrdersForSymbols(ordersRequests, paramsMarketType)).join();
+            return BaseExchange.toArray((this.cancelOrdersForSymbols(ordersRequests, paramsMarketType)).join(), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("settle", settle);
@@ -5216,33 +5039,29 @@ public class Gate extends GateApi {
             (finalList).add(this.safeString(ids, i2, ""));
         }
         List<Object> response = (this.privateFuturesPostSettleBatchCancelOrders(finalList)).join();
-        return this.parseOrders(response, null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name gate#cancelOrdersForSymbols
      * @description cancel multiple orders for multiple symbols
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#cancel-a-batch-of-orders-with-an-id-list
      * @param {CancellationRequest[]} orders list of order ids with symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] client order ids
      * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, params));
     }
 
-    private Object cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> order = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> order = this.safeDict(orders, i, null);
             String symbol = this.safeString(order, "symbol");
             Map<String, Object> market = this.market(symbol);
             if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
@@ -5263,12 +5082,10 @@ public class Gate extends GateApi {
         //     }
         // ]
         //
-        return this.parseOrders(response, null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name gate#cancelAllOrders
      * @description cancel all open orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-open-orders-in-specified-currency-pair
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders
@@ -5278,26 +5095,24 @@ public class Gate extends GateApi {
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
@@ -5335,44 +5150,40 @@ public class Gate extends GateApi {
         Map<String, Object> orderRequest = this.extend(request, requestParams);
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin")))) {
             if (java.util.Objects.equals(trigger, true)) {
-                return this.parseOrders((this.privateSpotDeletePriceOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders((this.privateSpotDeletePriceOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
             }
-            return this.parseOrders((this.privateSpotDeleteOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.privateSpotDeleteOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         } else if (java.util.Objects.equals(type, "swap")) {
             if (java.util.Objects.equals(trigger, true)) {
-                return this.parseOrders((this.privateFuturesDeleteSettlePriceOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders((this.privateFuturesDeleteSettlePriceOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
             }
-            return this.parseOrders((this.privateFuturesDeleteSettleOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.privateFuturesDeleteSettleOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         } else if (java.util.Objects.equals(type, "future")) {
             if (java.util.Objects.equals(trigger, true)) {
-                return this.parseOrders((this.privateDeliveryDeleteSettlePriceOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders((this.privateDeliveryDeleteSettlePriceOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
             }
-            return this.parseOrders((this.privateDeliveryDeleteSettleOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.privateDeliveryDeleteSettleOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         } else if (java.util.Objects.equals(type, "option")) {
-            return this.parseOrders((this.privateOptionsDeleteOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.privateOptionsDeleteOrders(orderRequest)).join(), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
         throw new NotSupported((this.id + " cancelAllOrders() not support this market type"));
     }
 
     /**
-     * @method
-     * @name gate#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://www.gate.com/docs/developers/apiv4/en/#transfer-between-trading-accounts
      * @param {string} code unified currency code for currency being transferred
      * @param {float} amount the amount of currency to transfer
      * @param {string} fromAccount the account to transfer currency from
      * @param {string} toAccount the account to transfer currency to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.symbol] Unified market symbol *required for type == margin*
-     * @returns A [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5397,7 +5208,7 @@ public class Gate extends GateApi {
             (request).put("to", toId);
         }
         if (((java.util.Objects.equals(fromId, "margin")) || (java.util.Objects.equals(toId, "margin")))) {
-            String symbol = this.safeString2(parameters, "symbol", "currency_pair");
+            String symbol = this.safeString2(params, "symbol", "currency_pair");
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " transfer requires params[\"symbol\"] for isolated margin transfers"));
             }
@@ -5408,7 +5219,7 @@ public class Gate extends GateApi {
             (request).put("settle", ((currency) == null ? null : (currency).get("id")));
         }
         Boolean isMarginTransfer = (((java.util.Objects.equals(fromId, "margin"))) || ((java.util.Objects.equals(toId, "margin"))));
-        Map<String, Object> query = parameters;
+        Map<String, Object> query = params;
         if (Boolean.TRUE.equals(isMarginTransfer)) {
             query = this.omit(query, "symbol");
         }
@@ -5424,7 +5235,7 @@ public class Gate extends GateApi {
         //        "currency_pair": "BTC_USDT"
         //    }
         //
-        return this.parseTransfer(response, currency);
+        return new TransferEntry(this.parseTransfer(response, currency));
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -5451,22 +5262,17 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#setLeverage
      * @description set the level of leverage for a market
      * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-leverage
      * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-leverage-2
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -5479,7 +5285,7 @@ public class Gate extends GateApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> query = _arr0.second();
         String defaultMarginMode = this.safeString2(this.options, "marginMode", "defaultMarginMode");
@@ -5690,22 +5496,18 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchPosition
      * @description fetch data on an open contract position
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5713,7 +5515,7 @@ public class Gate extends GateApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
             throw new BadRequest((this.id + " fetchPosition() supports contract markets only"));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, (String) (((market) == null ? null : (market).get("type"))), parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, (String) (((market) == null ? null : (market).get("type"))), params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> paramsValue = _arr0.second();
         Map<String, Object> extendedRequest = this.extend(request, paramsValue);
@@ -5776,45 +5578,41 @@ public class Gate extends GateApi {
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             Map<String, Object> swapPosition = (this.privateFuturesGetSettlePositionsContract(extendedRequest)).join();
             if (((swapPosition) != null)) {
-                return this.parsePosition(swapPosition, market);
+                return new Position(this.parsePosition(swapPosition, market));
             }
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("future")))) {
             Map<String, Object> futurePosition = (this.privateDeliveryGetSettlePositionsContract(extendedRequest)).join();
             if (((futurePosition) != null)) {
-                return this.parsePosition(futurePosition, market);
+                return new Position(this.parsePosition(futurePosition, market));
             }
         } else if (java.util.Objects.equals(((market) == null ? null : (market).get("type")), "option")) {
             Map<String, Object> optionPosition = (this.privateOptionsGetPositionsContract(extendedRequest)).join();
             if (((optionPosition) != null)) {
-                return this.parsePosition(optionPosition, market);
+                return new Position(this.parsePosition(optionPosition, market));
             }
         }
         throw new NullResponse((this.id + " fetchPosition() returned empty response"));
     }
 
     /**
-     * @method
-     * @name gate#fetchPositions
      * @description fetch all open positions
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
      * @param {string[]|undefined} symbols Not used by gate, but parsed internally by CCXT
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
      * @param {string} [params.type] swap, future or option, if not provided this.options['defaultType'] is used
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         if (((symbolsNormalized) != null)) {
             Long symbolsLength = Long.valueOf((long) (symbolsNormalized).size());
@@ -5822,7 +5620,7 @@ public class Gate extends GateApi {
                 market = this.market(((symbolsNormalized) == null || (0) < 0 || (0) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(0)));
             }
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPositions", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPositions", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         String type = marketType;
@@ -5830,7 +5628,7 @@ public class Gate extends GateApi {
             type = "swap";
         }
         // prepareRequest leaves request empty and params untouched for options
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest((Map<String, Object>) null, type, paramsMarketType);
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(null, type, paramsMarketType);
         Map<String, Object> request = _arr1.first();
         Map<String, Object> query = _arr1.second();
         if (java.util.Objects.equals(type, "option")) {
@@ -5903,27 +5701,23 @@ public class Gate extends GateApi {
         if (java.util.Objects.equals(type, "swap")) {
             List<Object> swapPositions = (this.privateFuturesGetSettlePositions(this.extend(request, query))).join();
             List<Object> rows = (List<Object>) (Object) ((((((swapPositions) == null))) ? (new ArrayList<Object>()) : (this.toArray(swapPositions))));
-            return this.parsePositions(rows, symbolsNormalized, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePositions(rows, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
         } else if (java.util.Objects.equals(type, "future")) {
             List<Object> futurePositions = (this.privateDeliveryGetSettlePositions(this.extend(request, query))).join();
             List<Object> rows2 = (List<Object>) (Object) ((((((futurePositions) == null))) ? (new ArrayList<Object>()) : (this.toArray(futurePositions))));
-            return this.parsePositions(rows2, symbolsNormalized, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePositions(rows2, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
         } else if (java.util.Objects.equals(type, "option")) {
             List<Object> optionPositions = (this.privateOptionsGetPositions(this.extend(request, query))).join();
             List<Object> rows3 = (List<Object>) (Object) ((((((optionPositions) == null))) ? (new ArrayList<Object>()) : (this.toArray(optionPositions))));
-            return this.parsePositions(rows3, symbolsNormalized, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePositions(rows3, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
         }
-        return this.parsePositions(new ArrayList<Object>(), symbolsNormalized, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(new ArrayList<Object>(), symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name gate#fetchLeverageTiers
      * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes, automatically paginating through all contracts
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers-2
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'swap' or 'future'
      * @param {string} [params.settle] settlement currency, default 'usdt' for swaps and 'btc' for futures
      * @param {int} [params.limit] number of contracts per request, between 1 and 100, default 100
@@ -5931,19 +5725,19 @@ public class Gate extends GateApi {
      * @param {string} [params.contract] exchange-specific contract id to fetch tiers for a single contract
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
-    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, parameters)).thenApply(LeverageTiers::new);
+    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, params));
     }
 
-    private Object fetchLeverageTiersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LeverageTiers fetchLeverageTiersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLeverageTiers", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLeverageTiers", null, params, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest((Map<String, Object>) null, type, query);
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(null, type, query);
         Map<String, Object> request = _arr1.first();
         Map<String, Object> requestParams = _arr1.second();
         if (((!java.util.Objects.equals(type, "future")) && (!java.util.Objects.equals(type, "swap")))) {
@@ -5977,30 +5771,25 @@ public class Gate extends GateApi {
             }
             offset = this.sum(offset, limit);
         }
-        return this.parseLeverageTiers(tiers, symbols, "symbol");
+        return new LeverageTiers(this.parseLeverageTiers(tiers, symbols, "symbol"));
     }
 
     /**
-     * @method
-     * @name gate#fetchMarketLeverageTiers
      * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers-2
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
-    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, params));
     }
 
-    private Object fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LeverageTier> fetchMarketLeverageTiersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMarketLeverageTiers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMarketLeverageTiers", market, params, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, type, query);
@@ -6011,10 +5800,10 @@ public class Gate extends GateApi {
         }
         if (java.util.Objects.equals(type, "swap")) {
             List<Object> swapTiers = (this.publicFuturesGetSettleRiskLimitTiers(this.extend(request, requestParams))).join();
-            return this.parseMarketLeverageTiers(swapTiers, market);
+            return BaseExchange.toArray(this.parseMarketLeverageTiers(swapTiers, market), LeverageTier.class, LeverageTier::new);
         }
         List<Object> futureTiers = (this.publicDeliveryGetSettleRiskLimitTiers(this.extend(request, requestParams))).join();
-        return this.parseMarketLeverageTiers(futureTiers, market);
+        return BaseExchange.toArray(this.parseMarketLeverageTiers(futureTiers, market), LeverageTier.class, LeverageTier::new);
     }
 
     public CompletableFuture<List<Object>> requestRiskLimitTiers(String type, Map<String, Object> request) {
@@ -6087,7 +5876,7 @@ public class Gate extends GateApi {
         Long minNotional = 0L;
         List<Object> tiers = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (info)).size()); i++) {
-            Map<String, Object> item = this.safeDict(info, i, (Map<String, Object>) null);
+            Map<String, Object> item = this.safeDict(info, i, null);
             Double maxNotional = this.safeNumber(item, "risk_limit", null);
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("tier", this.sum(Long.valueOf(i), 1L));
@@ -6106,24 +5895,19 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#repayIsolatedMargin
      * @description repay borrowed margin and interest
      * @see https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay-2
-     * @param {string} symbol unified market symbol
      * @param {string} code unified currency code of the currency to repay
      * @param {float} amount the amount to repay
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.mode] 'all' or 'partial' payment mode, extra parameter required for isolated margin
      * @param {string} [params.id] '34267567' loan id, extra parameter required for isolated margin
-     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<MarginLoan> repayIsolatedMargin(String symbol, String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.repayIsolatedMarginCore(symbol, code, amount, parameters)).thenApply(MarginLoan::new);
+    public CompletableFuture<MarginLoan> repayIsolatedMargin(String symbol, String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.repayIsolatedMarginCore(symbol, code, amount, params));
     }
 
-    private Object repayIsolatedMarginCore(String symbol, String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginLoan repayIsolatedMarginCore(String symbol, String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6135,32 +5919,28 @@ public class Gate extends GateApi {
         Map<String, Object> market = this.market(symbol);
         (request).put("currency_pair", ((market) == null ? null : (market).get("id")));
         (request).put("type", "repay");
-        Map<String, Object> response = (this.privateMarginPostUniLoans(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateMarginPostUniLoans(this.extend(request, params))).join();
         //
         // empty response
         //
-        return this.parseMarginLoan(response, currency);
+        return new MarginLoan(this.parseMarginLoan(response, currency));
     }
 
     /**
-     * @method
-     * @name gate#repayCrossMargin
      * @description repay cross margin borrowed margin and interest
      * @see https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay
      * @param {string} code unified currency code of the currency to repay
      * @param {float} amount the amount to repay
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.mode] 'all' or 'partial' payment mode, extra parameter required for isolated margin
      * @param {string} [params.id] '34267567' loan id, extra parameter required for isolated margin
      * @param {boolean} [params.unifiedAccount] set to true for repaying in the unified account
-     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<MarginLoan> repayCrossMargin(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.repayCrossMarginCore(code, amount, parameters)).thenApply(MarginLoan::new);
+    public CompletableFuture<MarginLoan> repayCrossMargin(String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.repayCrossMarginCore(code, amount, params));
     }
 
-    private Object repayCrossMarginCore(String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginLoan repayCrossMarginCore(String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6170,12 +5950,12 @@ public class Gate extends GateApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", (currencyId).toUpperCase());
         request.put("amount", this.currencyToPrecision(code, amount, null));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "repayCrossMargin", "unifiedAccount", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "repayCrossMargin", "unifiedAccount", false);
         Boolean isUnifiedAccount = _arr0.first();
         Map<String, Object> paramsUnifiedAccount = _arr0.second();
         if (Boolean.TRUE.equals(isUnifiedAccount)) {
             (request).put("type", "repay");
-            return this.parseMarginLoan((this.privateUnifiedPostLoans(this.extend(request, paramsUnifiedAccount))).join(), currency);
+            return new MarginLoan(this.parseMarginLoan((this.privateUnifiedPostLoans(this.extend(request, paramsUnifiedAccount))).join(), currency));
         } else {
             // deprecated and not present in the exchange's docs but still works
             List<Object> repayments = (this.privateMarginPostCrossRepayments(this.extend(request, paramsUnifiedAccount))).join();
@@ -6195,28 +5975,24 @@ public class Gate extends GateApi {
             //         }
             //     ]
             //
-            return this.parseMarginLoan(this.safeDict(repayments, 0L, (Map<String, Object>) null), currency);
+            return new MarginLoan(this.parseMarginLoan(this.safeDict(repayments, 0L, null), currency));
         }
     }
 
     /**
-     * @method
-     * @name gate#borrowIsolatedMargin
      * @description create a loan to borrow margin
      * @see https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay-2
      * @param {string} symbol unified market symbol, required for isolated margin
      * @param {string} code unified currency code of the currency to borrow
      * @param {float} amount the amount to borrow
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.rate] '0.0002' or '0.002' extra parameter required for isolated margin
-     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<MarginLoan> borrowIsolatedMargin(String symbol, String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.borrowIsolatedMarginCore(symbol, code, amount, parameters)).thenApply(MarginLoan::new);
+    public CompletableFuture<MarginLoan> borrowIsolatedMargin(String symbol, String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.borrowIsolatedMarginCore(symbol, code, amount, params));
     }
 
-    private Object borrowIsolatedMarginCore(String symbol, String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginLoan borrowIsolatedMarginCore(String symbol, String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6228,7 +6004,7 @@ public class Gate extends GateApi {
         Map<String, Object> market = this.market(symbol);
         (request).put("currency_pair", ((market) == null ? null : (market).get("id")));
         (request).put("type", "borrow");
-        Map<String, Object> response = (this.privateMarginPostUniLoans(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateMarginPostUniLoans(this.extend(request, params))).join();
         //
         //     {
         //         "id": "34267567",
@@ -6248,27 +6024,23 @@ public class Gate extends GateApi {
         //         "unpaid_interest": "0.003333333333"
         //     }
         //
-        return this.parseMarginLoan(response, currency);
+        return new MarginLoan(this.parseMarginLoan(response, currency));
     }
 
     /**
-     * @method
-     * @name gate#borrowCrossMargin
      * @description create a loan to borrow margin
      * @see https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay
      * @param {string} code unified currency code of the currency to borrow
      * @param {float} amount the amount to borrow
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.rate] '0.0002' or '0.002' extra parameter required for isolated margin
      * @param {boolean} [params.unifiedAccount] default true (set to false to use deprecated privateMarginPostCrossLoans method)
-     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<MarginLoan> borrowCrossMargin(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.borrowCrossMarginCore(code, amount, parameters)).thenApply(MarginLoan::new);
+    public CompletableFuture<MarginLoan> borrowCrossMargin(String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.borrowCrossMarginCore(code, amount, params));
     }
 
-    private Object borrowCrossMarginCore(String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginLoan borrowCrossMarginCore(String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6278,12 +6050,12 @@ public class Gate extends GateApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", (currencyId).toUpperCase());
         request.put("amount", this.currencyToPrecision(code, amount, null));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "borrowCrossMargin", "unifiedAccount", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "borrowCrossMargin", "unifiedAccount", false);
         Boolean isUnifiedAccount = _arr0.first();
         Map<String, Object> paramsUnifiedAccount = _arr0.second();
         if (Boolean.TRUE.equals(isUnifiedAccount)) {
             (request).put("type", "borrow");
-            return this.parseMarginLoan((this.privateUnifiedPostLoans(this.extend(request, paramsUnifiedAccount))).join(), currency);
+            return new MarginLoan(this.parseMarginLoan((this.privateUnifiedPostLoans(this.extend(request, paramsUnifiedAccount))).join(), currency));
         } else {
             // deprecated and not present in the exchange's docs
             // returns {"label":"REQUEST_FORBIDDEN","message":"Request is forbidden"}
@@ -6302,7 +6074,7 @@ public class Gate extends GateApi {
             //         "unpaid_interest": "0.0000074393366667"
             //     }
             //
-            return this.parseMarginLoan(loan, currency);
+            return new MarginLoan(this.parseMarginLoan(loan, currency));
         }
     }
 
@@ -6354,7 +6126,7 @@ public class Gate extends GateApi {
         _m0.put("id", this.safeString(info, "id"));
         _m0.put("currency", this.safeCurrencyCode(currencyId, currency));
         _m0.put("amount", this.safeNumber(info, "amount", null));
-        _m0.put("symbol", this.safeSymbol(marketId, (Map<String, Object>) null, "_", "margin"));
+        _m0.put("symbol", this.safeSymbol(marketId, null, "_", "margin"));
         _m0.put("timestamp", timestamp);
         _m0.put("datetime", this.iso8601(timestamp));
         _m0.put("info", info);
@@ -6362,42 +6134,37 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchBorrowInterest
      * @description fetch the interest owed by the user for borrowing currency for margin trading
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-interest-deduction-records
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-interest-deduction-records-2
-     * @param {string} [code] unified currency code
      * @param {string} [symbol] unified market symbol when fetching interest in isolated markets
      * @param {int} [since] the earliest time in ms to fetch borrow interest for
      * @param {int} [limit] the maximum number of structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.unifiedAccount] set to true for fetching borrow interest in the unified account
-     * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
-    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, params));
     }
 
-    private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<BorrowInterest> fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchBorrowInterest", "unifiedAccount", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchBorrowInterest", "unifiedAccount", false);
         Boolean isUnifiedAccount = _arr0.first();
         Map<String, Object> paramsUnifiedAccount = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOption("to", request, paramsUnifiedAccount, 1.0);
         Map<String, Object> requestUntil = _arr1.first();
         Map<String, Object> paramsUntil = _arr1.second();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (requestUntil).put("currency", ((currency) == null ? null : (currency).get("id")));
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -6416,7 +6183,7 @@ public class Gate extends GateApi {
         }
         List<Object> response = (this.requestBorrowInterest(isUnifiedAccount, isolated, this.extend(requestUntil, paramsMarginMode))).join();
         List<Object> interest = this.parseBorrowInterests(response, market);
-        return this.filterByCurrencySinceLimit(interest, code, since, limit, false);
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(interest, code, since, limit, false), BorrowInterest.class, BorrowInterest::new);
     }
 
     public CompletableFuture<List<Object>> requestBorrowInterest(Boolean isUnifiedAccount, Boolean isolated, Map<String, Object> request) {
@@ -6462,32 +6229,32 @@ public class Gate extends GateApi {
         return Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - java.util.Objects.requireNonNullElse(timeDifference, 0L).longValue()));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
-        if (api == null) { api = (List<String>) (Object) (new ArrayList<Object>()); }
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
+        if (api == null) { api = new ArrayList<String>(); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String authentication = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String type = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Object query = this.omit(params, this.extractParams(path));
         String pathImploded = "";
         String bodyJson = null;
-        Map<String, Object> signedHeaders = (Map<String, Object>) null;
+        Map<String, Object> signedHeaders = null;
         Boolean containsSettle = (((long) ((path) == null ? -1 : (path).indexOf("settle"))) > ((-(1L))));
         if (((Boolean.TRUE.equals(containsSettle)) && ((((path) != null && (path).endsWith("batch_cancel_orders")))))) {
             // special case where we need to extract the settle from the path
             // but the body is an array of strings
-            Map<String, Object> settle = this.safeDict(parameters, 0L, (Map<String, Object>) null);
+            Map<String, Object> settle = this.safeDict(params, 0L, null);
             pathImploded = this.implodeParams(path, settle);
             // remove the first element from params
-            query = this.arraySlice(parameters, 1L);
-        } else if (((parameters) instanceof List)) {
+            query = this.arraySlice(params, 1L);
+        } else if (((params) instanceof List)) {
             // endpoints like createOrders use an array instead of an object
             // so we infer the settle from one of the elements
             // they have to be all the same so relying on the first one is fine
-            Map<String, Object> first = this.safeDict(parameters, 0L, new HashMap<String, Object>());
+            Map<String, Object> first = this.safeDict(params, 0L, new HashMap<String, Object>());
             pathImploded = this.implodeParams(path, first);
         } else {
-            pathImploded = this.implodeParams(path, parameters);
+            pathImploded = this.implodeParams(path, params);
         }
         String endPart = "";
         if (!java.util.Objects.equals(pathImploded, "")) {
@@ -6575,26 +6342,26 @@ public class Gate extends GateApi {
         return _m2;
     }
 
-    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> query = _arr0.second();
         (request).put("change", this.numberToString(amount));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             Map<String, Object> swapMargin = (this.privateFuturesPostSettlePositionsContractMargin(this.extend(request, query))).join();
-            return this.parseMarginModification(swapMargin, market);
+            return new MarginModification(this.parseMarginModification(swapMargin, market));
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("future")))) {
             Map<String, Object> futureMargin = (this.privateDeliveryPostSettlePositionsContractMargin(this.extend(request, query))).join();
-            return this.parseMarginModification(futureMargin, market);
+            return new MarginModification(this.parseMarginModification(futureMargin, market));
         }
         throw new NotSupported((this.id + " modifyMarginHelper() not support this market type"));
     }
@@ -6645,48 +6412,36 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#reduceMargin
      * @description remove margin from a position
      * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-margin
      * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-margin-2
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, Double.valueOf((-(java.util.Objects.requireNonNullElse(amount, 0.0).doubleValue()))), parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, Double.valueOf((-(java.util.Objects.requireNonNullElse(amount, 0.0).doubleValue()))), params)).join());
     }
 
     /**
-     * @method
-     * @name gate#addMargin
      * @description add margin
      * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-margin
      * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-margin-2
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, params)).join());
     }
 
     /**
-     * @method
-     * @name gate#fetchOpenInterestHistory
      * @description Retrieves the open interest history of a currency
      * @see https://www.gate.com/docs/developers/apiv4/en/#futures-statistics
      * @param {string} symbol Unified CCXT market symbol
@@ -6697,21 +6452,21 @@ public class Gate extends GateApi {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OpenInterest ? (OpenInterest) _el : new OpenInterest(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OpenInterest> fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "5m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOpenInterestHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOpenInterestHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", null, this::fetchOpenInterestHistory, symbol, since, limit, timeframe, paramsPaginate, 100L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", null, this::fetchOpenInterestHistory, symbol, since, limit, timeframe, paramsPaginate, 100L)).join()), OpenInterest.class, OpenInterest::new);
         }
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
@@ -6749,7 +6504,7 @@ public class Gate extends GateApi {
         //        ...
         //    ]
         //
-        return this.parseOpenInterestsHistory(response, market, since, limit);
+        return BaseExchange.toArray(this.parseOpenInterestsHistory(response, market, since, limit), OpenInterest.class, OpenInterest::new);
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -6783,22 +6538,19 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchSettlementHistory
      * @description fetches historical settlement records
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-settlement-history
      * @param {string} symbol unified market symbol of the settlement history, required on gate
-     * @param {int} [since] timestamp in ms
      * @param {int} [limit] number of records
      * @param {object} [params] exchange specific params
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
-    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, params));
     }
 
-    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchSettlementHistory() requires a symbol argument"));
         }
@@ -6806,7 +6558,7 @@ public class Gate extends GateApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchSettlementHistory", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchSettlementHistory", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (!java.util.Objects.equals(type, "option")) {
@@ -6836,37 +6588,34 @@ public class Gate extends GateApi {
         //     ]
         //
         List<Object> settlements = this.parseSettlements(response, market);
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(settlements, "timestamp"));
+        List<Object> sorted = this.sortBy(settlements, "timestamp");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
 
     /**
-     * @method
-     * @name gate#fetchMySettlementHistory
      * @description fetches historical settlement records of the user
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-settlement-records
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-settlement-records
      * @param {string} symbol unified market symbol of the settlement history
-     * @param {int} [since] timestamp in ms
      * @param {int} [limit] number of records
      * @param {object} [params] exchange specific params
      * @returns {object[]} a list of [settlement history objects]
      */
-    public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, params));
     }
 
-    private List<Object> fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String symbolResolved = (String) ((((((market) != null))) ? (((market) == null ? null : (market).get("symbol"))) : (null)));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMySettlementHistory", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMySettlementHistory", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean isOption = java.util.Objects.equals(type, "option");
@@ -6915,9 +6664,9 @@ public class Gate extends GateApi {
             //
             Map<String, Object> delivery = (this.privateDeliveryGetSettleSettlements(queryParams)).join();
             Map<String, Object> deliveryResult = this.safeDict(delivery, "result", new HashMap<String, Object>());
-            List<Object> deliveryRows = (List<Object>) (Object) (this.safeList(deliveryResult, "list", new ArrayList<Object>()));
+            List<Object> deliveryRows = this.safeList(deliveryResult, "list", new ArrayList<Object>());
             List<Object> deliverySettlements = this.parseSettlements(deliveryRows, market);
-            List<Object> sortedDelivery = (List<Object>) (Object) (this.sortBy(deliverySettlements, "timestamp"));
+            List<Object> sortedDelivery = this.sortBy(deliverySettlements, "timestamp");
             return this.filterBySymbolSinceLimit(sortedDelivery, symbolResolved, since, limit, false);
         } else {
             //
@@ -6937,9 +6686,9 @@ public class Gate extends GateApi {
             //
             Map<String, Object> options = (this.privateOptionsGetMySettlements(queryParams)).join();
             Map<String, Object> optionsResult = this.safeDict(options, "result", new HashMap<String, Object>());
-            List<Object> optionRows = (List<Object>) (Object) (this.safeList(optionsResult, "list", new ArrayList<Object>()));
+            List<Object> optionRows = this.safeList(optionsResult, "list", new ArrayList<Object>());
             List<Object> optionSettlements = this.parseSettlements(optionRows, market);
-            List<Object> sortedOptions = (List<Object>) (Object) (this.sortBy(optionSettlements, "timestamp"));
+            List<Object> sortedOptions = this.sortBy(optionSettlements, "timestamp");
             return this.filterBySymbolSinceLimit(sortedOptions, symbolResolved, since, limit, false);
         }
     }
@@ -7035,40 +6784,35 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-spot-account-transaction-history
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-margin-account-balance-change-history
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-account-change-history
-     * @param {string} [code] unified currency code
      * @param {int} [since] timestamp in ms of the earliest ledger entry
      * @param {int} [limit] max number of ledger entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] end time in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchLedger", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsPaginate, null, true)).join()), LedgerEntry.class, LedgerEntry::new);
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
-        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchLedger", (Map<String, Object>) null, paramsPaginate, null);
+        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchLedger", null, paramsPaginate, null);
         String type = _arr1.first();
         Map<String, Object> paramsMarketType = _arr1.second();
         if ((((java.util.Objects.equals(type, "spot"))) || ((java.util.Objects.equals(type, "margin"))))) {
@@ -7152,17 +6896,17 @@ public class Gate extends GateApi {
         //     ]
         //
         if (java.util.Objects.equals(type, "spot")) {
-            return this.parseLedger((this.privateSpotGetAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseLedger((this.privateSpotGetAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
         } else if (java.util.Objects.equals(type, "margin")) {
-            return this.parseLedger((this.privateMarginGetAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseLedger((this.privateMarginGetAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
         } else if (java.util.Objects.equals(type, "swap")) {
-            return this.parseLedger((this.privateFuturesGetSettleAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseLedger((this.privateFuturesGetSettleAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
         } else if (java.util.Objects.equals(type, "future")) {
-            return this.parseLedger((this.privateDeliveryGetSettleAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseLedger((this.privateDeliveryGetSettleAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
         } else if (java.util.Objects.equals(type, "option")) {
-            return this.parseLedger((this.privateOptionsGetAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseLedger((this.privateOptionsGetAccountBook(this.extend(requestUntil, paramsUntil))).join(), currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
         }
-        return this.parseLedger(null, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseLedger(null, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseLedgerEntry(Map<String, Object> item, Map<String, Object> currency) {
@@ -7295,27 +7039,23 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#setPositionMode
      * @description set dual/hedged mode to true or false for a swap market, make sure all positions are closed and no orders are open before setting dual mode
      * @see https://www.gate.com/docs/developers/apiv4/en/#set-position-mode
      * @param {bool} hedged set to true to enable dual mode
      * @param {string|undefined} symbol if passed, dual mode is set for all markets with the same settle currency
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} params.settle settle currency
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, params));
     }
 
-    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> market = (Map<String, Object>) null;
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, "swap", parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, "swap", params);
         Map<String, Object> request = _arr0.first();
         Map<String, Object> query = _arr0.second();
         (request).put("dual_mode", hedged);
@@ -7323,24 +7063,22 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchUnderlyingAssets
      * @description fetches the market ids of underlying assets for a specific contract market type
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-underlying-assets
      * @param {object} [params] exchange specific params
      * @param {string} [params.type] the contract market type, 'option', 'swap' or 'future', the default is 'option'
      * @returns {object[]} a list of [underlying assets]{@link https://docs.ccxt.com/?id=underlying-assets-structure}
      */
-    public CompletableFuture<List<String>> fetchUnderlyingAssets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchUnderlyingAssetsCore(parameters));
+    public CompletableFuture<List<String>> fetchUnderlyingAssets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchUnderlyingAssetsCore(params));
     }
 
-    private List<String> fetchUnderlyingAssetsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<String> fetchUnderlyingAssetsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchUnderlyingAssets", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchUnderlyingAssets", null, params, null);
         String marketTypeRaw = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         String marketType = marketTypeRaw;
@@ -7360,7 +7098,7 @@ public class Gate extends GateApi {
         //        }
         //    ]
         //
-        List<String> underlyings = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> underlyings = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
             String name = this.safeString(this.safeDict(response, i, new HashMap<String, Object>()), "name");
             if (((name) != null)) {
@@ -7371,8 +7109,6 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchLiquidations
      * @description retrieves the public liquidations of a trading pair
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-liquidation-order-history
      * @param {string} symbol unified CCXT market symbol
@@ -7380,14 +7116,13 @@ public class Gate extends GateApi {
      * @param {int} [limit] the maximum number of liquidation structures to retrieve
      * @param {object} [params] exchange specific parameters for the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest liquidation
-     * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
-    public CompletableFuture<List<Liquidation>> fetchLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Liquidation>> fetchLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLiquidationsCore(symbol, since, limit, params));
     }
 
-    private Object fetchLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Liquidation> fetchLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -7404,7 +7139,7 @@ public class Gate extends GateApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("to", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("to", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.publicFuturesGetSettleLiqOrders(this.extend(requestUntil, paramsUntil))).join();
@@ -7420,12 +7155,10 @@ public class Gate extends GateApi {
         //         },
         //     ]
         //
-        return this.parseLiquidations(this.toArray(response), market, since, limit);
+        return BaseExchange.toArray(this.parseLiquidations(this.toArray(response), market, since, limit), Liquidation.class, Liquidation::new);
     }
 
     /**
-     * @method
-     * @name gate#fetchMyLiquidations
      * @description retrieves the users liquidated positions
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-liquidation-history
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-liquidation-history-2
@@ -7434,14 +7167,13 @@ public class Gate extends GateApi {
      * @param {int} [since] the earliest time in ms to fetch liquidations for
      * @param {int} [limit] the maximum number of liquidation structures to retrieve
      * @param {object} [params] exchange specific parameters for the exchange API endpoint
-     * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
-    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Liquidation> fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyLiquidations() requires a symbol argument"));
         }
@@ -7495,14 +7227,14 @@ public class Gate extends GateApi {
         //     ]
         //
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            List<Object> swapLiquidations = (this.privateFuturesGetSettleLiquidates(this.extend(request, parameters))).join();
-            return this.parseLiquidations(this.toArray(swapLiquidations), market, since, limit);
+            List<Object> swapLiquidations = (this.privateFuturesGetSettleLiquidates(this.extend(request, params))).join();
+            return BaseExchange.toArray(this.parseLiquidations(this.toArray(swapLiquidations), market, since, limit), Liquidation.class, Liquidation::new);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("future")))) {
-            List<Object> futureLiquidations = (this.privateDeliveryGetSettleLiquidates(this.extend(request, parameters))).join();
-            return this.parseLiquidations(this.toArray(futureLiquidations), market, since, limit);
+            List<Object> futureLiquidations = (this.privateDeliveryGetSettleLiquidates(this.extend(request, params))).join();
+            return BaseExchange.toArray(this.parseLiquidations(this.toArray(futureLiquidations), market, since, limit), Liquidation.class, Liquidation::new);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("option")))) {
-            List<Object> optionLiquidations = (this.privateOptionsGetPositionClose(this.extend(request, parameters))).join();
-            return this.parseLiquidations(this.toArray(optionLiquidations), market, since, limit);
+            List<Object> optionLiquidations = (this.privateOptionsGetPositionClose(this.extend(request, params))).join();
+            return BaseExchange.toArray(this.parseLiquidations(this.toArray(optionLiquidations), market, since, limit), Liquidation.class, Liquidation::new);
         }
         throw new NotSupported((((this.id + " fetchMyLiquidations() does not support ") + ((market) == null ? null : (market).get("type"))) + " orders"));
     }
@@ -7592,27 +7324,23 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchGreeks
      * @description fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
      * @param {string} symbol unified symbol of the market to fetch greeks for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [greeks structure]{@link https://docs.ccxt.com/?id=greeks-structure}
      */
-    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, parameters)).thenApply(Greeks::new);
+    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, params));
     }
 
-    private Object fetchGreeksCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Greeks fetchGreeksCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("underlying", this.safeString(((market) == null ? null : (market).get("info")), "underlying"));
-        List<Object> response = (this.publicOptionsGetTickers(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicOptionsGetTickers(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -7640,7 +7368,7 @@ public class Gate extends GateApi {
             Map<String, Object> entry = this.safeDict(response, i, new HashMap<String, Object>());
             String entryMarketId = this.safeString(entry, "name");
             if (java.util.Objects.equals(entryMarketId, marketId)) {
-                return this.parseGreeks(entry, market);
+                return new Greeks(this.parseGreeks(entry, market));
             }
         }
         throw new NullResponse(((this.id + " fetchGreeks() could not find greeks for ") + symbol));
@@ -7696,59 +7424,51 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#closePosition
      * @description closes open positions for a market
      * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order
      * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} side 'buy' or 'sell'
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} [A list of position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, params));
     }
 
-    private Object closePositionCore(String symbol, String side, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order closePositionCore(String symbol, String side, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("close", true);
-        Map<String, Object> paramsExtended = this.extend(request, parameters);
+        Map<String, Object> paramsExtended = this.extend(request, params);
         // side is not used but needs to be present, otherwise crashes in php
         String sideResolved = (((((side) == null))) ? ("") : (side));
-        return (this.createOrder(symbol, "market", sideResolved, 0.0, null, paramsExtended)).join();
+        return new Order((this.createOrder(symbol, "market", sideResolved, 0.0, null, paramsExtended)).join());
     }
 
     /**
-     * @method
-     * @name gate#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-unified-account-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-lending-market-details
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.unified] default false, set to true for fetching the unified accounts leverage
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             // unified account does not require a symbol
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Boolean isUnified = this.safeBool(parameters, "unified", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "unified");
+        Boolean isUnified = this.safeBool(params, "unified", false);
+        Map<String, Object> paramsOmitted = this.omit(params, "unified");
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false))) {
             (request).put("currency_pair", this.safeString(market, "id"));
             if (Boolean.TRUE.equals(isUnified)) {
@@ -7761,7 +7481,7 @@ public class Gate extends GateApi {
                 //         "leverage": "10"
                 //     }
                 //
-                return this.parseLeverage(unifiedPair, market);
+                return new Leverage(this.parseLeverage(unifiedPair, market));
             } else {
                 Map<String, Object> marginPair = (this.publicMarginGetCurrencyPairsCurrencyPair(this.extend(request, paramsOmitted))).join();
                 //
@@ -7776,7 +7496,7 @@ public class Gate extends GateApi {
                 //         "status": 1
                 //     }
                 //
-                return this.parseLeverage(marginPair, market);
+                return new Leverage(this.parseLeverage(marginPair, market));
             }
         } else if (Boolean.TRUE.equals(isUnified)) {
             Map<String, Object> unifiedAccount = (this.privateUnifiedGetAccounts(this.extend(request, paramsOmitted))).join();
@@ -7830,33 +7550,28 @@ public class Gate extends GateApi {
             //         "leverage": "2"
             //     }
             //
-            return this.parseLeverage(unifiedAccount, market);
+            return new Leverage(this.parseLeverage(unifiedAccount, market));
         }
         throw new NotSupported((((this.id + " fetchLeverage() does not support ") + this.safeString(market, "type", "")) + " markets"));
     }
 
     /**
-     * @method
-     * @name gate#fetchLeverages
      * @description fetch the set leverage for all leverage markets, only spot margin is supported on gate
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-lending-markets
-     * @param {string[]} symbols a list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.unified] default false, set to true for fetching unified account leverages
-     * @returns {object} a list of [leverage structures]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeveragesCore(symbols, parameters)).thenApply(Leverages::new);
+    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeveragesCore(symbols, params));
     }
 
-    private Object fetchLeveragesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverages fetchLeveragesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Boolean isUnified = this.safeBool(parameters, "unified", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "unified");
+        Boolean isUnified = this.safeBool(params, "unified", false);
+        Map<String, Object> paramsOmitted = this.omit(params, "unified");
         if (Boolean.TRUE.equals(isUnified)) {
             List<Object> unifiedPairs = (this.publicMarginGetUniCurrencyPairs(paramsOmitted)).join();
             //
@@ -7869,7 +7584,7 @@ public class Gate extends GateApi {
             //         },
             //     ]
             //
-            return this.parseLeverages(this.toArray(unifiedPairs), symbolsNormalized, "currency_pair", "spot");
+            return new Leverages(this.parseLeverages(this.toArray(unifiedPairs), symbolsNormalized, "currency_pair", "spot"));
         } else {
             List<Object> marginPairs = (this.publicMarginGetCurrencyPairs(paramsOmitted)).join();
             //
@@ -7886,7 +7601,7 @@ public class Gate extends GateApi {
             //         },
             //     ]
             //
-            return this.parseLeverages(this.toArray(marginPairs), symbolsNormalized, "id", "spot");
+            return new Leverages(this.parseLeverages(this.toArray(marginPairs), symbolsNormalized, "id", "spot"));
         }
     }
 
@@ -7903,27 +7618,22 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchOption
      * @description fetches option data that is commonly found in an option chain
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-specified-contract-details
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [option chain structure]{@link https://docs.ccxt.com/?id=option-chain-structure}
      */
-    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, parameters)).thenApply(Option::new);
+    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, params));
     }
 
-    private Object fetchOptionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Option fetchOptionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("contract", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicOptionsGetContractsContract(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicOptionsGetContractsContract(this.extend(request, params))).join();
         //
         //     {
         //         "is_active": true,
@@ -7964,33 +7674,29 @@ public class Gate extends GateApi {
         //         "bid1_price": "269.3"
         //     }
         //
-        return this.parseOption(response, (Map<String, Object>) null, market);
+        return new Option(this.parseOption(response, null, market));
     }
 
     /**
-     * @method
-     * @name gate#fetchOptionChain
      * @description fetches data for an underlying asset that is commonly found in an option chain
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date
      * @param {string} code base currency to fetch an option chain for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.underlying] the underlying asset, can be obtained from fetchUnderlyingAssets ()
      * @param {int} [params.expiration] unix timestamp of the expiration time
-     * @returns {object} a list of [option chain structures]{@link https://docs.ccxt.com/?id=option-chain-structure}
      */
-    public CompletableFuture<OptionChain> fetchOptionChain(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionChainCore(code, parameters)).thenApply(OptionChain::new);
+    public CompletableFuture<OptionChain> fetchOptionChain(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionChainCore(code, params));
     }
 
-    private Object fetchOptionChainCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OptionChain fetchOptionChainCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("underlying", (((currency) == null ? null : (currency).get("code")) + "_USDT"));
-        List<Object> response = (this.publicOptionsGetContracts(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicOptionsGetContracts(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -8033,7 +7739,7 @@ public class Gate extends GateApi {
         //         },
         //     ]
         //
-        return this.parseOptionChain(this.toArray(response), null, "name");
+        return new OptionChain(this.parseOptionChain(this.toArray(response), null, "name"));
     }
 
     public Map<String, Object> parseOption(Map<String, Object> chain, Map<String, Object> currency, Map<String, Object> market) {
@@ -8102,40 +7808,35 @@ public class Gate extends GateApi {
     }
 
     /**
-     * @method
-     * @name gate#fetchPositionsHistory
      * @description fetches historical positions
      * @see https://www.gate.com/docs/developers/apiv4/#query-position-close-history
      * @see https://www.gate.com/docs/developers/apiv4/#query-position-close-history-2
      * @param {string[]} symbols unified conract symbols, must all have the same settle currency and the same market type
      * @param {int} [since] the earliest time in ms to fetch positions for
      * @param {int} [limit] the maximum amount of records to fetch, default=1000
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch positions for
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {int} [params.offset] list offset, starting from 0
      * @param {string} [params.side] long or short
      * @param {string} [params.pnl] query profit or loss
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, params));
     }
 
-    private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbols) != null)) {
             Long symbolsLength = Long.valueOf((long) (symbols).size());
             if (java.util.Objects.equals(symbolsLength, 1L)) {
                 market = this.market(((symbols) == null || (0) < 0 || (0) >= (symbols).size() ? null : (symbols).get(0)));
             }
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPositionsHistory", market, parameters, "swap");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPositionsHistory", market, params, "swap");
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Long until = this.safeInteger(paramsMarketType, "until");
@@ -8175,11 +7876,11 @@ public class Gate extends GateApi {
         if (java.util.Objects.equals(marketType, "swap")) {
             List<Object> swapHistory = (this.privateFuturesGetSettlePositionClose(this.extend(request, paramsValue))).join();
             List<Object> rows = (List<Object>) (Object) ((((((swapHistory) == null))) ? (new ArrayList<Object>()) : (this.toArray(swapHistory))));
-            return this.parsePositions(rows, symbols, paramsValue);
+            return BaseExchange.toArray(this.parsePositions(rows, symbols, paramsValue), Position.class, Position::new);
         } else if (java.util.Objects.equals(marketType, "future")) {
             List<Object> futureHistory = (this.privateDeliveryGetSettlePositionClose(this.extend(request, paramsValue))).join();
             List<Object> rows2 = (List<Object>) (Object) ((((((futureHistory) == null))) ? (new ArrayList<Object>()) : (this.toArray(futureHistory))));
-            return this.parsePositions(rows2, symbols, paramsValue);
+            return BaseExchange.toArray(this.parsePositions(rows2, symbols, paramsValue), Position.class, Position::new);
         }
         throw new NotSupported(((this.id + " fetchPositionsHistory() does not support markets of type ") + marketType));
     }

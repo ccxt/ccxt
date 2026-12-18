@@ -169,7 +169,7 @@ impl Gemini {
     }
 
     pub async fn fetch_currencies(&mut self, params: impl Into<Params> + Send) -> Result<Currencies> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return Value::Dict(self.fetch_currencies_from_web(&(params)).await);
         }).await?))
@@ -216,7 +216,7 @@ impl Gemini {
         if isFiat {
             type_var = Some(("fiat").to_string());
         }
-        let precision: Option<f64> = self.parse_number(&(self.parse_precision(&[Value::from(self.safe_string_opt(&(rawCurrency), &(5i64), &[]))])), &[]).as_f64();
+        let precision: Option<f64> = self.parse_number_f64(&(self.parse_precision(&[Value::from(self.safe_string_opt(&(rawCurrency), &(5i64), &[]))])));
         let mut networks: IndexMap<String, Value> = IndexMap::new();
         let mut networkId: Option<String> = self.safe_string_opt(&(rawCurrency), &(9i64), &[]);
         let mut networkCode: Option<String> = None;
@@ -234,7 +234,7 @@ impl Gemini {
     }
 
     pub async fn fetch_markets(&mut self, params: impl Into<Params> + Send) -> Result<Vec<Market>> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut method: String = { let __d: &str = "fetch_markets_from_api"; self.safe_string_k_opt(&(self.options), "fetchMarketsMethod", &[&__d]).unwrap_or_default() };
             if (((method).as_str()) == ("fetch_markets_from_web")) {
@@ -293,7 +293,7 @@ impl Gemini {
                 let mut cell1: String = self.safe_string_opt(&(cells), &(1i64), &[]).unwrap_or_default();
                 let mut minAmountString: String = ((cell1).as_str()).replacen("<td>", "", 1);
                 let mut minAmountParts: List = { let __t: &str = (minAmountString).as_str(); let __s: &str = " "; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
-                let minAmount: Option<f64> = self.safe_number(&(minAmountParts), Value::from(0i64), &[]).as_f64();
+                let minAmount: Option<f64> = self.safe_number_f64(&(minAmountParts), Value::from(0i64));
                 let mut cell2: String = self.safe_string_opt(&(cells), &(2i64), &[]).unwrap_or_default();
                 let mut amountPrecisionString: String = ((cell2).as_str()).replacen("<td>", "", 1);
                 let mut amountPrecisionParts: List = { let __t: &str = (amountPrecisionString).as_str(); let __s: &str = " "; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
@@ -309,7 +309,7 @@ impl Gemini {
                 if (((base).is_none()) || ((quote).is_none())) {
                     continue;
                 }
-                result.push(Value::Dict({ let mut __m = IndexMap::with_capacity(27); __m.insert("id".to_string(), Value::from(marketId)); __m.insert("symbol".to_string(), Value::from(format!("{}{}{}", (base).as_deref().unwrap_or(""), "/", (quote).as_deref().unwrap_or("")))); __m.insert("base".to_string(), Value::from(base)); __m.insert("quote".to_string(), Value::from(quote)); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::from(baseId)); __m.insert("quoteId".to_string(), Value::from(quoteId)); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::from("spot")); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("active".to_string(), Value::Null); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.safe_number(&(amountPrecisionParts), Value::from(0i64), &[]).as_f64())); __m.insert("price".to_string(), Value::from(self.safe_number(&(pricePrecisionParts), Value::from(0i64), &[]).as_f64())); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(minAmount)); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(row)); Arc::new(__m) }));
+                result.push(Value::Dict({ let mut __m = IndexMap::with_capacity(27); __m.insert("id".to_string(), Value::from(marketId)); __m.insert("symbol".to_string(), Value::from(format!("{}{}{}", (base).as_deref().unwrap_or(""), "/", (quote).as_deref().unwrap_or("")))); __m.insert("base".to_string(), Value::from(base)); __m.insert("quote".to_string(), Value::from(quote)); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::from(baseId)); __m.insert("quoteId".to_string(), Value::from(quoteId)); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::from("spot")); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("active".to_string(), Value::Null); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.safe_number_f64(&(amountPrecisionParts), Value::from(0i64)))); __m.insert("price".to_string(), Value::from(self.safe_number_f64(&(pricePrecisionParts), Value::from(0i64)))); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(minAmount)); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(row)); Arc::new(__m) }));
             }
         }
         return Arc::new(result);
@@ -340,7 +340,7 @@ impl Gemini {
                 let mut marketId: String = self.safe_string_opt(&(fetchUsdtMarkets), &(i), &[]).unwrap_or_default();
                 let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(marketId)); __m };
                 // don't use Promise.all here, for some reason the exchange can't handle it and crashes
-                let mut rawResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method(Value::Str("public_get_v1_symbols_details_symbol".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut rawResponse: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method_owned_as::<crate::value::Dict>("public_get_v1_symbols_details_symbol", __a0).await }).unwrap_or_default();
                 let mut parsed: Option<Dict> = Self::__slot_parse_market(self, Value::Dict(rawResponse));
                 if (parsed).is_some() {
                     result.push((if let Some(__d) = parsed { Value::Dict(__d) } else { Value::Null }));
@@ -351,7 +351,7 @@ impl Gemini {
     }
 
     pub async fn fetch_markets_from_api(&mut self, params: &Dict) -> List {
-        let mut marketIdsRaw: List = <List as EndpointBody>::from_body({ let __a0 = Value::from(params); self.call_method(Value::Str("public_get_v1_symbols".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut marketIdsRaw: List = ({ let __a0 = Value::from(params); self.call_method_owned_as::<crate::value::List>("public_get_v1_symbols", __a0).await }).unwrap_or_default();
         //
         //     [
         //         "btcusd",
@@ -495,9 +495,9 @@ impl Gemini {
         let isArray: bool = (matches!(&(response), Value::Arr(_)));
         if ((!(isString)) && (!(isArray))) {
             marketId = self.safe_string_lower_k_opt(&(response), "symbol", &[]);
-            amountPrecision = self.safe_number_k(&(response), "tick_size", &[]).as_f64();
-            tickSize = self.safe_number_k(&(response), "quote_increment", &[]).as_f64();
-            minSize = self.safe_number_k(&(response), "min_order_size", &[]).as_f64();
+            amountPrecision = self.safe_number_k_f64(&(response), "tick_size");
+            tickSize = self.safe_number_k_f64(&(response), "quote_increment");
+            minSize = self.safe_number_k_f64(&(response), "min_order_size");
             status = { let __ca0 = self.safe_string_k_opt(&(response), "status", &[]); self.parse_market_active(__ca0.as_deref()) };
             baseId = self.safe_string_k_opt(&(response), "base_currency", &[]);
             quoteId = self.safe_string_k_opt(&(response), "quote_currency", &[]);
@@ -508,9 +508,9 @@ impl Gemini {
                 marketId = (response).as_text().map(Cow::into_owned);
             } else {
                 marketId = self.safe_string_lower_opt(&(response), Value::from(0i64), &[]);
-                tickSize = self.parse_number(&(self.parse_precision(&[Value::from(self.safe_string_opt(&(response), &(1i64), &[]))])), &[]).as_f64();
-                amountPrecision = self.parse_number(&(self.parse_precision(&[Value::from(self.safe_string_opt(&(response), &(2i64), &[]))])), &[]).as_f64();
-                minSize = self.safe_number(&(response), Value::from(3i64), &[]).as_f64();
+                tickSize = self.parse_number_f64(&(self.parse_precision(&[Value::from(self.safe_string_opt(&(response), &(1i64), &[]))])));
+                amountPrecision = self.parse_number_f64(&(self.parse_precision(&[Value::from(self.safe_string_opt(&(response), &(2i64), &[]))])));
+                minSize = self.safe_number_f64(&(response), Value::from(3i64));
             }
             if (marketId).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " parseMarket() missing marketId")));
@@ -583,7 +583,7 @@ impl Gemini {
     pub async fn fetch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -594,7 +594,7 @@ impl Gemini {
                 { let __key = ("limit_bids").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
                 { let __key = ("limit_asks").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("public_get_v1_book_symbol".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_get_v1_book_symbol", __a0).await }).unwrap_or_default();
             return Value::Dict(self.parse_order_book(response, Value::from(((market).symbol).as_str()), &[Value::Null, Value::from("bids"), Value::from("asks"), Value::from("price"), Value::from("amount")]));
         }).await?))
     }
@@ -605,7 +605,7 @@ impl Gemini {
         }
         let mut market: Market = match self.market(symbol) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
         let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
-        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method(Value::Str("public_get_v1_pubticker_symbol".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method_owned_as::<crate::value::Dict>("public_get_v1_pubticker_symbol", __a0).await }).unwrap_or_default();
         //
         //     {
         //         "bid":"9117.95",
@@ -627,7 +627,7 @@ impl Gemini {
         }
         let mut market: Market = match self.market(symbol) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
         let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
-        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method(Value::Str("public_get_v2_ticker_symbol".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method_owned_as::<crate::value::Dict>("public_get_v2_ticker_symbol", __a0).await }).unwrap_or_default();
         //
         //     {
         //         "symbol":"BTCUSD",
@@ -656,7 +656,7 @@ impl Gemini {
 
     pub async fn fetch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut method: String = { let __d: &str = "fetchTickerV1"; self.safe_string_k_opt(&(self.options), "fetchTickerMethod", &[&__d]).unwrap_or_default() };
             if (((method).as_str()) == ("fetchTickerV1")) {
@@ -708,7 +708,7 @@ impl Gemini {
         //     }
         //
         let mut volume: Dict = self.safe_dict_k_t(ticker, "volume");
-        let timestamp: Option<i64> = self.safe_integer_k(&(volume), "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(volume), "timestamp");
         let mut symbol: Option<String> = None;
         let mut marketId: Option<String> = self.safe_string_lower_k_opt(ticker, "pair", &[]);
         let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
@@ -751,12 +751,12 @@ impl Gemini {
 
     pub async fn fetch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut response: List = <List as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("public_get_v1_pricefeed".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: List = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::List>("public_get_v1_pricefeed", __a0).await }).unwrap_or_default();
             //
             //     [
             //         {
@@ -813,7 +813,7 @@ impl Gemini {
         //          "client_order_id":"1638891171610"
         //      }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(&(trade), "timestampms", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(trade), "timestampms");
         let mut id: Option<String> = self.safe_string_k_opt(&(trade), "tid", &[]);
         let mut orderId: Option<String> = self.safe_string_k_opt(&(trade), "order_id", &[]);
         let mut feeCurrencyId: Option<String> = self.safe_string_k_opt(&(trade), "fee_currency", &[]);
@@ -834,7 +834,7 @@ impl Gemini {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -847,7 +847,7 @@ impl Gemini {
             if (since).is_some() {
                 { let __key = ("timestamp").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
             }
-            let mut response: List = <List as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("public_get_v1_trades_symbol".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::List>("public_get_v1_trades_symbol", __a0).await }).unwrap_or_default();
             //
             //     [
             //         {
@@ -888,12 +888,12 @@ impl Gemini {
     }
 
     pub async fn fetch_trading_fees(&mut self, params: impl Into<Params> + Send) -> Result<TradingFees> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("private_post_v1_notionalvolume".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("private_post_v1_notionalvolume", __a0).await }).unwrap_or_default();
             //
             //      {
             //          "web_maker_fee_bps": 25,
@@ -926,8 +926,8 @@ impl Gemini {
             let mut takerBps: Option<String> = self.safe_string_k_opt(&(response), "api_taker_fee_bps", &[]);
             let mut makerString: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(makerBps), "10000") { Some(__s.into_owned()) } else { None });
             let mut takerString: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(takerBps), "10000") { Some(__s.into_owned()) } else { None });
-            let maker: Option<f64> = self.parse_number(&(makerString), &[]).as_f64();
-            let taker: Option<f64> = self.parse_number(&(takerString), &[]).as_f64();
+            let maker: Option<f64> = self.parse_number_f64(&(makerString));
+            let taker: Option<f64> = self.parse_number_f64(&(takerString));
             let mut result: IndexMap<String, Value> = IndexMap::new();
             let mut symbols: List = Arc::clone(&(self.symbols));
             {
@@ -945,12 +945,12 @@ impl Gemini {
     }
 
     pub async fn fetch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut response: List = <List as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("private_post_v1_balances".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: List = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::List>("private_post_v1_balances", __a0).await }).unwrap_or_default();
             return Value::Dict(self.parse_balance_list(&(response)));
         }).await?))
     }
@@ -1055,7 +1055,7 @@ impl Gemini {
         //          "remaining_amount":"0.01"
         //      }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(order, "timestampms", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(order, "timestampms");
         let mut amount: Option<String> = self.safe_string_k_opt(order, "original_amount", &[]);
         let mut remaining: Option<String> = self.safe_string_k_opt(order, "remaining_amount", &[]);
         let mut filled: Option<String> = self.safe_string_k_opt(order, "executed_amount", &[]);
@@ -1105,13 +1105,13 @@ impl Gemini {
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_post_v1_order_status".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("private_post_v1_order_status", __a0).await }).unwrap_or_default();
             //
             //      {
             //          "order_id":"106028543717",
@@ -1143,12 +1143,12 @@ impl Gemini {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut response: List = <List as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("private_post_v1_orders".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: List = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::List>("private_post_v1_orders", __a0).await }).unwrap_or_default();
             //
             //      [
             //          {
@@ -1188,7 +1188,7 @@ impl Gemini {
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1241,7 +1241,7 @@ impl Gemini {
                     { let __key = ("options").to_string(); let __item = Value::Arr(Arc::new(vec![Value::from(options)])); request.insert(__key, __item); }
                 }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_post_v1_order_new".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method_owned_as::<crate::value::Dict>("private_post_v1_order_new", __a0).await }).unwrap_or_default();
             //
             //      {
             //          "order_id":"106027397702",
@@ -1272,13 +1272,13 @@ impl Gemini {
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_post_v1_order_cancel".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("private_post_v1_order_cancel", __a0).await }).unwrap_or_default();
             //
             //      {
             //          "order_id":"106028543717",
@@ -1311,7 +1311,7 @@ impl Gemini {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (symbol).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchMyTrades() requires a symbol argument")));
@@ -1327,7 +1327,7 @@ impl Gemini {
             if (since).is_some() {
                 { let __key = ("timestamp").to_string(); let __item = Value::from(self.parse_to_int(&(((((since).unwrap_or(0) as f64)) / (((1000i64) as f64)))))); request.insert(__key, __item); }
             }
-            let mut response: List = <List as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_post_v1_mytrades".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::List>("private_post_v1_mytrades", __a0).await }).unwrap_or_default();
             return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_trades(Value::Arr(response), Some(&(market)), &[&__br0, &__br1]) });
         }).await?))
     }
@@ -1336,7 +1336,7 @@ impl Gemini {
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
         let mut address: String = address.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let (__d0_1, __d1_2) = self.handle_param_string(params, Value::from("tag"), &[]);
             let mut tagWithdrawTag: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
@@ -1347,7 +1347,7 @@ impl Gemini {
             }
             let mut currency: Currency = self.currency(Some((code).as_str()));
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("address".to_string(), Value::from(address)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsWithdrawTag)])); self.call_method(Value::Str("private_post_v1_withdraw_currency".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsWithdrawTag)])); self.call_method_owned_as::<crate::value::Dict>("private_post_v1_withdraw_currency", __a0).await }).unwrap_or_default();
             //
             //   for BTC
             //     {
@@ -1396,7 +1396,7 @@ impl Gemini {
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1408,7 +1408,7 @@ impl Gemini {
             if (since).is_some() {
                 { let __key = ("timestamp").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
             }
-            let mut response: List = <List as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_post_v1_transfers".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::List>("private_post_v1_transfers", __a0).await }).unwrap_or_default();
             return Value::Arr(self.parse_transactions(Value::Arr(response), None::<&Currency>, &[]));
         }).await?))
     }
@@ -1433,7 +1433,7 @@ impl Gemini {
         //         "txHash":"0x28267179f92926d85c5516bqc063b2631935573d8915258e95d9572eedcc8cc"
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(transaction, "timestampms", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(transaction, "timestampms");
         let mut currencyId: Option<String> = self.safe_string_k_opt(transaction, "currency", &[]);
         let mut code: Option<String> = self.safe_currency_code((currencyId).as_deref(), currency);
         let mut address: Option<String> = self.safe_string_k_opt(transaction, "destination", &[]);
@@ -1441,11 +1441,11 @@ impl Gemini {
         // if status field is available, then it's complete
         let mut statusRaw: Option<String> = self.safe_string_k_opt(transaction, "status", &[]);
         let mut fee: Option<Dict> = None;
-        let feeAmount: Option<f64> = self.safe_number_k(transaction, "feeAmount", &[]).as_f64();
+        let feeAmount: Option<f64> = self.safe_number_k_f64(transaction, "feeAmount");
         if (feeAmount).is_some() {
             fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(feeAmount)); __m.insert("currency".to_string(), Value::from((code).as_deref())); Arc::new(__m) });
         }
-        return Some({ let mut __m = IndexMap::with_capacity(20); __m.insert("info".to_string(), Value::from(transaction)); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(transaction, Value::from("eid"), Value::from("withdrawalId"), &[]))); __m.insert("txid".to_string(), Value::from(self.safe_string_k_opt(transaction, "txHash", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("network".to_string(), Value::Null); __m.insert("address".to_string(), Value::from(address)); __m.insert("addressTo".to_string(), Value::Null); __m.insert("addressFrom".to_string(), Value::Null); __m.insert("tag".to_string(), Value::Null); __m.insert("tagTo".to_string(), Value::Null); __m.insert("tagFrom".to_string(), Value::Null); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("amount".to_string(), Value::from(self.safe_number_k(transaction, "amount", &[]).as_f64())); __m.insert("currency".to_string(), Value::from(code)); __m.insert("status".to_string(), Value::from(self.parse_transaction_status((statusRaw).as_deref()))); __m.insert("updated".to_string(), Value::Null); __m.insert("internal".to_string(), Value::Null); __m.insert("comment".to_string(), Value::from(self.safe_string_k_opt(transaction, "message", &[]))); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) });
+        return Some({ let mut __m = IndexMap::with_capacity(20); __m.insert("info".to_string(), Value::from(transaction)); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(transaction, Value::from("eid"), Value::from("withdrawalId"), &[]))); __m.insert("txid".to_string(), Value::from(self.safe_string_k_opt(transaction, "txHash", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("network".to_string(), Value::Null); __m.insert("address".to_string(), Value::from(address)); __m.insert("addressTo".to_string(), Value::Null); __m.insert("addressFrom".to_string(), Value::Null); __m.insert("tag".to_string(), Value::Null); __m.insert("tagTo".to_string(), Value::Null); __m.insert("tagFrom".to_string(), Value::Null); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("amount".to_string(), Value::from(self.safe_number_k_f64(transaction, "amount"))); __m.insert("currency".to_string(), Value::from(code)); __m.insert("status".to_string(), Value::from(self.parse_transaction_status((statusRaw).as_deref()))); __m.insert("updated".to_string(), Value::Null); __m.insert("internal".to_string(), Value::Null); __m.insert("comment".to_string(), Value::from(self.safe_string_k_opt(transaction, "message", &[]))); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) });
     }
 
     pub fn parse_transaction(&self, transaction: &Dict, currency: Option<&Currency>) -> Dict {
@@ -1477,7 +1477,7 @@ impl Gemini {
 
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<Params> + Send) -> Result<DepositAddress> {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1490,7 +1490,7 @@ impl Gemini {
 
     pub async fn fetch_deposit_addresses_by_network(&mut self, code: &str, params: impl Into<Params> + Send) -> Result<DepositAddresses> {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1505,7 +1505,7 @@ impl Gemini {
             }
             let mut networkId: Option<String> = (self.network_code_to_id((networkCode).as_deref(), ((currency).code).as_deref())).as_text().map(Cow::into_owned);
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("network".to_string(), Value::from(networkId)); __m };
-            let mut response: List = <List as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsNetworkCode)])); self.call_method(Value::Str("private_post_v1_addresses_network".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsNetworkCode)])); self.call_method_owned_as::<crate::value::List>("private_post_v1_addresses_network", __a0).await }).unwrap_or_default();
             let mut results: List = <List as EndpointBody>::from_body(self.parse_deposit_addresses(Value::Arr(response), &[Value::Arr(Arc::new(vec![Value::from((codeValue).as_str())])), Value::from(false), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("network".to_string(), Value::from(networkCode)); __m.insert("currency".to_string(), Value::from((codeValue).as_str())); Arc::new(__m) })])).unwrap_or_default();
             // one address structure per network, like every other venue (the endpoint is scoped to a
             // single network, so the last address the venue lists for it wins — same as before)
@@ -1600,14 +1600,14 @@ impl Gemini {
 
     pub async fn create_deposit_address(&mut self, code: &str, params: impl Into<Params> + Send) -> Result<DepositAddress> {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut currency: Currency = self.currency(Some((code).as_str()));
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_post_v1_deposit_currency_new_address".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("private_post_v1_deposit_currency_new_address", __a0).await }).unwrap_or_default();
             let mut address: Option<String> = self.safe_string_k_opt(&(response), "address", &[]);
             let _ = { let __br0 = Value::from((address).as_deref()); self.check_address(&[&__br0]) };
             return Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("currency".to_string(), Value::from(code)); __m.insert("address".to_string(), Value::from(address)); __m.insert("tag".to_string(), Value::Null); __m.insert("network".to_string(), Value::Null); __m.insert("info".to_string(), Value::Dict(response)); Arc::new(__m) });
@@ -1619,7 +1619,7 @@ impl Gemini {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1627,7 +1627,7 @@ impl Gemini {
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut timeframeId: String = { self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("timeframe".to_string(), Value::from(timeframeId)); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
-            let mut response: List = <List as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("public_get_v2_candles_symbol_timeframe".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::List>("public_get_v2_candles_symbol_timeframe", __a0).await }).unwrap_or_default();
             //
             //     [
             //         [1591515000000,0.02509,0.02509,0.02509,0.02509,0],
@@ -1641,14 +1641,14 @@ impl Gemini {
 
     pub async fn fetch_open_interest(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<OpenInterest> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("public_get_v1_riskstats_symbol".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_get_v1_riskstats_symbol", __a0).await }).unwrap_or_default();
             //
             //    {
             //        product_type: 'PerpetualSwapContract',

@@ -411,7 +411,7 @@ export function emitStateStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): str
         const ret = body?.at(-1);
         if (body?.at(-2) === stmt && ret?.kind === 'returnStmt' && ret.value?.kind === 'nullLit') {
             ctx.hoist(`if ${safeGoName(stmt.end.name)} == nil {`);
-            ctx.hoist('\treturn nil');
+            ctx.hoist('\treturn');
             ctx.hoist('}');
         }
     }

@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
     public Bitfinex() {
@@ -34,12 +33,12 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchTicker", true); put("watchTickers", false); put("watchOrderBook", true); put("watchTrades", true); put("watchTradesForSymbols", false); put("watchMyTrades", true); put("watchBalance", true); put("watchOHLCV", true); put("watchOrders", true); put("unWatchTicker", true); put("unWatchTrades", true); put("unWatchOHLCV", true); put("unWatchOrderBook", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://api-pub.bitfinex.com/ws/2"); put("private", "wss://api.bitfinex.com/ws/2"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("watchOrderBook", new HashMap<String, Object>() {{ put("prec", "P0"); put("freq", "F0"); put("checksum", true); }}); put("ordersLimit", 1000L); }}); }});
     }
 
-    public CompletableFuture<Object> subscribe(String channel, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribeCore(channel, symbol, parameters));
+    public CompletableFuture<Object> subscribe(String channel, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.subscribeCore(channel, symbol, params));
     }
 
-    private Object subscribeCore(String channel, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object subscribeCore(String channel, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -54,7 +53,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         request.put("symbol", marketId);
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("checksum", false);
-        Object result = (this.<Object>watch(url, messageHash, this.deepExtend(request, parameters), messageHash, _m2)).join();
+        Object result = (this.<Object>watch(url, messageHash, this.deepExtend(request, params), messageHash, _m2)).join();
         Boolean checksum = this.safeBool(this.options, "checksum", true);
         if ((((Boolean.TRUE.equals(checksum))) && ((java.util.Objects.equals(channel, "book"))))) {
             Map<String, Object> _d3 = client.subscriptions;
@@ -73,12 +72,12 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         return result;
     }
 
-    public CompletableFuture<Object> unSubscribe(String channel, String topic, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(channel, topic, symbol, parameters));
+    public CompletableFuture<Object> unSubscribe(String channel, String topic, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(channel, topic, symbol, params));
     }
 
-    private Object unSubscribeCore(String channel, String topic, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unSubscribeCore(String channel, String topic, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -101,7 +100,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         subscription.put("topic", topic);
         subscription.put("unsubscribe", true);
         subscription.put("symbols", new ArrayList<String>(Arrays.asList(symbol)));
-        return (this.<Object>watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription)).join();
+        return (this.<Object>watch(url, messageHash, this.deepExtend(request, params), messageHash, subscription)).join();
     }
 
     public CompletableFuture<Object> subscribePrivate(String messageHash) {
@@ -118,23 +117,16 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
     }
 
     /**
-     * @method
-     * @name bitfinex#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -151,30 +143,25 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         request.put("key", key);
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("public") : null));
         // not using subscribe here because this message has a different format
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.deepExtend(request, parameters), messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.deepExtend(request, params), messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name bitfinex#unWatchOHLCV
      * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {bool} true if successfully unsubscribed, false otherwise
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -200,7 +187,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         subscription.put("topic", "ohlcv");
         subscription.put("unsubscribe", true);
         subscription.put("symbols", new ArrayList<String>(Arrays.asList(symbolValue)));
-        return (this.<Object>watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription)).join();
+        return (this.<Object>watch(url, messageHash, this.deepExtend(request, params), messageHash, subscription)).join();
     }
 
     public void handleOHLCV(Client client, List<Object> message, Map<String, Object> subscription) {
@@ -249,8 +236,8 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         //       ]
         //   ]
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, 1L, new ArrayList<Object>()));
-        List<Object> first = (List<Object>) (Object) (this.safeList(data, 0L, (List<Object>) null));
+        List<Object> data = this.safeList(message, 1L, new ArrayList<Object>());
+        List<Object> first = this.safeList(data, 0L, null);
         String channel = this.safeString(subscription, "channel", "");
         String key = this.safeString(subscription, "key", "");
         List<String> keyParts = new ArrayList<String>(Arrays.asList((key).split(java.util.regex.Pattern.quote(":"), -1)));
@@ -275,7 +262,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
             // snapshot
             Long dataLength = Long.valueOf((long) (data).size());
             for (int i = 0; i < java.util.Objects.requireNonNullElse(dataLength, 0L).intValue(); i++) {
-                List<Object> parsed = this.parseOHLCV(this.safeList(data, ((java.util.Objects.requireNonNullElse(dataLength, 0L).longValue() - (long) (i)) - 1L), (List<Object>) null), market);
+                List<Object> parsed = this.parseOHLCV(this.safeList(data, ((java.util.Objects.requireNonNullElse(dataLength, 0L).longValue() - (long) (i)) - 1L), null), market);
                 (stored).append(parsed);
             }
         } else {
@@ -285,63 +272,41 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         (client).resolve(stored, messageHash);
     }
 
-    /**
-     * @method
-     * @name bitfinex#watchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    /** @description get the list of most recent trades for a particular symbol */
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribe("trades", symbol, parameters)).join());
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribe("trades", symbol, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
+    }
+
+    /** @description unWatches the list of most recent trades for a particular symbol */
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
+    }
+
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unSubscribe("trades", "trades", symbol, params)).join();
     }
 
     /**
-     * @method
-     * @name bitfinex#unWatchTrades
-     * @description unWatches the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
-    }
-
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.unSubscribe("trades", "trades", symbol, parameters)).join();
-    }
-
-    /**
-     * @method
-     * @name bitfinex#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -356,41 +321,27 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbol, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbol, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbol, since, limitResolved, true), Trade.class, Trade::new);
     }
 
-    /**
-     * @method
-     * @name bitfinex#watchTicker
-     * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    /** @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market */
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (Map<String, Object>) (Object) ((this.subscribe("ticker", symbol, parameters)).join());
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new Ticker((Map<String, Object>) (Object) ((this.subscribe("ticker", symbol, params)).join()));
     }
 
-    /**
-     * @method
-     * @name bitfinex#unWatchTicker
-     * @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
-    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, parameters));
+    /** @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market */
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, params));
     }
 
-    private Object unWatchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.unSubscribe("ticker", "ticker", symbol, parameters)).join();
+    private Object unWatchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unSubscribe("ticker", "ticker", symbol, params)).join();
     }
 
     public void handleMyTrade(Client client, List<Object> message, Map<String, Object> subscription) {
@@ -417,10 +368,10 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         // ]
         //
         String name = "myTrade";
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, 2L, (List<Object>) null));
+        List<Object> data = this.safeList(message, 2L, null);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("result", data);
-        Map<String, Object> trade = this.parseWsTrade(_m0, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(_m0, null);
         String symbol = (String) (((trade) == null ? null : (trade).get("symbol")));
         Map<String, Object> market = this.market(symbol);
         String marketId = this.safeString(market, "id", "");
@@ -481,13 +432,13 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         Long messageLength = Long.valueOf((long) (message).size());
         if (java.util.Objects.equals(messageLength, 2L)) {
             // initial snapshot
-            List<Object> trades = (List<Object>) (Object) (this.safeList(message, 1L, new ArrayList<Object>()));
+            List<Object> trades = this.safeList(message, 1L, new ArrayList<Object>());
             // needs to be reversed to make chronological order
             Long length = Long.valueOf((long) (trades).size());
             for (int i = 0; i < java.util.Objects.requireNonNullElse(length, 0L).intValue(); i++) {
                 Long index = Long.valueOf(((java.util.Objects.requireNonNullElse(length, 0L).longValue() - (long) (i)) - 1L));
                 Map<String, Object> _m0 = new HashMap<String, Object>();
-                _m0.put("result", this.safeList(trades, index, (List<Object>) null));
+                _m0.put("result", this.safeList(trades, index, null));
                 Map<String, Object> parsed = this.parseWsTrade(_m0, market);
                 (stored).append(parsed);
             }
@@ -499,7 +450,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
                 // since te and tu updates are duplicated on the public stream
                 return;
             }
-            List<Object> trade = (List<Object>) (Object) (this.safeList(message, 2L, new ArrayList<Object>()));
+            List<Object> trade = this.safeList(message, 2L, new ArrayList<Object>());
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("result", trade);
             Map<String, Object> parsed2 = this.parseWsTrade(_m1, market);
@@ -554,7 +505,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         //       1655110144596
         //    ]
         //
-        List<Object> trade = (List<Object>) (Object) (this.safeList(tradeResult, "result", new ArrayList<Object>()));
+        List<Object> trade = this.safeList(tradeResult, "result", new ArrayList<Object>());
         Long numFields = Long.valueOf((long) (trade).size());
         Boolean isPublic = ((numFields) != null && ((numFields).longValue() <= (8L)));
         String marketId = null;
@@ -589,7 +540,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         }
         String symbol = this.safeSymbol(marketId, marketResolved, null, null);
         String feeValue = this.safeString(trade, 9L);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeValue) != null)) {
             String currencyId = this.safeString(trade, 10L);
             String code = this.safeCurrencyCode(currencyId, null);
@@ -638,7 +589,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         //     ]
         //  ]
         //
-        List<Object> ticker = (List<Object>) (Object) (this.safeList(message, 1L, (List<Object>) null));
+        List<Object> ticker = this.safeList(message, 1L, null);
         String marketId = this.safeString(subscription, "symbol", "");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeSymbol(marketId, null, null, null);
@@ -692,21 +643,13 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         return this.safeTicker(_m0, marketResolved);
     }
 
-    /**
-     * @method
-     * @name bitfinex#watchOrderBook
-     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    /** @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data */
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((limit) != null)) {
             if ((((!java.util.Objects.equals(limit, 25L))) && ((!java.util.Objects.equals(limit, 100L))))) {
                 throw new ExchangeError((this.id + " watchOrderBook limit argument must be undefined, 25 or 100"));
@@ -721,8 +664,8 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         if (((limit) != null)) {
             (request).put("len", limit);
         }
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribe("book", symbol, this.deepExtend(request, parameters))).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribe("book", symbol, this.deepExtend(request, params))).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     public void handleOrderBook(Client client, List<Object> message, Map<String, Object> subscription) {
@@ -770,7 +713,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
             }
             Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
             if (Boolean.TRUE.equals(isRaw)) {
-                List<Object> deltas = (List<Object>) (Object) (this.safeList(message, 1L, new ArrayList<Object>()));
+                List<Object> deltas = this.safeList(message, 1L, new ArrayList<Object>());
                 for (int i = 0; i < (int) ((long) (deltas).size()); i++) {
                     List<Object> rawDelta = (List<Object>) (((deltas) == null || (i) < 0 || (i) >= (deltas).size() ? null : (deltas).get(i)));
                     Double delta2 = this.safeNumber(rawDelta, 2L, null);
@@ -782,9 +725,9 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
                     (bookside).storeArray(new ArrayList<Object>(Arrays.asList(price, size, idString)));
                 }
             } else {
-                List<Object> deltas2 = (List<Object>) (Object) (this.safeList(message, 1L, new ArrayList<Object>()));
+                List<Object> deltas2 = this.safeList(message, 1L, new ArrayList<Object>());
                 for (int i2 = 0; i2 < (int) ((long) (deltas2).size()); i2++) {
-                    List<Object> delta = (List<Object>) (Object) (this.safeList(deltas2, i2, (List<Object>) null));
+                    List<Object> delta = this.safeList(deltas2, i2, null);
                     Double deltaAmount = this.safeNumber(delta, 2L, null);
                     if (((deltaAmount) == null)) {
                         continue;
@@ -801,7 +744,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
             (client).resolve(orderbook, messageHash);
         } else {
             Map<String, Object> orderbook2 = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
-            List<Object> deltas3 = (List<Object>) (Object) (this.safeList(message, 1L, (List<Object>) null));
+            List<Object> deltas3 = this.safeList(message, 1L, null);
             Map<String, Object> orderbookItem = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
             if (Boolean.TRUE.equals(isRaw)) {
                 String price3 = this.safeString(deltas3, 1L);
@@ -839,7 +782,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         }
         Map<String, Object> book = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
         Long depth = 25L;
-        List<String> stringArray = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> stringArray = new ArrayList<String>();
         io.github.ccxt.ws.OrderBookSide bids = (io.github.ccxt.ws.OrderBookSide) (((book) == null ? null : (book).get("bids")));
         io.github.ccxt.ws.OrderBookSide asks = (io.github.ccxt.ws.OrderBookSide) (((book) == null ? null : (book).get("asks")));
         String prec = this.safeString(subscription, "prec", "P0");
@@ -847,8 +790,8 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         Long idToCheck = Long.valueOf(((Boolean.TRUE.equals(isRaw)) ? (2L) : (0L)));
         // pepperoni pizza from bitfinex
         for (int i = 0; i < java.util.Objects.requireNonNullElse(depth, 0L).intValue(); i++) {
-            List<Object> bid = (List<Object>) (Object) (this.safeList(bids, i, (List<Object>) null));
-            List<Object> ask = (List<Object>) (Object) (this.safeList(asks, i, (List<Object>) null));
+            List<Object> bid = this.safeList(bids, i, null);
+            List<Object> ask = this.safeList(asks, i, null);
             if (((bid) != null)) {
                 String bidId = this.numberToString(this.safeNumber(bid, idToCheck, null));
                 if (((bidId) != null)) {
@@ -888,25 +831,21 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
     }
 
     /**
-     * @method
-     * @name bitfinex#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {str} [params.type] spot or contract if not provided this.options['defaultType'] is used
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String balanceType = this.safeString(parameters, "wallet", "exchange");
+        String balanceType = this.safeString(params, "wallet", "exchange");
         String messageHash = ("balance:" + balanceType);
-        return (Map<String, Object>) (Object) ((this.subscribePrivate(messageHash)).join());
+        return new Balances((Map<String, Object>) (Object) ((this.subscribePrivate(messageHash)).join()));
     }
 
     public void handleBalance(Client client, List<Object> message, Map<String, Object> subscription) {
@@ -973,15 +912,15 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         //   ]
         //
         String updateType = this.safeString(message, 1L);
-        List<Object> payload = (List<Object>) (Object) (this.safeList(message, 2L, new ArrayList<Object>()));
+        List<Object> payload = this.safeList(message, 2L, new ArrayList<Object>());
         Boolean isSnapshot = (java.util.Objects.equals(updateType, "ws"));
         Long snapshotLength = Long.valueOf((long) (payload).size());
         Long balancesLength = ((Boolean.TRUE.equals(isSnapshot)) ? (snapshotLength) : (Long.valueOf(1L)));
         Map<String, Object> updatedTypes = new HashMap<String, Object>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(balancesLength, 0L).intValue(); i++) {
-            List<Object> rawBalance = (List<Object>) (Object) (this.safeList(message, 2L, new ArrayList<Object>()));
+            List<Object> rawBalance = this.safeList(message, 2L, new ArrayList<Object>());
             if (Boolean.TRUE.equals(isSnapshot)) {
-                rawBalance = (List<Object>) (Object) (this.safeList(payload, i, new ArrayList<Object>()));
+                rawBalance = this.safeList(payload, i, new ArrayList<Object>());
             }
             String currencyId = this.safeString(rawBalance, 1L);
             String code = this.safeCurrencyCode(currencyId, null);
@@ -1048,10 +987,10 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         String channelId = this.safeString(message, "chanId", "");
         String unSubChannel = ("unsubscribe:" + channelId);
         String subMessageHash = this.safeString(client.subscriptions, unSubChannel, "");
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, ("unsubscribe:" + subMessageHash), (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, ("unsubscribe:" + subMessageHash), null);
         (client.subscriptions).remove(unSubChannel);
         List<String> messageHashes = (List<String>) (Object) (this.safeStringList(subscription, new ArrayList<String>(Arrays.asList("messageHashes"))));
-        List<String> subMessageHashes = (List<String>) (Object) (this.safeList(subscription, "subMessageHashes", new ArrayList<Object>()));
+        List<String> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>());
         if (((messageHashes) != null)) {
             for (int i = 0; i < (int) ((long) (messageHashes).size()); i++) {
                 String messageHash = ((messageHashes) == null || (i) < 0 || (i) >= (messageHashes).size() ? null : (messageHashes).get(i));
@@ -1108,12 +1047,12 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         return message;
     }
 
-    public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Boolean> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Boolean authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         Client client = this.client(url);
         String messageHash = "authenticated";
@@ -1130,7 +1069,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
             request.put("authNonce", nonce);
             request.put("authPayload", payload);
             request.put("event", event);
-            Map<String, Object> message = this.extend(request, parameters);
+            Map<String, Object> message = this.extend(request, params);
             this.<Object>watch(url, messageHash, message, messageHash, null);
         }
         return (Boolean) ((future).getFuture().join());
@@ -1155,22 +1094,13 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         }
     }
 
-    /**
-     * @method
-     * @name bitfinex#watchOrders
-     * @description watches information on multiple orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    /** @description watches information on multiple orders made by the user */
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1185,7 +1115,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbol, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbol, since, limitResolved, true), Order.class, Order::new);
     }
 
     public void handleOrders(Client client, List<Object> message, Map<String, Object> subscription) {
@@ -1229,7 +1159,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         //        ]
         //    ]
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, 2L, new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, 2L, new ArrayList<Object>());
         String messageType = this.safeString(message, 1L);
         if (((this.orders) == null)) {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
@@ -1243,13 +1173,13 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
                 return;
             }
             for (int i = 0; i < (int) ((long) (data).size()); i++) {
-                Map<String, Object> parsed = this.parseWsOrderRow((List<Object>) (Object) (this.safeList(data, i, new ArrayList<Object>())), (Map<String, Object>) null);
+                Map<String, Object> parsed = this.parseWsOrderRow(this.safeList(data, i, new ArrayList<Object>()), null);
                 String symbol = this.safeString(parsed, "symbol", "");
                 (symbolIds).put(symbol, true);
                 (orders).append(parsed);
             }
         } else {
-            Map<String, Object> parsed2 = this.parseWsOrderRow(data, (Map<String, Object>) null);
+            Map<String, Object> parsed2 = this.parseWsOrderRow(data, null);
             (orders).append(parsed2);
             String symbol2 = this.safeString(parsed2, "symbol", "");
             (symbolIds).put(symbol2, true);

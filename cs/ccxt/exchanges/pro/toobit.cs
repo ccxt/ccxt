@@ -568,9 +568,7 @@ public partial class toobit : ccxt.toobit
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        (string?, IDictionary<string, object>) _tuple23 = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "channel", "depth");
-        string channel = _tuple23.Item1;
-        IDictionary<string, object> paramsChannel = _tuple23.Item2;
+        (string channel, IDictionary<string, object> paramsChannel) = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "channel", "depth");
         List<object> messageHashes = new List<object>();
         for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
@@ -578,7 +576,7 @@ public partial class toobit : ccxt.toobit
             messageHashes.Add(((("orderBook::" + symbol) + "::") + channel));
         }
         IList<object> marketIds = this.marketIds(symbolsNormalized);
-        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item24) == true ? _item24 : null)?.TryGetValue("common", out var _item25) == true ? _item25 : null))) + "/quote/ws/v1");
+        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item23) == true ? _item23 : null)?.TryGetValue("common", out var _item24) == true ? _item24 : null))) + "/quote/ws/v1");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", String.Join(",", marketIds) }, { "topic", channel }, { "event", "sub" } };
         ccxt.pro.IOrderBook orderbook = await this.watchMultiple<ccxt.pro.IOrderBook>(url, messageHashes, this.extend(request, paramsChannel), messageHashes);
         return orderbook.limit().Copy();
@@ -715,9 +713,7 @@ public partial class toobit : ccxt.toobit
             await this.loadMarkets();
         }
         await this.authenticate();
-        IList<object> _tuple26 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string marketType = ((string)_tuple26[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple26[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
         bool isSpot = ((marketType == "spot"));
         string type = "contract";
         if (isSpot)
@@ -933,7 +929,7 @@ public partial class toobit : ccxt.toobit
         orders.append(ccxt.BaseExchange.FromOrder(order));
         string messageHash = "orders";
         client.resolve(orders, messageHash);
-        messageHash = ("orders:" + (order.symbol is { Length: > 0 } _text27 ? _text27 : ""));
+        messageHash = ("orders:" + (order.symbol is { Length: > 0 } _text25 ? _text25 : ""));
         client.resolve(orders, messageHash);
     }
 
@@ -1026,7 +1022,7 @@ public partial class toobit : ccxt.toobit
         }
         ccxt.Trade trade = this.parseMyTrade(message);
         myTrades.append(ccxt.BaseExchange.FromTrade(trade));
-        string messageHash = ("myTrades:" + (trade.symbol is { Length: > 0 } _text28 ? _text28 : ""));
+        string messageHash = ("myTrades:" + (trade.symbol is { Length: > 0 } _text26 ? _text26 : ""));
         client.resolve(myTrades, messageHash);
         messageHash = "myTrades";
         client.resolve(myTrades, messageHash);
@@ -1296,7 +1292,7 @@ public partial class toobit : ccxt.toobit
 
     public virtual string getUserStreamUrl()
     {
-        string wsBaseUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item29) == true ? _item29 : null)?.TryGetValue("common", out var _item30) == true ? _item30 : null));
+        string wsBaseUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item27) == true ? _item27 : null)?.TryGetValue("common", out var _item28) == true ? _item28 : null));
         string listenKey = this.safeString((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "listenKey", "");
         return ((wsBaseUrl + "/api/v1/ws/") + listenKey);
     }

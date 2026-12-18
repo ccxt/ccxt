@@ -662,9 +662,7 @@ public partial class independentreserve : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple4 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple4[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -676,9 +674,7 @@ public partial class independentreserve : Exchange
         {
             request["destinationTag"] = tagWithdrawTag;
         }
-        (string?, IDictionary<string, object>) _tuple5 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple5.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple5.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         if ((networkCode != null))
         {
             throw new BadRequest((this.id + " withdraw () does not accept params[\"networkCode\"]"));

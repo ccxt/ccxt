@@ -3945,10 +3945,8 @@ class bitget extends Exchange {
             if (($parsedMarket !== null) && $this->safe_bool($parsedMarket, 'spot', false)) {
                 $instrument = $this->safe_dict($spotInstruments, $this->safe_string($parsedMarket, 'id', ''));
                 if ($instrument !== null) {
-                    // only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-                    $assetType = $this->safe_string_lower($instrument, 'symbolType');
-                    $isReality = ($this->safe_string_lower($instrument, 'isReality') === 'yes');
-                    $parsedMarket['stock'] = ($assetType === 'stock') || (($assetType === null) && $isReality);
+                    // only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
+                    $parsedMarket['stock'] = ($this->safe_string_lower($instrument, 'isReality') === 'yes');
                 }
             }
             $result[] = $parsedMarket;
@@ -3965,8 +3963,11 @@ class bitget extends Exchange {
         $assetType = $this->safe_string_lower($market, 'symbolType');
         $reality = $this->safe_string_lower($market, 'isReality');
         $isReality = ($reality === 'yes');
-        $stock = ($assetType === 'stock') || (($assetType === null) && $isReality);
         $category = $this->safe_string($market, 'category');
+        $stock = ($assetType === 'stock') || (($assetType === null) && $isReality);
+        if ($category === 'SPOT') {
+            $stock = $isReality;
+        }
         if ($category !== null) {
             $utaMarket = $this->parse_uta_market($market, $stock);
             return $this->safe_market_structure($this->extend(array(), $utaMarket));

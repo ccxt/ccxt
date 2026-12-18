@@ -40,7 +40,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Woo extends WooApi {
     public Woo() {
@@ -56,20 +55,16 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://developer.woox.io/api-reference/endpoint/public_data/systemInfo
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v3PublicGetSystemInfo(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v3PublicGetSystemInfo(params)).join();
         //
         //     {
         //         "success": true,
@@ -95,24 +90,21 @@ public class Woo extends WooApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name woo#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://developer.woox.io/api-reference/endpoint/public_data/systemInfo
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v3PublicGetSystemInfo(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v3PublicGetSystemInfo(params)).join();
         //
         //     {
         //         "success": true,
@@ -128,23 +120,19 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchMarkets
      * @description retrieves data on all markets for woo
      * @see https://developer.woox.io/api-reference/endpoint/public_data/instruments
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v3PublicGetInstruments(parameters)).join();
+        Map<String, Object> response = (this.v3PublicGetInstruments(params)).join();
         //
         //     {
         //         "success": true,
@@ -178,7 +166,7 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         return this.parseMarkets(rows);
     }
 
@@ -275,22 +263,15 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://developer.woox.io/api-reference/endpoint/public_data/marketTrades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -300,7 +281,7 @@ public class Woo extends WooApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.v3PublicGetMarketTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PublicGetMarketTrades(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -320,8 +301,8 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTrades(rows, market, since, limit, new HashMap<String, Object>());
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(rows, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -398,7 +379,7 @@ public class Woo extends WooApi {
 
     public Map<String, Object> parseTokenAndFeeTemp(Map<String, Object> item, List<String> feeTokenKeys, List<String> feeAmountKeys) {
         String feeCost = this.safeStringN(item, feeAmountKeys);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             String feeCurrencyId = this.safeStringN(item, feeTokenKeys);
             String feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId, null);
@@ -424,29 +405,24 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_tradingFee
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.portfolioMargin] set to true if you would like to fetch trading fees in a portfolio margin account
      * @param {string} [params.subType] "linear" or "inverse"
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v3PrivateGetTradeTradingFee(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetTradeTradingFee(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -459,27 +435,24 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseTradingFee(data, market);
+        return new TradingFeeInterface(this.parseTradingFee(data, market));
     }
 
     /**
-     * @method
-     * @name woo#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://developer.woox.io/api-reference/endpoint/account/get_account_info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v3PrivateGetAccountInfo(parameters)).join();
+        Map<String, Object> response = (this.v3PrivateGetAccountInfo(params)).join();
         //
         //     {
         //         "success": true,
@@ -517,7 +490,7 @@ public class Woo extends WooApi {
         Map<String, Object> result = new HashMap<String, Object>();
         List<String> symbols = this.symbols;
         if (((symbols) == null)) {
-            return result;
+            return new TradingFees(result);
         }
         for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
             String symbol = ((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i));
@@ -530,25 +503,22 @@ public class Woo extends WooApi {
             _m0.put("tierBased", true);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name woo#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://docs.woox.io/#available-token-public
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> result = new HashMap<String, Object>();
-        CompletableFuture<?> tokenResponsePromise = (CompletableFuture<?>) (Object) (this.v1PublicGetToken(parameters));
+        CompletableFuture<?> tokenResponsePromise = (CompletableFuture<?>) (Object) (this.v1PublicGetToken(params));
         //
         //    {
         //      "rows": [
@@ -594,7 +564,7 @@ public class Woo extends WooApi {
         // }
         //
         // only make one request for currencies...
-        CompletableFuture<?> tokenNetworkResponsePromise = (CompletableFuture<?>) (Object) (this.v1PublicGetTokenNetwork(parameters));
+        CompletableFuture<?> tokenNetworkResponsePromise = (CompletableFuture<?>) (Object) (this.v1PublicGetTokenNetwork(params));
         //
         // {
         //     "rows": [
@@ -626,8 +596,8 @@ public class Woo extends WooApi {
         List<Object> _arr0 = (CompletableFuture.allOf(tokenResponsePromise, tokenNetworkResponsePromise).thenApply(_v1 -> (List<Object>) new ArrayList<Object>(Arrays.asList((tokenResponsePromise).join(), (tokenNetworkResponsePromise).join())))).join();
         Map<String, Object> tokenResponse = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> tokenNetworkResponse = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> tokenRows = (List<Object>) (Object) (this.safeList(tokenResponse, "rows", new ArrayList<Object>()));
-        List<Object> tokenNetworkRows = (List<Object>) (Object) (this.safeList(tokenNetworkResponse, "rows", new ArrayList<Object>()));
+        List<Object> tokenRows = this.safeList(tokenResponse, "rows", new ArrayList<Object>());
+        List<Object> tokenNetworkRows = this.safeList(tokenNetworkResponse, "rows", new ArrayList<Object>());
         Map<String, Object> networksById = this.groupBy(tokenNetworkRows, "token");
         Map<String, Object> tokensById = this.groupBy(tokenRows, "balance_token");
         List<String> currencyIds = new ArrayList<String>((tokensById).keySet());
@@ -712,21 +682,16 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
      * @see https://developer.woox.io/api-reference/endpoint/trading/post_order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -734,25 +699,20 @@ public class Woo extends WooApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
             throw new NotSupported((this.id + " createMarketBuyOrderWithCost() supports spot orders only"));
         }
-        return (this.createOrder(symbol, "market", "buy", cost, 1.0, parameters)).join();
+        return new Order((this.createOrder(symbol, "market", "buy", cost, 1.0, params)).join());
     }
 
     /**
-     * @method
-     * @name woo#createMarketSellOrderWithCost
      * @description create a market sell order by providing the symbol and cost
      * @see https://developer.woox.io/api-reference/endpoint/trading/post_order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -760,85 +720,71 @@ public class Woo extends WooApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
             throw new NotSupported((this.id + " createMarketSellOrderWithCost() supports spot orders only"));
         }
-        return (this.createOrder(symbol, "market", "sell", cost, 1.0, parameters)).join();
+        return new Order((this.createOrder(symbol, "market", "sell", cost, 1.0, params)).join());
     }
 
     /**
-     * @method
-     * @name woo#createTrailingAmountOrder
      * @description create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
      * @see https://developer.woox.io/api-reference/endpoint/trading/post_algo_order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
      * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
      * @param {float} trailingAmount the quote amount to trail away from the current market price
      * @param {float} trailingTriggerPrice the price to activate a trailing order, default uses the price argument
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createTrailingAmountOrder(String symbol, String type, String side, Double amount, Double price, Object trailingAmount, Object trailingTriggerPrice, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createTrailingAmountOrderCore(symbol, type, side, amount, price, trailingAmount, trailingTriggerPrice, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createTrailingAmountOrder(String symbol, String type, String side, Double amount, Double price, Object trailingAmount, Object trailingTriggerPrice, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createTrailingAmountOrderCore(symbol, type, side, amount, price, trailingAmount, trailingTriggerPrice, params));
     }
 
-    private Object createTrailingAmountOrderCore(String symbol, String type, String side, Double amount, Double price, Object trailingAmount, Object trailingTriggerPrice, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createTrailingAmountOrderCore(String symbol, String type, String side, Double amount, Double price, Object trailingAmount, Object trailingTriggerPrice, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((trailingAmount) == null)) {
             throw new ArgumentsRequired((this.id + " createTrailingAmountOrder() requires a trailingAmount argument"));
         }
         if (((trailingTriggerPrice) == null)) {
             throw new ArgumentsRequired((this.id + " createTrailingAmountOrder() requires a trailingTriggerPrice argument"));
         }
-        (parameters).put("trailingAmount", trailingAmount);
-        (parameters).put("trailingTriggerPrice", trailingTriggerPrice);
-        return (this.createOrder(symbol, type, side, amount, price, parameters)).join();
+        (params).put("trailingAmount", trailingAmount);
+        (params).put("trailingTriggerPrice", trailingTriggerPrice);
+        return new Order((this.createOrder(symbol, type, side, amount, price, params)).join());
     }
 
     /**
-     * @method
-     * @name woo#createTrailingPercentOrder
      * @description create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
      * @see https://developer.woox.io/api-reference/endpoint/trading/post_algo_order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
      * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
      * @param {float} trailingPercent the percent to trail away from the current market price
      * @param {float} trailingTriggerPrice the price to activate a trailing order, default uses the price argument
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createTrailingPercentOrder(String symbol, String type, String side, Double amount, Double price, Double trailingPercent, Double trailingTriggerPrice, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createTrailingPercentOrderCore(symbol, type, side, amount, price, trailingPercent, trailingTriggerPrice, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createTrailingPercentOrder(String symbol, String type, String side, Double amount, Double price, Double trailingPercent, Double trailingTriggerPrice, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createTrailingPercentOrderCore(symbol, type, side, amount, price, trailingPercent, trailingTriggerPrice, params));
     }
 
-    private Object createTrailingPercentOrderCore(String symbol, String type, String side, Double amount, Double price, Double trailingPercent, Double trailingTriggerPrice, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createTrailingPercentOrderCore(String symbol, String type, String side, Double amount, Double price, Double trailingPercent, Double trailingTriggerPrice, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((trailingPercent) == null)) {
             throw new ArgumentsRequired((this.id + " createTrailingPercentOrder() requires a trailingPercent argument"));
         }
         if (((trailingTriggerPrice) == null)) {
             throw new ArgumentsRequired((this.id + " createTrailingPercentOrder() requires a trailingTriggerPrice argument"));
         }
-        (parameters).put("trailingPercent", trailingPercent);
-        (parameters).put("trailingTriggerPrice", trailingTriggerPrice);
-        return (this.createOrder(symbol, type, side, amount, price, parameters)).join();
+        (params).put("trailingPercent", trailingPercent);
+        (params).put("trailingTriggerPrice", trailingTriggerPrice);
+        return new Order((this.createOrder(symbol, type, side, amount, price, params)).join());
     }
 
     /**
-     * @method
-     * @name woo#createOrder
      * @description create a trade order
      * @see https://developer.woox.io/api-reference/endpoint/trading/post_order
      * @see https://developer.woox.io/api-reference/endpoint/trading/post_algo_order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] *for swap markets only* 'cross' or 'isolated', default 'cross'
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {object} [params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
@@ -851,16 +797,15 @@ public class Woo extends WooApi {
      * @param {string} [params.trailingPercent] the percent to trail away from the current market price
      * @param {string} [params.trailingTriggerPrice] the price to trigger a trailing order, default uses the price argument
      * @param {string} [params.position_side] 'SHORT' or 'LONG' - if position mode is HEDGE_MODE and the trading involves futures, then is required, otherwise this parameter is not required
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Boolean reduceOnly = this.safeBool2(parameters, "reduceOnly", "reduce_only", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("reduceOnly", "reduce_only")));
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Boolean reduceOnly = this.safeBool2(params, "reduceOnly", "reduce_only", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("reduceOnly", "reduce_only")));
         String orderType = (type).toUpperCase();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -877,8 +822,8 @@ public class Woo extends WooApi {
             (request).put("marginMode", this.encodeMarginMode(marginMode));
         }
         String triggerPrice = this.safeString2(paramsMarginMode, "triggerPrice", "stopPrice");
-        Map<String, Object> stopLoss = this.safeDict(paramsMarginMode, "stopLoss", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(paramsMarginMode, "takeProfit", (Map<String, Object>) null);
+        Map<String, Object> stopLoss = this.safeDict(paramsMarginMode, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(paramsMarginMode, "takeProfit", null);
         String stopLossValue = this.safeString(paramsMarginMode, "stopLoss");
         String takeProfitValue = this.safeString(paramsMarginMode, "takeProfit");
         Boolean hasStopLoss = (((((stopLoss) != null))) || ((((stopLossValue) != null))));
@@ -890,7 +835,7 @@ public class Woo extends WooApi {
         Boolean isTrailingAmountOrder = ((trailingAmount) != null);
         Boolean isTrailingPercentOrder = ((trailingPercent) != null);
         Boolean isTrailing = ((Boolean.TRUE.equals(isTrailingAmountOrder)) || (Boolean.TRUE.equals(isTrailingPercentOrder)));
-        Boolean isConditional = ((((((((Boolean.TRUE.equals(isTrailing)) || (((triggerPrice) != null)))) || (Boolean.TRUE.equals(hasStopLoss)))) || (Boolean.TRUE.equals(hasTakeProfit)))) || ((((this.safeList(paramsMarginMode, "childOrders", (List<Object>) null)) != null))));
+        Boolean isConditional = ((((((((Boolean.TRUE.equals(isTrailing)) || (((triggerPrice) != null)))) || (Boolean.TRUE.equals(hasStopLoss)))) || (Boolean.TRUE.equals(hasTakeProfit)))) || ((((this.safeList(paramsMarginMode, "childOrders", null)) != null))));
         Boolean isMarket = java.util.Objects.equals(orderType, "MARKET");
         String timeInForce = this.safeStringLower(paramsMarginMode, "timeInForce");
         Boolean postOnly = this.isPostOnly(isMarket, false, paramsMarginMode);
@@ -1032,10 +977,10 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        data = this.safeDict(this.safeList(data, "rows", (List<Object>) null), 0L, data);
+        data = this.safeDict(this.safeList(data, "rows", null), 0L, data);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("timestamp", this.safeString(response, "timestamp"));
-        return this.parseOrder(this.extend(data, _m1), market);
+        return new Order(this.parseOrder(this.extend(data, _m1), market));
     }
 
     public String encodeMarginMode(String mode) {
@@ -1046,18 +991,13 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#editOrder
      * @description edit a trade order
      * @see https://developer.woox.io/api-reference/endpoint/trading/edit_order
      * @see https://developer.woox.io/api-reference/endpoint/trading/edit_algo_order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] client order id of the order to edit, used instead of the id argument
      * @param {boolean} [params.trigger] whether the order is a trigger/algo order, set to true to edit an algo order without passing trigger parameters
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
@@ -1066,14 +1006,13 @@ public class Woo extends WooApi {
      * @param {string} [params.trailingAmount] the quote amount to trail away from the current market price
      * @param {string} [params.trailingPercent] the percent to trail away from the current market price
      * @param {string} [params.trailingTriggerPrice] the price to trigger a trailing order, default uses the price argument
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1085,16 +1024,16 @@ public class Woo extends WooApi {
         if (((amount) != null)) {
             (request).put("quantity", this.amountToPrecision(symbol, amount));
         }
-        String clientOrderIdUnified = this.safeString2(parameters, "clOrdID", "clientOrderId");
-        String clientOrderIdExchangeSpecific = this.safeString(parameters, "client_order_id", clientOrderIdUnified);
+        String clientOrderIdUnified = this.safeString2(params, "clOrdID", "clientOrderId");
+        String clientOrderIdExchangeSpecific = this.safeString(params, "client_order_id", clientOrderIdUnified);
         Boolean isByClientOrder = ((clientOrderIdExchangeSpecific) != null);
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")), null);
+        Double triggerPrice = this.safeNumberN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")), null);
         if (((triggerPrice) != null)) {
             (request).put("triggerPrice", this.priceToPrecision(symbol, triggerPrice));
         }
-        String trailingTriggerPrice = this.safeString2(parameters, "trailingTriggerPrice", "activatedPrice", this.numberToString(price));
-        String trailingAmount = this.safeString2(parameters, "trailingAmount", "callbackValue");
-        String trailingPercent = this.safeString2(parameters, "trailingPercent", "callbackRate");
+        String trailingTriggerPrice = this.safeString2(params, "trailingTriggerPrice", "activatedPrice", this.numberToString(price));
+        String trailingAmount = this.safeString2(params, "trailingAmount", "callbackValue");
+        String trailingPercent = this.safeString2(params, "trailingPercent", "callbackRate");
         Boolean isTrailingAmountOrder = ((trailingAmount) != null);
         Boolean isTrailingPercentOrder = ((trailingPercent) != null);
         Boolean isTrailing = ((Boolean.TRUE.equals(isTrailingAmountOrder)) || (Boolean.TRUE.equals(isTrailingPercentOrder)));
@@ -1109,9 +1048,9 @@ public class Woo extends WooApi {
                 (request).put("callbackRate", convertedTrailingPercent);
             }
         }
-        Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id", "stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent", "trigger", "stop")));
-        Boolean isConditional = (((((((Boolean.TRUE.equals(isTrigger))) || (Boolean.TRUE.equals(isTrailing)))) || ((((triggerPrice) != null))))) || ((((this.safeList(paramsOmitted, "childOrders", (List<Object>) null)) != null))));
+        Boolean isTrigger = this.safeBool2(params, "trigger", "stop", false);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id", "stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent", "trigger", "stop")));
+        Boolean isConditional = (((((((Boolean.TRUE.equals(isTrigger))) || (Boolean.TRUE.equals(isTrailing)))) || ((((triggerPrice) != null))))) || ((((this.safeList(paramsOmitted, "childOrders", null)) != null))));
         if (Boolean.TRUE.equals(isConditional)) {
             if (Boolean.TRUE.equals(isByClientOrder)) {
                 (request).put("clientAlgoOrderId", clientOrderIdExchangeSpecific);
@@ -1141,36 +1080,30 @@ public class Woo extends WooApi {
         } else {
             (order).put("orderId", id);
         }
-        return this.parseOrder(order, market);
+        return new Order(this.parseOrder(order, market));
     }
 
     /**
-     * @method
-     * @name woo#cancelOrder
      * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_order
      * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_algo_order
      * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a trigger/algo order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("trigger", "stop")));
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Boolean isTrigger = this.safeBool2(params, "trigger", "stop", false);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("trigger", "stop")));
         if ((((!(Boolean.TRUE.equals(isTrigger)))) && ((((symbol) == null))))) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -1211,31 +1144,27 @@ public class Woo extends WooApi {
         } else {
             (data).put("orderId", id);
         }
-        return this.parseOrder(data, market);
+        return new Order(this.parseOrder(data, market));
     }
 
     /**
-     * @method
-     * @name woo#cancelAllOrders
      * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_orders_by_symbol
      * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_algo_orders
      * @description cancel all open orders in a market
      * @param {string} [symbol] unified market symbol, cancels orders in all markets when omitted
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] set to true to cancel only trigger/algo orders
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             Map<String, Object> market = this.market(symbol);
@@ -1259,20 +1188,17 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#cancelAllOrdersAfter
      * @description dead man's switch, cancel all orders after the given timeout
      * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_all_after
      * @param {number} timeout time in milliseconds, 0 represents cancel the timer
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters));
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, params));
     }
 
-    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1282,7 +1208,7 @@ public class Woo extends WooApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("triggerAfter", triggerAfter);
-        Map<String, Object> response = (this.v3PrivatePostTradeCancelAllAfter(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivatePostTradeCancelAllAfter(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -1296,32 +1222,27 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchOrder
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_order
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_algo_order
      * @description fetches information on an order made by the user
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a trigger/algo order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         Map<String, Object> request = new HashMap<String, Object>();
         String clientOrderId = this.safeString2(paramsOmitted, "clOrdID", "clientOrderId");
         if (java.util.Objects.equals(trigger, true)) {
@@ -1369,7 +1290,7 @@ public class Woo extends WooApi {
             //     }
             //
             Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-            return this.parseOrder(data, market);
+            return new Order(this.parseOrder(data, market));
         } else {
             if (((clientOrderId) != null)) {
                 (request).put("clientOrderId", clientOrderId);
@@ -1408,43 +1329,36 @@ public class Woo extends WooApi {
             //     }
             //
             Map<String, Object> data2 = this.safeDict(response2, "data", new HashMap<String, Object>());
-            return this.parseOrder(data2, market);
+            return new Order(this.parseOrder(data2, market));
         }
     }
 
     /**
-     * @method
-     * @name woo#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_orders
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_algo_orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a trigger/algo order
      * @param {boolean} [params.isTriggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, "page", 500L)).join()), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Boolean trigger = this.safeBool2(paramsPaginate, "stop", "trigger", null);
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         if (((symbol) != null)) {
@@ -1552,71 +1466,57 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name woo#fetchOpenOrders
      * @description fetches information on multiple orders made by the user
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_orders
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_algo_orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a trigger/algo order
      * @param {boolean} [params.isTriggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "INCOMPLETE");
-        Map<String, Object> extendedParams = this.extend(parameters, _m0);
+        Map<String, Object> extendedParams = this.extend(params, _m0);
         return (this.fetchOrders(symbol, since, limit, extendedParams)).join();
     }
 
     /**
-     * @method
-     * @name woo#fetchClosedOrders
      * @description fetches information on multiple orders made by the user
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_orders
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_algo_orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a trigger/algo order
      * @param {boolean} [params.isTriggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "COMPLETED");
-        Map<String, Object> extendedParams = this.extend(parameters, _m0);
+        Map<String, Object> extendedParams = this.extend(params, _m0);
         return (this.fetchOrders(symbol, since, limit, extendedParams)).join();
     }
 
@@ -1802,21 +1702,15 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://developer.woox.io/api-reference/endpoint/public_data/orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1826,7 +1720,7 @@ public class Woo extends WooApi {
         if (((limit) != null)) {
             (request).put("maxLevel", limit);
         }
-        Map<String, Object> response = (this.v3PublicGetOrderbook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PublicGetOrderbook(this.extend(request, params))).join();
         //
         // }
         //     {
@@ -1850,7 +1744,7 @@ public class Woo extends WooApi {
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(response, "timestamp");
-        return this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null);
+        return new OrderBook(this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1901,20 +1795,15 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market, swap markets only
      * @see https://developer.woox.io/api-reference/endpoint/public_data/futures
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1924,7 +1813,7 @@ public class Woo extends WooApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v3PublicGetFutures(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PublicGetFutures(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -1951,7 +1840,7 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(rows, 0L, new HashMap<String, Object>());
         Long numRows = Long.valueOf((long) (rows).size());
         if (java.util.Objects.equals(numRows, 0L)) {
@@ -1960,25 +1849,21 @@ public class Woo extends WooApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("timestamp", this.safeInteger(response, "timestamp"));
         Map<String, Object> ticker = this.extend(_m0, first);
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     /**
-     * @method
-     * @name woo#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market, only swap markets are supported
      * @see https://developer.woox.io/api-reference/endpoint/public_data/futures
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, swap markets only, all swap tickers are returned when not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] market type, must be 'swap' when no symbols are provided
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1996,9 +1881,9 @@ public class Woo extends WooApi {
             }
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, true, false);
-        Map<String, Object> paramsRequest = parameters;
+        Map<String, Object> paramsRequest = params;
         if (((symbolsNormalized) == null)) {
-            Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", (Map<String, Object>) null, parameters, "swap");
+            Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", null, params, "swap");
             String marketType = _arr0.first();
             Map<String, Object> paramsMarketType = _arr0.second();
             if (!java.util.Objects.equals(marketType, "swap")) {
@@ -2011,7 +1896,7 @@ public class Woo extends WooApi {
         // same as fetchTicker, with multiple rows
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
@@ -2026,31 +1911,25 @@ public class Woo extends WooApi {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("timestamp", timestamp);
             Map<String, Object> ticker = this.extend(_m1, row);
-            (result).add(this.parseTicker(ticker, (Map<String, Object>) null));
+            (result).add(this.parseTicker(ticker, null));
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name woo#fetchOHLCV
      * @see https://developer.woox.io/api-reference/endpoint/public_data/klineHistory
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2064,8 +1943,8 @@ public class Woo extends WooApi {
         if (((since) != null)) {
             (request).put("after", (java.util.Objects.requireNonNullElse(since, 0L).longValue() - 1L));
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         if (((until) != null)) {
             (request).put("before", until);
         }
@@ -2093,8 +1972,8 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseOHLCVs(rows, market, timeframe, since, limit, false);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(rows, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -2102,33 +1981,25 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://docs.woox.io/#get-trades
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("oid", id);
-        Map<String, Object> response = (this.v1PrivateGetOrderOidTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetOrderOidTrades(this.extend(request, params))).join();
         // {
         //     "success": true,
         //     "rows": [
@@ -2147,39 +2018,32 @@ public class Woo extends WooApi {
         //       }
         //     ]
         // }
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "rows", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, parameters);
+        List<Object> trades = this.safeList(response, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, params), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name woo#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://developer.woox.io/api-reference/endpoint/trading/get_transactions
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] set to true if you want to fetch trades with pagination
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -2226,26 +2090,23 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, paramsOmitted);
+        List<Object> trades = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, paramsOmitted), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name woo#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://developer.woox.io/api-reference/endpoint/account/get_account_info
      * @see https://developer.woox.io/api-reference/endpoint/account/sub_accounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        CompletableFuture<?> mainAccountPromise = (CompletableFuture<?>) (Object) (this.v3PrivateGetAccountInfo(parameters));
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        CompletableFuture<?> mainAccountPromise = (CompletableFuture<?>) (Object) (this.v3PrivateGetAccountInfo(params));
         //
         //     {
         //         "success": true,
@@ -2275,7 +2136,7 @@ public class Woo extends WooApi {
         //         "timestamp": 1752062807915
         //     }
         //
-        CompletableFuture<?> subAccountPromise = (CompletableFuture<?>) (Object) (this.v3PrivateGetAccountSubAccountsAll(parameters));
+        CompletableFuture<?> subAccountPromise = (CompletableFuture<?>) (Object) (this.v3PrivateGetAccountSubAccountsAll(params));
         //
         //     {
         //         "success": true,
@@ -2297,9 +2158,9 @@ public class Woo extends WooApi {
         Map<String, Object> mainData = this.safeDict(mainAccountResponse, "data", new HashMap<String, Object>());
         List<Object> mainRows = new ArrayList<Object>(Arrays.asList(mainData));
         Map<String, Object> subData = this.safeDict(subAccountResponse, "data", new HashMap<String, Object>());
-        List<Object> subRows = (List<Object>) (Object) (this.safeList(subData, "rows", new ArrayList<Object>()));
+        List<Object> subRows = this.safeList(subData, "rows", new ArrayList<Object>());
         List<Object> rows = this.arrayConcat(mainRows, subRows);
-        return this.parseAccounts(rows, parameters);
+        return BaseExchange.toArray(this.parseAccounts(rows, params), Account.class, Account::new);
     }
 
     public Map<String, Object> parseAccount(Map<String, Object> account) {
@@ -2344,23 +2205,19 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://developer.woox.io/api-reference/endpoint/assets/get_balances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v3PrivateGetAssetBalances(parameters)).join();
+        Map<String, Object> response = (this.v3PrivateGetAssetBalances(params)).join();
         //
         //     {
         //         "success": true,
@@ -2385,15 +2242,15 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseBalance(data);
+        return new Balances(this.parseBalance(data));
     }
 
     public Balances parseBalance(Map<String, Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "holding", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(response, "holding", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String code = this.safeCurrencyCode(this.safeString(balance, "token"), null);
             Map<String, Object> account = this.account();
             (account).put("total", this.safeString(balance, "holding"));
@@ -2406,26 +2263,21 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_deposit
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this method is TODO because of networks unification
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2445,17 +2297,17 @@ public class Woo extends WooApi {
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("network", this.safeString(request, "network"));
-        return this.parseDepositAddress(this.extend(data, _m1), currency);
+        return new DepositAddress(this.parseDepositAddress(this.extend(data, _m1), currency));
     }
 
-    public Pair<String, Map<String, Object>> getDedicatedNetworkId(Map<String, Object> currency, Map<String, Object> parameters) {
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+    public Pair<String, Map<String, Object>> getDedicatedNetworkId(Map<String, Object> currency, Map<String, Object> params) {
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCodeRaw = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> networks = this.safeDict(currency, "networks", new HashMap<String, Object>());
         String currencyCode = this.safeString(currency, "code", "");
         String networkCode = this.networkIdToCode(networkCodeRaw, currencyCode);
-        Map<String, Object> networkEntry = (((((networkCode) == null))) ? (null) : (this.safeDict(networks, networkCode, (Map<String, Object>) null)));
+        Map<String, Object> networkEntry = (((((networkCode) == null))) ? (null) : (this.safeDict(networks, networkCode, null)));
         if (((networkEntry) == null)) {
             List<String> supportedNetworks = new ArrayList<String>((networks).keySet());
             throw new BadRequest(((this.id + "  can not determine a network code, please provide unified \"network\" param, one from the following: ") + this.json(supportedNetworks)));
@@ -2477,22 +2329,22 @@ public class Woo extends WooApi {
         return _m0;
     }
 
-    public CompletableFuture<List<Object>> getAssetHistoryRows(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.getAssetHistoryRowsCore(code, since, limit, parameters));
+    public CompletableFuture<List<Object>> getAssetHistoryRows(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.getAssetHistoryRowsCore(code, since, limit, params));
     }
 
-    private List<Object> getAssetHistoryRowsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> getAssetHistoryRowsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("token", ((currency) == null ? null : (currency).get("id")));
         }
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((networkCode) != null)) {
@@ -2546,33 +2398,29 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         return rows;
     }
 
     /**
-     * @method
-     * @name woo#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered balance of the user
      * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_history
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, parameters)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, params)).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        return this.parseLedger(rows, currency, since, limit, parameters);
+        return BaseExchange.toArray(this.parseLedger(rows, currency, since, limit, params), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseLedgerEntry(Map<String, Object> item, Map<String, Object> currency) {
@@ -2652,74 +2500,56 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("tokenSide", "DEPOSIT");
-        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name woo#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("tokenSide", "WITHDRAW");
-        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name woo#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_history
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "BALANCE");
-        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, this.extend(request, parameters))).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, this.extend(request, params))).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        return this.parseTransactions(rows, currency, since, limit, this.omit(parameters, "tokenSide"));
+        return BaseExchange.toArray(this.parseTransactions(rows, currency, since, limit, this.omit(params, "tokenSide")), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -2791,23 +2621,18 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://developer.woox.io/api-reference/endpoint/assets/transfer
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2821,7 +2646,7 @@ public class Woo extends WooApi {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("applicationId", toAccount);
         request.put("to", _m1);
-        Map<String, Object> response = (this.v3PrivatePostAssetTransfer(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivatePostAssetTransfer(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -2840,29 +2665,24 @@ public class Woo extends WooApi {
             (transfer).put("fromAccount", fromAccount);
             (transfer).put("toAccount", toAccount);
         }
-        return transfer;
+        return new TransferEntry(transfer);
     }
 
     /**
-     * @method
-     * @name woo#fetchTransfers
      * @description fetch a history of internal transfers made on an account
      * @see https://developer.woox.io/api-reference/endpoint/assets/get_transfer_history
      * @param {string} code unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
      * @param {int} [limit] the maximum number of  transfers structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -2872,8 +2692,8 @@ public class Woo extends WooApi {
         if (((since) != null)) {
             (request).put("startTime", since);
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("until")));
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("until")));
         if (((until) != null)) {
             (request).put("endTime", until);
         }
@@ -2910,8 +2730,8 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTransfers(rows, currency, since, limit, paramsOmitted);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransfers(rows, currency, since, limit, paramsOmitted), TransferEntry.class, TransferEntry::new);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -2975,24 +2795,19 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#withdraw
      * @description make a withdrawal
      * @see https://developer.woox.io/api-reference/endpoint/assets/wallet_withdraw
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((this.markets) == null)) {
@@ -3032,26 +2847,22 @@ public class Woo extends WooApi {
         _m1.put("type", "withdrawal");
         _m1.put("status", "pending");
         Map<String, Object> transactionData = this.extend(data, _m1);
-        return this.parseTransaction(transactionData, currency);
+        return new Transaction(this.parseTransaction(transactionData, currency));
     }
 
     /**
-     * @method
-     * @name woo#repayMargin
      * @description repay borrowed margin and interest
      * @see https://docs.woox.io/#repay-interest
      * @param {string} code unified currency code of the currency to repay
      * @param {float} amount the amount to repay
      * @param {string} symbol not used by woo.repayMargin ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<MarginLoan> repayMargin(String code, Double amount, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.repayMarginCore(code, amount, symbol, parameters)).thenApply(MarginLoan::new);
+    public CompletableFuture<MarginLoan> repayMargin(String code, Double amount, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.repayMarginCore(code, amount, symbol, params));
     }
 
-    private Object repayMarginCore(String code, Double amount, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginLoan repayMarginCore(String code, Double amount, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3060,7 +2871,7 @@ public class Woo extends WooApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("token", ((currency) == null ? null : (currency).get("id")));
         request.put("amount", this.currencyToPrecision(code, amount, null));
-        Map<String, Object> response = (this.v1PrivatePostInterestRepay(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostInterestRepay(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -3070,7 +2881,7 @@ public class Woo extends WooApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("amount", amount);
         _m0.put("symbol", symbolResolved);
-        return this.extend(transaction, _m0);
+        return new MarginLoan(this.extend(transaction, _m0));
     }
 
     public Map<String, Object> parseMarginLoan(Map<String, Object> info, Map<String, Object> currency) {
@@ -3094,21 +2905,21 @@ public class Woo extends WooApi {
         return Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - java.util.Objects.requireNonNullElse(this.safeInteger(this.options, "timeDifference", 0L), 0L).longValue()));
     }
 
-    public Map<String, Object> sign(String path, List<String> section, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> section, String method, Object params) {
         if (section == null) { section = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String version = ((section) == null || (0) < 0 || (0) >= (section).size() ? null : (section).get(0));
         String access = ((section) == null || (1) < 0 || (1) >= (section).size() ? null : (section).get(1));
-        String pathWithParams = this.implodeParams(path, parameters);
+        String pathWithParams = this.implodeParams(path, params);
         String baseApiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), access);
         if (((baseApiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String urlPrefix = (((this.implodeHostname(baseApiUrl) + "/") + version) + "/");
-        Map<String, Object> paramsSorted = this.keysort(this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> paramsSorted = this.keysort(this.omit(params, this.extractParams(path)));
         String url = urlPrefix;
         if (java.util.Objects.equals(access, "public")) {
             String publicUrl = ((urlPrefix + "public/") + pathWithParams);
@@ -3233,34 +3044,29 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://developer.woox.io/api-reference/endpoint/futures/get_fundingFee_history
-     * @param {string} [symbol] unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join()), FundingHistory.class, FundingHistory::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -3305,8 +3111,8 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseIncomes(rows, market, since, limit);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseIncomes(rows, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> fundingRate, Map<String, Object> market) {
@@ -3363,45 +3169,35 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchFundingInterval
      * @description fetch the current funding rate interval
      * @see https://developer.woox.io/api-reference/endpoint/public_data/fundingRate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, params));
     }
 
-    private Object fetchFundingIntervalCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchFundingRate(symbol, parameters)).join();
+    private FundingRate fetchFundingIntervalCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new FundingRate((this.fetchFundingRate(symbol, params)).join());
     }
 
     /**
-     * @method
-     * @name woo#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://developer.woox.io/api-reference/endpoint/public_data/fundingRate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v3PublicGetFundingRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PublicGetFundingRate(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -3423,31 +3219,27 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(rows, 0L, new HashMap<String, Object>());
-        return this.parseFundingRate(first, market);
+        return new FundingRate(this.parseFundingRate(first, market));
     }
 
     /**
-     * @method
-     * @name woo#fetchFundingRates
      * @description fetch the funding rate for multiple markets
      * @see https://developer.woox.io/api-reference/endpoint/public_data/fundingRate
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v3PublicGetFundingRate(parameters)).join();
+        Map<String, Object> response = (this.v3PublicGetFundingRate(params)).join();
         //
         //     {
         //         "success": true,
@@ -3469,37 +3261,33 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseFundingRates(rows, symbolsNormalized);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(rows, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name woo#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://developer.woox.io/api-reference/endpoint/public_data/fundingRateHistory
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25L)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
@@ -3538,7 +3326,7 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             Object entry = ((rows) == null || (i) < 0 || (i) >= (rows).size() ? null : (rows).get(i));
@@ -3552,26 +3340,22 @@ public class Woo extends WooApi {
             _m2.put("datetime", this.iso8601(timestamp));
             (rates).add(_m2);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, symbolValue, since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbolValue, since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name woo#setPositionMode
      * @description set hedged to true or false for a market
      * @see https://developer.woox.io/api-reference/endpoint/futures/position_mode
      * @param {bool} hedged set to true to use HEDGE_MODE, false for ONE_WAY
      * @param {string} symbol not used by woo setPositionMode
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, params));
     }
 
-    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String hedgeMode = null;
         if (Boolean.TRUE.equals(hedged)) {
             hedgeMode = "HEDGE_MODE";
@@ -3580,7 +3364,7 @@ public class Woo extends WooApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("positionMode", hedgeMode);
-        Map<String, Object> response = (this.v3PrivatePutFuturesPositionMode(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivatePutFuturesPositionMode(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -3591,29 +3375,24 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://developer.woox.io/api-reference/endpoint/account/get_account_info
      * @see https://developer.woox.io/api-reference/endpoint/futures/get_leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] *for swap markets only* 'cross' or 'isolated'
      * @param {string} [params.positionMode] *for swap markets only* 'ONE_WAY' or 'HEDGE_MODE'
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            Map<String, Object> response = (this.v3PrivateGetAccountInfo(parameters)).join();
+            Map<String, Object> response = (this.v3PrivateGetAccountInfo(params)).join();
             //
             //     {
             //         "success": true,
@@ -3644,11 +3423,11 @@ public class Woo extends WooApi {
             //     }
             //
             Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-            return this.parseLeverage(data, market);
+            return new Leverage(this.parseLeverage(data, market));
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("symbol", ((market) == null ? null : (market).get("id")));
-            Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchLeverage", parameters, "cross");
+            Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchLeverage", params, "cross");
             String marginMode = _arr0.first();
             Map<String, Object> paramsMarginMode = _arr0.second();
             (request).put("marginMode", this.encodeMarginMode(marginMode));
@@ -3694,7 +3473,7 @@ public class Woo extends WooApi {
             //     }
             //
             Map<String, Object> data2 = this.safeDict(response2, "data", new HashMap<String, Object>());
-            return this.parseLeverage(data2, market);
+            return new Leverage(this.parseLeverage(data2, market));
         } else {
             String marketType = (String) (((market) == null ? null : (market).get("type")));
             throw new NotSupported((((this.id + " fetchLeverage() is not supported for ") + marketType) + " markets"));
@@ -3711,7 +3490,7 @@ public class Woo extends WooApi {
         }
         Long longLeverage = spotLeverage;
         Long shortLeverage = spotLeverage;
-        List<Object> details = (List<Object>) (Object) (this.safeList(leverage, "details", new ArrayList<Object>()));
+        List<Object> details = this.safeList(leverage, "details", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (details).size()); i++) {
             Map<String, Object> position = this.safeDict(details, i, new HashMap<String, Object>());
             Long positionLeverage = this.safeInteger(position, "leverage");
@@ -3735,38 +3514,34 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#setLeverage
      * @description set the level of leverage for a market
      * @see https://developer.woox.io/api-reference/endpoint/spot_margin/set_leverage
      * @see https://developer.woox.io/api-reference/endpoint/futures/set_leverage
      * @param {float} leverage the rate of leverage (1, 2, 3, 4 or 5 for spot markets, 1, 2, 3, 4, 5, 10, 15, 20 for swap markets)
      * @param {string} [symbol] unified market symbol (is mandatory for swap markets)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] *for swap markets only* 'cross' or 'isolated'
      * @param {string} [params.positionMode] *for swap markets only* 'ONE_WAY' or 'HEDGE_MODE'
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("leverage", leverage);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         if ((((((symbol) == null))) || ((Boolean.TRUE.equals(this.safeBool(market, "spot", false)))))) {
-            return (this.v3PrivatePostSpotMarginLeverage(this.extend(request, parameters))).join();
+            return (this.v3PrivatePostSpotMarginLeverage(this.extend(request, params))).join();
         } else if (Boolean.TRUE.equals(this.safeBool(market, "swap", false))) {
             (request).put("symbol", this.safeString(market, "id"));
-            Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
+            Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", params, "cross");
             String marginMode = _arr0.first();
             Map<String, Object> paramsMarginMode = _arr0.second();
             (request).put("marginMode", this.encodeMarginMode(marginMode));
@@ -3778,51 +3553,41 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#addMargin
      * @description add margin
      * @see https://docs.woox.io/#update-isolated-margin-setting
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.position_side] 'LONG' or 'SHORT' in hedge mode, 'BOTH' in one way mode
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "ADD", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "ADD", params)).join());
     }
 
     /**
-     * @method
-     * @name woo#reduceMargin
      * @description remove margin from a position
      * @see https://docs.woox.io/#update-isolated-margin-setting
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.position_side] 'LONG' or 'SHORT' in hedge mode, 'BOTH' in one way mode
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "REDUCE", parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "REDUCE", params)).join());
     }
 
-    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3832,31 +3597,27 @@ public class Woo extends WooApi {
         request.put("adjust_token", "USDT");
         request.put("adjust_amount", amount);
         request.put("action", type);
-        return (this.v1PrivatePostClientIsolatedMargin(this.extend(request, parameters))).join();
+        return new MarginModification((this.v1PrivatePostClientIsolatedMargin(this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name woo#fetchPosition
      * @description fetch data on an open position
      * @see https://developer.woox.io/api-reference/endpoint/futures/get_positions
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v3PrivateGetFuturesPositions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetFuturesPositions(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -3889,26 +3650,22 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(result, "positions", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(result, "positions", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(positions, 0L, new HashMap<String, Object>());
-        return this.parsePosition(first, market);
+        return new Position(this.parsePosition(first, market));
     }
 
     /**
-     * @method
-     * @name woo#fetchPositions
      * @description fetch all open positions
      * @see https://developer.woox.io/api-reference/endpoint/futures/get_positions
      * @param {string[]} [symbols] list of unified market symbols, the exchange filters server-side when exactly one symbol is provided
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3921,7 +3678,7 @@ public class Woo extends WooApi {
                 (request).put("symbol", ((market) == null ? null : (market).get("id")));
             }
         }
-        Map<String, Object> response = (this.v3PrivateGetFuturesPositions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetFuturesPositions(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -3954,8 +3711,8 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(result, "positions", new ArrayList<Object>()));
-        return this.parsePositions(positions, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> positions = this.safeList(result, "positions", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(positions, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -4071,22 +3828,18 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchConvertQuote
      * @description fetch a quote for converting from one currency to another
      * @see https://docs.woox.io/#get-quote-rfq
      * @param {string} fromCode the currency that you want to sell and convert from
      * @param {string} toCode the currency that you want to buy and convert into
      * @param {float} [amount] how much you want to trade in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, params));
     }
 
-    private Object fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4094,7 +3847,7 @@ public class Woo extends WooApi {
         request.put("sellToken", (fromCode).toUpperCase());
         request.put("buyToken", (toCode).toUpperCase());
         request.put("sellQuantity", this.numberToString(amount));
-        Map<String, Object> response = (this.v3PrivateGetConvertRfq(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetConvertRfq(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -4116,33 +3869,29 @@ public class Woo extends WooApi {
         Map<String, Object> fromCurrency = this.currency(fromCurrencyId);
         String toCurrencyId = this.safeString(data, "buyToken", toCode);
         Map<String, Object> toCurrency = this.currency(toCurrencyId);
-        return this.parseConversion(data, fromCurrency, toCurrency);
+        return new Conversion(this.parseConversion(data, fromCurrency, toCurrency));
     }
 
     /**
-     * @method
-     * @name woo#createConvertTrade
      * @description convert from one currency to another
      * @see https://docs.woox.io/#send-quote-rft
      * @param {string} id the id of the trade that you want to make
      * @param {string} fromCode the currency that you want to sell and convert from
      * @param {string} toCode the currency that you want to buy and convert into
      * @param {float} [amount] how much you want to trade in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createConvertTradeCore(id, fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createConvertTradeCore(id, fromCode, toCode, amount, params));
     }
 
-    private Object createConvertTradeCore(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion createConvertTradeCore(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("quoteId", id);
-        Map<String, Object> response = (this.v3PrivatePostConvertRft(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivatePostConvertRft(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -4154,31 +3903,27 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseConversion(data, (Map<String, Object>) null, (Map<String, Object>) null);
+        return new Conversion(this.parseConversion(data, null, null));
     }
 
     /**
-     * @method
-     * @name woo#fetchConvertTrade
      * @description fetch the data for a conversion trade
      * @see https://docs.woox.io/#get-quote-trade
      * @param {string} id the id of the trade that you want to fetch
      * @param {string} [code] the unified currency code of the conversion trade
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> fetchConvertTrade(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeCore(id, code, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> fetchConvertTrade(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeCore(id, code, params));
     }
 
-    private Object fetchConvertTradeCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion fetchConvertTradeCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("quoteId", id);
-        Map<String, Object> response = (this.v3PrivateGetConvertTrade(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetConvertTrade(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -4196,35 +3941,31 @@ public class Woo extends WooApi {
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         String fromCurrencyId = this.safeString(data, "sellAsset");
         String toCurrencyId = this.safeString(data, "buyAsset");
-        Map<String, Object> fromCurrency = (Map<String, Object>) null;
-        Map<String, Object> toCurrency = (Map<String, Object>) null;
+        Map<String, Object> fromCurrency = null;
+        Map<String, Object> toCurrency = null;
         if (((fromCurrencyId) != null)) {
             fromCurrency = this.currency(fromCurrencyId);
         }
         if (((toCurrencyId) != null)) {
             toCurrency = this.currency(toCurrencyId);
         }
-        return this.parseConversion(data, fromCurrency, toCurrency);
+        return new Conversion(this.parseConversion(data, fromCurrency, toCurrency));
     }
 
     /**
-     * @method
-     * @name woo#fetchConvertTradeHistory
      * @description fetch the users history of conversion trades
      * @see https://docs.woox.io/#get-quote-trades
      * @param {string} [code] the unified currency code
      * @param {int} [since] the earliest time in ms to fetch conversions for
      * @param {int} [limit] the maximum number of conversion structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest conversion to fetch
-     * @returns {object[]} a list of [conversion structures]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Conversion ? (Conversion) _el : new Conversion(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, params));
     }
 
-    private Object fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Conversion> fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4235,7 +3976,7 @@ public class Woo extends WooApi {
         if (((limit) != null)) {
             (request).put("size", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         Map<String, Object> response = (this.v3PrivateGetConvertTrades(this.extend(requestUntil, paramsUntil))).join();
@@ -4260,8 +4001,8 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "tradeVos", new ArrayList<Object>()));
-        return this.parseConversions(rows, code, "sellAsset", "buyAsset", since, limit, new HashMap<String, Object>());
+        List<Object> rows = this.safeList(data, "tradeVos", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseConversions(rows, code, "sellAsset", "buyAsset", since, limit, new HashMap<String, Object>()), Conversion.class, Conversion::new);
     }
 
     public Map<String, Object> parseConversion(Map<String, Object> conversion, Map<String, Object> fromCurrency, Map<String, Object> toCurrency) {
@@ -4320,23 +4061,20 @@ public class Woo extends WooApi {
     }
 
     /**
-     * @method
-     * @name woo#fetchConvertCurrencies
      * @description fetches all available currencies that can be converted
      * @see https://docs.woox.io/#get-quote-asset-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Currencies> fetchConvertCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertCurrenciesCore(parameters)).thenApply(Currencies::new);
+    public CompletableFuture<Currencies> fetchConvertCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertCurrenciesCore(params));
     }
 
-    private Object fetchConvertCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Currencies fetchConvertCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v3PrivateGetConvertAssetInfo(parameters)).join();
+        Map<String, Object> response = (this.v3PrivateGetConvertAssetInfo(params)).join();
         //
         //     {
         //         "success": true,
@@ -4351,7 +4089,7 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> result = new HashMap<String, Object>();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "rows", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "rows", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object entry = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
             String id = this.safeString(entry, "token");
@@ -4387,24 +4125,20 @@ public class Woo extends WooApi {
                 (result).put(code, _m0);
             }
         }
-        return result;
+        return new Currencies(result);
     }
 
     /**
-     * @method
-     * @name woo#fetchPositionsADLRank
      * @description fetches the auto deleveraging rank and risk percentage for a list of symbols
      * @see https://developer.woox.io/api-reference/endpoint/futures/get_positions
      * @param {string[]} [symbols] a list of unified market symbols, the exchange filters server-side when exactly one symbol is provided
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of [auto de leverage structures]{@link https://docs.ccxt.com/?id=auto-de-leverage-structure}
      */
-    public CompletableFuture<List<ADL>> fetchPositionsADLRank(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsADLRankCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof ADL ? (ADL) _el : new ADL(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<ADL>> fetchPositionsADLRank(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsADLRankCore(symbols, params));
     }
 
-    private Object fetchPositionsADLRankCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<ADL> fetchPositionsADLRankCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4417,7 +4151,7 @@ public class Woo extends WooApi {
                 (request).put("symbol", ((market) == null ? null : (market).get("id")));
             }
         }
-        Map<String, Object> response = (this.v3PrivateGetFuturesPositions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetFuturesPositions(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -4450,8 +4184,8 @@ public class Woo extends WooApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(result, "positions", new ArrayList<Object>()));
-        return this.parseADLRanks(positions, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> positions = this.safeList(result, "positions", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseADLRanks(positions, symbolsNormalized, new HashMap<String, Object>()), ADL.class, ADL::new);
     }
 
     public Map<String, Object> parseADLRank(Map<String, Object> info, Map<String, Object> market) {

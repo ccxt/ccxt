@@ -180269,7 +180269,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     valueIsDefined(value) {
         return value !== undefined && value !== null;
     }
-    arraySlice(array, first, second = undefined) {
+    /* eslint-enable no-unused-vars */ arraySlice(array, first, second = undefined) {
         if (second === undefined) {
             return array.slice(first);
         }
@@ -184776,7 +184776,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         }
         return results;
     }
-    filterByArray(objects, key, values = undefined, indexed = true) {
+    /* eslint-enable no-unused-vars */ filterByArray(objects, key, values = undefined, indexed = true) {
         const objectsValue = this.toArray(objects);
         // return all of them if no values were passed
         if (this.isEmptyString(values) || typeof values === 'boolean' && values === false) {
@@ -197439,17 +197439,16 @@ __webpack_require__.d(__webpack_exports__, {
 },
 6519(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 "use strict";
-// @ts-nocheck
 // fragile: these checks must detect isNode correctly on the server and in the browser
 // while staying compatible with react frameworks (create-react-app, react-starter-kit),
 // the browserified cdn build, rspack/babel bundling, Electron and Angular.js
 const isBrowser = typeof window !== 'undefined';
-const isElectron = typeof process !== 'undefined' && typeof process.versions !== 'undefined' && typeof process.versions.electron !== 'undefined';
+const isElectron = typeof process !== 'undefined' && typeof process.versions !== 'undefined' && typeof process.versions['electron'] !== 'undefined';
 const isWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
 const isWindows = typeof process !== 'undefined' && process.platform === "win32";
 const isDeno = typeof Deno !== 'undefined';
 // bun is node-compatible (isNode stays true there), but its native fetch differs (e.g. built-in `proxy` option)
-const isBun = typeof process !== 'undefined' && typeof process.versions !== 'undefined' && typeof process.versions.bun !== 'undefined';
+const isBun = typeof process !== 'undefined' && typeof process.versions !== 'undefined' && typeof process.versions['bun'] !== 'undefined';
 const isNode = !(isBrowser || isWebWorker || isDeno);
 // ----------------------------------------------------------------------------
 
@@ -197747,7 +197746,6 @@ __webpack_require__.d(__webpack_exports__, {
 // unCamelCase must handle digits and acronyms: parseOHLCVs > parse_ohlcvs, safeString2 > safe_string_2,
 // safeStringN > safe_string_n, fetchL2OrderBook > fetch_l2_order_book, stringToBase64 > string_to_base64,
 // base64ToString > base64_to_string, convertOHLCVToTradingView > convert_ohlcv_to_trading_view, parseHTTPResponse > parse_http_response
-// @ts-nocheck
 const unCamelCase = (s)=>{
     const exceptions = {
         'fetchOHLCVWs': 'fetch_ohlcv_ws'
@@ -197766,19 +197764,13 @@ const capitalize = (s)=>{
 const strip = (s)=>s.replace(/^\s+|\s+$/g, '');
 // ----------------------------------------------------------------------------
 const uuid = (a)=>{
-    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : ([
-        1e7
-    ] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, uuid);
+    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, uuid);
 };
 const uuid16 = (a)=>{
-    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : ([
-        1e5
-    ] + 1e2 + 4e2 + 8e3).replace(/[018]/g, uuid16);
+    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : '1000001004008000'.replace(/[018]/g, uuid16);
 };
 const uuid22 = (a)=>{
-    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : ([
-        1e7
-    ] + 1e3 + 4e3 + 8e5).replace(/[018]/g, uuid22);
+    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : '1000000010004000800000'.replace(/[018]/g, uuid22);
 };
 
 
@@ -244840,10 +244832,8 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             if (parsedMarket !== undefined && this.safeBool(parsedMarket, 'spot', false)) {
                 const instrument = this.safeDict(spotInstruments, this.safeString(parsedMarket, 'id', ''));
                 if (instrument !== undefined) {
-                    // only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-                    const assetType = this.safeStringLower(instrument, 'symbolType');
-                    const isReality = this.safeStringLower(instrument, 'isReality') === 'yes';
-                    parsedMarket['stock'] = assetType === 'stock' || assetType === undefined && isReality;
+                    // only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
+                    parsedMarket['stock'] = this.safeStringLower(instrument, 'isReality') === 'yes';
                 }
             }
             result.push(parsedMarket);
@@ -244860,8 +244850,11 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const assetType = this.safeStringLower(market, 'symbolType');
         const reality = this.safeStringLower(market, 'isReality');
         const isReality = reality === 'yes';
-        const stock = assetType === 'stock' || assetType === undefined && isReality;
         const category = this.safeString(market, 'category');
+        let stock = assetType === 'stock' || assetType === undefined && isReality;
+        if (category === 'SPOT') {
+            stock = isReality;
+        }
         if (category !== undefined) {
             const utaMarket = this.parseUtaMarket(market, stock);
             return this.safeMarketStructure(this.extend({}, utaMarket));

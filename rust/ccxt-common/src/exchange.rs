@@ -179,6 +179,15 @@ pub struct Internals {
     /// Safe interior-mutable overlay for option memo tables written from `&self` parser helpers
     /// (e.g. HTX `futureMarketIdsForSymbols`, Kraken `delistedMarketsById`).
     pub shared_options: std::sync::RwLock<indexmap::IndexMap<String, Value>>,
+    pub request_updates: std::sync::Mutex<RequestUpdates>,
+}
+
+/// Shared setters stage changes until an exclusive caller can update the public fields.
+#[derive(Clone, Default)]
+pub struct RequestUpdates {
+    pub(crate) timestamp: Option<Value>,
+    pub(crate) request: Option<[Value; 3]>,
+    pub(crate) history: Option<crate::value::List>,
 }
 
 /// A typed by-id store decoded once from one source dict: `rows[i]` holds the records of the
@@ -311,7 +320,10 @@ pub trait DerivedExchange {
 // state are per-instance and must not be shared.
 // Test-only callers (`clone_self`) only read `Value` fields off the copy.
 impl Clone for Internals {
-    fn clone(&self) -> Self { Internals::default() }
+    fn clone(&self) -> Self {
+        let updates = self.request_updates.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        Self { request_updates: std::sync::Mutex::new(updates), ..Self::default() }
+    }
 }
 
 impl Default for Internals {
@@ -328,6 +340,7 @@ impl Default for Internals {
             dynamic_dispatch_miss: None,
             typed_by_id:      std::sync::Mutex::new(TypedByIdStores::default()),
             shared_options:   std::sync::RwLock::new(indexmap::IndexMap::new()),
+            request_updates:  std::sync::Mutex::default(),
         }
     }
 }
@@ -1666,6 +1679,10 @@ fn ws_string_list(v: &Value) -> Vec<String> {
     }
 }
 
+fn implicit_params(args: &[&Value]) -> Value {
+    args.first().map_or_else(|| Value::Map(HashMap::new()), |v| (*v).clone())
+}
+
 pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn fetch(&mut self, url: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let url_str = url.to_string();
@@ -2021,6 +2038,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         body:    Option<String>,
     ) -> impl ::std::future::Future<Output = Result<Value>> + Send { async move {
         timings_add(1, 0, 0);
+        self.flush_request_bookkeeping();
         self.last_request_url     = Value::Str(url.to_string().into());
         self.last_request_headers = Value::Map(headers.iter()
             .map(|(k, v)| (k.clone(), Value::Str(v.clone().into())))
@@ -2254,7 +2272,11 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     /// Dispatch an implicit-API method by name (from transpiled `_api.rs`).
     fn call_method(&mut self, name: Value, args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let Some(n) = name.as_str() else { return Value::Null; };
-        let params = args.get(0).map_or_else(|| Value::Map(HashMap::new()), |v| (*v).clone());
+        self.call_method_named(n, implicit_params(args)).await
+    } }
+
+    #[doc(hidden)]
+    fn call_method_named(&mut self, n: &str, params: Value) -> impl ::std::future::Future<Output = Value> + Send { async move {
         match self.implicit_api_call(n, params).await {
             Ok(v) => v,
             Err(e) => {
@@ -2276,7 +2298,12 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     } }
     /// `call_method` by name with the body taken as its declared shape: `None` for any other body.
     fn call_method_as<T: crate::value::EndpointBody>(&mut self, name: &'static str, args: &[&Value]) -> impl ::std::future::Future<Output = Option<T>> + Send { async move {
-        T::from_body(self.call_method(Value::Str(name.into()), args).await)
+        self.call_method_owned_as(name, implicit_params(args)).await
+    } }
+
+    #[doc(hidden)]
+    fn call_method_owned_as<T: crate::value::EndpointBody>(&mut self, name: &'static str, params: Value) -> impl ::std::future::Future<Output = Option<T>> + Send { async move {
+        T::from_body(self.call_method_named(name, params).await)
     } }
 
     /// Loads markets (and currencies), dispatching `fetch_markets` /
@@ -3347,6 +3374,27 @@ mod eip712_int_tests {
 mod throttle_tests {
     use super::Exchange;
     use crate::Value;
+
+    #[tokio::test]
+    async fn typed_implicit_dispatch_preserves_shape_and_absence() {
+        use super::{BaseCore, ExchangeRuntime};
+        use crate::value::{Dict, HashMap, List};
+        let mut ex = BaseCore::new(Exchange::new(None));
+        ex.enableRateLimit = Value::Bool(false);
+        ex.urls = std::sync::Arc::new(HashMap::from([("api".into(), Value::from("https://example.invalid"))]));
+        ex.internals.implicit_api.insert("endpoint".into(), (
+            "ticker".into(), vec!["public".into()], "GET".into(), Value::Null,
+        ));
+        ex.mock_response = Value::Dict(Dict::default());
+        assert!(ex.call_method_owned_as::<Dict>("endpoint", Value::Null).await.is_some());
+        assert!(ex.call_method_as::<List>("endpoint", &[]).await.is_none());
+        ex.mock_response = Value::Array(vec![Value::Int(7)]);
+        assert_eq!(ex.call_method_as::<List>("endpoint", &[]).await.unwrap()[0], Value::Int(7));
+        assert!(ex.call_method_owned_as::<Dict>("endpoint", Value::Null).await.is_none());
+        ex.mock_response_by_url = Value::Map(HashMap::from([("ticker".into(), Value::Null)]));
+        assert!(ex.call_method_owned_as::<List>("endpoint", Value::Null).await.is_none());
+        assert!(ex.call_method_t("endpoint", &[]).await.is_empty());
+    }
 
     #[test]
     fn implicit_api_retains_endpoint_cost_config() {

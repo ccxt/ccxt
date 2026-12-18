@@ -14,6 +14,47 @@ function declaration(body: readonly IRStmt[], name: string) {
     return stmt;
 }
 
+test('const primitive shortcuts skip the declaration lookup, but not for logical and/or', t => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        class Exchange {
+            demo(text: string, flag: boolean) {
+                const literal = 'ccxt';
+                const negated = !flag;
+                const upper = text.toUpperCase();
+                const lower = text.toLowerCase();
+                const and = flag && text;
+                const or = flag || text;
+            }
+        }`);
+    const lookup = t.mock.method(checker, 'getTypeAtLocation');
+    const body = lowerSourceFile(sourceFile, checker, { strict: true }).classes[0].methods[0].body;
+    const queried = lookup.mock.calls.map(call => call.arguments[0].getText(sourceFile));
+    for (const [name, kind, type] of [
+        ['literal', 'strLit', 'string'],
+        ['negated', 'logical', 'bool'],
+        ['upper', 'strToUpper', 'string'],
+        ['lower', 'strToLower', 'string'],
+    ]) {
+        const stmt = declaration(body, name);
+        assert.equal(stmt.init!.kind, kind, name);
+        assert.equal(stmt.varType.kind, type, name);
+    }
+    assert.deepEqual(queried.filter(name => ['literal', 'negated', 'upper', 'lower', 'and', 'or'].includes(name)), ['and', 'or']);
+});
+
+test('in-memory programs preserve inferred nullability under strict checking', () => {
+    const { program, sourceFile, checker } = createInMemoryIRProgram(`
+        class Exchange {
+            demo(text?: string) {
+                const copy = text;
+                return copy;
+            }
+        }`);
+    assert.equal(program.getCompilerOptions().strict, true);
+    const body = lowerSourceFile(sourceFile, checker, { strict: true }).classes[0].methods[0].body;
+    assert.deepEqual(declaration(body, 'copy').varType, irNullable({ kind: 'string' }));
+});
+
 test('conditional expressions retain dynamic arms and nullable integers', () => {
     const { sourceFile, checker } = createInMemoryIRProgram(`
         type Int = number | undefined;

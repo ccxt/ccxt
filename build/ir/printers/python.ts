@@ -98,6 +98,7 @@ const PYTHON_TYPE_ALIASES: Record<string, string> = {
     'unknown': 'object',
     'boolean': 'bool',
     'OHLCV': 'list',
+    'OHLCVC': 'list',
     'Dictionary<any>': 'dict',
     'Dict': 'dict',
     'NullableDict': 'dict',
@@ -156,6 +157,7 @@ class PythonPrintContext {
     private readonly precisionConstSet: Set<string>;
     private currentClassName = '';
     private inAsyncFunction = false;
+    private printingBaseMethods = false;
     private canImportOptional = false;
 
     // Track symbols actually emitted so imports have 0 unused entries
@@ -274,6 +276,7 @@ class PythonPrintContext {
             return [];
         }
         this.currentClassName = cls.name;
+        this.printingBaseMethods = true;
         const out: string[] = [];
         for (const m of cls.methods) {
             if (skipMethods.has(m.name)) {
@@ -598,25 +601,27 @@ class PythonPrintContext {
     }
 
     private formatReturnTypeHint(fn: IRMethod): string | undefined {
-        if (!fn.hasExplicitReturnType) {
+        if (!fn.hasExplicitReturnType && !this.printingBaseMethods) {
             return undefined;
         }
         if (this.skipParameterizedReturnTypes && fn.params.length > 0) {
             return undefined;
         }
         const unwrapped = fn.returnType.kind === 'promise' ? fn.returnType.inner : fn.returnType;
-        if (unwrapped.kind === 'void' || unwrapped.kind === 'never') {
+        const raw = fn.rawReturnTypeName?.trim();
+        const innerRaw = raw?.startsWith('Promise<') && raw.endsWith('>') ? raw.slice(8, -1).trim() : raw;
+        if (unwrapped.kind === 'never' || innerRaw === 'never') {
             return undefined;
+        }
+        if (unwrapped.kind === 'void' || unwrapped.kind === 'null' || innerRaw === 'void' || innerRaw === 'undefined') {
+            return this.printingBaseMethods ? 'None' : undefined;
+        }
+        if (innerRaw === 'this' && this.printingBaseMethods) {
+            return `'${this.currentClassName}'`;
         }
         let mapped: string | undefined;
         let rawIsNullable = false;
-        if (fn.rawReturnTypeName) {
-            const innerRaw = fn.rawReturnTypeName.startsWith('Promise<') && fn.rawReturnTypeName.endsWith('>')
-                ? fn.rawReturnTypeName.slice(8, -1).trim()
-                : fn.rawReturnTypeName.trim();
-            if (innerRaw === 'void' || innerRaw === 'never') {
-                return undefined;
-            }
+        if (innerRaw) {
             if (innerRaw.startsWith('[')) {
                 mapped = 'list';
             } else {
@@ -660,6 +665,10 @@ class PythonPrintContext {
 
     private mapRawTypeName(raw: string, stripNullFromUnion = false): string | undefined {
         const trimmed = raw.trim();
+        if (this.printingBaseMethods && trimmed.startsWith('Dictionary<') && trimmed.endsWith('>')) {
+            const value = this.mapRawTypeName(trimmed.slice('Dictionary<'.length, -1));
+            return value ? `dict[str, ${value}]` : 'dict';
+        }
         if (trimmed.includes('|')) {
             let parts = trimmed.split('|').map((s) => s.trim()).filter(Boolean);
             if (stripNullFromUnion) {
@@ -695,6 +704,10 @@ class PythonPrintContext {
         if (this.allowedTypes.has(trimmed)) {
             this.recordEmittedTypeName(trimmed);
             return trimmed;
+        }
+        // Skeletons use a private alias when a runtime class owns the name (async OrderBook).
+        if (this.printingBaseMethods && this.allowedTypes.has(`_${trimmed}`)) {
+            return `_${trimmed}`;
         }
         return undefined;
     }

@@ -406,14 +406,18 @@ func (this *Revolutx) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Revolutx) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	var request map[string]any = map[string]any{}
 	var region *string = this.SafeString2(params, "region", "region", SafeMapGet(this.Options, "region"))
 	if region != nil {
-		request["region"] = region
+		if region != nil {
+			request["region"] = *region
+		} else {
+			request["region"] = nil
+		}
 	}
 	r := <-this.PublicGet10PublicConfigurationPairs(this.Extend(request, params))
 	if r.Err != nil {
@@ -458,7 +462,6 @@ func (this *Revolutx) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		result = append(result, this.ParseMarket(marketData))
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
-	return nil
 }
 
 /**
@@ -535,14 +538,18 @@ func (this *Revolutx) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Revolutx) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	var request map[string]any = map[string]any{}
 	var region *string = this.SafeString2(params, "region", "region", SafeMapGet(this.Options, "region"))
 	if region != nil {
-		request["region"] = region
+		if region != nil {
+			request["region"] = *region
+		} else {
+			request["region"] = nil
+		}
 	}
 	r := <-this.PublicGet10PublicConfigurationCurrencies(this.Extend(request, params))
 	if r.Err != nil {
@@ -582,7 +589,6 @@ func (this *Revolutx) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 		result[*code] = parsed
 	}
 	ch <- AsyncResult[map[string]any]{Value: result}
-	return nil
 }
 
 /**
@@ -654,7 +660,7 @@ func (this *Revolutx) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Revolutx) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -677,7 +683,11 @@ func (this *Revolutx) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	}
 	var region *string = this.SafeString2(params, "region", "region", SafeMapGet(this.Options, "region"))
 	if region != nil {
-		request["region"] = region
+		if region != nil {
+			request["region"] = *region
+		} else {
+			request["region"] = nil
+		}
 	}
 	r1 := <-this.PublicGet10PublicTickers(this.Extend(request, params))
 	if r1.Err != nil {
@@ -704,7 +714,11 @@ func (this *Revolutx) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 			dict1 = map[string]any{}
 		}
 		var tickerData map[string]any = dict1
-		tickerData["timestamp"] = timestamp
+		if timestamp != nil {
+			tickerData["timestamp"] = *timestamp
+		} else {
+			tickerData["timestamp"] = nil
+		}
 		var ticker map[string]any = TickerToMap(this.ParseTicker(tickerData))
 		var symbol *string = this.SafeString(ticker, "symbol", "")
 		if symbol != nil && *symbol == "" {
@@ -722,10 +736,9 @@ func (this *Revolutx) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 			}
 		}
 		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(filtered)}
-		return nil
+		return
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(result)}
-	return nil
 }
 
 /**
@@ -743,7 +756,7 @@ func (this *Revolutx) FetchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Revolutx) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -767,7 +780,6 @@ func (this *Revolutx) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 		panic(ExchangeError(this.Id + " fetchTicker() could not find ticker for symbol " + symbol))
 	}
 	ch <- AsyncResult[Ticker]{Value: *ticker}
-	return nil
 }
 
 /**
@@ -786,7 +798,7 @@ func (this *Revolutx) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Revolutx) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -802,11 +814,15 @@ func (this *Revolutx) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 		"symbol": market["id"],
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var region *string = this.SafeString2(params, "region", "region", SafeMapGet(this.Options, "region"))
 	if region != nil {
-		request["region"] = region
+		if region != nil {
+			request["region"] = *region
+		} else {
+			request["region"] = nil
+		}
 	}
 	r1 := <-this.PublicGet20PublicOrderBookSymbol(this.Extend(request, params))
 	if r1.Err != nil {
@@ -829,7 +845,6 @@ func (this *Revolutx) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	metadata, _ := response["metadata"].(map[string]any)
 	var timestamp *int64 = this.SafeInteger(metadata, "timestamp")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity"))}
-	return nil
 }
 
 /**
@@ -870,7 +885,7 @@ func (this *Revolutx) FetchOHLCVAsync(symbol string, timeframe *string, since *i
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Revolutx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Revolutx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -892,7 +907,7 @@ func (this *Revolutx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		"interval": this.SafeInteger(this.Timeframes, timeframe, 5),
 	}
 	if since != nil {
-		request["since"] = since
+		request["since"] = *since
 	}
 	var defaultLimit int64 = 1000 // default max limit if not specified
 	var tern2 int64
@@ -905,7 +920,7 @@ func (this *Revolutx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	var duration int64 = this.ParseTimeframe(timeframe) * 1000
 	var until *int64 = this.SafeInteger2(params, "until", "until")
 	if until != nil {
-		request["until"] = until
+		request["until"] = *until
 	}
 	if (since != nil) && (until == nil) {
 		request["until"] = (*since + limitValue*duration)
@@ -914,7 +929,11 @@ func (this *Revolutx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	}
 	var region *string = this.SafeString2(params, "region", "region", SafeMapGet(this.Options, "region"))
 	if region != nil {
-		request["region"] = region
+		if region != nil {
+			request["region"] = *region
+		} else {
+			request["region"] = nil
+		}
 	}
 	r1 := <-this.PublicGet10PublicCandlesSymbol(this.Extend(request, params))
 	if r1.Err != nil {
@@ -935,7 +954,6 @@ func (this *Revolutx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		data = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 /**
@@ -998,7 +1016,7 @@ func (this *Revolutx) FetchTradesAsync(symbol string, since *int64, limit *int64
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Revolutx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Revolutx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1016,11 +1034,11 @@ func (this *Revolutx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 		request["symbol"] = market["id"]
 	}
 	if since != nil {
-		request["start_date"] = since
+		request["start_date"] = *since
 	}
 	var until *int64 = this.SafeInteger2(params, "until", "until")
 	if until != nil {
-		request["end_date"] = until
+		request["end_date"] = *until
 	} else if since != nil {
 		request["end_date"] = this.Milliseconds()
 	}
@@ -1029,7 +1047,7 @@ func (this *Revolutx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 	}
 	var cursor *string = this.SafeString(params, "cursor")
 	if cursor != nil {
-		request["cursor"] = cursor
+		request["cursor"] = *cursor
 	}
 	r1 := <-this.PublicGet10PublicTradesAll(this.Extend(request, params))
 	if r1.Err != nil {
@@ -1055,7 +1073,6 @@ func (this *Revolutx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 		result = append(result, TradeToMap(this.ParseTrade(trade, market)))
 	}
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.FilterBySymbolSinceLimit(this.SortBy(result, "timestamp"), &symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -1071,7 +1088,7 @@ func (this *Revolutx) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Revolutx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1125,12 +1142,15 @@ func (this *Revolutx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 			}
 			used = tern3
 		}
-		account["used"] = used
+		if used != nil {
+			account["used"] = *used
+		} else {
+			account["used"] = nil
+		}
 		account["total"] = this.SafeString(balance, "total")
 		result[*code] = account
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(result))}
-	return nil
 }
 
 /**
@@ -1292,7 +1312,7 @@ func (this *Revolutx) CreateOrderAsync(symbol string, typeVar string, side strin
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Revolutx) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1366,7 +1386,7 @@ func (this *Revolutx) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		}
 		limitConfig["price"] = this.PriceToPrecision(&symbol, price)
 		if timeInForce != nil {
-			limitConfig["time_in_force"] = timeInForce
+			limitConfig["time_in_force"] = *timeInForce
 		}
 		if executionInstructions != nil {
 			limitConfig["execution_instructions"] = executionInstructions
@@ -1436,7 +1456,6 @@ func (this *Revolutx) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		"type":   typeVar,
 	}), market)
 	ch <- AsyncResult[Order]{Value: order}
-	return nil
 }
 
 /**
@@ -1488,7 +1507,7 @@ func (this *Revolutx) CancelOrderAsync(id string, optionalArgs ...any) <-chan As
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Revolutx) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1511,7 +1530,6 @@ func (this *Revolutx) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 		"id":     id,
 		"status": "canceled",
 	})}
-	return nil
 }
 
 /**
@@ -1528,7 +1546,7 @@ func (this *Revolutx) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Revolutx) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1543,7 +1561,6 @@ func (this *Revolutx) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optional
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: []Order{}}
-	return nil
 }
 
 /**
@@ -1561,7 +1578,7 @@ func (this *Revolutx) FetchOrderAsync(id string, optionalArgs ...any) <-chan Asy
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Revolutx) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1602,7 +1619,6 @@ func (this *Revolutx) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 		market = this.Market(symbol)
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
-	return nil
 }
 
 /**
@@ -1626,7 +1642,7 @@ func (this *Revolutx) FetchOpenOrdersAsync(symbol *string, since *int64, limit *
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Revolutx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Revolutx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1644,11 +1660,11 @@ func (this *Revolutx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 		request["symbols"] = market["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var cursor *string = this.SafeString(params, "cursor")
 	if cursor != nil {
-		request["cursor"] = cursor
+		request["cursor"] = *cursor
 	}
 	var orderStates []any = SafeList2Typed(params, "orderStates", "order_states")
 	if orderStates != nil {
@@ -1678,7 +1694,7 @@ func (this *Revolutx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 	}
 	var side *string = this.SafeString(params, "side")
 	if side != nil {
-		request["side"] = side
+		request["side"] = *side
 	}
 	r1 := <-this.PrivateGet10OrdersActive(this.Extend(request, this.OmitDict(params, []string{"cursor", "orderStates", "order_states", "orderTypes", "order_types", "side", "trigger"})))
 	if r1.Err != nil {
@@ -1701,7 +1717,6 @@ func (this *Revolutx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 		result = append(result, OrderToMap(this.ParseOrder(order)))
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -1725,7 +1740,7 @@ func (this *Revolutx) FetchOrdersAsync(symbol *string, since *int64, limit *int6
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Revolutx) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Revolutx) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1745,12 +1760,12 @@ func (this *Revolutx) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 	var thirtyDays int64 = 30 * 24 * 60 * 60 * 1000
 	var until *int64 = this.SafeInteger2(params, "until", "until")
 	if since != nil {
-		request["start_date"] = since
+		request["start_date"] = *since
 	} else if until != nil {
 		request["start_date"] = *until - thirtyDays
 	}
 	if until != nil {
-		request["end_date"] = until
+		request["end_date"] = *until
 	} else if since != nil {
 		var now int64 = this.Milliseconds()
 		var thirtyDaysAgo int64 = now - thirtyDays
@@ -1763,11 +1778,11 @@ func (this *Revolutx) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 		request["end_date"] = tern1
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var cursor *string = this.SafeString(params, "cursor")
 	if cursor != nil {
-		request["cursor"] = cursor
+		request["cursor"] = *cursor
 	}
 	var orderStates []any = SafeList2Typed(params, "orderStates", "order_states")
 	if orderStates != nil {
@@ -1810,7 +1825,6 @@ func (this *Revolutx) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 		result = append(result, OrderToMap(this.ParseOrder(order)))
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -1829,7 +1843,7 @@ func (this *Revolutx) FetchClosedOrdersAsync(symbol *string, since *int64, limit
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Revolutx) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Revolutx) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1844,7 +1858,6 @@ func (this *Revolutx) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1916,7 +1929,7 @@ func (this *Revolutx) FetchMyTradesAsync(symbol *string, since *int64, limit *in
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Revolutx) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Revolutx) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1938,12 +1951,12 @@ func (this *Revolutx) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 	var thirtyDays int64 = 30 * 24 * 60 * 60 * 1000
 	var until *int64 = this.SafeInteger2(params, "until", "until")
 	if since != nil {
-		request["start_date"] = since
+		request["start_date"] = *since
 	} else if until != nil {
 		request["start_date"] = *until - thirtyDays
 	}
 	if until != nil {
-		request["end_date"] = until
+		request["end_date"] = *until
 	} else if since != nil {
 		var now int64 = this.Milliseconds()
 		var thirtyDaysAgo int64 = now - thirtyDays
@@ -1956,11 +1969,11 @@ func (this *Revolutx) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 		request["end_date"] = tern1
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var cursor *string = this.SafeString(params, "cursor")
 	if cursor != nil {
-		request["cursor"] = cursor
+		request["cursor"] = *cursor
 	}
 	r1 := <-this.PrivateGet10TradesPrivateSymbol(this.Extend(request, this.OmitDict(params, []string{"until"})))
 	if r1.Err != nil {
@@ -1987,7 +2000,6 @@ func (this *Revolutx) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 		result = append(result, this.ParseMyTrade(trade, market))
 	}
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(result)}
-	return nil
 }
 
 /**
@@ -2013,7 +2025,7 @@ func (this *Revolutx) EditOrderAsync(id string, symbol string, typeVar string, s
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Revolutx) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2044,7 +2056,7 @@ func (this *Revolutx) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 		request["price"] = this.PriceToPrecision(&symbol, price)
 	}
 	if timeInForce != nil {
-		request["time_in_force"] = timeInForce
+		request["time_in_force"] = *timeInForce
 	}
 	if executionInstructions != nil {
 		request["execution_instructions"] = executionInstructions
@@ -2090,7 +2102,6 @@ func (this *Revolutx) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 		"type":   typeVar,
 	}), market)
 	ch <- AsyncResult[Order]{Value: order}
-	return nil
 }
 
 func (this *Revolutx) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {

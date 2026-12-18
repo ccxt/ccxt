@@ -27,7 +27,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Lighter extends LighterApi {
     public Lighter() {
@@ -50,19 +49,19 @@ public class Lighter extends LighterApi {
         return null;
     }
 
-    public CompletableFuture<Object> loadAccount(Long chainId, String privateKey, String apiKeyIndex, String accountIndex, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadAccountCore(chainId, privateKey, apiKeyIndex, accountIndex, parameters));
+    public CompletableFuture<Object> loadAccount(Long chainId, String privateKey, String apiKeyIndex, String accountIndex, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadAccountCore(chainId, privateKey, apiKeyIndex, accountIndex, params));
     }
 
-    private Object loadAccountCore(Long chainId, String privateKey, String apiKeyIndex, String accountIndex, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object loadAccountCore(Long chainId, String privateKey, String apiKeyIndex, String accountIndex, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.initAuthObject(accountIndex, apiKeyIndex);
         Map<String, Object> cachedAuths = this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new HashMap<String, Object>()), accountIndex, new HashMap<String, Object>()), apiKeyIndex, new HashMap<String, Object>());
         Object signer = this.getLighterSigner(cachedAuths);
         if (((signer) != null)) {
             return signer;
         }
-        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams(parameters, "loadAccount", "libraryPath", null);
+        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams(params, "loadAccount", "libraryPath", null);
         String libraryPath = ((_p0) == null ? null : (_p0).first());
         Boolean lighterPrivateKeyIsSet = (((((privateKey) != null))) && ((!java.util.Objects.equals(privateKey, ""))));
         if (((((((Boolean.TRUE.equals(lighterPrivateKeyIsSet)) && ((((libraryPath) != null))))) && ((((apiKeyIndex) != null))))) && ((((accountIndex) != null))))) {
@@ -101,7 +100,7 @@ public class Lighter extends LighterApi {
     }
 
     public void initAuthObject(String strAccountIndex, String strApiKeyIndex) {
-        if (((this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new HashMap<String, Object>()), strAccountIndex, new HashMap<String, Object>()), strApiKeyIndex, (Map<String, Object>) null)) == null)) {
+        if (((this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new HashMap<String, Object>()), strAccountIndex, new HashMap<String, Object>()), strApiKeyIndex, null)) == null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("signer", null);
             _m0.put("lighterPrivateKey", null);
@@ -119,19 +118,16 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#preLoadLighterLibrary
      * @description if the required credentials are available in options, it will pre-load the lighter Signer to avoid delaying sensitive calls like createOrder the first time they're executed
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true if the signer was loaded, false otherwise
      */
-    public CompletableFuture<Boolean> preLoadLighterLibrary(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.preLoadLighterLibraryCore(parameters));
+    public CompletableFuture<Boolean> preLoadLighterLibrary(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.preLoadLighterLibraryCore(params));
     }
 
-    private Boolean preLoadLighterLibraryCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "loadAccount", "apiKeyIndex", "api_key_index", null);
+    private Boolean preLoadLighterLibraryCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "loadAccount", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> accountIndexAndParams = (this.handleAccountIndex(paramsApiKeyIndex, "loadAccount", "accountIndex", "account_index", null)).join();
@@ -142,7 +138,7 @@ public class Lighter extends LighterApi {
         String strAccountIndex = this.numberToString(accountIndex);
         String strApiKeyIndex = this.numberToString(apiKeyIndex);
         this.initAuthObject(strAccountIndex, strApiKeyIndex);
-        Map<String, Object> cachedSigner = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new HashMap<String, Object>()), strAccountIndex, new HashMap<String, Object>()), strApiKeyIndex, new HashMap<String, Object>()), "signer", (Map<String, Object>) null);
+        Map<String, Object> cachedSigner = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new HashMap<String, Object>()), strAccountIndex, new HashMap<String, Object>()), strApiKeyIndex, new HashMap<String, Object>()), "signer", null);
         if (((cachedSigner) != null)) {
             return true;
         }
@@ -152,8 +148,8 @@ public class Lighter extends LighterApi {
         return loaded;
     }
 
-    public Pair<Double, Map<String, Object>> handleApiKeyIndex(Map<String, Object> parameters, String methodName1, String optionName1, String optionName2, Long defaultValue) {
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams2(parameters, methodName1, optionName1, optionName2, defaultValue));
+    public Pair<Double, Map<String, Object>> handleApiKeyIndex(Map<String, Object> params, String methodName1, String optionName1, String optionName2, Long defaultValue) {
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams2(params, methodName1, optionName1, optionName2, defaultValue));
         Object apiKeyIndexOption = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Map<String, Object> paramsApiKeyIndex = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long apiKeyIndex = this.safeInteger(new ArrayList<Object>(Arrays.asList(apiKeyIndexOption)), 0L);
@@ -167,12 +163,12 @@ public class Lighter extends LighterApi {
         return new Pair<>(((defaultApiKeyIndex) == null ? null : Double.valueOf((defaultApiKeyIndex).doubleValue())), paramsApiKeyIndex);
     }
 
-    public CompletableFuture<Pair<Double, Map<String, Object>>> handleAccountIndex(Map<String, Object> parameters, String methodName1, String optionName1, String optionName2, Long defaultValue) {
-        return BaseExchange.supplyAsync(() -> this.handleAccountIndexCore(parameters, methodName1, optionName1, optionName2, defaultValue));
+    public CompletableFuture<Pair<Double, Map<String, Object>>> handleAccountIndex(Map<String, Object> params, String methodName1, String optionName1, String optionName2, Long defaultValue) {
+        return BaseExchange.supplyAsync(() -> this.handleAccountIndexCore(params, methodName1, optionName1, optionName2, defaultValue));
     }
 
-    private Pair<Double, Map<String, Object>> handleAccountIndexCore(Map<String, Object> parameters, String methodName1, String optionName1, String optionName2, Long defaultValue) {
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams2(parameters, methodName1, optionName1, optionName2, defaultValue));
+    private Pair<Double, Map<String, Object>> handleAccountIndexCore(Map<String, Object> params, String methodName1, String optionName1, String optionName2, Long defaultValue) {
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams2(params, methodName1, optionName1, optionName2, defaultValue));
         Number accountIndexOption = (Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsAccountIndex = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long accountIndex = ((accountIndexOption) == null ? null : Long.valueOf((accountIndexOption).longValue()));
@@ -213,9 +209,9 @@ public class Lighter extends LighterApi {
             //     ]
             // }
             //
-            List<Object> subAccounts = (List<Object>) (Object) (this.safeList(res, "sub_accounts", (List<Object>) null));
+            List<Object> subAccounts = this.safeList(res, "sub_accounts", null);
             if (((subAccounts) != null)) {
-                Map<String, Object> account = this.safeDict(subAccounts, 0L, (Map<String, Object>) null);
+                Map<String, Object> account = this.safeDict(subAccounts, 0L, null);
                 if (((account) == null)) {
                     throw new ArgumentsRequired((((((((this.id + " ") + methodName1) + "() requires an ") + optionName1) + " or ") + optionName2) + " parameter"));
                 }
@@ -227,13 +223,13 @@ public class Lighter extends LighterApi {
         return new Pair<>(((_num3) == null ? null : Double.valueOf((_num3).doubleValue())), paramsAccountIndex);
     }
 
-    public CompletableFuture<Map<String, Object>> createSubAccount(String name, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createSubAccountCore(name, parameters));
+    public CompletableFuture<Map<String, Object>> createSubAccount(String name, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createSubAccountCore(name, params));
     }
 
-    private Map<String, Object> createSubAccountCore(String name, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "createSubAccount", "apiKeyIndex", "api_key_index", null);
+    private Map<String, Object> createSubAccountCore(String name, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "createSubAccount", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsApiKeyIndex, "createSubAccount", "accountIndex", "account_index", null)).join();
@@ -256,15 +252,15 @@ public class Lighter extends LighterApi {
         return (this.publicPostSendTx(request)).join();
     }
 
-    public String createAuth(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public String createAuth(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // don't omit [accountIndex, apiKeyIndex], request may need them
-        String apiKeyIndex = this.safeString2(parameters, "apiKeyIndex", "api_key_index");
+        String apiKeyIndex = this.safeString2(params, "apiKeyIndex", "api_key_index");
         if (((apiKeyIndex) == null)) {
             List<Object> res = (List<Object>) (Object) (this.handleOptionAndParams2(new HashMap<String, Object>(), "createAuth", "apiKeyIndex", "api_key_index", null));
             apiKeyIndex = this.safeString(res, 0L);
         }
-        String accountIndex = this.safeString2(parameters, "accountIndex", "account_index");
+        String accountIndex = this.safeString2(params, "accountIndex", "account_index");
         if (((accountIndex) == null)) {
             List<Object> res2 = (List<Object>) (Object) (this.handleOptionAndParams2(new HashMap<String, Object>(), "createAuth", "accountIndex", "account_index", null));
             accountIndex = this.safeString(res2, 0L);
@@ -415,20 +411,20 @@ public class Lighter extends LighterApi {
         return isStandard;
     }
 
-    public CompletableFuture<Map<String, Object>> approveBuilderFee(Double builder, Double takerFeeRate, Double makerFeeRate, Double accountIndex, Double apiKeyIndex, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.approveBuilderFeeCore(builder, takerFeeRate, makerFeeRate, accountIndex, apiKeyIndex, parameters));
+    public CompletableFuture<Map<String, Object>> approveBuilderFee(Double builder, Double takerFeeRate, Double makerFeeRate, Double accountIndex, Double apiKeyIndex, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.approveBuilderFeeCore(builder, takerFeeRate, makerFeeRate, accountIndex, apiKeyIndex, params));
     }
 
-    private Map<String, Object> approveBuilderFeeCore(Double builder, Double takerFeeRate, Double makerFeeRate, Double accountIndex, Double apiKeyIndex, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> approveBuilderFeeCore(Double builder, Double takerFeeRate, Double makerFeeRate, Double accountIndex, Double apiKeyIndex, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String strAccountIndex = this.numberToString(accountIndex);
         String strApiKeyIndex = this.numberToString(apiKeyIndex);
-        Object signer = (this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, parameters)).join();
+        Object signer = (this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params)).join();
         Long accountIndexInt = this.parseToInt(accountIndex);
         Long apiKeyIndexInt = this.parseToInt(apiKeyIndex);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("skipNonce", false);
-        Long nonce = (this.fetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(parameters, _m0))).join();
+        Long nonce = (this.fetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(params, _m0))).join();
         Long expiry = Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() + (365L * 864000L)));
         Map<String, Object> signRaw = new HashMap<String, Object>();
         signRaw.put("integrator_account_index", builder);
@@ -438,7 +434,7 @@ public class Lighter extends LighterApi {
         signRaw.put("nonce", nonce);
         signRaw.put("api_key_index", apiKeyIndex);
         signRaw.put("account_index", accountIndex);
-        List<?> _arr1 = (List<?>) (this.lighterSignApproveIntegrator(signer, this.extend(signRaw, parameters)));
+        List<?> _arr1 = (List<?>) (this.lighterSignApproveIntegrator(signer, this.extend(signRaw, params)));
         Object txType = (_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0));
         String txInfo = (String) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         String messageToSign = (String) ((_arr1 == null || 2 >= _arr1.size() ? null : _arr1.get(2)));
@@ -450,13 +446,13 @@ public class Lighter extends LighterApi {
         return response;
     }
 
-    public CompletableFuture<Object> changeApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.changeApiKeyCore(parameters));
+    public CompletableFuture<Object> changeApiKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.changeApiKeyCore(params));
     }
 
-    private Object changeApiKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "changeApiKey", "apiKeyIndex", "api_key_index", null);
+    private Object changeApiKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "changeApiKey", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsApiKeyIndex, "changeApiKey", "accountIndex", "account_index", null)).join();
@@ -502,8 +498,8 @@ public class Lighter extends LighterApi {
         (this.options).put("chainId", ((Boolean.TRUE.equals(enable)) ? (300L) : (304L)));
     }
 
-    public List<Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -511,16 +507,11 @@ public class Lighter extends LighterApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         /**
-         * @method
-         * @ignore
-         * @name lighter#createOrderRequest
          * @description helper function to build the request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
          * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {int} [params.nonce] nonce for the account
          * @param {int} [params.apiKeyIndex] apiKeyIndex
          * @param {int} [params.accountIndex] accountIndex
@@ -530,13 +521,13 @@ public class Lighter extends LighterApi {
         if (((price) == null)) {
             throw new ArgumentsRequired((this.id + " createOrder() requires a price argument"));
         }
-        Boolean reduceOnly = this.safeBool2(parameters, "reduceOnly", "reduce_only", false);
+        Boolean reduceOnly = this.safeBool2(params, "reduceOnly", "reduce_only", false);
         String orderType = (type).toUpperCase();
         Map<String, Object> market = this.market(symbol);
         String orderSide = ((side)).toUpperCase();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market_index", this.parseToInt(((market) == null ? null : (market).get("id"))));
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "createOrder", "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "createOrder", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionAndParams2(paramsApiKeyIndex, "createOrder", "accountIndex", "account_index", null));
@@ -557,8 +548,8 @@ public class Lighter extends LighterApi {
         String triggerPrice = this.safeString2(paramsOrderExpiry, "triggerPrice", "stopPrice");
         String stopLossPrice = this.safeString(paramsOrderExpiry, "stopLossPrice", triggerPrice);
         String takeProfitPrice = this.safeString(paramsOrderExpiry, "takeProfitPrice");
-        Map<String, Object> stopLoss = this.safeDict(paramsOrderExpiry, "stopLoss", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(paramsOrderExpiry, "takeProfit", (Map<String, Object>) null);
+        Map<String, Object> stopLoss = this.safeDict(paramsOrderExpiry, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(paramsOrderExpiry, "takeProfit", null);
         Boolean hasStopLoss = (((stopLoss) != null));
         Boolean hasTakeProfit = (((takeProfit) != null));
         Boolean isConditional = ((((((stopLossPrice) != null))) || ((((takeProfitPrice) != null)))));
@@ -672,24 +663,24 @@ public class Lighter extends LighterApi {
         return orders;
     }
 
-    public CompletableFuture<Long> fetchNonce(Long accountIndex, Long apiKeyIndex, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchNonceCore(accountIndex, apiKeyIndex, parameters));
+    public CompletableFuture<Long> fetchNonce(Long accountIndex, Long apiKeyIndex, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchNonceCore(accountIndex, apiKeyIndex, params));
     }
 
-    private Long fetchNonceCore(Long accountIndex, Long apiKeyIndex, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Long fetchNonceCore(Long accountIndex, Long apiKeyIndex, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if ((((((accountIndex) == null))) || ((((apiKeyIndex) == null))))) {
             throw new ArgumentsRequired((this.id + " fetchNonce() requires accountIndex and apiKeyIndex."));
         }
-        if (((parameters) != null && (parameters).containsKey("nonce"))) {
-            return this.parseToInt(this.safeInteger(parameters, "nonce"));
+        if (((params) != null && (params).containsKey("nonce"))) {
+            return this.parseToInt(this.safeInteger(params, "nonce"));
         }
         Long nonceInOptions = this.safeInteger(this.options, "nonce");
         if (((nonceInOptions) != null)) {
             return this.parseToInt(nonceInOptions);
         }
         // avoid skipNonce for l1 operations
-        Pair<Boolean, Map<String, Object>> _p0 = this.handleOptionBoolAndParams(parameters, "fetchNonce", "skipNonce", true);
+        Pair<Boolean, Map<String, Object>> _p0 = this.handleOptionBoolAndParams(params, "fetchNonce", "skipNonce", true);
         Boolean skipNonce = ((_p0) == null ? null : (_p0).first());
         if (Boolean.TRUE.equals(skipNonce)) {
             return this.milliseconds();
@@ -701,26 +692,26 @@ public class Lighter extends LighterApi {
         return this.parseToInt(this.safeInteger(response, "nonce"));
     }
 
-    public CompletableFuture<List<Object>> signAndCreateOrder(String method, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.signAndCreateOrderCore(method, symbol, type, side, amount, price, parameters));
+    public CompletableFuture<List<Object>> signAndCreateOrder(String method, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.signAndCreateOrderCore(method, symbol, type, side, amount, price, params));
     }
 
-    private List<Object> signAndCreateOrderCore(String method, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> signAndCreateOrderCore(String method, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // non-destructively get values from opts/params
-        Pair<Double, Map<String, Object>> accIndexAndParams = (this.handleAccountIndex(parameters, method, "accountIndex", "account_index", null)).join();
+        Pair<Double, Map<String, Object>> accIndexAndParams = (this.handleAccountIndex(params, method, "accountIndex", "account_index", null)).join();
         Double _num0 = ((accIndexAndParams) == null ? null : (accIndexAndParams).first());
         Long accountIndex = ((_num0) == null ? null : Long.valueOf((_num0).longValue()));
-        Pair<Double, Map<String, Object>> apiKeyIndexAndParams = this.handleApiKeyIndex(parameters, method, "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> apiKeyIndexAndParams = this.handleApiKeyIndex(params, method, "apiKeyIndex", "api_key_index", null);
         Double _num1 = ((apiKeyIndexAndParams) == null ? null : (apiKeyIndexAndParams).first());
         Long apiKeyIndex = ((_num1) == null ? null : Long.valueOf((_num1).longValue()));
         // before order-req creation, we need to know account status
         String strAccountIndex = this.numberToString(accountIndex);
         String strApiKeyIndex = this.numberToString(apiKeyIndex);
-        Object signer = (this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, parameters)).join();
+        Object signer = (this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params)).join();
         try {
             Boolean isStandardTier = (this.checkIfStandardTier(((accountIndex) == null ? null : Double.valueOf((accountIndex).doubleValue())))).join();
             if (Boolean.TRUE.equals(isStandardTier)) {
@@ -730,7 +721,7 @@ public class Lighter extends LighterApi {
             Throwable e = (_ex2 instanceof java.util.concurrent.CompletionException && _ex2.getCause() != null) ? _ex2.getCause() : _ex2;
             (this.options).put("builderFee", false);
         }
-        List<?> _arr3 = (List<?>) (this.handleOptionIntegerAndParams(parameters, method, "groupingType", 3L));
+        List<?> _arr3 = (List<?>) (this.handleOptionIntegerAndParams(params, method, "groupingType", 3L));
         Long groupingType = (((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0))) instanceof Number _n4 ? Long.valueOf(_n4.longValue()) : null);
         Map<String, Object> paramsGroupingType = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
         List<Object> orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
@@ -781,15 +772,11 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#createOrder
      * @description create a trade order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
      * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
      * @param {string} [params.triggerPrice] trigger price for stop loss or take profit orders, in units of the quote currency
@@ -798,15 +785,14 @@ public class Lighter extends LighterApi {
      * @param {int} [params.apiKeyIndex] apiKeyIndex
      * @param {int} [params.accountIndex] accountIndex
      * @param {int} [params.orderExpiry] orderExpiry
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> _arr0 = (this.signAndCreateOrder("createOrder", symbol, type, side, amount, price, parameters)).join();
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> _arr0 = (this.signAndCreateOrder("createOrder", symbol, type, side, amount, price, params)).join();
         Object txType = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Object txInfo = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
         Map<String, Object> order = (Map<String, Object>) (Object) ((_arr0 == null || 2 >= _arr0.size() ? null : _arr0.get(2)));
@@ -823,34 +809,28 @@ public class Lighter extends LighterApi {
         //     "predicted_execution_time_ms": 1766088500120
         // }
         //
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), this.deepExtend(response, order)), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), this.deepExtend(response, order)), market));
     }
 
     /**
-     * @method
-     * @name lighter#editOrder
      * @description cancels an order and places a new order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.apiKeyIndex] api key index
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "editOrder", "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "editOrder", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsApiKeyIndex, "editOrder", "accountIndex", "account_index", null)).join();
@@ -896,24 +876,20 @@ public class Lighter extends LighterApi {
         request.put("tx_type", txType);
         request.put("tx_info", txInfo);
         Map<String, Object> response = (this.publicPostSendTx(request)).join();
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name lighter#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://apidocs.lighter.xyz/reference/status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.rootGet(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.rootGet(params)).join();
         //
         //     {
         //         "status": "1",
@@ -929,24 +905,21 @@ public class Lighter extends LighterApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name lighter#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://apidocs.lighter.xyz/reference/status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.rootGet(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.rootGet(params)).join();
         //
         //     {
         //         "status": "1",
@@ -958,20 +931,16 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchMarkets
      * @description retrieves data on all markets for lighter
      * @see https://apidocs.lighter.xyz/reference/orderbookdetails
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetOrderBookDetails(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetOrderBookDetails(params)).join();
         //
         //    {
         //        "code": "200",
@@ -1052,8 +1021,8 @@ public class Lighter extends LighterApi {
         //        ]
         //    }
         //
-        List<Object> spotMarkets = (List<Object>) (Object) (this.safeList(response, "spot_order_book_details", new ArrayList<Object>()));
-        List<Object> swapMarkets = (List<Object>) (Object) (this.safeList(response, "order_book_details", new ArrayList<Object>()));
+        List<Object> spotMarkets = this.safeList(response, "spot_order_book_details", new ArrayList<Object>());
+        List<Object> swapMarkets = this.safeList(response, "order_book_details", new ArrayList<Object>());
         List<Object> markets = this.arrayConcat(spotMarkets, swapMarkets);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (markets).size()); i++) {
@@ -1144,20 +1113,17 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://apidocs.lighter.xyz/reference/assetdetails
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetAssetDetails(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetAssetDetails(params)).join();
         if (Boolean.TRUE.equals(this.checkRequiredCredentials(false))) {
             (this.preLoadLighterLibrary(new HashMap<String, Object>())).join();
         }
@@ -1179,7 +1145,7 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "asset_details", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "asset_details", new ArrayList<Object>());
         return this.parseCurrencies(data);
     }
 
@@ -1220,21 +1186,15 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.lighter.xyz/reference/orderbookorders
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrderBook() requires a symbol argument"));
         }
@@ -1248,7 +1208,7 @@ public class Lighter extends LighterApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 250L));
         }
-        Map<String, Object> response = (this.publicGetOrderBookOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetOrderBookOrders(this.extend(request, params))).join();
         //
         //     {
         //         "code": 200,
@@ -1279,7 +1239,7 @@ public class Lighter extends LighterApi {
         //     }
         //
         Map<String, Object> result = this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "remaining_base_amount", null);
-        return result;
+        return new OrderBook(result);
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1379,20 +1339,15 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://apidocs.lighter.xyz/reference/orderbookdetails
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchTicker() requires a symbol argument"));
         }
@@ -1402,7 +1357,7 @@ public class Lighter extends LighterApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market_id", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetOrderBookDetails(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetOrderBookDetails(this.extend(request, params))).join();
         //
         //     {
         //         "code": 200,
@@ -1447,36 +1402,32 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        List<Object> spotTickers = (List<Object>) (Object) (this.safeList(response, "spot_order_book_details", new ArrayList<Object>()));
-        List<Object> swapTickers = (List<Object>) (Object) (this.safeList(response, "order_book_details", new ArrayList<Object>()));
+        List<Object> spotTickers = this.safeList(response, "spot_order_book_details", new ArrayList<Object>());
+        List<Object> swapTickers = this.safeList(response, "order_book_details", new ArrayList<Object>());
         List<Object> tickers = this.arrayConcat(spotTickers, swapTickers);
-        return this.parseTicker(this.safeDict(tickers, 0L, new HashMap<String, Object>()), market);
+        return new Ticker(this.parseTicker(this.safeDict(tickers, 0L, new HashMap<String, Object>()), market));
     }
 
     /**
-     * @method
-     * @name lighter#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://apidocs.lighter.xyz/reference/orderbookdetails
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.publicGetOrderBookDetails(parameters)).join();
-        List<Object> spotTickers = (List<Object>) (Object) (this.safeList(response, "spot_order_book_details", new ArrayList<Object>()));
-        List<Object> swapTickers = (List<Object>) (Object) (this.safeList(response, "order_book_details", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetOrderBookDetails(params)).join();
+        List<Object> spotTickers = this.safeList(response, "spot_order_book_details", new ArrayList<Object>());
+        List<Object> swapTickers = this.safeList(response, "order_book_details", new ArrayList<Object>());
         List<Object> tickers = this.arrayConcat(spotTickers, swapTickers);
-        return this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1500,25 +1451,18 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://apidocs.lighter.xyz/reference/candles
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1h"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOHLCV() requires a symbol argument"));
         }
@@ -1526,8 +1470,8 @@ public class Lighter extends LighterApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("until")));
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("until")));
         Long now = this.milliseconds();
         Long startTs = null;
         Long endTs = null;
@@ -1584,8 +1528,8 @@ public class Lighter extends LighterApi {
         //     ]
         // }
         //
-        List<Object> ohlcvs = (List<Object>) (Object) (this.safeList(response, "c", new ArrayList<Object>()));
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false);
+        List<Object> ohlcvs = this.safeList(response, "c", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1621,24 +1565,19 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchFundingRates
      * @description fetch the current funding rate for multiple symbols
      * @see https://apidocs.lighter.xyz/reference/funding-rates
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetFundingRates(this.extend(parameters))).join();
+        Map<String, Object> response = (this.publicGetFundingRates(this.extend(params))).join();
         //
         //     {
         //         "code": 200,
@@ -1652,7 +1591,7 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "funding_rates", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "funding_rates", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             String exchange = this.safeString(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), "exchange");
@@ -1660,30 +1599,26 @@ public class Lighter extends LighterApi {
                 (result).add(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)));
             }
         }
-        return this.parseFundingRates(result, symbols);
+        return new FundingRates(this.parseFundingRates(result, symbols));
     }
 
     /**
-     * @method
-     * @name lighter#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://apidocs.lighter.xyz/reference/account-1
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.by] fetch balance by 'index' or 'l1_address', defaults to 'index'
      * @param {string} [params.value] fetch balance value, account index or l1 address
      * @param {string} [params.type] 'spot', 'swap', default is 'swap'
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "fetchBalance", "accountIndex", "account_index", null)).join();
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(params, "fetchBalance", "accountIndex", "account_index", null)).join();
         Double accountIndex = _arr0.first();
         Map<String, Object> paramsAccountIndex = _arr0.second();
         String defaultType = this.safeString2(this.options, "fetchBalance", "defaultType", "spot");
@@ -1738,11 +1673,11 @@ public class Lighter extends LighterApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> accounts = (List<Object>) (Object) (this.safeList(response, "accounts", new ArrayList<Object>()));
+        List<Object> accounts = this.safeList(response, "accounts", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (accounts).size()); i++) {
             Map<String, Object> account = this.safeDict(accounts, i, new HashMap<String, Object>());
             if (java.util.Objects.equals(type, "spot")) {
-                List<Object> assets = (List<Object>) (Object) (this.safeList(account, "assets", new ArrayList<Object>()));
+                List<Object> assets = this.safeList(account, "assets", new ArrayList<Object>());
                 for (int j = 0; j < (int) ((long) (assets).size()); j++) {
                     Map<String, Object> asset = this.safeDict(assets, j, new HashMap<String, Object>());
                     String codeId = this.safeString(asset, "symbol");
@@ -1765,51 +1700,42 @@ public class Lighter extends LighterApi {
                 (result).put("USDC", perpBalance);
             }
         }
-        return this.safeBalance(result);
+        return new Balances(this.safeBalance(result));
     }
 
     /**
-     * @method
-     * @name lighter#fetchPosition
      * @description fetch data on an open position
      * @see https://apidocs.lighter.xyz/reference/account-1
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.by] fetch balance by 'index' or 'l1_address', defaults to 'index'
      * @param {string} [params.value] fetch balance value, account index or l1 address
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
-        return this.safeDict(positions, 0L, new HashMap<String, Object>());
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), params)).join());
+        return new Position(this.safeDict(positions, 0L, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name lighter#fetchPositions
      * @description fetch all open positions
      * @see https://apidocs.lighter.xyz/reference/account-1
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.by] fetch balance by 'index' or 'l1_address', defaults to 'index'
      * @param {string} [params.value] fetch balance value, account index or l1 address
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "fetchPositions", "accountIndex", "account_index", null)).join();
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(params, "fetchPositions", "accountIndex", "account_index", null)).join();
         Double accountIndex = _arr0.first();
         Map<String, Object> paramsAccountIndex = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1866,15 +1792,15 @@ public class Lighter extends LighterApi {
         //     }
         //
         List<Object> allPositions = new ArrayList<Object>();
-        List<Object> accounts = (List<Object>) (Object) (this.safeList(response, "accounts", new ArrayList<Object>()));
+        List<Object> accounts = this.safeList(response, "accounts", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (accounts).size()); i++) {
             Map<String, Object> account = this.safeDict(accounts, i, new HashMap<String, Object>());
-            List<Object> positions = (List<Object>) (Object) (this.safeList(account, "positions", new ArrayList<Object>()));
+            List<Object> positions = this.safeList(account, "positions", new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (positions).size()); j++) {
                 (allPositions).add(((positions) == null || (j) < 0 || (j) >= (positions).size() ? null : (positions).get(j)));
             }
         }
-        return this.parsePositions(allPositions, symbols, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(allPositions, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -1954,25 +1880,22 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://apidocs.lighter.xyz/reference/account-1
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.by] fetch balance by 'index' or 'l1_address', defaults to 'index'
      * @param {string} [params.value] fetch balance value, account index or l1 address
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=accounts-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "fetchAccounts", "accountIndex", "account_index", null)).join();
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(params, "fetchAccounts", "accountIndex", "account_index", null)).join();
         Double accountIndex = _arr0.first();
         Map<String, Object> paramsAccountIndex = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2010,8 +1933,8 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        List<Object> accounts = (List<Object>) (Object) (this.safeList(response, "accounts", new ArrayList<Object>()));
-        return this.parseAccounts(accounts, paramsAccountIndex);
+        List<Object> accounts = this.safeList(response, "accounts", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseAccounts(accounts, paramsAccountIndex), Account.class, Account::new);
     }
 
     public Map<String, Object> parseAccount(Map<String, Object> account) {
@@ -2051,30 +1974,24 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://apidocs.lighter.xyz/reference/accountactiveorders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOpenOrders() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "fetchOpenOrders", "accountIndex", "account_index", null)).join();
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(params, "fetchOpenOrders", "accountIndex", "account_index", null)).join();
         Double accountIndex = _arr0.first();
         Map<String, Object> paramsAccountIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = this.handleApiKeyIndex(paramsAccountIndex, "fetchOpenOrders", "apiKeyIndex", "api_key_index", null);
@@ -2130,35 +2047,29 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name lighter#fetchClosedOrders
      * @description fetch all unfilled currently closed orders
      * @see https://apidocs.lighter.xyz/reference/accountinactiveorders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchClosedOrders() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "fetchClosedOrders", "accountIndex", "account_index", null)).join();
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(params, "fetchClosedOrders", "accountIndex", "account_index", null)).join();
         Double accountIndex = _arr0.first();
         Map<String, Object> paramsAccountIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = this.handleApiKeyIndex(paramsAccountIndex, "fetchClosedOrders", "apiKeyIndex", "api_key_index", null);
@@ -2218,8 +2129,8 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -2396,30 +2307,25 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#transfer
      * @description transfer currency internally between wallets on the same account
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from (spot, perp)
      * @param {string} toAccount account to transfer to (spot, perp)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.toAccountIndex] to account index, defaults to fromAccountIndex
      * @param {string} [params.apiKeyIndex] api key index
      * @param {string} [params.memo] hex encoding memo
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "transfer", "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "transfer", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsApiKeyIndex, "transfer", "accountIndex", "account_index", null)).join();
@@ -2461,36 +2367,31 @@ public class Lighter extends LighterApi {
         request.put("tx_type", txType);
         request.put("tx_info", txInfo);
         Map<String, Object> response = (this.publicPostSendTx(request)).join();
-        return this.parseTransfer(response, (Map<String, Object>) null);
+        return new TransferEntry(this.parseTransfer(response, null));
     }
 
     /**
-     * @method
-     * @name lighter#fetchTransfers
      * @description fetch a history of internal transfers made on an account
      * @see https://apidocs.lighter.xyz/reference/transfer_history
      * @param {string} code unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
      * @param {int} [limit] the maximum number of  transfers structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTransfers", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchTransfers", this::fetchTransfers, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchTransfers", this::fetchTransfers, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join()), TransferEntry.class, TransferEntry::new);
         }
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsPaginate, "fetchTransfers", "accountIndex", "account_index", null)).join();
         Double accountIndex = _arr1.first();
@@ -2503,7 +2404,7 @@ public class Lighter extends LighterApi {
         String strAccountIndex = this.numberToString(accountIndex);
         String strApiKeyIndex = this.numberToString(apiKeyIndex);
         (this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -2531,14 +2432,14 @@ public class Lighter extends LighterApi {
         //         "cursor": "eyJpbmRleCI6MzA4NDkxNX0="
         //     }
         //
-        List<Object> rows = (List<Object>) (Object) (this.safeList(response, "transfers", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(response, "transfers", new ArrayList<Object>());
         String cursor = this.safeString(response, "cursor");
-        Map<String, Object> first = this.safeDict(rows, 0L, (Map<String, Object>) null);
+        Map<String, Object> first = this.safeDict(rows, 0L, null);
         if ((((((first) != null))) && ((((cursor) != null))))) {
             (first).put("cursor", cursor);
             (rows).set(0, first);
         }
-        return this.parseTransfers(rows, currency, since, limit, paramsApiKeyIndex);
+        return BaseExchange.toArray(this.parseTransfers(rows, currency, since, limit, paramsApiKeyIndex), TransferEntry.class, TransferEntry::new);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -2578,33 +2479,26 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://apidocs.lighter.xyz/reference/deposit_history
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.address] l1_address
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchDeposits", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join()), Transaction.class, Transaction::new);
         }
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams2(paramsPaginate, "fetchDeposits", "address", "l1_address", null);
         String address = _arr1.first();
@@ -2624,7 +2518,7 @@ public class Lighter extends LighterApi {
         String strAccountIndex = this.numberToString(accountIndex);
         String strApiKeyIndex = this.numberToString(apiKeyIndex);
         (this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -2646,40 +2540,33 @@ public class Lighter extends LighterApi {
         //         "cursor": "eyJpbmRleCI6MjkwMTg0MH0="
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "deposits", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "deposits", new ArrayList<Object>());
         String cursor = this.safeString(response, "cursor");
-        Map<String, Object> first = this.safeDict(data, 0L, (Map<String, Object>) null);
+        Map<String, Object> first = this.safeDict(data, 0L, null);
         if ((((((first) != null))) && ((((cursor) != null))))) {
             (first).put("cursor", cursor);
             (data).set(0, first);
         }
-        return this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name lighter#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://apidocs.lighter.xyz/reference/withdraw_history
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchWithdrawals", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join()), Transaction.class, Transaction::new);
         }
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsPaginate, "fetchWithdrawals", "accountIndex", "account_index", null)).join();
         Double accountIndex = _arr1.first();
@@ -2695,7 +2582,7 @@ public class Lighter extends LighterApi {
         String strAccountIndex = this.numberToString(accountIndex);
         String strApiKeyIndex = this.numberToString(apiKeyIndex);
         (this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -2718,14 +2605,14 @@ public class Lighter extends LighterApi {
         //         "cursor": "string"
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "withdraws", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "withdraws", new ArrayList<Object>());
         String cursor = this.safeString(response, "cursor");
-        Map<String, Object> first = this.safeDict(data, 0L, (Map<String, Object>) null);
+        Map<String, Object> first = this.safeDict(data, 0L, null);
         if ((((((first) != null))) && ((((cursor) != null))))) {
             (first).put("cursor", cursor);
             (data).set(0, first);
         }
-        return this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -2792,29 +2679,24 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#withdraw
      * @description make a withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.apiKeyIndex] api key index
      * @param {int} [params.routeType] wallet type, 0: perp, 1: spot, default is 0
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "withdraw", "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "withdraw", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsApiKeyIndex, "withdraw", "accountIndex", "account_index", null)).join();
@@ -2847,26 +2729,20 @@ public class Lighter extends LighterApi {
         request.put("tx_type", txType);
         request.put("tx_info", txInfo);
         Map<String, Object> response = (this.publicPostSendTx(request)).join();
-        return this.parseTransaction(response, (Map<String, Object>) null);
+        return new Transaction(this.parseTransaction(response, null));
     }
 
     /**
-     * @method
-     * @name lighter#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://apidocs.lighter.xyz/reference/recenttrades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch, default 100, max 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2877,7 +2753,7 @@ public class Lighter extends LighterApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        Map<String, Object> response = (this.publicGetRecentTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetRecentTrades(this.extend(request, params))).join();
         //
         //     {
         //         "code": 200,
@@ -2899,38 +2775,31 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "trades", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(response, "trades", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name lighter#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://apidocs.lighter.xyz/reference/trades
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, 50L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, 50L)).join()), Trade.class, Trade::new);
         }
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsPaginate, "fetchMyTrades", "accountIndex", "account_index", null)).join();
         Double accountIndex = _arr1.first();
@@ -2954,7 +2823,7 @@ public class Lighter extends LighterApi {
         if (((until) != null)) {
             (request).put("from", until);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market_id", ((market) == null ? null : (market).get("id")));
@@ -2991,7 +2860,7 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "trades", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "trades", new ArrayList<Object>());
         String nextCursor = this.safeString(response, "next_cursor");
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> trade = (Map<String, Object>) (((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)));
@@ -3001,7 +2870,7 @@ public class Lighter extends LighterApi {
             }
             (data).set(i, trade);
         }
-        return this.parseTrades(data, market, since, limit, paramsUntil);
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, paramsUntil), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -3076,27 +2945,22 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#setLeverage
      * @description set the level of leverage for a market
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.apiKeyIndex] api key index
      * @param {string} [params.marginMode] margin mode, 'cross' or 'isolated'
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(parameters, "setLeverage", "marginMode", "margin_mode", null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(params, "setLeverage", "marginMode", "margin_mode", null);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if (((marginMode) == null)) {
@@ -3106,27 +2970,22 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.apiKeyIndex] api key index
      * @param {int} [params.leverage] required leverage
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((marginMode) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires an marginMode parameter"));
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, "setMarginMode", "leverage", null));
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, "setMarginMode", "leverage", null));
         Number leverage = (Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsLeverage = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((leverage) == null)) {
@@ -3135,19 +2994,19 @@ public class Lighter extends LighterApi {
         return (this.modifyLeverageAndMarginMode(((leverage) == null ? null : Long.valueOf((leverage).longValue())), marginMode, symbol, paramsLeverage)).join();
     }
 
-    public CompletableFuture<Map<String, Object>> modifyLeverageAndMarginMode(Long leverage, String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyLeverageAndMarginModeCore(leverage, marginMode, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> modifyLeverageAndMarginMode(Long leverage, String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyLeverageAndMarginModeCore(leverage, marginMode, symbol, params));
     }
 
-    private Map<String, Object> modifyLeverageAndMarginModeCore(Long leverage, String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> modifyLeverageAndMarginModeCore(Long leverage, String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         if ((((!java.util.Objects.equals(marginMode, "cross"))) && ((!java.util.Objects.equals(marginMode, "isolated"))))) {
             throw new BadRequest((this.id + " modifyLeverageAndMarginMode() requires a marginMode parameter that must be either cross or isolated"));
         }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "modifyLeverageAndMarginMode", "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "modifyLeverageAndMarginMode", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         if (((symbol) == null)) {
@@ -3182,19 +3041,19 @@ public class Lighter extends LighterApi {
         return (this.publicPostSendTx(request)).join();
     }
 
-    public CompletableFuture<List<Object>> signAndCancelOrder(String method, String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.signAndCancelOrderCore(method, id, symbol, parameters));
+    public CompletableFuture<List<Object>> signAndCancelOrder(String method, String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.signAndCancelOrderCore(method, id, symbol, params));
     }
 
-    private List<Object> signAndCancelOrderCore(String method, String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> signAndCancelOrderCore(String method, String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((((this.id + " ") + method) + " requires a symbol argument"));
         }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, method, "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, method, "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsApiKeyIndex, method, "accountIndex", "account_index", null)).join();
@@ -3226,23 +3085,17 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#cancelOrder
      * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.apiKeyIndex] api key index
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> _arr0 = (this.signAndCancelOrder("cancelOrder", id, symbol, parameters)).join();
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> _arr0 = (this.signAndCancelOrder("cancelOrder", id, symbol, params)).join();
         Object txType = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Object txInfo = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
         Map<String, Object> market = this.market(symbol);
@@ -3250,19 +3103,19 @@ public class Lighter extends LighterApi {
         request.put("tx_type", txType);
         request.put("tx_info", txInfo);
         Map<String, Object> response = (this.publicPostSendTx(request)).join();
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
-    public CompletableFuture<List<Object>> signAndCancelAllOrders(String method, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.signAndCancelAllOrdersCore(method, symbol, parameters));
+    public CompletableFuture<List<Object>> signAndCancelAllOrders(String method, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.signAndCancelAllOrdersCore(method, symbol, params));
     }
 
-    private List<Object> signAndCancelAllOrdersCore(String method, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> signAndCancelAllOrdersCore(String method, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, method, "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, method, "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsApiKeyIndex, method, "accountIndex", "account_index", null)).join();
@@ -3289,45 +3142,38 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#cancelAllOrders
      * @description cancel all open orders
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.apiKeyIndex] api key index
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> _arr0 = (this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters)).join();
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> _arr0 = (this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, params)).join();
         Object txType = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Object txInfo = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("tx_type", txType);
         request.put("tx_info", txInfo);
         Map<String, Object> response = (this.publicPostSendTx(request)).join();
-        return this.parseOrders(new ArrayList<Object>(Arrays.asList(response)), null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(new ArrayList<Object>(Arrays.asList(response)), null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name lighter#cancelAllOrdersAfter
      * @description dead man's switch, cancel all orders after the given timeout
      * @param {number} timeout time in milliseconds, 0 represents cancel the timer
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters));
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, params));
     }
 
-    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3338,7 +3184,7 @@ public class Lighter extends LighterApi {
         if (((Boolean.TRUE.equals(isScheduled)) && ((((((((((timeout) == null ? null : Double.valueOf((timeout).doubleValue())))) != null && (((((timeout) == null ? null : Double.valueOf((timeout).doubleValue())))).doubleValue() < (double) (300000L))))) || (((((((timeout) == null ? null : Double.valueOf((timeout).doubleValue())))) != null && (((((timeout) == null ? null : Double.valueOf((timeout).doubleValue())))).doubleValue() > (double) (1296000000L)))))))))) {
             throw new BadRequest((this.id + " timeout should be between 5 minutes and 15 days, or 0 to cancel the timer."));
         }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "cancelOrder", "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "cancelOrder", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsApiKeyIndex, "cancelAllOrdersAfter", "accountIndex", "account_index", null)).join();
@@ -3371,66 +3217,53 @@ public class Lighter extends LighterApi {
     }
 
     /**
-     * @method
-     * @name lighter#addMargin
      * @description add margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("direction", 1L);
-        return (this.setMargin(symbol, amount, this.extend(request, parameters))).join();
+        return new MarginModification((this.setMargin(symbol, amount, this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name lighter#reduceMargin
      * @description remove margin from a position
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=reduce-margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("direction", 0L);
-        return (this.setMargin(symbol, amount, this.extend(request, parameters))).join();
+        return new MarginModification((this.setMargin(symbol, amount, this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name lighter#setMargin
      * @description Either adds or reduces margin in an isolated position in order to set the margin to a specific value
      * @param {string} symbol unified market symbol of the market to set margin in
      * @param {float} amount the amount to set the margin to
      * @param {object} [params] parameters specific to the exchange API endpoint
      * @param {string} [params.accountIndex] account index
      * @param {string} [params.apiKeyIndex] api key index
-     * @returns {object} A [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
      */
-    public CompletableFuture<MarginModification> setMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> setMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginCore(symbol, amount, params));
     }
 
-    private Object setMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification setMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(parameters, "setMargin", "apiKeyIndex", "api_key_index", null);
+        Pair<Double, Map<String, Object>> _arr0 = this.handleApiKeyIndex(params, "setMargin", "apiKeyIndex", "api_key_index", null);
         Double apiKeyIndex = _arr0.first();
         Map<String, Object> paramsApiKeyIndex = _arr0.second();
         Long direction = this.safeInteger(paramsApiKeyIndex, "direction");
@@ -3466,7 +3299,7 @@ public class Lighter extends LighterApi {
         request.put("tx_type", txType);
         request.put("tx_info", txInfo);
         Map<String, Object> response = (this.publicPostSendTx(request)).join();
-        return this.parseMarginModification(response, market);
+        return new MarginModification(this.parseMarginModification(response, market));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -3485,10 +3318,10 @@ public class Lighter extends LighterApi {
         return _m0;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String url = null;
         if (java.util.Objects.equals(apiName, "root")) {
@@ -3504,13 +3337,13 @@ public class Lighter extends LighterApi {
             }
             url = ((((this.implodeHostname(baseApiUrl2) + "/api/") + this.version) + "/") + path);
         }
-        Map<String, Object> authHeaders = (Map<String, Object>) null;
+        Map<String, Object> authHeaders = null;
         if (java.util.Objects.equals(apiName, "private")) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
-            _m1.put("Authorization", this.createAuth((Map<String, Object>) (Object) (parameters)));
+            _m1.put("Authorization", this.createAuth((Map<String, Object>) (Object) (params)));
             authHeaders = _m1;
         }
-        Map<String, Object> query = this.extend(new HashMap<String, Object>(), parameters);
+        Map<String, Object> query = this.extend(new HashMap<String, Object>(), params);
         if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
             if (java.util.Objects.equals(method, "POST")) {
                 Map<String, Object> multipartHeaders = new HashMap<String, Object>();
@@ -3518,11 +3351,11 @@ public class Lighter extends LighterApi {
                 Map<String, Object> _m2 = new HashMap<String, Object>();
                 _m2.put("url", url);
                 _m2.put("method", method);
-                _m2.put("body", parameters);
+                _m2.put("body", params);
                 _m2.put("headers", multipartHeaders);
                 return _m2;
             }
-            url = (url + ("?" + this.rawencode(parameters)));
+            url = (url + ("?" + this.rawencode(params)));
         }
         if (java.util.Objects.equals(apiName, "private")) {
             Map<String, Object> _m3 = new HashMap<String, Object>();

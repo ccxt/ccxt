@@ -1748,6 +1748,7 @@ export class BaseExchange {
     valueIsDefined(value) {
         return value !== undefined && value !== null;
     }
+    /* eslint-enable no-unused-vars */
     arraySlice(array, first, second = undefined) {
         if (second === undefined) {
             return array.slice(first);
@@ -6163,6 +6164,7 @@ export class BaseExchange {
         }
         return results;
     }
+    /* eslint-enable no-unused-vars */
     filterByArray(objects, key, values = undefined, indexed = true) {
         const objectsValue = this.toArray(objects);
         // return all of them if no values were passed

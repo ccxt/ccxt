@@ -15,7 +15,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Coinone extends io.github.ccxt.exchanges.Coinone {
     public Coinone() {
@@ -31,21 +30,15 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
     }
 
     /**
-     * @method
-     * @name coinone#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.coinone.co.kr/reference/public-websocket-orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -59,9 +52,9 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
         _m1.put("quote_currency", ((market) == null ? null : (market).get("quote")));
         _m1.put("target_currency", ((market) == null ? null : (market).get("base")));
         request.put("topic", _m1);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, message, messageHash, null)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -108,8 +101,8 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
         _m0.put("symbol", symbol);
         _m0.put("timestamp", timestamp);
         ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(_m0);
-        List<Object> asks = (List<Object>) (Object) (this.safeList(data, "asks", new ArrayList<Object>()));
-        List<Object> bids = (List<Object>) (Object) (this.safeList(data, "bids", new ArrayList<Object>()));
+        List<Object> asks = this.safeList(data, "asks", new ArrayList<Object>());
+        List<Object> bids = this.safeList(data, "bids", new ArrayList<Object>());
         this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), asks);
         this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), bids);
         String messageHash = ("orderbook:" + symbol);
@@ -122,20 +115,15 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
     }
 
     /**
-     * @method
-     * @name coinone#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.coinone.co.kr/reference/public-websocket-ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -149,8 +137,8 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
         _m1.put("quote_currency", ((market) == null ? null : (market).get("quote")));
         _m1.put("target_currency", ((market) == null ? null : (market).get("base")));
         request.put("topic", _m1);
-        Map<String, Object> message = this.extend(request, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join();
+        Map<String, Object> message = this.extend(request, params);
+        return new Ticker((this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join());
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -184,7 +172,7 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        Map<String, Object> ticker = this.parseWsTicker(data, (Map<String, Object>) null);
+        Map<String, Object> ticker = this.parseWsTicker(data, null);
         String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
         if (((symbol) == null)) {
             return;
@@ -256,22 +244,16 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
     }
 
     /**
-     * @method
-     * @name coinone#watchTrades
      * @description watches information on multiple trades made in a market
      * @see https://docs.coinone.co.kr/reference/public-websocket-trade
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -285,13 +267,13 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
         _m1.put("quote_currency", ((market) == null ? null : (market).get("quote")));
         _m1.put("target_currency", ((market) == null ? null : (market).get("base")));
         request.put("topic", _m1);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, message, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, ((market) == null ? null : (market).get("symbol")), limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -311,7 +293,7 @@ public class Coinone extends io.github.ccxt.exchanges.Coinone {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        Map<String, Object> trade = this.parseWsTrade(data, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(data, null);
         String symbol = this.safeString(trade, "symbol", "");
         if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);

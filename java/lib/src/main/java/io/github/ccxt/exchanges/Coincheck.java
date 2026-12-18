@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Coincheck extends CoincheckApi {
     public Coincheck() {
@@ -56,20 +55,16 @@ public class Coincheck extends CoincheckApi {
     }
 
     /**
-     * @method
-     * @name coincheck#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://coincheck.com/documents/exchange/api#status-retrieval
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetExchangeStatus(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetExchangeStatus(params)).join();
         //
         //     {
         //         "exchange_status": [
@@ -86,11 +81,11 @@ public class Coincheck extends CoincheckApi {
         //         ]
         //     }
         //
-        List<Object> exchangeStatuses = (List<Object>) (Object) (this.safeList(response, "exchange_status", new ArrayList<Object>()));
+        List<Object> exchangeStatuses = this.safeList(response, "exchange_status", new ArrayList<Object>());
         String status = "ok";
         Long updated = null;
         for (int i = 0; i < (int) ((long) (exchangeStatuses).size()); i++) {
-            Map<String, Object> exchangeStatus = this.safeDict(exchangeStatuses, i, (Map<String, Object>) null);
+            Map<String, Object> exchangeStatus = this.safeDict(exchangeStatuses, i, null);
             String rawStatus = this.safeString(exchangeStatus, "status");
             if (((updated) == null)) {
                 updated = this.safeTimestamp(exchangeStatus, "timestamp");
@@ -105,57 +100,47 @@ public class Coincheck extends CoincheckApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name coincheck#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://coincheck.com/documents/exchange/api#order-transactions-pagination
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetAccountsBalance(parameters)).join();
-        return this.parseBalance(response);
+        Map<String, Object> response = (this.privateGetAccountsBalance(params)).join();
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name coincheck#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://coincheck.com/documents/exchange/api#order-opens
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // Only BTC/JPY is meaningful
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Map<String, Object> response = (this.privateGetExchangeOrdersOpens(parameters)).join();
-        List<Object> rawOrders = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetExchangeOrdersOpens(params)).join();
+        List<Object> rawOrders = this.safeList(response, "orders", new ArrayList<Object>());
         List<Object> parsedOrders = this.parseOrders(rawOrders, market, since, limit, new HashMap<String, Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (parsedOrders).size()); i++) {
@@ -163,7 +148,7 @@ public class Coincheck extends CoincheckApi {
             _m0.put("status", "open");
             (result).add(this.extend(((parsedOrders) == null || (i) < 0 || (i) >= (parsedOrders).size() ? null : (parsedOrders).get(i)), _m0));
         }
-        return result;
+        return BaseExchange.toArray(result, Order.class, Order::new);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -215,29 +200,23 @@ public class Coincheck extends CoincheckApi {
     }
 
     /**
-     * @method
-     * @name coincheck#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://coincheck.com/documents/exchange/api#order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetOrderBooks(this.extend(request, parameters))).join();
-        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, null, null, null, null, null);
+        Map<String, Object> response = (this.publicGetOrderBooks(this.extend(request, params))).join();
+        return new OrderBook(this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, null, null, null, null, null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -280,20 +259,15 @@ public class Coincheck extends CoincheckApi {
     }
 
     /**
-     * @method
-     * @name coincheck#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://coincheck.com/documents/exchange/api#ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (!java.util.Objects.equals(symbol, "BTC/JPY")) {
             throw new BadSymbol((this.id + " fetchTicker() supports BTC/JPY only"));
         }
@@ -303,7 +277,7 @@ public class Coincheck extends CoincheckApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> ticker = (this.publicGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> ticker = (this.publicGetTicker(this.extend(request, params))).join();
         //
         // {
         //     "last":4192632.0,
@@ -315,7 +289,7 @@ public class Coincheck extends CoincheckApi {
         //     "timestamp":1643374115
         // }
         //
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -361,7 +335,7 @@ public class Coincheck extends CoincheckApi {
         String amountString = null;
         String costString = null;
         String side = null;
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String orderId = null;
         String liquidity = this.safeString(trade, "liquidity");
         if (((liquidity) != null)) {
@@ -401,22 +375,15 @@ public class Coincheck extends CoincheckApi {
     }
 
     /**
-     * @method
-     * @name coincheck#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://coincheck.com/documents/exchange/api#order-transactions-pagination
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -425,7 +392,7 @@ public class Coincheck extends CoincheckApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetExchangeOrdersTransactionsPagination(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetExchangeOrdersTransactionsPagination(this.extend(request, params))).join();
         //
         //      {
         //          "success": true,
@@ -448,27 +415,20 @@ public class Coincheck extends CoincheckApi {
         //                  ]
         //      }
         //
-        List<Object> transactions = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(transactions, market, since, limit, new HashMap<String, Object>());
+        List<Object> transactions = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(transactions, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name coincheck#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://coincheck.com/documents/exchange/api#public-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -478,7 +438,7 @@ public class Coincheck extends CoincheckApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.publicGetTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTrades(this.extend(request, params))).join();
         //
         //      {
         //          "id": "206849494",
@@ -489,28 +449,25 @@ public class Coincheck extends CoincheckApi {
         //          "created_at": "2021-12-08T14:10:33.000Z"
         //      }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name coincheck#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://coincheck.com/documents/exchange/api#account-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetAccounts(parameters)).join();
+        Map<String, Object> response = (this.privateGetAccounts(params)).join();
         //
         //     {
         //         "success": true,
@@ -534,7 +491,7 @@ public class Coincheck extends CoincheckApi {
         Map<String, Object> result = new HashMap<String, Object>();
         List<String> symbols = this.symbols;
         if (((symbols) == null)) {
-            return result;
+            return new TradingFees(result);
         }
         for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
             String symbol = ((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i));
@@ -549,28 +506,23 @@ public class Coincheck extends CoincheckApi {
             _m0.put("tierBased", false);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name coincheck#createOrder
      * @description create a trade order
      * @see https://coincheck.com/documents/exchange/api#order-new
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -582,7 +534,7 @@ public class Coincheck extends CoincheckApi {
             if (java.util.Objects.equals(side, "sell")) {
                 (request).put("amount", amount);
             } else {
-                Double cost = this.safeNumber(parameters, "cost", null);
+                Double cost = this.safeNumber(params, "cost", null);
                 if (((cost) != null)) {
                     throw new ArgumentsRequired((this.id + " createOrder() : you should use \"cost\" parameter instead of \"amount\" argument to create market buy orders"));
                 }
@@ -593,63 +545,51 @@ public class Coincheck extends CoincheckApi {
             (request).put("rate", price);
             (request).put("amount", amount);
         }
-        Map<String, Object> response = (this.privatePostExchangeOrders(this.extend(request, this.omit(parameters, "cost")))).join();
+        Map<String, Object> response = (this.privatePostExchangeOrders(this.extend(request, this.omit(params, "cost")))).join();
         String id = this.safeString(response, "id");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", id);
         _m0.put("info", response);
-        return this.safeOrder(_m0, market);
+        return new Order(this.safeOrder(_m0, market));
     }
 
     /**
-     * @method
-     * @name coincheck#cancelOrder
      * @description cancels an open order
      * @see https://coincheck.com/documents/exchange/api#order-cancel
-     * @param {string} id order id
      * @param {string} symbol not used by cancelOrder ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Map<String, Object> response = (this.privateDeleteExchangeOrdersId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteExchangeOrdersId(this.extend(request, params))).join();
         //
         //    {
         //        "success": true,
         //        "id": 12345
         //    }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name coincheck#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://coincheck.com/documents/exchange/api#account-deposits
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.currency(code);
@@ -658,7 +598,7 @@ public class Coincheck extends CoincheckApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetDepositMoney(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetDepositMoney(this.extend(request, params))).join();
         // {
         //   "success": true,
         //   "deposits": [
@@ -682,33 +622,26 @@ public class Coincheck extends CoincheckApi {
         //     }
         //   ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "deposits", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "deposits", new ArrayList<Object>());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "deposit");
-        return this.parseTransactions(data, currency, since, limit, _m0);
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, _m0), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name coincheck#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://coincheck.com/documents/exchange/api#withdraws
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -716,7 +649,7 @@ public class Coincheck extends CoincheckApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetWithdraws(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetWithdraws(this.extend(request, params))).join();
         //  {
         //   "success": true,
         //   "pagination": {
@@ -738,10 +671,10 @@ public class Coincheck extends CoincheckApi {
         //     }
         //   ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "withdrawal");
-        return this.parseTransactions(data, currency, since, limit, _m0);
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, _m0), Transaction.class, Transaction::new);
     }
 
     public String parseTransactionStatus(String status) {
@@ -790,7 +723,7 @@ public class Coincheck extends CoincheckApi {
         String code = this.safeCurrencyCode(currencyId, currency);
         String status = this.parseTransactionStatus(this.safeString(transaction, "status"));
         Long updated = this.parse8601(this.safeString(transaction, "confirmed_at"));
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Double feeCost = this.safeNumber(transaction, "fee", null);
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -826,19 +759,19 @@ public class Coincheck extends CoincheckApi {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String bodySigned = null;
-        Map<String, Object> headersSigned = (Map<String, Object>) null;
+        Map<String, Object> headersSigned = null;
         String apiUrl = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("rest") : null));
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
-        String url = ((apiUrl + "/") + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        String url = ((apiUrl + "/") + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         Boolean hasQuery = (((long) (new ArrayList<String>((query).keySet())).size()) > (0L));
         if (java.util.Objects.equals(apiName, "public")) {
             if (Boolean.TRUE.equals(hasQuery)) {

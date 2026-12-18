@@ -1286,6 +1286,18 @@ public class BaseExchange implements SharedExchangeSurface {
         return io.github.ccxt.base.Functions.toArray(a);
     }
 
+    // A paged result can mix raw rows with already projected DTOs. Keep their identity and a mutable list.
+    protected static <T> List<T> toArray(Object raw, Class<T> type, java.util.function.Function<Object, T> wrap) {
+        if (raw == null) return null;
+        if (!(raw instanceof List<?> rows)) throw new ClassCastException("Expected a list, got " + raw.getClass().getName());
+        List<T> result = new ArrayList<>(rows.size());
+        for (Object row : rows) {
+            if (type.isInstance(row)) result.add(type.cast(row));
+            else result.add(wrap.apply(row));
+        }
+        return result;
+    }
+
     public java.util.List<Object> arrayConcat(Object a, Object b) {
         return io.github.ccxt.base.Functions.arrayConcat(a, b);
     }
@@ -3213,7 +3225,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
         ensureHttpClientUpToDate();
 
-        String url = (String) url2;
+        String requestUrl = (String) url2;
         String method = (String) method2;
         @SuppressWarnings("unchecked")
         Map<String, Object> headersArg = (headers2 instanceof Map) ? (Map<String, Object>) headers2 : null;
@@ -3221,10 +3233,12 @@ public class BaseExchange implements SharedExchangeSurface {
         Map<String, Object> headers = (Map<String, Object>) this.extend(this.headers, headersArg);
         String body = (String) body2;
 
-        Object proxyUrlObj = this.checkProxyUrlSettings(url, method, headers, body);
+        Object proxyUrlObj = this.checkProxyUrlSettings(requestUrl, method, headers, body);
+        String url;
         if (proxyUrlObj != null) {
-            String proxyUrl = proxyUrlObj.toString();
-            url = proxyUrl + this.urlEncoderForProxyUrl(url).toString();
+            url = proxyUrlObj.toString() + this.urlEncoderForProxyUrl(requestUrl).toString();
+        } else {
+            url = requestUrl;
         }
 
         if (this.verbose) {
@@ -3311,14 +3325,10 @@ public class BaseExchange implements SharedExchangeSurface {
 
         HttpRequest request = requestBuilder.build();
 
-        final String finalMethod = method;
-        final String finalUrl = url;
-        final Map<String, Object> finalHeaders = headers;
-
         // Use sendAsync for non-blocking I/O — no thread is blocked during network I/O
         return this.httpClient.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
-                .thenApply(response -> processResponse(response, finalUrl, finalMethod, finalHeaders, body))
-                .exceptionally(e -> throwMappedNetworkException(e, finalMethod, finalUrl));
+                .thenApply(response -> processResponse(response, url, method, headers, body))
+                .exceptionally(e -> throwMappedNetworkException(e, method, url));
     }
 
     private Object throwMappedNetworkException(Throwable e, String method, String url) {
@@ -5272,14 +5282,14 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public void cleanRestData() {
         this.ids = null;
-        this.markets = (Map<String, Object>) null;
-        this.markets_by_id = (Map<String, Object>) null;
-        this.symbols = (List<String>) (Object) (new ArrayList<Object>());
-        this.codes = (List<Object>) null;
+        this.markets = null;
+        this.markets_by_id = null;
+        this.symbols = new ArrayList<String>();
+        this.codes = null;
         this.currencies = this.createSafeDictionary();
-        this.currencies_by_id = (Map<String, Object>) null;
-        this.baseCurrencies = (Map<String, Object>) null;
-        this.quoteCurrencies = (Map<String, Object>) null;
+        this.currencies_by_id = null;
+        this.baseCurrencies = null;
+        this.quoteCurrencies = null;
         this.last_http_response = null;
         // this.last_json_response = undefined; // not unified prop
         this.last_response_headers = null;
@@ -5309,8 +5319,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object safeDictN(Object dictionaryOrList, Object keys, Object defaultValue) {
         /**
-         * @ignore
-         * @method
          * @description safely extract a dictionary from dictionary or list
          * @returns {object | undefined}
          */
@@ -5323,8 +5331,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object safeDict(Object dictionaryOrList, Object key, Object defaultValue) {
         /**
-         * @ignore
-         * @method
          * @description safely extract a dictionary from dictionary or list
          * @returns {object | undefined}
          */
@@ -5337,8 +5343,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object safeDict2(Object dictionaryOrList, Object key1, Object key2, Object defaultValue) {
         /**
-         * @ignore
-         * @method
          * @description safely extract a dictionary from dictionary or list
          * @returns {object | undefined}
          */
@@ -5355,8 +5359,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object safeListN(Object dictionaryOrList, Object keys, Object defaultValue) {
         /**
-         * @ignore
-         * @method
          * @description safely extract an Array from dictionary or list
          * @returns {Array | undefined}
          */
@@ -5372,8 +5374,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object safeList2(Object dictionaryOrList, Object key1, Object key2, Object defaultValue) {
         /**
-         * @ignore
-         * @method
          * @description safely extract an Array from dictionary or list
          * @returns {Array | undefined}
          */
@@ -5390,8 +5390,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public List<Object> safeStringList(Object dictionaryOrList, Object keys) {
         /**
-         * @ignore
-         * @method
          * @description a value that is a string or a list of strings by API contract, read as a list (a string becomes a one-element list)
          * @returns {string[]|undefined}
          */
@@ -5404,8 +5402,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object safeList(Object dictionaryOrList, Object key, Object defaultValue) {
         /**
-         * @ignore
-         * @method
          * @description safely extract an Array from dictionary or list
          * @returns {Array | undefined}
          */
@@ -5475,7 +5471,7 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public Object checkProxyUrlSettings(String url, String method, Map<String, Object> headers, Object body) {
-        List<String> usedProxies = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> usedProxies = new ArrayList<String>();
         String proxyUrl = null;
         if (((this.proxyUrl) != null)) {
             (usedProxies).add("proxyUrl");
@@ -5515,7 +5511,7 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public Object checkProxySettings(String url, String method, Map<String, Object> headers, Object body) {
-        List<String> usedProxies = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> usedProxies = new ArrayList<String>();
         String httpProxy = null;
         String httpsProxy = null;
         String socksProxy = null;
@@ -5568,7 +5564,7 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public Object checkWsProxySettings() {
-        List<String> usedProxies = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> usedProxies = new ArrayList<String>();
         String wsProxy = null;
         String wssProxy = null;
         String wsSocksProxy = null;
@@ -5632,7 +5628,7 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public List<Object> findMessageHashes(Client client, Object element) {
-        List<String> result = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> result = new ArrayList<String>();
         List<String> messageHashes = new ArrayList<String>((client.futures).keySet());
         for (int i = 0; i < (int) ((long) (messageHashes).size()); i++) {
             String messageHash = ((messageHashes) == null || (i) < 0 || (i) >= (messageHashes).size() ? null : (messageHashes).get(i));
@@ -5678,7 +5674,7 @@ public class BaseExchange implements SharedExchangeSurface {
             return new ArrayList<Object>();
         }
         Boolean sinceIsDefined = ((((since) != null)) && (((since) != null)));
-        List<Object> parsedArray = (List<Object>) (Object) (this.toArray(array));
+        List<Object> parsedArray = this.toArray(array);
         List<Object> result = parsedArray;
         if (Boolean.TRUE.equals(sinceIsDefined)) {
             result = new ArrayList<Object>();
@@ -5704,7 +5700,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (tail == null) { tail = false; }
         Boolean valueIsDefined = (Boolean) (this.valueIsDefined(value));
         Boolean sinceIsDefined = ((((since) != null)) && (((since) != null)));
-        List<Object> parsedArray = (List<Object>) (Object) (this.toArray(array));
+        List<Object> parsedArray = this.toArray(array);
         List<Object> result = parsedArray;
         // single-pass filter for both symbol and since
         if (((Boolean.TRUE.equals(valueIsDefined)) || (Boolean.TRUE.equals(sinceIsDefined)))) {
@@ -5730,8 +5726,6 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     /**
-     * @method
-     * @name Exchange#setSandboxMode
      * @description set the sandbox mode for the exchange
      * @param {boolean} enabled true to enable sandbox mode, false to disable it
      */
@@ -5764,8 +5758,6 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     /**
-     * @method
-     * @name Exchange#enableDemoTrading
      * @description enables or disables demo trading mode
      * @param {boolean} [enable] true if demo trading should be enabled, false otherwise
      */
@@ -5784,114 +5776,114 @@ public class BaseExchange implements SharedExchangeSurface {
         (this.options).put("enableDemoTrading", enable);
     }
 
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchAccounts() is not supported yet")));
     }
 
-    public CompletableFuture<List<Liquidation>> watchLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchLiquidationsCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Liquidation>> watchLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchLiquidationsCore(symbol, since, limit, params));
     }
 
-    private List<Liquidation> watchLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Liquidation> watchLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("watchLiquidationsForSymbols"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("watchLiquidationsForSymbols")), false)))) {
-            return (this.watchLiquidationsForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
+            return (this.watchLiquidationsForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, params)).join();
         }
         throw new NotSupported((this.id + " watchLiquidations() is not supported yet"));
     }
 
-    public CompletableFuture<List<Liquidation>> watchLiquidationsForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Liquidation>> watchLiquidationsForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchLiquidationsForSymbols() is not supported yet")));
     }
 
-    public CompletableFuture<List<Liquidation>> watchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyLiquidationsCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Liquidation>> watchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyLiquidationsCore(symbol, since, limit, params));
     }
 
-    private List<Liquidation> watchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Liquidation> watchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("watchMyLiquidationsForSymbols"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("watchMyLiquidationsForSymbols")), false)))) {
-            return (this.watchMyLiquidationsForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
+            return (this.watchMyLiquidationsForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, params)).join();
         }
         throw new NotSupported((this.id + " watchMyLiquidations() is not supported yet"));
     }
 
-    public CompletableFuture<List<Liquidation>> watchMyLiquidationsForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Liquidation>> watchMyLiquidationsForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchMyLiquidationsForSymbols() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchOrders(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchOrders(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchOrders() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchTrades() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchTradesForSymbols(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchTradesForSymbols(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchTradesForSymbols() is not supported yet")));
     }
 
-    public CompletableFuture<Map<String, Object>> watchOHLCVForSymbols(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> watchOHLCVForSymbols(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchOHLCVForSymbols() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchOHLCVForSymbols(List<?> symbolsAndTimeframes, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchOHLCVForSymbols(List<?> symbolsAndTimeframes, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchOHLCVForSymbols() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchOrderBookForSymbols(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchOrderBookForSymbols(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchOrderBookForSymbols() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchPositions(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchPositions(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchPositions() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchTicker() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchMarkPrice(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchMarkPrice(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchMarkPrice() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchMarkPrices(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchMarkPrices(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchMarkPrices() is not supported yet")));
     }
 
-    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters) {
+    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchDepositAddresses() is not supported yet")));
     }
 
-    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, parameters));
+    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, params));
     }
 
-    private MarginMode fetchMarginModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginMode fetchMarginModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchMarginModes"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchMarginModes")), false)))) {
-            Map<String, Object> marginModes = (this.fetchMarginModes(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
-            Map<String, Object> marginMode = this.safeDict(marginModes, symbol, (Map<String, Object>) null);
+            Map<String, Object> marginModes = (this.fetchMarginModes(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
+            Map<String, Object> marginMode = this.safeDict(marginModes, symbol, null);
             return new MarginMode(marginMode);
         } else {
             throw new NotSupported((this.id + " fetchMarginMode() is not supported yet"));
         }
     }
 
-    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchMarginModes () is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchOrderBook() is not supported yet")));
     }
 
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTime() is not supported yet")));
     }
 
-    public CompletableFuture<Map<String, Object>> fetchTradingLimits(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> fetchTradingLimits(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTradingLimits() is not supported yet")));
     }
 
@@ -5901,7 +5893,7 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Map<String, Object> parseCurrencies(Object rawCurrencies) {
         Map<String, Object> result = new HashMap<String, Object>();
-        List<Object> arr = (List<Object>) (Object) (this.toArray(rawCurrencies));
+        List<Object> arr = this.toArray(rawCurrencies);
         for (int i = 0; i < (int) ((long) (arr).size()); i++) {
             Map<String, Object> parsed = this.parseCurrency(((arr) == null || (i) < 0 || (i) >= (arr).size() ? null : (arr).get(i)));
             if (((parsed) == null)) {
@@ -5963,11 +5955,11 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported((this.id + " parseOrder() is not supported yet"));
     }
 
-    public CompletableFuture<CrossBorrowRates> fetchCrossBorrowRates(Map<String, Object> parameters) {
+    public CompletableFuture<CrossBorrowRates> fetchCrossBorrowRates(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchCrossBorrowRates() is not supported yet")));
     }
 
-    public CompletableFuture<IsolatedBorrowRates> fetchIsolatedBorrowRates(Map<String, Object> parameters) {
+    public CompletableFuture<IsolatedBorrowRates> fetchIsolatedBorrowRates(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchIsolatedBorrowRates() is not supported yet")));
     }
 
@@ -5975,7 +5967,7 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported((this.id + " parseMarketLeverageTiers() is not supported yet"));
     }
 
-    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchLeverageTiers() is not supported yet")));
     }
 
@@ -6011,130 +6003,125 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.parseOHLCV(ohlcv, market);
     }
 
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchFundingRates() is not supported yet")));
     }
 
-    public CompletableFuture<FundingRates> fetchFundingIntervals(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<FundingRates> fetchFundingIntervals(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchFundingIntervals() is not supported yet")));
     }
 
-    public CompletableFuture<FundingRate> watchFundingRate(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<FundingRate> watchFundingRate(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchFundingRate() is not supported yet")));
     }
 
-    public CompletableFuture<FundingRates> watchFundingRates(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<FundingRates> watchFundingRates(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchFundingRates() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchFundingRates(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchFundingRates(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchFundingRates() is not supported yet")));
     }
 
-    public CompletableFuture<FundingRates> watchFundingRatesForSymbols(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchFundingRatesForSymbolsCore(symbols, parameters));
+    public CompletableFuture<FundingRates> watchFundingRatesForSymbols(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchFundingRatesForSymbolsCore(symbols, params));
     }
 
-    private FundingRates watchFundingRatesForSymbolsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.watchFundingRates(symbols, parameters)).join();
+    private FundingRates watchFundingRatesForSymbolsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.watchFundingRates(symbols, params)).join();
     }
 
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " transfer() is not supported yet")));
     }
 
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " withdraw() is not supported yet")));
     }
 
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " createDepositAddress() is not supported yet")));
     }
 
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " setLeverage() is not supported yet")));
     }
 
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters));
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Leverage fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchLeverages"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchLeverages")), false)))) {
-            Map<String, Object> leverages = (this.fetchLeverages(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
-            Map<String, Object> leverage = this.safeDict(leverages, symbol, (Map<String, Object>) null);
+            Map<String, Object> leverages = (this.fetchLeverages(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
+            Map<String, Object> leverage = this.safeDict(leverages, symbol, null);
             return new Leverage(leverage);
         } else {
             throw new NotSupported((this.id + " fetchLeverage() is not supported yet"));
         }
     }
 
-    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchLeverages() is not supported yet")));
     }
 
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " setPositionMode() is not supported yet")));
     }
 
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " addMargin() is not supported yet")));
     }
 
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " reduceMargin() is not supported yet")));
     }
 
-    public CompletableFuture<MarginModification> setMargin(String symbol, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<MarginModification> setMargin(String symbol, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " setMargin() is not supported yet")));
     }
 
-    public CompletableFuture<LongShortRatio> fetchLongShortRatio(String symbol, String timeframe, Map<String, Object> parameters) {
+    public CompletableFuture<LongShortRatio> fetchLongShortRatio(String symbol, String timeframe, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchLongShortRatio() is not supported yet")));
     }
 
-    public CompletableFuture<List<LongShortRatio>> fetchLongShortRatioHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<LongShortRatio>> fetchLongShortRatioHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchLongShortRatioHistory() is not supported yet")));
     }
 
-    public CompletableFuture<List<MarginModification>> fetchMarginAdjustmentHistory(String symbol, String type, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<MarginModification>> fetchMarginAdjustmentHistory(String symbol, String type, Long since, Long limit, Map<String, Object> params) {
         /**
-         * @method
-         * @name exchange#fetchMarginAdjustmentHistory
          * @description fetches the history of margin added or reduced from contract isolated positions
-         * @param {string} [symbol] unified market symbol
          * @param {string} [type] "add" or "reduce"
          * @param {int} [since] timestamp in ms of the earliest change to fetch
          * @param {int} [limit] the maximum amount of changes to fetch
-         * @param {object} params extra parameters specific to the exchange api endpoint
-         * @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
          */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchMarginAdjustmentHistory() is not supported yet")));
     }
 
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " setMarginMode() is not supported yet")));
     }
 
-    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchDepositAddressesByNetwork() is not supported yet")));
     }
 
-    public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOpenInterestHistory() is not supported yet")));
     }
 
-    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOpenInterests() is not supported yet")));
     }
 
-    public CompletableFuture<Object> signIn(Map<String, Object> parameters) {
+    public CompletableFuture<Object> signIn(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " signIn() is not supported yet")));
     }
 
-    public CompletableFuture<Object> fetchPaymentMethods(Map<String, Object> parameters) {
+    public CompletableFuture<Object> fetchPaymentMethods(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchPaymentMethods() is not supported yet")));
     }
 
@@ -6289,9 +6276,9 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public Map<String, Object> featuresMapper(Map<String, Object> initialFeatures, String marketType, String subType) {
-        Map<String, Object> featuresObj = this.safeDict(initialFeatures, marketType, (Map<String, Object>) null);
+        Map<String, Object> featuresObj = this.safeDict(initialFeatures, marketType, null);
         if (((subType) != null)) {
-            featuresObj = this.safeDict(featuresObj, subType, (Map<String, Object>) null);
+            featuresObj = this.safeDict(featuresObj, subType, null);
         }
         String extendsStr = this.safeString(featuresObj, "extends");
         if (((extendsStr) != null)) {
@@ -6301,7 +6288,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
         // if exchange does not have that market-type (eg. future>inverse)
         if (((featuresObj) == null)) {
-            return (Map<String, Object>) null;
+            return null;
         }
         //
         // ### corrections ###
@@ -6309,7 +6296,7 @@ public class BaseExchange implements SharedExchangeSurface {
         // createOrder
         if (((featuresObj) != null && (featuresObj).containsKey("createOrder"))) {
             Map<String, Object> createOrder = this.extend(new HashMap<String, Object>(), ((featuresObj) == null ? null : (featuresObj).get("createOrder")));
-            Map<String, Object> value = this.safeDict(createOrder, "attachedStopLossTakeProfit", (Map<String, Object>) null);
+            Map<String, Object> value = this.safeDict(createOrder, "attachedStopLossTakeProfit", null);
             (createOrder).put("stopLoss", value);
             (createOrder).put("takeProfit", value);
             if (java.util.Objects.equals(marketType, "spot")) {
@@ -6332,7 +6319,7 @@ public class BaseExchange implements SharedExchangeSurface {
         List<String> keys = new ArrayList<String>((featuresObj).keySet());
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
-            Object featureBlock = this.safeDict(featuresObj, key, (Map<String, Object>) null);
+            Object featureBlock = this.safeDict(featuresObj, key, null);
             if (((!(this.inArray(key, new ArrayList<String>(Arrays.asList("sandbox"))))) && (((featureBlock) != null)))) {
                 // default "symbolRequired" to false to all methods (except `createOrder`)
                 if (!((((Object) (featureBlock) instanceof Map<?, ?> _map1 && _map1.containsKey("symbolRequired"))))) {
@@ -6346,10 +6333,7 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object featureValue(Object symbol, String methodName, String paramName, Object defaultValue) {
         /**
-         * @method
-         * @name exchange#featureValue
          * @description this method is a very deterministic to help users to know what feature is supported by the exchange
-         * @param {string} [symbol] unified symbol
          * @param {string} [methodName] view currently supported methods: https://docs.ccxt.com/README?id=features
          * @param {string} [paramName] unified param value, like: `triggerPrice`, `stopLoss.triggerPrice` (check docs for supported param names)
          * @param {object} [defaultValue] return default value if no result found
@@ -6361,8 +6345,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object featureValueByType(Object marketType, String subType, String methodName, String paramName, Object defaultValue) {
         /**
-         * @method
-         * @name exchange#featureValueByType
          * @description this method is a very deterministic to help users to know what feature is supported by the exchange
          * @param {string} [marketType] supported only: "spot", "swap", "future"
          * @param {string} [subType] supported only: "linear", "inverse"
@@ -6382,7 +6364,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (!((((this.features) != null && (this.features).containsKey(marketType))))) {
             return defaultValue;
         }
-        Map<String, Object> methodsContainer = this.safeDict(this.features, marketType, (Map<String, Object>) null);
+        Map<String, Object> methodsContainer = this.safeDict(this.features, marketType, null);
         // if marketType dict undefined
         if (((methodsContainer) == null)) {
             return defaultValue;
@@ -6395,7 +6377,7 @@ public class BaseExchange implements SharedExchangeSurface {
             if (!((((methodsContainer) != null && (methodsContainer).containsKey(subType))))) {
                 return defaultValue;
             }
-            methodsContainer = this.safeDict(methodsContainer, subType, (Map<String, Object>) null);
+            methodsContainer = this.safeDict(methodsContainer, subType, null);
             // if subType dict undefined
             if (((methodsContainer) == null)) {
                 return defaultValue;
@@ -6418,7 +6400,7 @@ public class BaseExchange implements SharedExchangeSurface {
             }
             return ((methodsContainer) == null ? null : (methodsContainer).get(methodName));
         }
-        Map<String, Object> methodDict = this.safeDict(methodsContainer, methodName, (Map<String, Object>) null);
+        Map<String, Object> methodDict = this.safeDict(methodsContainer, methodName, null);
         if (((methodDict) == null)) {
             return defaultValue;
         }
@@ -6428,7 +6410,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (!((((methodDict) != null && (methodDict).containsKey(parentKey))))) {
             return defaultValue;
         }
-        Map<String, Object> dictionary = this.safeDict(methodDict, parentKey, (Map<String, Object>) null);
+        Map<String, Object> dictionary = this.safeDict(methodDict, parentKey, null);
         if (((dictionary) == null)) {
             // if the value is not dictionary but a scalar value (or undefined), return as is
             return ((methodDict) == null ? null : (methodDict).get(parentKey));
@@ -6481,7 +6463,7 @@ public class BaseExchange implements SharedExchangeSurface {
                 }
             }
         }
-        Map<String, Object> rawFee = this.safeDict(entry, "fee", (Map<String, Object>) null);
+        Map<String, Object> rawFee = this.safeDict(entry, "fee", null);
         Map<String, Object> fee = (((((rawFee) == null))) ? (null) : (this.parseFeeNumeric(rawFee)));
         Long timestamp = this.safeInteger(entry, "timestamp");
         Map<String, Object> info = this.safeDict(entry, "info", new HashMap<String, Object>());
@@ -6537,10 +6519,10 @@ public class BaseExchange implements SharedExchangeSurface {
                     (currency).put("precision", this.parseNumber(precision));
                 }
                 // limits
-                Map<String, Object> limits = this.safeDict(network, "limits", (Map<String, Object>) null);
+                Map<String, Object> limits = this.safeDict(network, "limits", null);
                 Map<String, Object> limitsMain = this.safeDict(currency, "limits", new HashMap<String, Object>());
                 // deposits
-                Map<String, Object> limitsDeposit = this.safeDict(limits, "deposit", (Map<String, Object>) null);
+                Map<String, Object> limitsDeposit = this.safeDict(limits, "deposit", null);
                 Map<String, Object> limitsDepositMain = this.safeDict(limitsMain, "deposit", new HashMap<String, Object>());
                 Map<String, Object> limitsDepositNew = new HashMap<String, Object>();
                 String limitsDepositMin = this.safeString(limitsDeposit, "min");
@@ -6556,7 +6538,7 @@ public class BaseExchange implements SharedExchangeSurface {
                     (limitsDepositNew).put("max", this.parseNumber(limitsDepositMax));
                 }
                 // withdrawals
-                Map<String, Object> limitsWithdraw = this.safeDict(limits, "withdraw", (Map<String, Object>) null);
+                Map<String, Object> limitsWithdraw = this.safeDict(limits, "withdraw", null);
                 Map<String, Object> limitsWithdrawMain = this.safeDict(limitsMain, "withdraw", new HashMap<String, Object>());
                 Map<String, Object> limitsWithdrawNew = new HashMap<String, Object>();
                 String limitsWithdrawMin = this.safeString(limitsWithdraw, "min");
@@ -6578,7 +6560,7 @@ public class BaseExchange implements SharedExchangeSurface {
             }
         }
         // Avoid building nested limits when the exchange already supplied them.
-        Map<String, Object> defaultLimits = (Map<String, Object>) null;
+        Map<String, Object> defaultLimits = null;
         if (!((((currency) != null && (currency).containsKey("limits"))))) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             Map<String, Object> _m2 = new HashMap<String, Object>();
@@ -6703,7 +6685,7 @@ public class BaseExchange implements SharedExchangeSurface {
         Map<String, Object> marketsById = new HashMap<String, Object>();
         // handle marketId conflicts
         // we insert spot markets first
-        List<Object> marketValues = (List<Object>) (Object) (this.sortBy(this.toArray(markets), "spot", true, true));
+        List<Object> marketValues = this.sortBy(this.toArray(markets), "spot", true, true);
         for (int i = 0; i < (int) ((long) (marketValues).size()); i++) {
             Map<String, Object> value = this.safeDict(marketValues, i, new HashMap<String, Object>());
             // strip undefined-valued keys from the parsed market before deepExtend,
@@ -6776,8 +6758,8 @@ public class BaseExchange implements SharedExchangeSurface {
                     (quoteCurrencies).add(currency2);
                 }
             }
-            baseCurrencies = (List<Object>) (Object) (this.sortBy(baseCurrencies, "code", false, ""));
-            quoteCurrencies = (List<Object>) (Object) (this.sortBy(quoteCurrencies, "code", false, ""));
+            baseCurrencies = this.sortBy(baseCurrencies, "code", false, "");
+            quoteCurrencies = this.sortBy(quoteCurrencies, "code", false, "");
             this.baseCurrencies = this.mapToSafeMap(this.indexBy(baseCurrencies, "code"));
             this.quoteCurrencies = this.mapToSafeMap(this.indexBy(quoteCurrencies, "code"));
             Map<String, Object> groupedCurrencies = this.groupBy(this.arrayConcat(baseCurrencies, quoteCurrencies), "code");
@@ -6919,9 +6901,9 @@ public class BaseExchange implements SharedExchangeSurface {
         Boolean parseFilled = (((filled) == null));
         Boolean parseCost = (((cost) == null));
         Boolean parseLastTradeTimeTimestamp = (((lastTradeTimeTimestamp) == null));
-        Map<String, Object> fee = this.safeDict(orderDict, "fee", (Map<String, Object>) null);
+        Map<String, Object> fee = this.safeDict(orderDict, "fee", null);
         Boolean parseFee = (((fee) == null));
-        Boolean parseFees = ((this.safeList(orderDict, "fees", (List<Object>) null)) == null);
+        Boolean parseFees = ((this.safeList(orderDict, "fees", null)) == null);
         Boolean parseSymbol = ((symbol) == null);
         Boolean parseSide = ((side) == null);
         Boolean shouldParseFees = ((Boolean.TRUE.equals(parseFee)) || (Boolean.TRUE.equals(parseFees)));
@@ -6932,7 +6914,7 @@ public class BaseExchange implements SharedExchangeSurface {
             // Skip trade parsing for orders with no fills.
             Long rawTradesLength = Long.valueOf((long) (trades).size());
             if (((rawTradesLength) != null && ((rawTradesLength).longValue() > (0L)))) {
-                Map<String, Object> firstTrade = this.safeDict(trades, 0L, (Map<String, Object>) null);
+                Map<String, Object> firstTrade = this.safeDict(trades, 0L, null);
                 Boolean tradesAreParsed = ((((((((firstTrade) != null))) && ((((firstTrade) != null && (firstTrade).containsKey("info")))))) && ((((firstTrade) != null && (firstTrade).containsKey("id"))))));
                 if (!(Boolean.TRUE.equals(tradesAreParsed))) {
                     trades = this.parseTrades(trades, market, null, null, new HashMap<String, Object>());
@@ -6984,14 +6966,14 @@ public class BaseExchange implements SharedExchangeSurface {
                         }
                     }
                     if (Boolean.TRUE.equals(shouldParseFees)) {
-                        List<Object> tradeFees = this.safeList(trade, "fees", (List<Object>) null);
+                        List<Object> tradeFees = this.safeList(trade, "fees", null);
                         if (((tradeFees) != null)) {
                             for (int j = 0; j < (int) ((long) (tradeFees).size()); j++) {
                                 Object tradeFee = ((tradeFees) == null || (j) < 0 || (j) >= (tradeFees).size() ? null : (tradeFees).get(j));
                                 (tradeFeeCopies).add(this.extend(new HashMap<String, Object>(), tradeFee));
                             }
                         } else {
-                            Map<String, Object> tradeFee2 = this.safeDict(trade, "fee", (Map<String, Object>) null);
+                            Map<String, Object> tradeFee2 = this.safeDict(trade, "fee", null);
                             if (((tradeFee2) != null)) {
                                 (tradeFeeCopies).add(this.extend(new HashMap<String, Object>(), tradeFee2));
                             }
@@ -7079,7 +7061,7 @@ public class BaseExchange implements SharedExchangeSurface {
             if (((tradeFee3) != null && (tradeFee3).containsKey("rate"))) {
                 (tradeFee3).put("rate", this.safeNumber(tradeFee3, "rate", null));
             }
-            List<Object> entryFees = this.safeList(entry, "fees", (List<Object>) null);
+            List<Object> entryFees = this.safeList(entry, "fees", null);
             List<Object> numericEntryFees = new ArrayList<Object>();
             if (((entryFees) != null)) {
                 for (int j2 = 0; j2 < (int) ((long) (entryFees).size()); j2++) {
@@ -7142,13 +7124,13 @@ public class BaseExchange implements SharedExchangeSurface {
         _m0.put("takeProfitPrice", takeProfitPrice);
         _m0.put("stopLossPrice", stopLossPrice);
         _m0.put("status", status);
-        _m0.put("fee", this.safeDict(orderDict, "fee", (Map<String, Object>) null));
+        _m0.put("fee", this.safeDict(orderDict, "fee", null));
         Map<String, Object> _raw1 = this.extend(orderDict, _m0);
         return ((_raw1) == null ? null : new Order(_raw1));
     }
 
-    public List<Object> parseOrders(Object orders, Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> parseOrders(Object orders, Map<String, Object> market, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         //
         // the value of orders is either a dict or a list
         //
@@ -7177,21 +7159,21 @@ public class BaseExchange implements SharedExchangeSurface {
         if (((orders) instanceof List)) {
             for (int i = 0; i < (int) ((long) ((List<?>) (orders)).size()); i++) {
                 Map<String, Object> parsed = this.parseOrder(this.safeDict(orders, i, new HashMap<String, Object>()), market);
-                Map<String, Object> order = this.extend(parsed, parameters);
+                Map<String, Object> order = this.extend(parsed, params);
                 (results).add(order);
             }
         } else {
             Map<String, Object> noExtraKeys = new HashMap<String, Object>();
-            return this.parseOrders(this.addKeyInArrayItems(this.extend(orders, noExtraKeys), "id"), market, since, limit, parameters);
+            return this.parseOrders(this.addKeyInArrayItems(this.extend(orders, noExtraKeys), "id"), market, since, limit, params);
         }
-        results = (List<Object>) (Object) (this.sortBy(results, "timestamp"));
+        results = this.sortBy(results, "timestamp");
         String symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(results, symbol, since, limit, false);
     }
 
-    public Object calculateFeeWithRate(String symbol, Object type, Object side, Object amount, Object price, Object takerOrMaker, Object feeRate, Map<String, Object> parameters) {
+    public Object calculateFeeWithRate(String symbol, Object type, Object side, Object amount, Object price, Object takerOrMaker, Object feeRate, Map<String, Object> params) {
         if (takerOrMaker == null) { takerOrMaker = "taker"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((java.util.Objects.equals(type, "market")) && (java.util.Objects.equals(takerOrMaker, "maker")))) {
             throw new ArgumentsRequired((this.id + " calculateFee() - you have provided incompatible arguments - \"market\" type order can not be \"maker\". Change either the \"type\" or the \"takerOrMaker\" argument to calculate the fee."));
         }
@@ -7237,13 +7219,11 @@ public class BaseExchange implements SharedExchangeSurface {
         return _m0;
     }
 
-    public Object calculateFee(String symbol, Object type, Object side, Object amount, Object price, Object takerOrMaker, Map<String, Object> parameters) {
+    public Object calculateFee(String symbol, Object type, Object side, Object amount, Object price, Object takerOrMaker, Map<String, Object> params) {
         if (takerOrMaker == null) { takerOrMaker = "taker"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
          * @description calculates the presumptive fee that would be charged for an order
-         * @param {string} symbol unified market symbol
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade, in units of the base currency on most exchanges, or number of contracts
@@ -7252,7 +7232,7 @@ public class BaseExchange implements SharedExchangeSurface {
          * @param {object} params
          * @returns {object} contains the rate, the percentage multiplied to the order amount to obtain the fee amount, and cost, the total value of the fee in units of the quote currency, for the order
          */
-        return this.calculateFeeWithRate(symbol, type, side, amount, price, takerOrMaker, null, parameters);
+        return this.calculateFeeWithRate(symbol, type, side, amount, price, takerOrMaker, null, params);
     }
 
     public Map<String, Object> safeLiquidation(Map<String, Object> liquidation, Map<String, Object> market) {
@@ -7291,7 +7271,7 @@ public class BaseExchange implements SharedExchangeSurface {
             }
         }
         // Bypass fee parsing for public trades without fee data.
-        if ((((((this.safeDict(trade, "fee", (Map<String, Object>) null)) == null))) && ((((this.safeList(trade, "fees", (List<Object>) null)) == null))))) {
+        if ((((((this.safeDict(trade, "fee", null)) == null))) && ((((this.safeList(trade, "fees", null)) == null))))) {
             Map<String, Object> emptyFee = new HashMap<String, Object>();
             emptyFee.put("cost", null);
             emptyFee.put("currency", null);
@@ -7334,9 +7314,9 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object parsedFeeAndFees(Map<String, Object> container) {
         List<Object> parsedFees = new ArrayList<Object>();
-        Map<String, Object> fee = this.safeDict(container, "fee", (Map<String, Object>) null);
+        Map<String, Object> fee = this.safeDict(container, "fee", null);
         Boolean feeDefined = ((fee) != null);
-        Boolean feesDefined = ((this.safeList(container, "fees", (List<Object>) null)) != null);
+        Boolean feesDefined = ((this.safeList(container, "fees", null)) != null);
         if (((!(Boolean.TRUE.equals(feeDefined))) && (!(Boolean.TRUE.equals(feesDefined))))) {
             // the common case for public trades: the fee is empty and `fees` is an empty array
             Map<String, Object> emptyFee = new HashMap<String, Object>();
@@ -7365,7 +7345,7 @@ public class BaseExchange implements SharedExchangeSurface {
                 }
             }
             if (java.util.Objects.equals(reducedLength, 0L)) {
-                fee = (Map<String, Object>) null;
+                fee = null;
             }
         }
         // in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
@@ -7468,7 +7448,7 @@ public class BaseExchange implements SharedExchangeSurface {
         //     ]
         //
         Map<String, Object> reduced = new HashMap<String, Object>();
-        List<Object> feesList = (List<Object>) (Object) (this.toArray(fees));
+        List<Object> feesList = this.toArray(fees);
         for (int i = 0; i < (int) ((long) (feesList).size()); i++) {
             Object fee = ((feesList) == null || (i) < 0 || (i) >= (feesList).size() ? null : (feesList).get(i));
             String code = this.safeString(fee, "currency");
@@ -7575,7 +7555,7 @@ public class BaseExchange implements SharedExchangeSurface {
             if (((((average) == null)) && (((close) != null)))) {
                 Long precision = 18L;
                 if (((((market) != null)) && (Boolean.TRUE.equals(this.isTickPrecision())))) {
-                    Map<String, Object> marketPrecision = this.safeDict(market, "precision", (Map<String, Object>) null);
+                    Map<String, Object> marketPrecision = this.safeDict(market, "precision", null);
                     String precisionPrice = this.safeString(marketPrecision, "price");
                     if (((precisionPrice) != null)) {
                         precision = Long.valueOf(this.precisionFromString(precisionPrice));
@@ -7610,41 +7590,41 @@ public class BaseExchange implements SharedExchangeSurface {
         return ((_raw1) == null ? null : new Ticker(_raw1));
     }
 
-    public CompletableFuture<Object> fetchBorrowRate(String code, Object amount, Map<String, Object> parameters) {
+    public CompletableFuture<Object> fetchBorrowRate(String code, Object amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchBorrowRate is deprecated, please use fetchCrossBorrowRate or fetchIsolatedBorrowRate instead")));
     }
 
-    public CompletableFuture<MarginLoan> repayCrossMargin(String code, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<MarginLoan> repayCrossMargin(String code, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " repayCrossMargin is not support yet")));
     }
 
-    public CompletableFuture<MarginLoan> repayIsolatedMargin(String symbol, String code, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<MarginLoan> repayIsolatedMargin(String symbol, String code, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " repayIsolatedMargin is not support yet")));
     }
 
-    public CompletableFuture<MarginLoan> borrowCrossMargin(String code, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<MarginLoan> borrowCrossMargin(String code, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " borrowCrossMargin is not support yet")));
     }
 
-    public CompletableFuture<MarginLoan> borrowIsolatedMargin(String symbol, String code, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<MarginLoan> borrowIsolatedMargin(String symbol, String code, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " borrowIsolatedMargin is not support yet")));
     }
 
-    public CompletableFuture<MarginLoan> borrowMargin(String code, Double amount, String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<MarginLoan> borrowMargin(String code, Double amount, String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " borrowMargin is deprecated, please use borrowCrossMargin or borrowIsolatedMargin instead")));
     }
 
-    public CompletableFuture<MarginLoan> repayMargin(String code, Double amount, String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<MarginLoan> repayMargin(String code, Double amount, String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " repayMargin is deprecated, please use repayCrossMargin or repayIsolatedMargin instead")));
     }
 
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String message = "";
         if (((((((this.has) == null ? null : (this.has).get("fetchTrades"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchTrades")), false)))) {
             message = ". If you want to build OHLCV candles from trade executions data, visit https://github.com/ccxt/ccxt/tree/master/examples/ and see \"build-ohlcv-bars\" file";
@@ -7652,21 +7632,21 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported(((this.id + " fetchOHLCV() is not supported yet") + message));
     }
 
-    public CompletableFuture<List<OHLCV>> fetchSpotOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<OHLCV>> fetchSpotOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchSpotOHLCV() is not supported yet")));
     }
 
-    public CompletableFuture<List<OHLCV>> fetchContractOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<OHLCV>> fetchContractOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchContractOHLCV() is not supported yet")));
     }
 
-    public CompletableFuture<List<OHLCV>> fetchOHLCVWs(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVWsCore(symbol, timeframe, since, limit, parameters));
+    public CompletableFuture<List<OHLCV>> fetchOHLCVWs(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVWsCore(symbol, timeframe, since, limit, params));
     }
 
-    private List<OHLCV> fetchOHLCVWsCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVWsCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String message = "";
         if (((((((this.has) == null ? null : (this.has).get("fetchTradesWs"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchTradesWs")), false)))) {
             message = ". If you want to build OHLCV candles from trade executions data, visit https://github.com/ccxt/ccxt/tree/master/examples/ and see \"build-ohlcv-bars\" file";
@@ -7674,7 +7654,7 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported(((this.id + " fetchOHLCVWs() is not supported yet. Try using fetchOHLCV instead.") + message));
     }
 
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchOHLCV() is not supported yet")));
     }
 
@@ -7821,9 +7801,9 @@ public class BaseExchange implements SharedExchangeSurface {
          * Overloads: non-null `string[]` input yields `string[]`; optional input yields `Strings`.
          */
         if (((symbols) == null)) {
-            return (List<String>) (Object) (symbols);
+            return (List<String>) (symbols);
         }
-        List<String> result = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> result = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) ((List<?>) (symbols)).size()); i++) {
             String id = this.marketId((String) (((symbols) == null || (i) < 0 || (i) >= ((List<?>) (symbols)).size() ? null : ((List<?>) (symbols)).get(i))));
             if (((id) != null)) {
@@ -7837,7 +7817,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (((codes) == null)) {
             return codes;
         }
-        List<String> result = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> result = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (codes).size()); i++) {
             String id = (String) (this.currencyId(((codes) == null || (i) < 0 || (i) >= (codes).size() ? null : (codes).get(i))));
             if (((id) != null)) {
@@ -7875,13 +7855,13 @@ public class BaseExchange implements SharedExchangeSurface {
             if (!(Boolean.TRUE.equals(allowEmpty))) {
                 throw new ArgumentsRequired((this.id + " empty list of symbols is not supported"));
             }
-            return (List<String>) null;
+            return null;
         }
         Long symbolsLength = Long.valueOf((long) ((List<?>) (symbols)).size());
         if ((((java.util.Objects.equals(symbolsLength, 0L))) && (!(Boolean.TRUE.equals(allowEmpty))))) {
             throw new ArgumentsRequired((this.id + " empty list of symbols is not supported"));
         }
-        List<String> result = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> result = new ArrayList<String>();
         String marketType = null;
         Boolean isLinearSubType = null;
         for (int i = 0; i < (int) ((long) ((List<?>) (symbols)).size()); i++) {
@@ -7911,9 +7891,9 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public List<Object> marketCodes(Object codes) {
         if (((codes) == null)) {
-            return (List<Object>) (Object) (codes);
+            return (List<Object>) (codes);
         }
-        List<String> result = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> result = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) ((List<?>) (codes)).size()); i++) {
             (result).add(this.commonCurrencyCode(((codes) == null || (i) < 0 || (i) >= ((List<?>) (codes)).size() ? null : ((List<?>) (codes)).get(i))));
         }
@@ -7924,7 +7904,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (priceKey == null) { priceKey = 0L; }
         if (amountKey == null) { amountKey = 1L; }
         if (countOrIdKey == null) { countOrIdKey = 2L; }
-        List<Object> bidasksValue = (List<Object>) (Object) (this.toArray(bidasks));
+        List<Object> bidasksValue = this.toArray(bidasks);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (bidasksValue).size()); i++) {
             (result).add(this.parseOrderBookBidAsk(((bidasksValue) == null || (i) < 0 || (i) >= (bidasksValue).size() ? null : (bidasksValue).get(i)), priceKey, amountKey, countOrIdKey));
@@ -7936,7 +7916,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (priceKey == null) { priceKey = 0L; }
         if (amountKey == null) { amountKey = 1L; }
         if (countOrIdKey == null) { countOrIdKey = 2L; }
-        List<Object> bidasksValue = (List<Object>) (Object) (this.toArray(bidasks));
+        List<Object> bidasksValue = this.toArray(bidasks);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (bidasksValue).size()); i++) {
             (result).add(this.parseOrderBookBidAskL3(((bidasksValue) == null || (i) < 0 || (i) >= (bidasksValue).size() ? null : (bidasksValue).get(i)), priceKey, amountKey, countOrIdKey));
@@ -7969,9 +7949,9 @@ public class BaseExchange implements SharedExchangeSurface {
     public Object safeNetwork(Map<String, Object> network) {
         Boolean withdrawEnabled = this.safeBool(network, "withdraw", null);
         Boolean depositEnabled = this.safeBool(network, "deposit", null);
-        Map<String, Object> limits = this.safeDict(network, "limits", (Map<String, Object>) null);
-        Map<String, Object> withdraw = this.safeDict(limits, "withdraw", (Map<String, Object>) null);
-        Map<String, Object> deposit = this.safeDict(limits, "deposit", (Map<String, Object>) null);
+        Map<String, Object> limits = this.safeDict(network, "limits", null);
+        Map<String, Object> withdraw = this.safeDict(limits, "withdraw", null);
+        Map<String, Object> deposit = this.safeDict(limits, "deposit", null);
         Boolean isEnabled = withdrawEnabled;
         if (java.util.Objects.equals(withdrawEnabled, true)) {
             isEnabled = depositEnabled;
@@ -8001,9 +7981,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public String networkCodeToId(String networkCode, String currencyCode) {
         /**
-         * @ignore
-         * @method
-         * @name exchange#networkCodeToId
          * @description tries to convert the provided networkCode (a unified network code or one of its aliases) to a network id. In order to achieve this, derived class needs to have 'options->networks' defined.
          * @param {string} networkCode unified network code
          * @param {string} currencyCode unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
@@ -8029,7 +8006,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
         // fall back to scanning loaded currencies
         if (((currencyCode) != null)) {
-            List<Object> currencies = new ArrayList<Object>(Arrays.asList(this.safeDict(this.currencies, currencyCode, (Map<String, Object>) null)));
+            List<Object> currencies = new ArrayList<Object>(Arrays.asList(this.safeDict(this.currencies, currencyCode, null)));
             Map<String, Object> networks = this.safeDict(((currencies) == null || (0) < 0 || (0) >= (currencies).size() ? null : (currencies).get(0)), "networks", new HashMap<String, Object>());
             if (((networks) != null && (networks).containsKey(unifiedCode))) {
                 return this.safeString(((networks) == null ? null : (networks).get(unifiedCode)), "id");
@@ -8040,9 +8017,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public String networkIdToCode(String networkId, String currencyCode) {
         /**
-         * @ignore
-         * @method
-         * @name exchange#networkIdToCode
          * @description tries to convert the provided exchange-specific networkId to an unified network Code. In order to achieve this, derived class needs to have "options['networksById']" defined.
          * @param {string} networkId exchange specific network id/title, like: TRON, Trc-20, usdt-erc20, etc
          * @param {string|undefined} currencyCode unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
@@ -8057,9 +8031,9 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.safeString(this.networkAliases, networkCode, networkCode);
     }
 
-    public Object handleNetworkCodeAndParams(Map<String, Object> parameters) {
-        String networkCodeInParams = this.safeString2(parameters, "networkCode", "network");
-        Map<String, Object> paramsOmitted = (((((networkCodeInParams) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("networkCode", "network")))) : (parameters));
+    public Object handleNetworkCodeAndParams(Map<String, Object> params) {
+        String networkCodeInParams = this.safeString2(params, "networkCode", "network");
+        Map<String, Object> paramsOmitted = (((((networkCodeInParams) != null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("networkCode", "network")))) : (params));
         // if it was not defined by user, we should not set it from 'defaultNetworks', because handleNetworkCodeAndParams is for only request-side and thus we do not fill it with anything. We can only use 'defaultNetworks' after parsing response-side
         return new ArrayList<Object>(Arrays.asList(networkCodeInParams, paramsOmitted));
     }
@@ -8154,7 +8128,7 @@ public class BaseExchange implements SharedExchangeSurface {
         for (int i = 0; i < (int) ((long) ((List<?>) (ohlcvs)).size()); i++) {
             (results).add(this.parseOHLCV(((ohlcvs) == null || (i) < 0 || (i) >= ((List<?>) (ohlcvs)).size() ? null : ((List<?>) (ohlcvs)).get(i)), market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(results, 0L));
+        List<Object> sorted = this.sortBy(results, 0L);
         return this.filterBySinceLimit(sorted, since, limit, 0L, tail);
     }
 
@@ -8168,11 +8142,11 @@ public class BaseExchange implements SharedExchangeSurface {
         }
         Boolean noSymbols = (((((symbolsNormalized) == null))) || ((java.util.Objects.equals(symbolsLength, 0L))));
         if (((response) instanceof List)) {
-            List<Object> tierRows = (List<Object>) (Object) (response);
+            List<Object> tierRows = (List<Object>) (response);
             for (int i = 0; i < (int) ((long) (tierRows).size()); i++) {
                 Object item = ((tierRows) == null || (i) < 0 || (i) >= (tierRows).size() ? null : (tierRows).get(i));
                 String id = (((((marketIdKey) == null))) ? (null) : (this.safeString(item, marketIdKey)));
-                Map<String, Object> market = this.safeMarket(id, (Map<String, Object>) null, null, "swap");
+                Map<String, Object> market = this.safeMarket(id, null, null, "swap");
                 String symbol = this.safeString(market, "symbol", "");
                 Boolean contract = (Boolean) (((market) == null ? null : (market).get("contract")));
                 if ((((Boolean.TRUE.equals(contract))) && ((((Boolean.TRUE.equals(noSymbols)) || (((((((symbolsNormalized) != null))) && (this.inArray(symbol, symbolsNormalized)))))))))) {
@@ -8185,7 +8159,7 @@ public class BaseExchange implements SharedExchangeSurface {
             for (int i2 = 0; i2 < (int) ((long) (keys).size()); i2++) {
                 String marketId = ((keys) == null || (i2) < 0 || (i2) >= (keys).size() ? null : (keys).get(i2));
                 Object item2 = ((tiersById) == null ? null : (tiersById).get(marketId));
-                Map<String, Object> market2 = this.safeMarket(marketId, (Map<String, Object>) null, null, "swap");
+                Map<String, Object> market2 = this.safeMarket(marketId, null, null, "swap");
                 String symbol2 = this.safeString(market2, "symbol", "");
                 Boolean contract2 = (Boolean) (((market2) == null ? null : (market2).get("contract")));
                 if ((((Boolean.TRUE.equals(contract2))) && ((((Boolean.TRUE.equals(noSymbols)) || (((((((symbolsNormalized) != null))) && (this.inArray(symbol2, symbolsNormalized)))))))))) {
@@ -8196,13 +8170,13 @@ public class BaseExchange implements SharedExchangeSurface {
         return tiers;
     }
 
-    public CompletableFuture<Object> loadTradingLimits(List<String> symbols, Boolean reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadTradingLimitsCore(symbols, reload, parameters));
+    public CompletableFuture<Object> loadTradingLimits(List<String> symbols, Boolean reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadTradingLimitsCore(symbols, reload, params));
     }
 
-    private Object loadTradingLimitsCore(List<String> symbols, Boolean reload, Map<String, Object> parameters) {
+    private Object loadTradingLimitsCore(List<String> symbols, Boolean reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchTradingLimits"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchTradingLimits")), false)))) {
             if (((Boolean.TRUE.equals(reload)) || (!((((this.options) != null && (this.options).containsKey("limitsLoaded"))))))) {
                 Map<String, Object> response = (this.fetchTradingLimits(symbols, new HashMap<String, Object>())).join();
@@ -8228,7 +8202,7 @@ public class BaseExchange implements SharedExchangeSurface {
         // if contractSize is undefined get from market
         Double contractSize = this.safeNumber(position, "contractSize", null);
         String symbol = this.safeString(position, "symbol");
-        Map<String, Object> market = (((((symbol) == null))) ? (null) : (this.safeDict(this.markets, symbol, (Map<String, Object>) null)));
+        Map<String, Object> market = (((((symbol) == null))) ? (null) : (this.safeDict(this.markets, symbol, null)));
         if (((((contractSize) == null)) && (((market) != null)))) {
             contractSize = this.safeNumber(market, "contractSize", null);
             (position).put("contractSize", contractSize);
@@ -8543,13 +8517,13 @@ public class BaseExchange implements SharedExchangeSurface {
         return position;
     }
 
-    public List<Object> parsePositions(Object positions, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> parsePositions(Object positions, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> positionsArray = (List<Object>) (Object) (this.toArray(positions));
+        List<Object> positionsArray = this.toArray(positions);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (positionsArray).size()); i++) {
-            Map<String, Object> position = this.extend(this.parsePosition(this.safeDict(positionsArray, i, new HashMap<String, Object>()), (Map<String, Object>) null), parameters);
+            Map<String, Object> position = this.extend(this.parsePosition(this.safeDict(positionsArray, i, new HashMap<String, Object>()), null), params);
             (result).add(position);
         }
         return this.filterByArrayPositions(result, "symbol", symbolsNormalized);
@@ -8562,32 +8536,32 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported((this.id + " parseADLRank() is not supported yet"));
     }
 
-    public Object parseADLRanks(Object ranks, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseADLRanks(Object ranks, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> ranksArray = (List<Object>) (Object) (this.toArray(ranks));
+        List<Object> ranksArray = this.toArray(ranks);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (ranksArray).size()); i++) {
-            Map<String, Object> rank = this.extend(this.parseADLRank(this.extend(new HashMap<String, Object>(), ((ranksArray) == null || (i) < 0 || (i) >= (ranksArray).size() ? null : (ranksArray).get(i))), (Map<String, Object>) null), parameters);
+            Map<String, Object> rank = this.extend(this.parseADLRank(this.extend(new HashMap<String, Object>(), ((ranksArray) == null || (i) < 0 || (i) >= (ranksArray).size() ? null : (ranksArray).get(i))), null), params);
             (result).add(rank);
         }
         return this.filterByArrayPositions(result, "symbol", symbolsNormalized);
     }
 
-    public List<Object> parseAccounts(Object accounts, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> accountsArray = (List<Object>) (Object) (this.toArray(accounts));
+    public List<Object> parseAccounts(Object accounts, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> accountsArray = this.toArray(accounts);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (accountsArray).size()); i++) {
-            Map<String, Object> account = this.extend(this.parseAccount(this.extend(new HashMap<String, Object>(), ((accountsArray) == null || (i) < 0 || (i) >= (accountsArray).size() ? null : (accountsArray).get(i)))), parameters);
+            Map<String, Object> account = this.extend(this.parseAccount(this.extend(new HashMap<String, Object>(), ((accountsArray) == null || (i) < 0 || (i) >= (accountsArray).size() ? null : (accountsArray).get(i)))), params);
             (result).add(account);
         }
         return result;
     }
 
-    public List<Object> parseTradesHelper(Object isWs, Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> tradesArray = (List<Object>) (Object) (this.toArray(trades));
+    public List<Object> parseTradesHelper(Object isWs, Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> tradesArray = this.toArray(trades);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (tradesArray).size()); i++) {
             Trade parsed = null;
@@ -8596,59 +8570,59 @@ public class BaseExchange implements SharedExchangeSurface {
             } else {
                 parsed = this.parseTrade(((tradesArray) == null || (i) < 0 || (i) >= (tradesArray).size() ? null : (tradesArray).get(i)), market);
             }
-            Map<String, Object> trade = this.extend(parsed, parameters);
+            Map<String, Object> trade = this.extend(parsed, params);
             (result).add(trade);
         }
-        result = (List<Object>) (Object) (this.sortBy2(result, "timestamp", "id"));
+        result = this.sortBy2(result, "timestamp", "id");
         String symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(result, symbol, since, limit, false);
     }
 
-    public List<Object> parseTrades(Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return this.parseTradesHelper(false, trades, market, since, limit, parameters);
+    public List<Object> parseTrades(Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return this.parseTradesHelper(false, trades, market, since, limit, params);
     }
 
-    public List<Object> parseWsTrades(Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return this.parseTradesHelper(true, trades, market, since, limit, parameters);
+    public List<Object> parseWsTrades(Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return this.parseTradesHelper(true, trades, market, since, limit, params);
     }
 
-    public List<Object> parseTransactions(Object transactions, Map<String, Object> currency, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactionsArray = (List<Object>) (Object) (this.toArray(transactions));
+    public List<Object> parseTransactions(Object transactions, Map<String, Object> currency, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> transactionsArray = this.toArray(transactions);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (transactionsArray).size()); i++) {
-            Map<String, Object> transaction = this.extend(this.parseTransaction(this.safeDict(transactionsArray, i, new HashMap<String, Object>()), currency), parameters);
+            Map<String, Object> transaction = this.extend(this.parseTransaction(this.safeDict(transactionsArray, i, new HashMap<String, Object>()), currency), params);
             (result).add(transaction);
         }
-        result = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        result = this.sortBy(result, "timestamp");
         String code = (((((currency) != null))) ? (this.safeString(currency, "code")) : (null));
         return this.filterByCurrencySinceLimit(result, code, since, limit, false);
     }
 
-    public List<Object> parseTransfers(Object transfers, Map<String, Object> currency, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transfersArray = (List<Object>) (Object) (this.toArray(transfers));
+    public List<Object> parseTransfers(Object transfers, Map<String, Object> currency, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> transfersArray = this.toArray(transfers);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (transfersArray).size()); i++) {
-            Map<String, Object> transfer = this.extend(this.parseTransfer(this.safeDict(transfersArray, i, new HashMap<String, Object>()), currency), parameters);
+            Map<String, Object> transfer = this.extend(this.parseTransfer(this.safeDict(transfersArray, i, new HashMap<String, Object>()), currency), params);
             (result).add(transfer);
         }
-        result = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        result = this.sortBy(result, "timestamp");
         String code = (((((currency) != null))) ? (this.safeString(currency, "code")) : (null));
         return this.filterByCurrencySinceLimit(result, code, since, limit, false);
     }
 
-    public List<Object> parseLedger(Object data, Map<String, Object> currency, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> parseLedger(Object data, Map<String, Object> currency, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> result = new ArrayList<Object>();
-        List<Object> arrayData = (List<Object>) (Object) (this.toArray(data));
+        List<Object> arrayData = this.toArray(data);
         for (int i = 0; i < (int) ((long) (arrayData).size()); i++) {
             Map<String, Object> entry = this.parseLedgerEntry(this.safeDict(arrayData, i, new HashMap<String, Object>()), currency);
-            (result).add(this.extend(entry, parameters));
+            (result).add(this.extend(entry, params));
         }
-        result = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        result = this.sortBy(result, "timestamp");
         String code = (((((currency) != null))) ? (this.safeString(currency, "code")) : (null));
         return this.filterByCurrencySinceLimit(result, code, since, limit, false);
     }
@@ -8658,9 +8632,6 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name Exchange#incrementingNonce
      * @description returns a strictly-increasing nonce for venues that reject duplicate nonces per signer;
      * the unit is whatever nonce () returns — the base default is seconds, so a venue that does not override
      * nonce () gets a second-resolution counter that drifts ahead of wall clock under load, while venues
@@ -8681,11 +8652,11 @@ public class BaseExchange implements SharedExchangeSurface {
         if (((code) == null)) {
             return code;
         }
-        Map<String, Object> currencyById = this.safeDict(this.currencies, code, (Map<String, Object>) null);
+        Map<String, Object> currencyById = this.safeDict(this.currencies, code, null);
         if (((currencyById) != null)) {
             return ((currencyById) == null ? null : (currencyById).get("id"));
         }
-        Map<String, Object> currency = this.safeCurrency(code, (Map<String, Object>) null);
+        Map<String, Object> currency = this.safeCurrency(code, null);
         if (((currency) != null)) {
             return ((currency) == null ? null : (currency).get("id"));
         }
@@ -8709,67 +8680,67 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     /* eslint-enable no-unused-vars */
-    public Object handleParamString(Object parameters, Object paramName, String defaultValue) {
-        String value = this.safeString(parameters, paramName, defaultValue);
-        Object paramsOmitted = parameters;
+    public Object handleParamString(Object params, Object paramName, String defaultValue) {
+        String value = this.safeString(params, paramName, defaultValue);
+        Object paramsOmitted = params;
         if (((value) != null)) {
-            paramsOmitted = this.omit(parameters, paramName);
+            paramsOmitted = this.omit(params, paramName);
         }
         return new ArrayList<Object>(Arrays.asList(value, paramsOmitted));
     }
 
     /* eslint-enable no-unused-vars */
-    public Object handleParamString2(Object parameters, Object paramName1, Object paramName2, String defaultValue) {
-        String value = this.safeString2(parameters, paramName1, paramName2, defaultValue);
-        Object paramsOmitted = parameters;
+    public Object handleParamString2(Object params, Object paramName1, Object paramName2, String defaultValue) {
+        String value = this.safeString2(params, paramName1, paramName2, defaultValue);
+        Object paramsOmitted = params;
         if (((value) != null)) {
-            paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList(paramName1, paramName2)));
+            paramsOmitted = this.omit(params, new ArrayList<Object>(Arrays.asList(paramName1, paramName2)));
         }
         return new ArrayList<Object>(Arrays.asList(value, paramsOmitted));
     }
 
-    public Object handleParamInteger(Object parameters, Object paramName, Long defaultValue) {
-        Long value = this.safeInteger(parameters, paramName, defaultValue);
-        Object paramsOmitted = parameters;
+    public Object handleParamInteger(Object params, Object paramName, Long defaultValue) {
+        Long value = this.safeInteger(params, paramName, defaultValue);
+        Object paramsOmitted = params;
         if (((value) != null)) {
-            paramsOmitted = this.omit(parameters, paramName);
+            paramsOmitted = this.omit(params, paramName);
         }
         return new ArrayList<Object>(Arrays.asList(value, paramsOmitted));
     }
 
-    public Object handleParamInteger2(Object parameters, Object paramName1, Object paramName2, Long defaultValue) {
-        Long value = this.safeInteger2(parameters, paramName1, paramName2, defaultValue);
-        Object paramsOmitted = parameters;
+    public Object handleParamInteger2(Object params, Object paramName1, Object paramName2, Long defaultValue) {
+        Long value = this.safeInteger2(params, paramName1, paramName2, defaultValue);
+        Object paramsOmitted = params;
         if (((value) != null)) {
-            paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList(paramName1, paramName2)));
+            paramsOmitted = this.omit(params, new ArrayList<Object>(Arrays.asList(paramName1, paramName2)));
         }
         return new ArrayList<Object>(Arrays.asList(value, paramsOmitted));
     }
 
-    public Object handleParamBool(Object parameters, Object paramName, Object defaultValue) {
-        Boolean value = this.safeBool(parameters, paramName, defaultValue);
-        Object paramsOmitted = parameters;
+    public Object handleParamBool(Object params, Object paramName, Object defaultValue) {
+        Boolean value = this.safeBool(params, paramName, defaultValue);
+        Object paramsOmitted = params;
         if (((value) != null)) {
-            paramsOmitted = this.omit(parameters, paramName);
+            paramsOmitted = this.omit(params, paramName);
         }
         return new ArrayList<Object>(Arrays.asList(value, paramsOmitted));
     }
 
-    public Object handleParamBool2(Object parameters, Object paramName1, Object paramName2, Object defaultValue) {
-        Boolean value = this.safeBool2(parameters, paramName1, paramName2, defaultValue);
-        Object paramsOmitted = parameters;
+    public Object handleParamBool2(Object params, Object paramName1, Object paramName2, Object defaultValue) {
+        Boolean value = this.safeBool2(params, paramName1, paramName2, defaultValue);
+        Object paramsOmitted = params;
         if (((value) != null)) {
-            paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList(paramName1, paramName2)));
+            paramsOmitted = this.omit(params, new ArrayList<Object>(Arrays.asList(paramName1, paramName2)));
         }
         return new ArrayList<Object>(Arrays.asList(value, paramsOmitted));
     }
 
-    public Object resolvePath(String path, Map<String, Object> parameters) {
-        return new ArrayList<Object>(Arrays.asList(this.implodeParams(path, parameters), this.omit(parameters, this.extractParams(path))));
+    public Object resolvePath(String path, Map<String, Object> params) {
+        return new ArrayList<Object>(Arrays.asList(this.implodeParams(path, params), this.omit(params, this.extractParams(path))));
     }
 
     public List<Object> getListFromObjectValues(Object objects, String key) {
-        List<Object> newArray = (List<Object>) (Object) (this.toArray(objects));
+        List<Object> newArray = this.toArray(objects);
         List<Object> results = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (newArray).size()); i++) {
             Map<String, Object> item = (Map<String, Object>) (((newArray) == null || (i) < 0 || (i) >= (newArray).size() ? null : (newArray).get(i)));
@@ -8779,8 +8750,8 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public List<Object> getListFromArrayIndex(Object rows, Long index) {
-        List<Object> newArray = (List<Object>) (Object) (this.toArray(rows));
-        List<String> results = (List<String>) (Object) (new ArrayList<Object>());
+        List<Object> newArray = this.toArray(rows);
+        List<String> results = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (newArray).size()); i++) {
             (results).add(this.safeString(((newArray) == null || (i) < 0 || (i) >= (newArray).size() ? null : (newArray).get(i)), index, ""));
         }
@@ -8790,15 +8761,15 @@ public class BaseExchange implements SharedExchangeSurface {
     public Object getSymbolsForMarketType(String marketType, String subType, Boolean symbolWithActiveStatus, Boolean symbolWithUnknownStatus) {
         if (symbolWithActiveStatus == null) { symbolWithActiveStatus = true; }
         if (symbolWithUnknownStatus == null) { symbolWithUnknownStatus = true; }
-        List<Object> filteredMarkets = (List<Object>) (Object) (this.toArray(this.markets));
+        List<Object> filteredMarkets = this.toArray(this.markets);
         if (((marketType) != null)) {
-            filteredMarkets = (List<Object>) (Object) (this.filterBy(filteredMarkets, "type", marketType));
+            filteredMarkets = this.filterBy(filteredMarkets, "type", marketType);
         }
         if (((subType) != null)) {
             this.checkRequiredArgument("getSymbolsForMarketType", subType, "subType", new ArrayList<String>(Arrays.asList("linear", "inverse", "quanto")));
-            filteredMarkets = (List<Object>) (Object) (this.filterBy(filteredMarkets, "subType", subType));
+            filteredMarkets = this.filterBy(filteredMarkets, "subType", subType);
         }
-        List<String> results = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> results = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (filteredMarkets).size()); i++) {
             Map<String, Object> market = this.safeDict(filteredMarkets, i, new HashMap<String, Object>());
             Boolean active = this.safeBool(market, "active", null);
@@ -8812,9 +8783,10 @@ public class BaseExchange implements SharedExchangeSurface {
         return results;
     }
 
+    /* eslint-enable no-unused-vars */
     public Object filterByArray(Object objects, String key, Object values, Boolean indexed) {
         if (indexed == null) { indexed = true; }
-        List<Object> objectsValue = (List<Object>) (Object) (this.toArray(objects));
+        List<Object> objectsValue = this.toArray(objects);
         // return all of them if no values were passed
         if (((Boolean.TRUE.equals(this.isEmptyString(values))) || (((((((values) instanceof Boolean))) && ((java.util.Objects.equals(values, false)))))))) {
             // return indexed ? this.indexBy (objects, key) : objects;
@@ -8832,7 +8804,7 @@ public class BaseExchange implements SharedExchangeSurface {
             Long valuesLength = Long.valueOf((long) ((List<?>) (values)).size());
             if (((valuesLength) != null && ((valuesLength).longValue() >= (16L)))) {
                 useLookup = true;
-                List<Object> filters = (List<Object>) (Object) (this.toArray(values));
+                List<Object> filters = this.toArray(values);
                 for (int j = 0; j < (int) ((long) (filters).size()); j++) {
                     Object candidate = ((filters) == null || (j) < 0 || (j) >= (filters).size() ? null : (filters).get(j));
                     if (!((candidate) instanceof String)) {
@@ -8866,7 +8838,7 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object filterOutByArray(Object objects, String key, Object values, Boolean indexed) {
         if (indexed == null) { indexed = true; }
-        List<Object> objectsValue = (List<Object>) (Object) (this.toArray(objects));
+        List<Object> objectsValue = this.toArray(objects);
         // return all of them if no values were passed
         if (((Boolean.TRUE.equals(this.isEmptyString(values))) || (((((((values) instanceof Boolean))) && ((java.util.Objects.equals(values, false)))))))) {
             // return indexed ? this.indexBy (objects, key) : objects;
@@ -8890,22 +8862,22 @@ public class BaseExchange implements SharedExchangeSurface {
         return results;
     }
 
-    public CompletableFuture<Object> fetch2(String path, List<String> api, String method, Object parameters, Map<String, Object> config) {
-        return BaseExchange.supplyAsync(() -> this.fetch2Core(path, api, method, parameters, config));
+    public CompletableFuture<Object> fetch2(String path, List<String> api, String method, Object params, Map<String, Object> config) {
+        return BaseExchange.supplyAsync(() -> this.fetch2Core(path, api, method, params, config));
     }
 
-    private Object fetch2Core(String path, List<String> api, String method, Object parameters, Map<String, Object> config) {
+    private Object fetch2Core(String path, List<String> api, String method, Object params, Map<String, Object> config) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (config == null) { config = new HashMap<String, Object>(); }
         if (this.enableRateLimit) {
-            Object cost = this.calculateRateLimiterCost(api, method, path, parameters, config);
+            Object cost = this.calculateRateLimiterCost(api, method, path, params, config);
             (this.throttle(cost)).join();
         }
         Long retries = 0L;
         // implicit endpoints may pass a list body as params: keep it an untyped box
-        Object requestParams = parameters;
+        Object requestParams = params;
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(requestParams, path, "maxRetriesOnFailure", retries));
         Long retriesMaxRetriesOnFailure = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Object paramsMaxRetriesOnFailure = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
@@ -8915,7 +8887,7 @@ public class BaseExchange implements SharedExchangeSurface {
         Object paramsMaxRetriesOnFailureDelay = (_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1));
         Boolean fetchDataCacheEnabled = ((this.fetchHistoryCacheSize) > (0L));
         for (int i = 0; i <= java.util.Objects.requireNonNullElse(retriesMaxRetriesOnFailure, 0L).intValue(); i++) {
-            Map<String, Object> fetchData = (Map<String, Object>) null;
+            Map<String, Object> fetchData = null;
             if (Boolean.TRUE.equals(fetchDataCacheEnabled)) {
                 Map<String, Object> _m4 = new HashMap<String, Object>();
                 _m4.put("request", null);
@@ -8966,31 +8938,31 @@ public class BaseExchange implements SharedExchangeSurface {
         return null;
     }
 
-    public CompletableFuture<Object> request(String path, List<String> api, Object method, Object parameters, Map<String, Object> config) {
-        return BaseExchange.supplyAsync(() -> this.requestCore(path, api, method, parameters, config));
+    public CompletableFuture<Object> request(String path, List<String> api, Object method, Object params, Map<String, Object> config) {
+        return BaseExchange.supplyAsync(() -> this.requestCore(path, api, method, params, config));
     }
 
-    private Object requestCore(String path, List<String> api, Object method, Object parameters, Map<String, Object> config) {
+    private Object requestCore(String path, List<String> api, Object method, Object params, Map<String, Object> config) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (config == null) { config = new HashMap<String, Object>(); }
-        return (this.fetch2(path, api, (String) (method), parameters, config)).join();
+        return (this.fetch2(path, api, (String) (method), params, config)).join();
     }
 
-    public CompletableFuture<List<Account>> loadAccounts(Boolean reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadAccountsCore(reload, parameters));
+    public CompletableFuture<List<Account>> loadAccounts(Boolean reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadAccountsCore(reload, params));
     }
 
-    private List<Account> loadAccountsCore(Boolean reload, Map<String, Object> parameters) {
+    private List<Account> loadAccountsCore(Boolean reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(reload)) {
-            this.accounts = (this.fetchAccounts(parameters)).join();
+            this.accounts = (this.fetchAccounts(params)).join();
         } else if (((this.accounts) != null)) {
             return ((List<?>) (this.accounts)).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList());
         } else {
-            this.accounts = (this.fetchAccounts(parameters)).join();
+            this.accounts = (this.fetchAccounts(params)).join();
         }
         this.accountsById = this.indexBy(this.accounts, "id");
         return ((List<?>) (this.accounts)).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList());
@@ -9042,7 +9014,7 @@ public class BaseExchange implements SharedExchangeSurface {
             }
             Boolean isNewCandle = java.util.Objects.equals(candle, (-(1L)));
             if (!(Boolean.TRUE.equals(isNewCandle))) {
-                List<Object> candleRow = this.safeList(ohlcvs, candle, (List<Object>) null);
+                List<Object> candleRow = this.safeList(ohlcvs, candle, null);
                 Long candleTimestamp = this.safeInteger(candleRow, i_timestamp);
                 if (((candleTimestamp) == null)) {
                     throw new ExchangeError((this.id + " buildOHLCVC() missing candle timestamp"));
@@ -9079,15 +9051,15 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.parseOHLCVs(result, market, timeframe, since, limit, false);
     }
 
-    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchBorrowInterest() is not supported yet")));
     }
 
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchLedger() is not supported yet")));
     }
 
-    public CompletableFuture<LedgerEntry> fetchLedgerEntry(String id, String code, Map<String, Object> parameters) {
+    public CompletableFuture<LedgerEntry> fetchLedgerEntry(String id, String code, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchLedgerEntry() is not supported yet")));
     }
 
@@ -9125,7 +9097,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
         // Read a cached currency once instead of checking membership and indexing twice.
         if ((((((currencyId) != null))) && ((((this.currencies_by_id) != null))))) {
-            Map<String, Object> cached = this.safeDict(this.currencies_by_id, currencyId, (Map<String, Object>) null);
+            Map<String, Object> cached = this.safeDict(this.currencies_by_id, currencyId, null);
             if (((cached) != null)) {
                 return cached;
             }
@@ -9174,8 +9146,8 @@ public class BaseExchange implements SharedExchangeSurface {
                 if (java.util.Objects.equals(partsLength, 2L)) {
                     String baseId = this.safeString(parts, 0L);
                     String quoteId = this.safeString(parts, 1L);
-                    String base = this.safeCurrencyCode(baseId, (Map<String, Object>) null);
-                    String quote = this.safeCurrencyCode(quoteId, (Map<String, Object>) null);
+                    String base = this.safeCurrencyCode(baseId, null);
+                    String quote = this.safeCurrencyCode(quoteId, null);
                     (result).put("baseId", baseId);
                     (result).put("quoteId", quoteId);
                     if (((base) != null)) {
@@ -9219,11 +9191,11 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchBalance() is not supported yet")));
     }
 
-    public CompletableFuture<Balances> fetchBalanceWs(Map<String, Object> parameters) {
+    public CompletableFuture<Balances> fetchBalanceWs(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchBalanceWs() is not supported yet")));
     }
 
@@ -9231,82 +9203,82 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported((this.id + " parseBalance() is not supported yet"));
     }
 
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchBalance() is not supported yet")));
     }
 
-    public CompletableFuture<Balance> fetchPartialBalance(Object part, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPartialBalanceCore(part, parameters));
+    public CompletableFuture<Balance> fetchPartialBalance(Object part, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPartialBalanceCore(part, params));
     }
 
-    private Balance fetchPartialBalanceCore(Object part, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> balance = (this.fetchBalance(parameters)).join();
+    private Balance fetchPartialBalanceCore(Object part, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> balance = (this.fetchBalance(params)).join();
         return new Balance(((balance) == null ? null : (balance).get(part)));
     }
 
-    public CompletableFuture<Balance> fetchFreeBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFreeBalanceCore(parameters));
+    public CompletableFuture<Balance> fetchFreeBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFreeBalanceCore(params));
     }
 
-    private Balance fetchFreeBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchPartialBalance("free", parameters)).join();
+    private Balance fetchFreeBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchPartialBalance("free", params)).join();
     }
 
-    public CompletableFuture<Balance> fetchUsedBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchUsedBalanceCore(parameters));
+    public CompletableFuture<Balance> fetchUsedBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchUsedBalanceCore(params));
     }
 
-    private Balance fetchUsedBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchPartialBalance("used", parameters)).join();
+    private Balance fetchUsedBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchPartialBalance("used", params)).join();
     }
 
-    public CompletableFuture<Balance> fetchTotalBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTotalBalanceCore(parameters));
+    public CompletableFuture<Balance> fetchTotalBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTotalBalanceCore(params));
     }
 
-    private Balance fetchTotalBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchPartialBalance("total", parameters)).join();
+    private Balance fetchTotalBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchPartialBalance("total", params)).join();
     }
 
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchStatus() is not supported yet")));
     }
 
-    public CompletableFuture<Object> fetchTransactionFee(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeeCore(code, parameters));
+    public CompletableFuture<Object> fetchTransactionFee(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeeCore(code, params));
     }
 
-    private Object fetchTransactionFeeCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object fetchTransactionFeeCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchTransactionFees"))) == null)) || (java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchTransactionFees")), false)))) {
             throw new NotSupported((this.id + " fetchTransactionFee() is not supported yet"));
         }
-        return (this.fetchTransactionFees(new ArrayList<String>(Arrays.asList(code)), parameters)).join();
+        return (this.fetchTransactionFees(new ArrayList<String>(Arrays.asList(code)), params)).join();
     }
 
-    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTransactionFees() is not supported yet")));
     }
 
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchDepositWithdrawFees() is not supported yet")));
     }
 
-    public CompletableFuture<DepositWithdrawFee> fetchDepositWithdrawFee(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeeCore(code, parameters));
+    public CompletableFuture<DepositWithdrawFee> fetchDepositWithdrawFee(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeeCore(code, params));
     }
 
-    private DepositWithdrawFee fetchDepositWithdrawFeeCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFee fetchDepositWithdrawFeeCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchDepositWithdrawFees"))) == null)) || (java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchDepositWithdrawFees")), false)))) {
             throw new NotSupported((this.id + " fetchDepositWithdrawFee() is not supported yet"));
         }
-        Map<String, Object> fees = (this.fetchDepositWithdrawFees(new ArrayList<String>(Arrays.asList(code)), parameters)).join();
-        return new DepositWithdrawFee(this.safeDict(fees, code, (Map<String, Object>) null));
+        Map<String, Object> fees = (this.fetchDepositWithdrawFees(new ArrayList<String>(Arrays.asList(code)), params)).join();
+        return new DepositWithdrawFee(this.safeDict(fees, code, null));
     }
 
     public String getSupportedMapping(String key, Map<String, Object> mapping) {
@@ -9325,36 +9297,36 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
-    public CompletableFuture<CrossBorrowRate> fetchCrossBorrowRate(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRateCore(code, parameters));
+    public CompletableFuture<CrossBorrowRate> fetchCrossBorrowRate(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRateCore(code, params));
     }
 
-    private CrossBorrowRate fetchCrossBorrowRateCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private CrossBorrowRate fetchCrossBorrowRateCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         if (((((((this.has) == null ? null : (this.has).get("fetchBorrowRates"))) == null)) || (java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchBorrowRates")), false)))) {
             throw new NotSupported((this.id + " fetchCrossBorrowRate() is not supported yet"));
         }
-        Map<String, Object> borrowRates = (this.fetchCrossBorrowRates(parameters)).join();
-        Map<String, Object> rate = this.safeDict(borrowRates, code, (Map<String, Object>) null);
+        Map<String, Object> borrowRates = (this.fetchCrossBorrowRates(params)).join();
+        Map<String, Object> rate = this.safeDict(borrowRates, code, null);
         if (((rate) == null)) {
             throw new ExchangeError(((this.id + " fetchCrossBorrowRate() could not find the borrow rate for currency code ") + code));
         }
         return new CrossBorrowRate(rate);
     }
 
-    public CompletableFuture<IsolatedBorrowRate> fetchIsolatedBorrowRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchIsolatedBorrowRateCore(symbol, parameters));
+    public CompletableFuture<IsolatedBorrowRate> fetchIsolatedBorrowRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchIsolatedBorrowRateCore(symbol, params));
     }
 
-    private IsolatedBorrowRate fetchIsolatedBorrowRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private IsolatedBorrowRate fetchIsolatedBorrowRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         if (((((((this.has) == null ? null : (this.has).get("fetchBorrowRates"))) == null)) || (java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchBorrowRates")), false)))) {
             throw new NotSupported((this.id + " fetchIsolatedBorrowRate() is not supported yet"));
         }
-        Map<String, Object> borrowRates = (this.fetchIsolatedBorrowRates(parameters)).join();
-        Map<String, Object> rate = this.safeDict(borrowRates, symbol, (Map<String, Object>) null);
+        Map<String, Object> borrowRates = (this.fetchIsolatedBorrowRates(params)).join();
+        Map<String, Object> rate = this.safeDict(borrowRates, symbol, null);
         if (((rate) == null)) {
             throw new ExchangeError(((this.id + " fetchIsolatedBorrowRate() could not find the borrow rate for market symbol ") + symbol));
         }
@@ -9371,21 +9343,21 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     /* eslint-enable no-unused-vars */
-    public Object handleOptionAndParams(Object parameters, Object methodName, Object optionName, Object defaultValue) {
+    public Object handleOptionAndParams(Object params, Object methodName, Object optionName, Object defaultValue) {
         // This method can be used to obtain method specific properties, i.e: this.handleOptionAndParams (params, 'fetchPosition', 'marginMode', 'isolated')
         String defaultOptionName = ("default" + this.capitalize(optionName));
         // check if params contain the key
-        Object value = this.safeValue2(parameters, optionName, defaultOptionName);
+        Object value = this.safeValue2(params, optionName, defaultOptionName);
         if (((value) != null)) {
-            Object paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList(optionName, defaultOptionName)));
+            Object paramsOmitted = this.omit(params, new ArrayList<Object>(Arrays.asList(optionName, defaultOptionName)));
             return new ArrayList<Object>(Arrays.asList(value, paramsOmitted));
         } else {
             // handle routed methods like "watchTrades > watchTradesForSymbols" (or "watchTicker > watchTickers")
-            List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "callerMethodName", (String) (methodName)));
+            List<?> _arr0 = (List<?>) (this.handleParamString(params, "callerMethodName", (String) (methodName)));
             String callerMethodName = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
             Object paramsCallerMethodName = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
             // check if exchange has properties for this method
-            Map<String, Object> exchangeWideMethodOptions = this.safeDict(this.options, callerMethodName, (Map<String, Object>) null);
+            Map<String, Object> exchangeWideMethodOptions = this.safeDict(this.options, callerMethodName, null);
             if (((exchangeWideMethodOptions) != null)) {
                 // check if the option is defined inside this method's props
                 value = this.safeValue2(exchangeWideMethodOptions, optionName, defaultOptionName);
@@ -9403,8 +9375,8 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     /* eslint-enable no-unused-vars */
-    public Object handleOptionAndParams2(Object parameters, Object methodName1, Object optionName1, Object optionName2, Object defaultValue) {
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, methodName1, optionName1, null));
+    public Object handleOptionAndParams2(Object params, Object methodName1, Object optionName1, Object optionName2, Object defaultValue) {
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, methodName1, optionName1, null));
         Object value = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Object paramsOption1 = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
         if (((value) != null)) {
@@ -9417,17 +9389,17 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     /* eslint-enable no-unused-vars */
-    public Object handleOptionIntegerAndParams(Object parameters, String methodName, Object optionName, Long defaultValue) {
+    public Object handleOptionIntegerAndParams(Object params, String methodName, Object optionName, Long defaultValue) {
         // handleOptionAndParams read as an integer; the statically typed ports throw on another type
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, methodName, optionName, defaultValue));
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, methodName, optionName, defaultValue));
         Object value = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Object newParams = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
         return new ArrayList<Object>(Arrays.asList(this.checkOptionInteger(methodName, optionName, value), newParams));
     }
 
     /* eslint-enable no-unused-vars */
-    public Object handleOptionIntegerAndParams2(Object parameters, Object methodName, Object optionName1, Object optionName2, Long defaultValue) {
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams2(parameters, methodName, optionName1, optionName2, defaultValue));
+    public Object handleOptionIntegerAndParams2(Object params, Object methodName, Object optionName1, Object optionName2, Long defaultValue) {
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams2(params, methodName, optionName1, optionName2, defaultValue));
         Object value = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Object newParams = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
         return new ArrayList<Object>(Arrays.asList(this.checkOptionInteger(methodName, optionName1, value), newParams));
@@ -9460,71 +9432,71 @@ public class BaseExchange implements SharedExchangeSurface {
         return null;
     }
 
-    public Object calculateRateLimiterCost(List<String> api, String method, String path, Object parameters, Map<String, Object> config) {
+    public Object calculateRateLimiterCost(List<String> api, String method, String path, Object params, Map<String, Object> config) {
         if (config == null) { config = new HashMap<String, Object>(); }
         return this.safeValue(config, "cost", 1L);
     }
 
-    public CompletableFuture<Tickers> fetchSpotTickers(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Tickers> fetchSpotTickers(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchSpotTickers() is not supported yet")));
     }
 
-    public CompletableFuture<Tickers> fetchContractTickers(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Tickers> fetchContractTickers(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchContractTickers() is not supported yet")));
     }
 
-    public CompletableFuture<OrderBooks> fetchOrderBooks(List<String> symbols, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<OrderBooks> fetchOrderBooks(List<String> symbols, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOrderBooks() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchTickers(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchTickers(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchTickers() is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchFundingRate(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchFundingRate(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchFundingRate() is not supported yet")));
     }
 
-    public CompletableFuture<Order> createTwapOrder(String symbol, String side, Object amount, Object duration, Map<String, Object> parameters) {
+    public CompletableFuture<Order> createTwapOrder(String symbol, String side, Object amount, Object duration, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " createTwapOrder() is not supported yet")));
     }
 
-    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " createConvertTrade() is not supported yet")));
     }
 
-    public CompletableFuture<Conversion> fetchConvertTrade(String id, String code, Map<String, Object> parameters) {
+    public CompletableFuture<Conversion> fetchConvertTrade(String id, String code, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchConvertTrade() is not supported yet")));
     }
 
-    public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchConvertTradeHistory() is not supported yet")));
     }
 
-    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchPositionMode() is not supported yet")));
     }
 
-    public CompletableFuture<ADL> fetchADLRank(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<ADL> fetchADLRank(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchADLRank() is not supported yet")));
     }
 
-    public CompletableFuture<List<ADL>> fetchPositionsADLRank(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<List<ADL>> fetchPositionsADLRank(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchPositionsADLRank() is not supported yet")));
     }
 
-    public CompletableFuture<ADL> fetchPositionADLRank(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionADLRankCore(symbol, parameters));
+    public CompletableFuture<ADL> fetchPositionADLRank(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionADLRankCore(symbol, params));
     }
 
-    private ADL fetchPositionADLRankCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private ADL fetchPositionADLRankCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchPositionsADLRank"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchPositionsADLRank")), false)))) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
             Map<String, Object> market = this.market(symbol);
             String symbolResolved = (String) (((market) == null ? null : (market).get("symbol")));
-            List<Object> ranks = (List<Object>) (Object) ((this.fetchPositionsADLRank(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join());
-            Map<String, Object> rank = this.safeDict(ranks, 0L, (Map<String, Object>) null);
+            List<Object> ranks = (List<Object>) (Object) ((this.fetchPositionsADLRank(new ArrayList<String>(Arrays.asList(symbolResolved)), params)).join());
+            Map<String, Object> rank = this.safeDict(ranks, 0L, null);
             if (((rank) == null)) {
                 throw new NullResponse(((this.id + " fetchPositionsADLRank() could not find a rank for ") + symbolResolved));
             } else {
@@ -9535,19 +9507,19 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
-    public Map<String, Object> setTakeProfitAndStopLossParams(String symbol, String type, String side, Object amount, Object price, Object takeProfit, Object stopLoss, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> setTakeProfitAndStopLossParams(String symbol, String type, String side, Object amount, Object price, Object takeProfit, Object stopLoss, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if ((((((takeProfit) == null))) && ((((stopLoss) == null))))) {
             throw new ArgumentsRequired((this.id + " createOrderWithTakeProfitAndStopLoss() requires either a takeProfit or stopLoss argument"));
         }
-        String takeProfitType = this.safeString(parameters, "takeProfitType");
-        String takeProfitPriceType = this.safeString(parameters, "takeProfitPriceType");
-        String takeProfitLimitPrice = this.safeString(parameters, "takeProfitLimitPrice");
-        String takeProfitAmount = this.safeString(parameters, "takeProfitAmount");
-        String stopLossType = this.safeString(parameters, "stopLossType");
-        String stopLossPriceType = this.safeString(parameters, "stopLossPriceType");
-        String stopLossLimitPrice = this.safeString(parameters, "stopLossLimitPrice");
-        String stopLossAmount = this.safeString(parameters, "stopLossAmount");
+        String takeProfitType = this.safeString(params, "takeProfitType");
+        String takeProfitPriceType = this.safeString(params, "takeProfitPriceType");
+        String takeProfitLimitPrice = this.safeString(params, "takeProfitLimitPrice");
+        String takeProfitAmount = this.safeString(params, "takeProfitAmount");
+        String stopLossType = this.safeString(params, "stopLossType");
+        String stopLossPriceType = this.safeString(params, "stopLossPriceType");
+        String stopLossLimitPrice = this.safeString(params, "stopLossLimitPrice");
+        String stopLossAmount = this.safeString(params, "stopLossAmount");
         if (((takeProfit) != null)) {
             Map<String, Object> takeProfitRequest = new HashMap<String, Object>();
             takeProfitRequest.put("triggerPrice", takeProfit);
@@ -9563,7 +9535,7 @@ public class BaseExchange implements SharedExchangeSurface {
             if (((takeProfitAmount) != null)) {
                 (takeProfitRequest).put("amount", this.parseToNumeric(takeProfitAmount));
             }
-            (parameters).put("takeProfit", takeProfitRequest);
+            (params).put("takeProfit", takeProfitRequest);
         }
         if (((stopLoss) != null)) {
             Map<String, Object> stopLossRequest = new HashMap<String, Object>();
@@ -9580,107 +9552,103 @@ public class BaseExchange implements SharedExchangeSurface {
             if (((stopLossAmount) != null)) {
                 (stopLossRequest).put("amount", this.parseToNumeric(stopLossAmount));
             }
-            (parameters).put("stopLoss", stopLossRequest);
+            (params).put("stopLoss", stopLossRequest);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("takeProfitType", "takeProfitPriceType", "takeProfitLimitPrice", "takeProfitAmount", "stopLossType", "stopLossPriceType", "stopLossLimitPrice", "stopLossAmount")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("takeProfitType", "takeProfitPriceType", "takeProfitLimitPrice", "takeProfitAmount", "stopLossType", "stopLossPriceType", "stopLossLimitPrice", "stopLossAmount")));
         return paramsOmitted;
     }
 
-    public CompletableFuture<List<Order>> createSpotOrders(List<?> orders, Map<String, Object> parameters) {
+    public CompletableFuture<List<Order>> createSpotOrders(List<?> orders, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " createSpotOrders() is not supported yet")));
     }
 
-    public CompletableFuture<List<Order>> createContractOrders(List<?> orders, Map<String, Object> parameters) {
+    public CompletableFuture<List<Order>> createContractOrders(List<?> orders, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " createContractOrders() is not supported yet")));
     }
 
-    public CompletableFuture<Order> cancelSpotOrder(String id, String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Order> cancelSpotOrder(String id, String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelSpotOrder() is not supported yet")));
     }
 
-    public CompletableFuture<Order> cancelContractOrder(String id, String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Order> cancelContractOrder(String id, String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelContractOrder() is not supported yet")));
     }
 
-    public CompletableFuture<List<Order>> cancelAllSpotOrders(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<List<Order>> cancelAllSpotOrders(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelAllSpotOrders() is not supported yet")));
     }
 
-    public CompletableFuture<List<Order>> cancelAllContractOrders(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<List<Order>> cancelAllContractOrders(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelAllContractOrders() is not supported yet")));
     }
 
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelAllOrdersAfter() is not supported yet")));
     }
 
-    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> parameters) {
+    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelOrdersForSymbols() is not supported yet")));
     }
 
-    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchMyLiquidations() is not supported yet")));
     }
 
-    public CompletableFuture<List<Liquidation>> fetchLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Liquidation>> fetchLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchLiquidations() is not supported yet")));
     }
 
-    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchGreeks() is not supported yet")));
     }
 
-    public CompletableFuture<AllGreeks> fetchAllGreeks(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<AllGreeks> fetchAllGreeks(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchAllGreeks() is not supported yet")));
     }
 
-    public CompletableFuture<OptionChain> fetchOptionChain(String code, Map<String, Object> parameters) {
+    public CompletableFuture<OptionChain> fetchOptionChain(String code, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOptionChain() is not supported yet")));
     }
 
-    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOption() is not supported yet")));
     }
 
-    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
+    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchConvertQuote() is not supported yet")));
     }
 
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
         /**
-         * @method
-         * @name exchange#fetchDepositsWithdrawals
          * @description fetch history of deposits and withdrawals
          * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
          * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
          * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
          */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchDepositsWithdrawals() is not supported yet")));
     }
 
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchDeposits() is not supported yet")));
     }
 
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchWithdrawals() is not supported yet")));
     }
 
-    public CompletableFuture<List<Transaction>> fetchDepositsWs(String code, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Transaction>> fetchDepositsWs(String code, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchDepositsWs() is not supported yet")));
     }
 
-    public CompletableFuture<List<Transaction>> fetchWithdrawalsWs(String code, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<Transaction>> fetchWithdrawalsWs(String code, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchWithdrawalsWs() is not supported yet")));
     }
 
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchFundingRateHistory() is not supported yet")));
     }
 
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchFundingHistory() is not supported yet")));
     }
 
@@ -9688,36 +9656,36 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported((this.id + " parseLastPrice() is not supported yet"));
     }
 
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters));
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchDepositAddresses"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchDepositAddresses")), false)))) {
-            List<Object> depositAddressesList = (List<Object>) (Object) ((this.fetchDepositAddresses(new ArrayList<String>(Arrays.asList(code)), parameters)).join());
+            List<Object> depositAddressesList = (List<Object>) (Object) ((this.fetchDepositAddresses(new ArrayList<String>(Arrays.asList(code)), params)).join());
             Map<String, Object> depositAddresses = this.indexBy(depositAddressesList, "currency");
-            if (((this.safeDict(depositAddresses, code, (Map<String, Object>) null)) == null)) {
+            if (((this.safeDict(depositAddresses, code, null)) == null)) {
                 throw new InvalidAddress((((this.id + " fetchDepositAddress() could not find a deposit address for ") + code) + ", make sure you have created a corresponding deposit address in your wallet on the exchange website"));
             }
-            return new DepositAddress(this.safeDict(depositAddresses, code, (Map<String, Object>) null));
+            return new DepositAddress(this.safeDict(depositAddresses, code, null));
         } else if (((((((this.has) == null ? null : (this.has).get("fetchDepositAddressesByNetwork"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchDepositAddressesByNetwork")), false)))) {
-            String network = this.safeString(parameters, "network");
-            Map<String, Object> paramsOmitted = this.omit(parameters, "network");
+            String network = this.safeString(params, "network");
+            Map<String, Object> paramsOmitted = this.omit(params, "network");
             Map<String, Object> addressStructures = (this.fetchDepositAddressesByNetwork(code, paramsOmitted)).join();
             if (((network) != null)) {
-                return new DepositAddress(this.safeDict(addressStructures, network, (Map<String, Object>) null));
+                return new DepositAddress(this.safeDict(addressStructures, network, null));
             } else {
                 List<String> keys = new ArrayList<String>((addressStructures).keySet());
                 String key = ((keys) == null || (0) < 0 || (0) >= (keys).size() ? null : (keys).get(0));
-                return new DepositAddress(this.safeDict(addressStructures, key, (Map<String, Object>) null));
+                return new DepositAddress(this.safeDict(addressStructures, key, null));
             }
         } else {
             throw new NotSupported((this.id + " fetchDepositAddress() is not supported yet"));
         }
     }
 
-    public CompletableFuture<DepositAddress> fetchContractDepositAddress(String code, Map<String, Object> parameters) {
+    public CompletableFuture<DepositAddress> fetchContractDepositAddress(String code, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchContractDepositAddress() is not supported yet")));
     }
 
@@ -9730,11 +9698,8 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     /**
-     * @ignore
-     * @method
      * @description merges a per-market (isolated margin) account into a flat code-keyed balance dict, summing string fields when the code recurs across markets
      * @param {object} result the code-keyed balance dict being built
-     * @param {string} code unified currency code
      * @param {object} account a balance account with string free/used/total/debt
      * @returns {object} result — callers MUST reassign the return value to their own result: PHP arrays are passed by value, so the mutation is not visible through the argument
      */
@@ -9937,8 +9902,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public String parsePrecision(Object precision) {
         /**
-         * @ignore
-         * @method
          * @param {string} precision The number of digits to the right of the decimal
          * @returns {string} a string number equal to 1e-precision
          */
@@ -9969,8 +9932,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public String integerPrecisionToAmount(String precision) {
         /**
-         * @ignore
-         * @method
          * @description handles positive & negative numbers too. parsePrecision() does not handle negative numbers, but this method handles
          * @param {string} precision The number of digits to the right of the decimal
          * @returns {string} a string number equal to 1e-precision
@@ -9997,13 +9958,13 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
-    public CompletableFuture<Object> loadTimeDifference(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadTimeDifferenceCore(parameters));
+    public CompletableFuture<Object> loadTimeDifference(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadTimeDifferenceCore(params));
     }
 
-    private Object loadTimeDifferenceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Long serverTime = (this.fetchTime(parameters)).join();
+    private Object loadTimeDifferenceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Long serverTime = (this.fetchTime(params)).join();
         Long after = this.milliseconds();
         if (((serverTime) == null)) {
             throw new ExchangeError((this.id + " loadTimeDifference() missing serverTime"));
@@ -10018,26 +9979,26 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.implodeParams(url, _m0);
     }
 
-    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters));
+    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, params));
     }
 
-    private List<LeverageTier> fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LeverageTier> fetchMarketLeverageTiersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchLeverageTiers"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchLeverageTiers")), false)))) {
             Map<String, Object> market = this.market(symbol);
             if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
                 throw new BadSymbol((this.id + " fetchMarketLeverageTiers() supports contract markets only"));
             }
             Map<String, Object> tiers = (this.fetchLeverageTiers(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>())).join();
-            List<Object> marketTiers = this.safeList(tiers, symbol, (List<Object>) null);
+            List<Object> marketTiers = this.safeList(tiers, symbol, null);
             return ((List<?>) (marketTiers)).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList());
         } else {
             throw new NotSupported((this.id + " fetchMarketLeverageTiers() is not supported yet"));
         }
     }
 
-    public CompletableFuture<Map<String, Object>> createSubAccount(String name, Map<String, Object> parameters) {
+    public CompletableFuture<Map<String, Object>> createSubAccount(String name, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " createSubAccount() is not supported yet")));
     }
 
@@ -10047,7 +10008,7 @@ public class BaseExchange implements SharedExchangeSurface {
             return this.safeString(currency, "code");
         }
         if (((this.currencies_by_id) != null)) {
-            Map<String, Object> cached = this.safeDict(this.currencies_by_id, currencyId, (Map<String, Object>) null);
+            Map<String, Object> cached = this.safeDict(this.currencies_by_id, currencyId, null);
             if (((cached) != null)) {
                 return this.safeString(cached, "code");
             }
@@ -10072,8 +10033,8 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.filterBySinceLimit(result, since, limit, "timestamp", tail);
     }
 
-    public Object parseLastPrices(Object pricesData, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseLastPrices(Object pricesData, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         //
         // the value of tickers is either a dict or a list
         //
@@ -10094,35 +10055,35 @@ public class BaseExchange implements SharedExchangeSurface {
         //     ]
         //
         if (((pricesData) instanceof List)) {
-            return this.parseLastPricesList(pricesData, symbols, parameters);
+            return this.parseLastPricesList(pricesData, symbols, params);
         }
-        return this.parseLastPricesDict((Map<String, Object>) (Object) (pricesData), symbols, parameters);
+        return this.parseLastPricesDict((Map<String, Object>) (Object) (pricesData), symbols, params);
     }
 
-    public Object parseLastPricesList(Object pricesData, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseLastPricesList(Object pricesData, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> results = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (pricesData)).size()); i++) {
-            (results).add(this.extend(this.parseLastPrice(this.extend(new HashMap<String, Object>(), ((pricesData) == null || (i) < 0 || (i) >= ((List<?>) (pricesData)).size() ? null : ((List<?>) (pricesData)).get(i))), (Map<String, Object>) null), parameters));
+            (results).add(this.extend(this.parseLastPrice(this.extend(new HashMap<String, Object>(), ((pricesData) == null || (i) < 0 || (i) >= ((List<?>) (pricesData)).size() ? null : ((List<?>) (pricesData)).get(i))), null), params));
         }
         return this.indexBy(this.filterByArray(results, "symbol", this.marketSymbols(symbols, null, true, false, false), false), "symbol");
     }
 
-    public Object parseLastPricesDict(Map<String, Object> pricesData, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseLastPricesDict(Map<String, Object> pricesData, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> results = new ArrayList<Object>();
         Map<String, Object> pricesDict = this.extend(new HashMap<String, Object>(), pricesData);
         List<String> marketIds = new ArrayList<String>((pricesDict).keySet());
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, null);
-            (results).add(this.extend(this.parseLastPrice(this.extend(new HashMap<String, Object>(), ((pricesDict) == null ? null : (pricesDict).get(marketId))), market), parameters));
+            Map<String, Object> market = this.safeMarket(marketId, null, null, null);
+            (results).add(this.extend(this.parseLastPrice(this.extend(new HashMap<String, Object>(), ((pricesDict) == null ? null : (pricesDict).get(marketId))), market), params));
         }
         return this.indexBy(this.filterByArray(results, "symbol", this.marketSymbols(symbols, null, true, false, false), false), "symbol");
     }
 
-    public Map<String, Object> parseTickers(Object tickers, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> parseTickers(Object tickers, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         //
         // the value of tickers is either a dict or a list
         //
@@ -10146,49 +10107,49 @@ public class BaseExchange implements SharedExchangeSurface {
         //     ]
         //
         if (((tickers) instanceof List)) {
-            return (Map<String, Object>) (Object) (this.parseTickersList(tickers, symbols, parameters));
+            return (Map<String, Object>) (Object) (this.parseTickersList(tickers, symbols, params));
         }
-        return (Map<String, Object>) (Object) (this.parseTickersDict((Map<String, Object>) (Object) (tickers), symbols, parameters));
+        return (Map<String, Object>) (Object) (this.parseTickersDict((Map<String, Object>) (Object) (tickers), symbols, params));
     }
 
-    public Object parseTickersList(Object tickers, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseTickersList(Object tickers, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> results = new ArrayList<Object>();
-        List<Object> tickersArray = (List<Object>) (Object) (this.toArray(tickers));
+        List<Object> tickersArray = this.toArray(tickers);
         for (int i = 0; i < (int) ((long) (tickersArray).size()); i++) {
-            Map<String, Object> ticker = this.extend(this.parseTicker(this.safeDict(tickersArray, i, new HashMap<String, Object>()), (Map<String, Object>) null), parameters);
+            Map<String, Object> ticker = this.extend(this.parseTicker(this.safeDict(tickersArray, i, new HashMap<String, Object>()), null), params);
             (results).add(ticker);
         }
         return this.filterByArrayTickers(results, "symbol", this.marketSymbols(symbols, null, true, false, false));
     }
 
-    public Object parseTickersDict(Map<String, Object> tickers, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseTickersDict(Map<String, Object> tickers, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> results = new ArrayList<Object>();
         Map<String, Object> tickersDict = this.extend(new HashMap<String, Object>(), tickers);
         List<String> marketIds = new ArrayList<String>((tickersDict).keySet());
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, null);
+            Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             Map<String, Object> rawTicker = this.safeDict(tickersDict, marketId, new HashMap<String, Object>());
-            Map<String, Object> ticker = this.extend(this.parseTicker(rawTicker, market), parameters);
+            Map<String, Object> ticker = this.extend(this.parseTicker(rawTicker, market), params);
             (results).add(ticker);
         }
         return this.filterByArrayTickers(results, "symbol", this.marketSymbols(symbols, null, true, false, false));
     }
 
-    public List<Object> parseDepositAddresses(List<Object> addresses, List<String> codes, Boolean indexed, Map<String, Object> parameters) {
+    public List<Object> parseDepositAddresses(List<Object> addresses, List<String> codes, Boolean indexed, Map<String, Object> params) {
         if (indexed == null) { indexed = true; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (addresses).size()); i++) {
-            Map<String, Object> address = this.extend(this.parseDepositAddress(this.safeDict(addresses, i, new HashMap<String, Object>()), (Map<String, Object>) null), parameters);
+            Map<String, Object> address = this.extend(this.parseDepositAddress(this.safeDict(addresses, i, new HashMap<String, Object>()), null), params);
             if ((((((codes) == null))) || ((this.inArray(this.safeString(address, "currency"), codes))))) {
                 (result).add(address);
             }
         }
         if (Boolean.TRUE.equals(indexed)) {
-            result = (List<Object>) (Object) (this.toArray(this.filterByArray(result, "currency", null, indexed)));
+            result = this.toArray(this.filterByArray(result, "currency", null, indexed));
         }
         return result;
     }
@@ -10209,9 +10170,9 @@ public class BaseExchange implements SharedExchangeSurface {
     public Object parseBorrowRateHistory(List<Object> response, String code, Long since, Long limit) {
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            (result).add(this.parseBorrowRate(this.safeDict(response, i, (Map<String, Object>) null), (Map<String, Object>) null));
+            (result).add(this.parseBorrowRate(this.safeDict(response, i, null), null));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        List<Object> sorted = this.sortBy(result, "timestamp");
         return this.filterByCurrencySinceLimit(sorted, code, since, limit, false);
     }
 
@@ -10219,7 +10180,7 @@ public class BaseExchange implements SharedExchangeSurface {
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (info)).size()); i++) {
             Map<String, Object> item = this.safeDict(info, i, new HashMap<String, Object>());
-            Object borrowRate = this.parseIsolatedBorrowRate(item, (Map<String, Object>) null);
+            Object borrowRate = this.parseIsolatedBorrowRate(item, null);
             String symbol = this.safeString(borrowRate, "symbol");
             (result).put(symbol, borrowRate);
         }
@@ -10231,7 +10192,7 @@ public class BaseExchange implements SharedExchangeSurface {
         for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
             (rates).add(this.parseFundingRateHistory((Map<String, Object>) (((response) == null || (i) < 0 || (i) >= ((List<?>) (response)).size() ? null : ((List<?>) (response)).get(i))), market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
+        List<Object> sorted = this.sortBy(rates, "timestamp");
         String symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
@@ -10248,7 +10209,7 @@ public class BaseExchange implements SharedExchangeSurface {
     public Object parseFundingRates(Object response, List<String> symbols) {
         Map<String, Object> fundingRates = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
-            Map<String, Object> parsed = this.parseFundingRate(this.safeDict(response, i, new HashMap<String, Object>()), (Map<String, Object>) null);
+            Map<String, Object> parsed = this.parseFundingRate(this.safeDict(response, i, new HashMap<String, Object>()), null);
             String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
             if (((symbol) != null)) {
                 (fundingRates).put(symbol, parsed);
@@ -10266,22 +10227,22 @@ public class BaseExchange implements SharedExchangeSurface {
         for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
             (rates).add(this.parseLongShortRatio(this.extend(new HashMap<String, Object>(), ((response) == null || (i) < 0 || (i) >= ((List<?>) (response)).size() ? null : ((List<?>) (response)).get(i))), market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
+        List<Object> sorted = this.sortBy(rates, "timestamp");
         String symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
 
-    public Object handleTriggerPricesAndParams(String symbol, Map<String, Object> parameters, Boolean omitParams) {
+    public Object handleTriggerPricesAndParams(String symbol, Map<String, Object> params, Boolean omitParams) {
         if (omitParams == null) { omitParams = true; }
         //
-        Double triggerPrice = this.safeNumber2(parameters, "triggerPrice", "stopPrice", null);
+        Double triggerPrice = this.safeNumber2(params, "triggerPrice", "stopPrice", null);
         String triggerPriceStr = null;
-        Double stopLossPrice = this.safeNumber(parameters, "stopLossPrice", null);
+        Double stopLossPrice = this.safeNumber(params, "stopLossPrice", null);
         String stopLossPriceStr = null;
-        Double takeProfitPrice = this.safeNumber(parameters, "takeProfitPrice", null);
+        Double takeProfitPrice = this.safeNumber(params, "takeProfitPrice", null);
         String takeProfitPriceStr = null;
         //
-        List<String> keysToOmit = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> keysToOmit = new ArrayList<String>();
         if (((triggerPrice) != null)) {
             if (Boolean.TRUE.equals(omitParams)) {
                 (keysToOmit).add("triggerPrice");
@@ -10302,20 +10263,16 @@ public class BaseExchange implements SharedExchangeSurface {
             takeProfitPriceStr = this.priceToPrecision(symbol, takeProfitPrice);
         }
         Long keysToOmitLength = Long.valueOf((long) (keysToOmit).size());
-        Map<String, Object> paramsOmitted = (((((keysToOmitLength) != null && ((keysToOmitLength).longValue() > (0L))))) ? (this.omit(parameters, keysToOmit)) : (parameters));
+        Map<String, Object> paramsOmitted = (((((keysToOmitLength) != null && ((keysToOmitLength).longValue() > (0L))))) ? (this.omit(params, keysToOmit)) : (params));
         return new ArrayList<Object>(Arrays.asList(triggerPriceStr, stopLossPriceStr, takeProfitPriceStr, paramsOmitted));
     }
 
-    public Object handleTriggerDirectionAndParams(Map<String, Object> parameters, String exchangeSpecificKey, Boolean allowEmpty) {
+    public Object handleTriggerDirectionAndParams(Map<String, Object> params, String exchangeSpecificKey, Boolean allowEmpty) {
         if (allowEmpty == null) { allowEmpty = false; }
-        /**
-         * @ignore
-         * @method
-         * @returns {[string, object]} the trigger-direction value and omited params
-         */
-        String triggerDirection = this.safeString(parameters, "triggerDirection");
-        Boolean exchangeSpecificDefined = (((((exchangeSpecificKey) != null))) && ((((parameters) != null && (parameters).containsKey(exchangeSpecificKey)))));
-        Map<String, Object> paramsOmitted = (((((triggerDirection) != null))) ? (this.omit(parameters, "triggerDirection")) : (parameters));
+        /** @returns {[string, object]} the trigger-direction value and omited params */
+        String triggerDirection = this.safeString(params, "triggerDirection");
+        Boolean exchangeSpecificDefined = (((((exchangeSpecificKey) != null))) && ((((params) != null && (params).containsKey(exchangeSpecificKey)))));
+        Map<String, Object> paramsOmitted = (((((triggerDirection) != null))) ? (this.omit(params, "triggerDirection")) : (params));
         // throw exception if:
         // A) if provided value is not unified (support old "up/down" strings too)
         // B) if exchange specific "trigger direction key" (eg. "stopPriceSide") was not provided
@@ -10331,33 +10288,31 @@ public class BaseExchange implements SharedExchangeSurface {
         return new ArrayList<Object>(Arrays.asList(triggerDirection, paramsOmitted));
     }
 
-    public Object handleTriggerAndParams(Map<String, Object> parameters) {
-        Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", null);
-        Map<String, Object> paramsOmitted = (((java.util.Objects.equals(isTrigger, true))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("trigger", "stop")))) : (parameters));
+    public Object handleTriggerAndParams(Map<String, Object> params) {
+        Boolean isTrigger = this.safeBool2(params, "trigger", "stop", null);
+        Map<String, Object> paramsOmitted = (((java.util.Objects.equals(isTrigger, true))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("trigger", "stop")))) : (params));
         return new ArrayList<Object>(Arrays.asList(isTrigger, paramsOmitted));
     }
 
-    public Object isTriggerOrder(Map<String, Object> parameters) {
+    public Object isTriggerOrder(Map<String, Object> params) {
         // for backwards compatibility
-        return this.handleTriggerAndParams(parameters);
+        return this.handleTriggerAndParams(params);
     }
 
-    public Boolean isPostOnly(Object isMarketOrder, Object exchangeSpecificParam, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Boolean isPostOnly(Object isMarketOrder, Object exchangeSpecificParam, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @ignore
-         * @method
          * @param {string} type Order type
          * @param {boolean} exchangeSpecificParam exchange specific postOnly
          * @param {object} [params] exchange specific params
          * @returns {boolean} true if a post only order, false otherwise
          */
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce");
+        String timeInForce = this.safeStringUpper(params, "timeInForce");
         // we assume timeInForce is uppercase from safeStringUpper (params, 'timeInForce')
         Boolean ioc = java.util.Objects.equals(timeInForce, "IOC");
         Boolean fok = java.util.Objects.equals(timeInForce, "FOK");
         Boolean timeInForcePostOnly = java.util.Objects.equals(timeInForce, "PO");
-        Boolean postOnly = ((((Boolean.TRUE.equals(this.safeBool2(parameters, "postOnly", "post_only", false))) || (Boolean.TRUE.equals(timeInForcePostOnly)))) || (((exchangeSpecificParam) != null && !Boolean.FALSE.equals(exchangeSpecificParam) && !"".equals(exchangeSpecificParam))));
+        Boolean postOnly = ((((Boolean.TRUE.equals(this.safeBool2(params, "postOnly", "post_only", false))) || (Boolean.TRUE.equals(timeInForcePostOnly)))) || (((exchangeSpecificParam) != null && !Boolean.FALSE.equals(exchangeSpecificParam) && !"".equals(exchangeSpecificParam))));
         if (Boolean.TRUE.equals(postOnly)) {
             if (((Boolean.TRUE.equals(ioc)) || (Boolean.TRUE.equals(fok)))) {
                 throw new InvalidOrder(((this.id + " postOnly orders cannot have timeInForce equal to ") + timeInForce));
@@ -10371,19 +10326,19 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
-    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchLastPrices() is not supported yet")));
     }
 
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTradingFees() is not supported yet")));
     }
 
-    public CompletableFuture<TradingFees> fetchTradingFeesWs(Map<String, Object> parameters) {
+    public CompletableFuture<TradingFees> fetchTradingFeesWs(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTradingFeesWs() is not supported yet")));
     }
 
-    public CompletableFuture<Currencies> fetchConvertCurrencies(Map<String, Object> parameters) {
+    public CompletableFuture<Currencies> fetchConvertCurrencies(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchConvertCurrencies() is not supported yet")));
     }
 
@@ -10394,7 +10349,7 @@ public class BaseExchange implements SharedExchangeSurface {
     public Object parseOpenInterests(List<Object> response, List<String> symbols) {
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> parsed = this.parseOpenInterest(((response) == null || (i) < 0 || (i) >= (response).size() ? null : (response).get(i)), (Map<String, Object>) null);
+            Map<String, Object> parsed = this.parseOpenInterest(((response) == null || (i) < 0 || (i) >= (response).size() ? null : (response).get(i)), null);
             String symbol = this.safeString(parsed, "symbol");
             if (((symbol) != null)) {
                 (result).put(symbol, parsed);
@@ -10408,17 +10363,17 @@ public class BaseExchange implements SharedExchangeSurface {
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
             (interests).add(this.parseOpenInterest(((response) == null || (i) < 0 || (i) >= (response).size() ? null : (response).get(i)), market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(interests, "timestamp"));
+        List<Object> sorted = this.sortBy(interests, "timestamp");
         String symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
 
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters));
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchFundingRates"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchFundingRates")), false)))) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
             Map<String, Object> market = this.market(symbol);
@@ -10426,8 +10381,8 @@ public class BaseExchange implements SharedExchangeSurface {
             if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
                 throw new BadSymbol((this.id + " fetchFundingRate() supports contract markets only"));
             }
-            Map<String, Object> rates = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join();
-            Map<String, Object> rate = this.safeDict(rates, symbolResolved, (Map<String, Object>) null);
+            Map<String, Object> rates = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(symbolResolved)), params)).join();
+            Map<String, Object> rate = this.safeDict(rates, symbolResolved, null);
             if (((rate) == null)) {
                 throw new NullResponse(((this.id + " fetchFundingRate () returned no data for ") + symbolResolved));
             } else {
@@ -10438,12 +10393,12 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
-    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, parameters));
+    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, params));
     }
 
-    private FundingRate fetchFundingIntervalCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingIntervalCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchFundingIntervals"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchFundingIntervals")), false)))) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
             Map<String, Object> market = this.market(symbol);
@@ -10451,8 +10406,8 @@ public class BaseExchange implements SharedExchangeSurface {
             if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
                 throw new BadSymbol((this.id + " fetchFundingInterval() supports contract markets only"));
             }
-            Map<String, Object> rates = (this.fetchFundingIntervals(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join();
-            Map<String, Object> rate = this.safeDict(rates, symbolResolved, (Map<String, Object>) null);
+            Map<String, Object> rates = (this.fetchFundingIntervals(new ArrayList<String>(Arrays.asList(symbolResolved)), params)).join();
+            Map<String, Object> rate = this.safeDict(rates, symbolResolved, null);
             if (((rate) == null)) {
                 throw new NullResponse(((this.id + " fetchFundingInterval() returned no data for ") + symbolResolved));
             } else {
@@ -10463,96 +10418,73 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
-    public CompletableFuture<List<OHLCV>> fetchMarkOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkOHLCVCore(symbol, timeframe, since, limit, parameters));
+    public CompletableFuture<List<OHLCV>> fetchMarkOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private List<OHLCV> fetchMarkOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchMarkOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @name exchange#fetchMarkOHLCV
          * @description fetches historical mark price candlestick data containing the open, high, low, and close price of a market
-         * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-         * @param {string} timeframe the length of time each candle represents
-         * @param {int} [since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [limit] the maximum amount of candles to fetch
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {float[][]} A list of candles ordered as timestamp, open, high, low, close, undefined
          */
         if (((((((this.has) == null ? null : (this.has).get("fetchMarkOHLCV"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchMarkOHLCV")), false)))) {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("price", "mark");
-            return (this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, parameters))).join();
+            return (this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, params))).join();
         } else {
             throw new NotSupported((this.id + " fetchMarkOHLCV () is not supported yet"));
         }
     }
 
-    public CompletableFuture<List<OHLCV>> fetchIndexOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchIndexOHLCVCore(symbol, timeframe, since, limit, parameters));
+    public CompletableFuture<List<OHLCV>> fetchIndexOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchIndexOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private List<OHLCV> fetchIndexOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchIndexOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @name exchange#fetchIndexOHLCV
          * @description fetches historical index price candlestick data containing the open, high, low, and close price of a market
-         * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-         * @param {string} timeframe the length of time each candle represents
-         * @param {int} [since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [limit] the maximum amount of candles to fetch
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {} A list of candles ordered as timestamp, open, high, low, close, undefined
          */
         if (((((((this.has) == null ? null : (this.has).get("fetchIndexOHLCV"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchIndexOHLCV")), false)))) {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("price", "index");
-            return (this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, parameters))).join();
+            return (this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, params))).join();
         } else {
             throw new NotSupported((this.id + " fetchIndexOHLCV () is not supported yet"));
         }
     }
 
-    public CompletableFuture<List<OHLCV>> fetchPremiumIndexOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPremiumIndexOHLCVCore(symbol, timeframe, since, limit, parameters));
+    public CompletableFuture<List<OHLCV>> fetchPremiumIndexOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPremiumIndexOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private List<OHLCV> fetchPremiumIndexOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchPremiumIndexOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @name exchange#fetchPremiumIndexOHLCV
          * @description fetches historical premium index price candlestick data containing the open, high, low, and close price of a market
-         * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-         * @param {string} timeframe the length of time each candle represents
-         * @param {int} [since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [limit] the maximum amount of candles to fetch
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {float[][]} A list of candles ordered as timestamp, open, high, low, close, undefined
          */
         if (((((((this.has) == null ? null : (this.has).get("fetchPremiumIndexOHLCV"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchPremiumIndexOHLCV")), false)))) {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("price", "premiumIndex");
-            return (this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, parameters))).join();
+            return (this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(request, params))).join();
         } else {
             throw new NotSupported((this.id + " fetchPremiumIndexOHLCV () is not supported yet"));
         }
     }
 
-    public String handleTimeInForce(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public String handleTimeInForce(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @ignore
-         * @method
          * Must add timeInForce to this.options to use this method
          * @returns {string} returns the exchange specific value for timeInForce
          */
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce");
+        String timeInForce = this.safeStringUpper(params, "timeInForce");
         if (((timeInForce) != null)) {
             String exchangeValue = this.safeString(((this.options) == null ? null : (this.options).get("timeInForce")), timeInForce);
             if (((exchangeValue) == null)) {
@@ -10565,8 +10497,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public String convertTypeToAccount(Object account) {
         /**
-         * @ignore
-         * @method
          * Must add accountsByType to this.options to use this method
          * @param {string} account key for account name in this.options['accountsByType']
          * @returns the exchange specific account name or the isolated margin id for transfers
@@ -10589,8 +10519,6 @@ public class BaseExchange implements SharedExchangeSurface {
     public void checkRequiredArgument(Object methodName, Object argument, Object argumentName, Object options) {
         if (options == null) { options = new ArrayList<Object>(); }
         /**
-         * @ignore
-         * @method
          * @param {string} methodName the name of the method that the argument is being checked for
          * @param {string} argument the argument's actual value provided
          * @param {string} argumentName the name of the argument being checked (for logging purposes)
@@ -10610,9 +10538,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public void checkRequiredMarginArgument(Object methodName, String symbol, Object marginMode) {
         /**
-         * @ignore
-         * @method
-         * @param {string} symbol unified symbol of the market
          * @param {string} methodName name of the method that requires a symbol
          * @param {string} marginMode is either 'isolated' or 'cross'
          */
@@ -10625,8 +10550,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Map<String, Object> parseDepositWithdrawFees(Object response, List<String> codes, String currencyIdKey) {
         /**
-         * @ignore
-         * @method
          * @param {object[]|object} response unparsed response from the exchange
          * @param {string[]|undefined} codes the unified currency codes to fetch transactions fees for, returns all currencies when undefined
          * @param {str} currencyIdKey *should only be undefined when response is a dictionary* the object key that corresponds to the currency id
@@ -10634,14 +10557,14 @@ public class BaseExchange implements SharedExchangeSurface {
          */
         Map<String, Object> depositWithdrawFees = new HashMap<String, Object>();
         if (((response) instanceof List)) {
-            List<Object> feeRows = (List<Object>) (Object) (response);
+            List<Object> feeRows = (List<Object>) (response);
             for (int i = 0; i < (int) ((long) (feeRows).size()); i++) {
                 Object dictionary = ((feeRows) == null || (i) < 0 || (i) >= (feeRows).size() ? null : (feeRows).get(i));
                 String currencyId = null;
                 if (((currencyIdKey) != null)) {
                     currencyId = this.safeString(dictionary, currencyIdKey);
                 }
-                Map<String, Object> currency = this.safeCurrency(currencyId, (Map<String, Object>) null);
+                Map<String, Object> currency = this.safeCurrency(currencyId, null);
                 String code = this.safeString(currency, "code");
                 if ((((((codes) == null))) || ((this.inArray(code, codes))))) {
                     (depositWithdrawFees).put(code, this.parseDepositWithdrawFee(dictionary, currency));
@@ -10653,7 +10576,7 @@ public class BaseExchange implements SharedExchangeSurface {
         List<String> keys = new ArrayList<String>((dictResponse).keySet());
         for (int i2 = 0; i2 < (int) ((long) (keys).size()); i2++) {
             String currencyId2 = ((keys) == null || (i2) < 0 || (i2) >= (keys).size() ? null : (keys).get(i2));
-            Map<String, Object> currency2 = this.safeCurrency(currencyId2, (Map<String, Object>) null);
+            Map<String, Object> currency2 = this.safeCurrency(currencyId2, null);
             String code2 = this.safeString(currency2, "code");
             if ((((((codes) == null))) || ((this.inArray(code2, codes))))) {
                 (depositWithdrawFees).put(code2, this.parseDepositWithdrawFee(((dictResponse) == null ? null : (dictResponse).get(currencyId2)), currency2));
@@ -10683,8 +10606,6 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Map<String, Object> assignDefaultDepositWithdrawFees(Map<String, Object> fee, Map<String, Object> currency) {
         /**
-         * @ignore
-         * @method
          * @description Takes a depositWithdrawFee structure and assigns the default values for withdraw and deposit
          * @param {object} fee A deposit withdraw fee structure
          * @param {object} currency A currency structure, the response from this.currency ()
@@ -10712,20 +10633,17 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public List<Object> parseIncomes(Object incomes, Map<String, Object> market, Long since, Long limit) {
         /**
-         * @ignore
-         * @method
          * @description parses funding fee info from exchange response
          * @param {object[]} incomes each item describes once instance of currency being received or paid
          * @param {object} market ccxt market
          * @param {int} [since] when defined, the response items are filtered to only include items after this timestamp
          * @param {int} [limit] limits the number of items in the response
-         * @returns {object[]} an array of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
          */
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (incomes)).size()); i++) {
             (result).add(this.parseIncome(this.extend(new HashMap<String, Object>(), ((incomes) == null || (i) < 0 || (i) >= ((List<?>) (incomes)).size() ? null : ((List<?>) (incomes)).get(i))), market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        List<Object> sorted = this.sortBy(result, "timestamp");
         String symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
@@ -10737,13 +10655,13 @@ public class BaseExchange implements SharedExchangeSurface {
          * Overloads: non-null `string[]` input yields `MarketInterface`; optional input yields `Market`.
          */
         if (((symbols) == null)) {
-            return (Map<String, Object>) null;
+            return null;
         }
         String firstMarket = this.safeString(symbols, 0L);
         if (((firstMarket) == null)) {
             // an empty symbols list must behave like an undefined one,
             // this.market (undefined) would throw an unreadable error
-            return (Map<String, Object>) null;
+            return null;
         }
         Map<String, Object> market = this.market(firstMarket);
         return market;
@@ -10758,55 +10676,38 @@ public class BaseExchange implements SharedExchangeSurface {
         return results;
     }
 
-    public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, parameters));
+    public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, params));
     }
 
-    private List<Transaction> fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @name exchange#fetchTransactions
-         * @deprecated
          * @description *DEPRECATED* use fetchDepositsWithdrawals instead
          * @param {string} code unified currency code for the currency of the deposit/withdrawals, default is undefined
          * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
          * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
          */
         if (((((((this.has) == null ? null : (this.has).get("fetchDepositsWithdrawals"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchDepositsWithdrawals")), false)))) {
-            return (this.fetchDepositsWithdrawals(code, since, limit, parameters)).join();
+            return (this.fetchDepositsWithdrawals(code, since, limit, params)).join();
         } else {
             throw new NotSupported((this.id + " fetchTransactions () is not supported yet"));
         }
     }
 
     public List<Object> filterByArrayPositions(Object objects, String key, Object values) {
-        /**
-         * @ignore
-         * @method
-         * @description Typed wrapper for filterByArray that returns a list of positions
-         */
-        return (List<Object>) (Object) (this.toArray(this.filterByArray(objects, key, values, false)));
+        /** @description Typed wrapper for filterByArray that returns a list of positions */
+        return this.toArray(this.filterByArray(objects, key, values, false));
     }
 
     public Map<String, Object> filterByArrayTickers(Object objects, String key, Object values) {
-        /**
-         * @ignore
-         * @method
-         * @description Typed wrapper for filterByArray that returns a dictionary of tickers
-         */
+        /** @description Typed wrapper for filterByArray that returns a dictionary of tickers */
         return this.indexBy(this.filterByArray(objects, key, values, false), key);
     }
 
     public Object filterByArrayADLRanks(Object objects, String key, List<String> values) {
-        /**
-         * @ignore
-         * @method
-         * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
-         */
-        return (List<Object>) (Object) (this.toArray(this.filterByArray(objects, key, values, false)));
+        /** @description Typed wrapper for filterByArray that returns a list of ADL Ranks */
+        return this.toArray(this.filterByArray(objects, key, values, false));
     }
 
     public Map<String, Object> createOHLCVObject(Object symbol, Object timeframe, Object data) {
@@ -10817,24 +10718,24 @@ public class BaseExchange implements SharedExchangeSurface {
         return res;
     }
 
-    public Object handleMaxEntriesPerRequestAndParams(Object method, Long maxEntriesPerRequest, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object handleMaxEntriesPerRequestAndParams(Object method, Long maxEntriesPerRequest, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // the option wins, then the argument, then 1000; the default goes through the integer reader so every port gets an integer
         Long maxEntriesPerRequestDefault = (((((maxEntriesPerRequest) == null))) ? (Long.valueOf(1000L)) : (maxEntriesPerRequest));
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "maxEntriesPerRequest", maxEntriesPerRequestDefault));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, (String) (method), "maxEntriesPerRequest", maxEntriesPerRequestDefault));
         Long maxEntriesPerRequestResolved = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         return new ArrayList<Object>(Arrays.asList(maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest));
     }
 
-    public CompletableFuture<Object> fetchPaginatedCallDynamic(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> parameters, Long maxEntriesPerRequest, Boolean removeRepeated) {
-        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallDynamicCore(method, methodEndpoint, symbol, since, limit, parameters, maxEntriesPerRequest, removeRepeated));
+    public CompletableFuture<Object> fetchPaginatedCallDynamic(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> params, Long maxEntriesPerRequest, Boolean removeRepeated) {
+        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallDynamicCore(method, methodEndpoint, symbol, since, limit, params, maxEntriesPerRequest, removeRepeated));
     }
 
-    private Object fetchPaginatedCallDynamicCore(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> parameters, Long maxEntriesPerRequest, Boolean removeRepeated) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object fetchPaginatedCallDynamicCore(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> params, Long maxEntriesPerRequest, Boolean removeRepeated) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (removeRepeated == null) { removeRepeated = true; }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", 10L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, (String) (method), "paginationCalls", 10L));
         Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginationCalls, (String) (method), "maxRetries", 3L));
@@ -10883,7 +10784,7 @@ public class BaseExchange implements SharedExchangeSurface {
                     }
                     errors = 0L;
                     result = this.arrayConcat(result, response);
-                    Map<String, Object> firstElement = this.safeDict(response, 0L, (Map<String, Object>) null);
+                    Map<String, Object> firstElement = this.safeDict(response, 0L, null);
                     paginationTimestamp = this.safeInteger2(firstElement, "timestamp", 0L);
                     if (((paginationTimestamp) == null)) {
                         shouldBreak = true;
@@ -10910,7 +10811,7 @@ public class BaseExchange implements SharedExchangeSurface {
                     }
                     errors = 0L;
                     result = this.arrayConcat(result, forwardResponse);
-                    Map<String, Object> last = this.safeDict(forwardResponse, (java.util.Objects.requireNonNullElse(responseLength2, 0L).longValue() - 1L), (Map<String, Object>) null);
+                    Map<String, Object> last = this.safeDict(forwardResponse, (java.util.Objects.requireNonNullElse(responseLength2, 0L).longValue() - 1L), null);
                     Long lastTimestamp = this.safeInteger(last, "timestamp", 0L);
                     if (((lastTimestamp) == null)) {
                         shouldBreak = true;
@@ -10939,18 +10840,18 @@ public class BaseExchange implements SharedExchangeSurface {
             uniqueResults = this.removeRepeatedElementsFromArray(result, true);
         }
         Object key = (((java.util.Objects.equals(method, "fetchOHLCV"))) ? (0L) : ("timestamp"));
-        List<Object> sortedRes = (List<Object>) (Object) (this.sortBy(uniqueResults, key));
+        List<Object> sortedRes = this.sortBy(uniqueResults, key);
         return this.filterBySinceLimit(sortedRes, since, limit, key, false);
     }
 
-    public CompletableFuture<Object> safeDeterministicCall(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.safeDeterministicCallCore(method, methodEndpoint, methodTimeframeEndpoint, symbol, since, limit, timeframe, parameters));
+    public CompletableFuture<Object> safeDeterministicCall(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.safeDeterministicCallCore(method, methodEndpoint, methodTimeframeEndpoint, symbol, since, limit, timeframe, params));
     }
 
-    private Object safeDeterministicCallCore(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object safeDeterministicCallCore(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long maxRetries = 3L;
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "maxRetries", maxRetries));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, (String) (method), "maxRetries", maxRetries));
         Long maxRetriesOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsMaxRetries = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long errors = 0L;
@@ -10975,14 +10876,14 @@ public class BaseExchange implements SharedExchangeSurface {
         return new ArrayList<Object>();
     }
 
-    public CompletableFuture<Object> fetchPaginatedCallDeterministic(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters, Long maxEntriesPerRequest) {
-        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, methodTimeframeEndpoint, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest));
+    public CompletableFuture<Object> fetchPaginatedCallDeterministic(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> params, Long maxEntriesPerRequest) {
+        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, methodTimeframeEndpoint, symbol, since, limit, timeframe, params, maxEntriesPerRequest));
     }
 
-    private Object fetchPaginatedCallDeterministicCore(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters, Long maxEntriesPerRequest) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object fetchPaginatedCallDeterministicCore(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> params, Long maxEntriesPerRequest) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long maxCalls = 10L;
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", maxCalls));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, (String) (method), "paginationCalls", maxCalls));
         Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long maxCallsLimit = this.parseToInt(maxCallsPaginationCalls);
@@ -11047,14 +10948,14 @@ public class BaseExchange implements SharedExchangeSurface {
 
     // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
     // undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
-    public <S> CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, Long since, Long limit, Map<String, Object> parameters, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest) {
-        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallCursorCore(method, methodEndpoint, methodTimeframeEndpoint, methodSymbolEndpoint, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest));
+    public <S> CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, Long since, Long limit, Map<String, Object> params, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest) {
+        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallCursorCore(method, methodEndpoint, methodTimeframeEndpoint, methodSymbolEndpoint, symbol, since, limit, params, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest));
     }
 
-    private <S> Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, Long since, Long limit, Map<String, Object> parameters, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private <S> Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, Long since, Long limit, Map<String, Object> params, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long maxCalls = 10L;
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", maxCalls));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, (String) (method), "paginationCalls", maxCalls));
         Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long maxRetries = 3L;
@@ -11078,7 +10979,7 @@ public class BaseExchange implements SharedExchangeSurface {
                     }
                     (paramsOmitted).put(cursorSent, cursorValue);
                 }
-                List<Object> response = (List<Object>) null;
+                List<Object> response = null;
                 if (java.util.Objects.equals(method, "fetchAccounts")) {
                     response = (List<Object>) (Object) ((this.fetchAccounts(paramsOmitted)).join());
                 } else if (((java.util.Objects.equals(method, "getLeverageTiersPaginated")) || (java.util.Objects.equals(method, "fetchPositions")))) {
@@ -11110,15 +11011,15 @@ public class BaseExchange implements SharedExchangeSurface {
                     break;
                 }
                 result = this.arrayConcat(result, response);
-                Map<String, Object> last = this.safeDict(response, (java.util.Objects.requireNonNullElse(responseLength, 0L).longValue() - 1L), (Map<String, Object>) null);
+                Map<String, Object> last = this.safeDict(response, (java.util.Objects.requireNonNullElse(responseLength, 0L).longValue() - 1L), null);
                 // cursorValue = this.safeValue (last['info'], cursorReceived);
                 cursorValue = null;
                 // guard instead of break: inside a try block go turns break into a panic that ends the whole iteration
                 for (int j = 0; j < java.util.Objects.requireNonNullElse(responseLength, 0L).intValue(); j++) {
                     if (((cursorValue) == null)) {
                         Long index = Long.valueOf(((java.util.Objects.requireNonNullElse(responseLength, 0L).longValue() - (long) (j)) - 1L));
-                        Map<String, Object> entry = this.safeDict(response, index, (Map<String, Object>) null);
-                        Map<String, Object> info = this.safeDict(entry, "info", (Map<String, Object>) null);
+                        Map<String, Object> entry = this.safeDict(response, index, null);
+                        Map<String, Object> info = this.safeDict(entry, "info", null);
                         if (((cursorReceived) != null)) {
                             cursorValue = this.safeValue(info, cursorReceived);
                         }
@@ -11152,14 +11053,14 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.filterBySinceLimit(sorted, since, limit, key, false);
     }
 
-    public CompletableFuture<Object> fetchPaginatedCallIncremental(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> parameters, String pageKey, Long maxEntriesPerRequest) {
-        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallIncrementalCore(method, methodEndpoint, symbol, since, limit, parameters, pageKey, maxEntriesPerRequest));
+    public CompletableFuture<Object> fetchPaginatedCallIncremental(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> params, String pageKey, Long maxEntriesPerRequest) {
+        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallIncrementalCore(method, methodEndpoint, symbol, since, limit, params, pageKey, maxEntriesPerRequest));
     }
 
-    private Object fetchPaginatedCallIncrementalCore(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> parameters, String pageKey, Long maxEntriesPerRequest) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object fetchPaginatedCallIncrementalCore(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> params, String pageKey, Long maxEntriesPerRequest) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long maxCalls = 10L;
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", maxCalls));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, (String) (method), "paginationCalls", maxCalls));
         Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long maxCallsLimit = this.parseToInt(maxCallsPaginationCalls);
@@ -11204,7 +11105,7 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public Object sortCursorPaginatedResult(List<Object> result) {
-        Map<String, Object> first = this.safeDict(result, 0L, (Map<String, Object>) null);
+        Map<String, Object> first = this.safeDict(result, 0L, null);
         if (((first) != null)) {
             if (((first) != null && (first).containsKey("timestamp"))) {
                 return this.sortBy(result, "timestamp", true);
@@ -11300,21 +11201,18 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public List<Object> parseLiquidations(Object liquidations, Map<String, Object> market, Long since, Long limit) {
         /**
-         * @ignore
-         * @method
          * @description parses liquidation info from the exchange response
          * @param {object[]} liquidations each item describes an instance of a liquidation event
          * @param {object} market ccxt market
          * @param {int} [since] when defined, the response items are filtered to only include items after this timestamp
          * @param {int} [limit] limits the number of items in the response
-         * @returns {object[]} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
          */
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (liquidations)).size()); i++) {
             Map<String, Object> parsed = this.parseLiquidation(((liquidations) == null || (i) < 0 || (i) >= ((List<?>) (liquidations)).size() ? null : ((List<?>) (liquidations)).get(i)), market);
             (result).add(parsed);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        List<Object> sorted = this.sortBy(result, "timestamp");
         String symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
@@ -11323,36 +11221,36 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported((this.id + " parseGreeks () is not supported yet"));
     }
 
-    public Object parseAllGreeks(Object greeks, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseAllGreeks(Object greeks, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         //
         // the value of greeks is either a dict or a list
         //
         if (((greeks) instanceof List)) {
-            return this.parseAllGreeksList(greeks, symbols, parameters);
+            return this.parseAllGreeksList(greeks, symbols, params);
         }
-        return this.parseAllGreeksDict((Map<String, Object>) (Object) (greeks), symbols, parameters);
+        return this.parseAllGreeksDict((Map<String, Object>) (Object) (greeks), symbols, params);
     }
 
-    public Object parseAllGreeksList(Object greeks, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseAllGreeksList(Object greeks, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> results = new ArrayList<Object>();
-        List<Object> greeksArray = (List<Object>) (Object) (this.toArray(greeks));
+        List<Object> greeksArray = this.toArray(greeks);
         for (int i = 0; i < (int) ((long) (greeksArray).size()); i++) {
-            (results).add(this.extend(this.parseGreeks(this.safeDict(greeksArray, i, new HashMap<String, Object>()), (Map<String, Object>) null), parameters));
+            (results).add(this.extend(this.parseGreeks(this.safeDict(greeksArray, i, new HashMap<String, Object>()), null), params));
         }
         return this.indexBy(this.filterByArray(results, "symbol", this.marketSymbols(symbols, null, true, false, false), false), "symbol");
     }
 
-    public Object parseAllGreeksDict(Map<String, Object> greeks, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object parseAllGreeksDict(Map<String, Object> greeks, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> results = new ArrayList<Object>();
         Map<String, Object> greeksDict = this.extend(new HashMap<String, Object>(), greeks);
         List<String> marketIds = new ArrayList<String>((greeksDict).keySet());
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, null);
-            (results).add(this.extend(this.parseGreeks(this.safeDict(greeksDict, marketId, new HashMap<String, Object>()), market), parameters));
+            Map<String, Object> market = this.safeMarket(marketId, null, null, null);
+            (results).add(this.extend(this.parseGreeks(this.safeDict(greeksDict, marketId, new HashMap<String, Object>()), market), params));
         }
         return this.indexBy(this.filterByArray(results, "symbol", this.marketSymbols(symbols, null, true, false, false), false), "symbol");
     }
@@ -11365,9 +11263,9 @@ public class BaseExchange implements SharedExchangeSurface {
         Map<String, Object> optionStructures = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
             String currencyId = (((((currencyKey) == null))) ? (null) : (this.safeString(((response) == null || (i) < 0 || (i) >= ((List<?>) (response)).size() ? null : ((List<?>) (response)).get(i)), currencyKey)));
-            Map<String, Object> currency = this.safeCurrency(currencyId, (Map<String, Object>) null);
+            Map<String, Object> currency = this.safeCurrency(currencyId, null);
             String marketId = (((((symbolKey) == null))) ? (null) : (this.safeString(((response) == null || (i) < 0 || (i) >= ((List<?>) (response)).size() ? null : ((List<?>) (response)).get(i)), symbolKey)));
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, "option");
+            Map<String, Object> market = this.safeMarket(marketId, null, null, "option");
             String optionSymbol = this.safeString(market, "symbol", "");
             (optionStructures).put(optionSymbol, this.parseOption(this.safeDict(response, i, new HashMap<String, Object>()), currency, market));
         }
@@ -11380,7 +11278,7 @@ public class BaseExchange implements SharedExchangeSurface {
         for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
             Object info = ((response) == null || (i) < 0 || (i) >= ((List<?>) (response)).size() ? null : ((List<?>) (response)).get(i));
             String marketId = (((((symbolKey) == null))) ? (null) : (this.safeString(info, symbolKey)));
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketTypeResolved);
+            Map<String, Object> market = this.safeMarket(marketId, null, null, marketTypeResolved);
             if ((((((symbols) == null))) || (this.inArray(((market) == null ? null : (market).get("symbol")), symbols)))) {
                 String marginModeSymbol = this.safeString(market, "symbol", "");
                 (marginModeStructures).put(marginModeSymbol, this.parseMarginMode(this.safeDict(response, i, new HashMap<String, Object>()), market));
@@ -11399,7 +11297,7 @@ public class BaseExchange implements SharedExchangeSurface {
         for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
             Map<String, Object> info = (Map<String, Object>) (((response) == null || (i) < 0 || (i) >= ((List<?>) (response)).size() ? null : ((List<?>) (response)).get(i)));
             String marketId = (((((symbolKey) == null))) ? (null) : (this.safeString(info, symbolKey)));
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketTypeResolved);
+            Map<String, Object> market = this.safeMarket(marketId, null, null, marketTypeResolved);
             if ((((((symbols) == null))) || (this.inArray(((market) == null ? null : (market).get("symbol")), symbols)))) {
                 String leverageSymbol = this.safeString(market, "symbol", "");
                 (leverageStructures).put(leverageSymbol, this.parseLeverage(this.extend(new HashMap<String, Object>(), info), market));
@@ -11412,36 +11310,36 @@ public class BaseExchange implements SharedExchangeSurface {
         throw new NotSupported((this.id + " parseLeverage () is not supported yet"));
     }
 
-    public List<Object> parseConversions(Object conversions, String code, String fromCurrencyKey, String toCurrencyKey, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> conversionsArray = (List<Object>) (Object) (this.toArray(conversions));
+    public List<Object> parseConversions(Object conversions, String code, String fromCurrencyKey, String toCurrencyKey, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> conversionsArray = this.toArray(conversions);
         List<Object> result = new ArrayList<Object>();
-        Map<String, Object> fromCurrency = (Map<String, Object>) null;
-        Map<String, Object> toCurrency = (Map<String, Object>) null;
+        Map<String, Object> fromCurrency = null;
+        Map<String, Object> toCurrency = null;
         for (int i = 0; i < (int) ((long) (conversionsArray).size()); i++) {
             Map<String, Object> entry = (Map<String, Object>) (((conversionsArray) == null || (i) < 0 || (i) >= (conversionsArray).size() ? null : (conversionsArray).get(i)));
             String fromId = (((((fromCurrencyKey) == null))) ? (null) : (this.safeString(entry, fromCurrencyKey)));
             String toId = (((((toCurrencyKey) == null))) ? (null) : (this.safeString(entry, toCurrencyKey)));
             if (((fromId) != null)) {
-                fromCurrency = this.safeCurrency(fromId, (Map<String, Object>) null);
+                fromCurrency = this.safeCurrency(fromId, null);
             }
             if (((toId) != null)) {
-                toCurrency = this.safeCurrency(toId, (Map<String, Object>) null);
+                toCurrency = this.safeCurrency(toId, null);
             }
-            Map<String, Object> conversion = this.extend(this.parseConversion(entry, fromCurrency, toCurrency), parameters);
+            Map<String, Object> conversion = this.extend(this.parseConversion(entry, fromCurrency, toCurrency), params);
             (result).add(conversion);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        List<Object> sorted = this.sortBy(result, "timestamp");
         if (((code) == null)) {
             return this.filterBySinceLimit(sorted, since, limit, "timestamp", false);
         }
-        Map<String, Object> currency = this.safeCurrency(code, (Map<String, Object>) null);
+        Map<String, Object> currency = this.safeCurrency(code, null);
         if (((currency) == null)) {
             throw new ExchangeError((this.id + " parseConversions() could not resolve currency"));
         }
         String currencyCode = this.safeString(currency, "code");
-        List<Object> fromConversion = (List<Object>) (Object) (this.filterBy(sorted, "fromCurrency", currencyCode));
-        List<Object> toConversion = (List<Object>) (Object) (this.filterBy(sorted, "toCurrency", currencyCode));
+        List<Object> fromConversion = this.filterBy(sorted, "fromCurrency", currencyCode);
+        List<Object> toConversion = this.filterBy(sorted, "toCurrency", currencyCode);
         List<Object> both = this.arrayConcat(fromConversion, toConversion);
         return this.filterBySinceLimit(both, since, limit, "timestamp", false);
     }
@@ -11564,7 +11462,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
         for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
             String marketId = (((((symbolKey) == null))) ? (null) : (this.safeString(((response) == null || (i) < 0 || (i) >= ((List<?>) (response)).size() ? null : ((List<?>) (response)).get(i)), symbolKey)));
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+            Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
             if ((((((symbols) == null))) || (this.inArray(((market) == null ? null : (market).get("symbol")), symbols)))) {
                 (marginModifications).add(this.parseMarginModification(this.safeDict(response, i, new HashMap<String, Object>()), market));
             }
@@ -11572,94 +11470,56 @@ public class BaseExchange implements SharedExchangeSurface {
         return marginModifications;
     }
 
-    public CompletableFuture<TransferEntry> fetchTransfer(String id, String code, Map<String, Object> parameters) {
+    public CompletableFuture<TransferEntry> fetchTransfer(String id, String code, Map<String, Object> params) {
         /**
-         * @method
-         * @name exchange#fetchTransfer
          * @description fetches a transfer
          * @param {string} id transfer id
-         * @param {[string]} code unified currency code
-         * @param {object} params extra parameters specific to the exchange api endpoint
-         * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
          */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTransfer () is not supported yet")));
     }
 
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
         /**
-         * @method
-         * @name exchange#fetchTransfer
          * @description fetches a transfer
          * @param {string} id transfer id
          * @param {int} [since] timestamp in ms of the earliest transfer to fetch
-         * @param {int} [limit] the maximum amount of transfers to fetch
-         * @param {object} params extra parameters specific to the exchange api endpoint
-         * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
          */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTransfers () is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
         /**
-         * @method
-         * @name exchange#unWatchOHLCV
          * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-         * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-         * @param {string} timeframe the length of time each candle represents
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchOHLCV () is not supported yet")));
     }
 
-    public CompletableFuture<Transaction> withdrawWs(String code, Object amount, Object address, Map<String, Object> parameters) {
+    public CompletableFuture<Transaction> withdrawWs(String code, Object amount, Object address, Map<String, Object> params) {
         /**
-         * @method
-         * @name exchange#withdrawWs
          * @description make a withdrawal
-         * @param {string} code unified currency code
          * @param {float} amount the amount to withdraw
          * @param {string} address the address to withdraw to
          * @param {object} [params] extra parameters specific to the bitvavo api endpoint
          * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
          */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " withdrawWs () is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchMyTrades(String symbol, Map<String, Object> parameters) {
-        /**
-         * @method
-         * @name exchange#unWatchMyTrades
-         * @description unWatches information on multiple trades made by the user
-         * @param {string} symbol unified market symbol of the market orders were made in
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-         */
+    public CompletableFuture<Object> unWatchMyTrades(String symbol, Map<String, Object> params) {
+        /** @description unWatches information on multiple trades made by the user */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchMyTrades () is not supported yet")));
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersByStatusWs(Object status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        /**
-         * @method
-         * @name exchange#fetchOrdersByStatusWs
-         * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} symbol unified symbol of the market to fetch the order book for
-         * @param {int} [limit] the maximum amount of order book entries to return
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-         */
+    public CompletableFuture<List<Order>> fetchOrdersByStatusWs(Object status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        /** @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOrdersByStatusWs () is not supported yet")));
     }
 
-    public CompletableFuture<Object> unWatchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
+    public CompletableFuture<Object> unWatchBidsAsks(List<String> symbols, Map<String, Object> params) {
         /**
-         * @method
-         * @name exchange#unWatchBidsAsks
          * @description unWatches best bid & ask for symbols
          * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
          */
         return CompletableFuture.failedFuture(new NotSupported((this.id + " unWatchBidsAsks () is not supported yet")));
     }
@@ -11807,12 +11667,12 @@ public class BaseExchange implements SharedExchangeSurface {
         return "";
     }
 
-    public CompletableFuture<Boolean> isUTAEnabled(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.isUTAEnabledCore(parameters));
+    public CompletableFuture<Boolean> isUTAEnabled(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.isUTAEnabledCore(params));
     }
 
-    private Boolean isUTAEnabledCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean isUTAEnabledCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         return false;
     }
 }

@@ -213,6 +213,7 @@ class PhpPrintContext {
     private readonly wsInfraSet: Set<string>;
     private readonly restExchangeMap: Map<string, string>;
     private inFlatAsyncBody = false;
+    private inClassMethods = false;
 
     // Emission-driven import tracking
     private usedReactAsync = false;
@@ -298,17 +299,23 @@ class PhpPrintContext {
         if (!cls) {
             return [];
         }
-        const out: string[] = [];
-        for (const m of cls.methods) {
-            if (skipMethods.has(m.name)) {
-                continue;
+        const prev = this.inClassMethods;
+        this.inClassMethods = true;
+        try {
+            const out: string[] = [];
+            for (const m of cls.methods) {
+                if (skipMethods.has(m.name)) {
+                    continue;
+                }
+                if (asyncOnly && !m.isAsync) {
+                    continue;
+                }
+                out.push(this.printFunction(m, 1, true));
             }
-            if (asyncOnly && !m.isAsync) {
-                continue;
-            }
-            out.push(this.printFunction(m, 1, true));
+            return out;
+        } finally {
+            this.inClassMethods = prev;
         }
-        return out;
     }
 
     printModule(includeHeader: boolean, includeImports = true): string {
@@ -740,7 +747,7 @@ class PhpPrintContext {
         if (this.asyncMode && isPromiseRet) {
             if (emitsPromiseWrapper || (!fn.isAsync && bodyHasValueReturn(fn.body))) {
                 this.usedPromiseInterface = true;
-                return 'PromiseInterface';
+                return this.inClassMethods ? '\\React\\Promise\\PromiseInterface' : 'PromiseInterface';
             }
             return undefined;
         }

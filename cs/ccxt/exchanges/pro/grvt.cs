@@ -143,12 +143,8 @@ public partial class grvt : ccxt.grvt
         {
             throw new ArgumentsRequired((this.id + " watchTickers requires a symbols argument"));
         }
-        (string?, IDictionary<string, object>) _tuple4 = this.handleOptionStringAndParams(parameters, "watchTickers", "channel", "v1.ticker.s");
-        string channel = _tuple4.Item1;
-        IDictionary<string, object> paramsChannel = _tuple4.Item2;
-        (Int64?, object) _tuple5 = this.handleOptionIntegerAndParams(paramsChannel, "watchTickers", "interval", 500);
-        Int64? intervalOption = _tuple5.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)_tuple5.Item2);
+        (string channel, IDictionary<string, object> paramsChannel) = this.handleOptionStringAndParams(parameters, "watchTickers", "channel", "v1.ticker.s");
+        (Int64? intervalOption, IDictionary<string, object> paramsInterval) = this.handleOptionIntegerAndParams(paramsChannel, "watchTickers", "interval", 500);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -263,9 +259,9 @@ public partial class grvt : ccxt.grvt
         Dictionary<string, object> market = this.safeMarket(marketId);
         string symbol = this.safeString(market, "symbol", "");
         ccxt.Ticker ticker = this.parseWsTicker(data, market);
-        Dictionary<string, object> _payload6 = ccxt.BaseExchange.FromTicker(ticker);
-        this.tickers[symbol] = _payload6;
-        client.resolve(_payload6, ("ticker::" + symbol));
+        Dictionary<string, object> _payload4 = ccxt.BaseExchange.FromTicker(ticker);
+        this.tickers[symbol] = _payload4;
+        client.resolve(_payload4, ("ticker::" + symbol));
     }
 
     public virtual ccxt.Ticker parseWsTicker(IDictionary<string, object> message, IDictionary<string, object> market = null)
@@ -404,7 +400,7 @@ public partial class grvt : ccxt.grvt
         parameters["callerMethodName"] = "watchOHLCV";
         Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = await this.WatchOHLCVForSymbols(new List<object>() { new List<object>() { symbolValue, timeframe } }, since, limit, parameters);
         Dictionary<string, List<ccxt.OHLCV>> bySymbol = (result != null && symbolValue != null && result.ContainsKey(symbolValue) ? result[symbolValue] : null);
-        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item7) == true ? _item7 : default(List<ccxt.OHLCV>));
+        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item5) == true ? _item5 : default(List<ccxt.OHLCV>));
     }
 
     /**
@@ -438,10 +434,10 @@ public partial class grvt : ccxt.grvt
             messageHashes.Add(((("ohlcv::" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) + "::") + unfiedTimeframe));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "stream", "v1.candle" }, { "selectors", rawHashes } };
-        IList<object> _tuple8 = await this.subscribeMultiple<IList<object>>(messageHashes, this.extend(parameters, request), rawHashes);
-        string symbol = ((string)_tuple8[0]);
-        string timeframe = ((string)_tuple8[1]);
-        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple8[2]);
+        IList<object> _tuple6 = await this.subscribeMultiple<IList<object>>(messageHashes, this.extend(parameters, request), rawHashes);
+        string symbol = ((string)_tuple6[0]);
+        string timeframe = ((string)_tuple6[1]);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple6[2]);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -487,13 +483,13 @@ public partial class grvt : ccxt.grvt
             return;
         }
         string messageHash = ((("ohlcv::" + symbol) + "::") + timeframe);
-        this.ohlcvs[symbol] = ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : new Dictionary<string, object>() {});
-        if (!(((((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : null) is { } _map13 && (timeframe) is string _key14 && _map13.ContainsKey(_key14)))))
+        this.ohlcvs[symbol] = ((symbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : new Dictionary<string, object>() {});
+        if (!(((((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : null) is { } _map11 && (timeframe) is string _key12 && _map11.ContainsKey(_key12)))))
         {
             Int64? limit = this.handleOptionInteger("watchOHLCV", "limit", 1000);
-            ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key20 && ((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : null)?.TryGetValue(_key20, out var _item19) == true && _item19 is ccxt.pro.ArrayCacheByTimestamp _found21 ? _found21 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key18 && ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : null)?.TryGetValue(_key18, out var _item17) == true && _item17 is ccxt.pro.ArrayCacheByTimestamp _found19 ? _found19 : null);
         List<object> parsed = this.parseWsOHLCV(data, market);
         stored.append(parsed);
         List<object> resolveData = new List<object>() { symbol, timeframe, stored };
@@ -546,18 +542,14 @@ public partial class grvt : ccxt.grvt
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple22 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "channel", "v1.book.d");
-        string channel = _tuple22.Item1;
-        IDictionary<string, object> paramsChannel = _tuple22.Item2;
+        (string channel, IDictionary<string, object> paramsChannel) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "channel", "v1.book.d");
         bool isSnapshot = (channel == "v1.book.s");
         Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
         }
-        (Int64?, object) _tuple23 = this.handleOptionIntegerAndParams(paramsChannel, "watchOrderBook", "limit", 100);
-        Int64? limitOption = _tuple23.Item1;
-        IDictionary<string, object> paramsLimitOption = ((IDictionary<string, object>)_tuple23.Item2);
+        (Int64? limitOption, IDictionary<string, object> paramsLimitOption) = this.handleOptionIntegerAndParams(paramsChannel, "watchOrderBook", "limit", 100);
         string limitString = limitOption.ToString();
         IDictionary<string, object> paramsLimit = paramsLimitOption;
         if ((limit != null))
@@ -565,9 +557,7 @@ public partial class grvt : ccxt.grvt
             limitString = limit.ToString();
             paramsLimit = paramsChannel;
         }
-        (Int64?, object) _tuple24 = this.handleOptionIntegerAndParams(paramsLimit, "watchOrderBook", "interval", 500);
-        Int64? interval = _tuple24.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)_tuple24.Item2);
+        (Int64? interval, IDictionary<string, object> paramsInterval) = this.handleOptionIntegerAndParams(paramsLimit, "watchOrderBook", "interval", 500);
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         string extraPart = null;
         if (isSnapshot)
@@ -681,7 +671,7 @@ public partial class grvt : ccxt.grvt
             }
             Dictionary<string, object> defaultOptions = new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "options", new Dictionary<string, object>() { { "headers", new Dictionary<string, object>() { { "Cookie", cookieValue }, { "X-Grvt-Account-Id", accountId } } } } } } } };
             this.extendExchangeOptions(defaultOptions);
-            this.client(((this.urlsApiSections?.TryGetValue("ws", out var _item25) == true ? _item25 : null)?.TryGetValue("privateTrading", out var _item26) == true ? _item26 : null));
+            this.client(((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("privateTrading", out var _item21) == true ? _item21 : null));
         }
     }
 
@@ -774,7 +764,7 @@ public partial class grvt : ccxt.grvt
         }
         ccxt.Trade trade = this.parseWsMyTrade(data);
         this.myTrades.append(ccxt.BaseExchange.FromTrade(trade));
-        client.resolve(this.myTrades, ("myTrades::" + (trade.symbol is { Length: > 0 } _text27 ? _text27 : "")));
+        client.resolve(this.myTrades, ("myTrades::" + (trade.symbol is { Length: > 0 } _text22 ? _text22 : "")));
         client.resolve(this.myTrades, "myTrades");
     }
 
@@ -991,7 +981,7 @@ public partial class grvt : ccxt.grvt
         ccxt.Order order = this.parseWsOrder(data);
         this.orders.append(ccxt.BaseExchange.FromOrder(order));
         client.resolve(this.orders, "orders");
-        client.resolve(this.orders, ("order::" + (order.symbol is { Length: > 0 } _text28 ? _text28 : "")));
+        client.resolve(this.orders, ("order::" + (order.symbol is { Length: > 0 } _text23 ? _text23 : "")));
     }
 
     public override ccxt.Order parseWsOrder(object order, IDictionary<string, object> market = null)

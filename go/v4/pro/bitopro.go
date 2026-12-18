@@ -61,7 +61,7 @@ func (this *Bitopro) WatchPublicAsync(path string, messageHash string, marketId 
 	go this.watchPublicBody(ch, path, messageHash, marketId)
 	return ch
 }
-func (this *Bitopro) watchPublicBody(ch chan ccxt.AsyncResult[any], path string, messageHash string, marketId string) any {
+func (this *Bitopro) watchPublicBody(ch chan ccxt.AsyncResult[any], path string, messageHash string, marketId string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	v1, _ := this.Urls["ws"].(map[string]any)
@@ -76,7 +76,6 @@ func (this *Bitopro) watchPublicBody(ch chan ccxt.AsyncResult[any], path string,
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -94,7 +93,7 @@ func (this *Bitopro) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-c
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitopro) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Bitopro) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -128,7 +127,6 @@ func (this *Bitopro) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	v1, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Bitopro) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -183,7 +181,7 @@ func (this *Bitopro) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitopro) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Bitopro) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -209,7 +207,6 @@ func (this *Bitopro) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Bitopro) HandleTrade(client ccxt.ClientInterface, message map[string]any) {
@@ -242,9 +239,7 @@ func (this *Bitopro) HandleTrade(client ccxt.ClientInterface, message map[string
 		var limit int64 = *this.SafeInteger(this.Options, "tradesLimit", 1000)
 		this.Trades.Store(symbol, ccxt.NewArrayCache(limit))
 	}
-	var tradesBySymbol map[string]any = this.Extend(map[string]any{}, this.Trades.ToMap())
-	v1, _ := tradesBySymbol[*symbol].(ccxt.WsArrayCache)
-	var tradesCache ccxt.WsArrayCache = v1
+	var tradesCache ccxt.WsArrayCache = this.Trades.Get(symbol)
 	for i := int64(0); i < int64(len(trades)); i++ {
 		tradesCache.Append(trades[i])
 	}
@@ -270,7 +265,7 @@ func (this *Bitopro) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitopro) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Bitopro) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -307,7 +302,6 @@ func (this *Bitopro) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 		limitResolved = trades.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Bitopro) HandleMyTrade(client ccxt.ClientInterface, message map[string]any) {
@@ -457,10 +451,10 @@ func (this *Bitopro) ParseWsTrade(trade any, optionalArgs ...any) map[string]any
  */
 func (this *Bitopro) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Ticker] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Ticker], 1)
-	go this.watchTickerBody(ch, symbol, optionalArgs...)
+	go this.watchTickerBody(ch, symbol)
 	return ch
 }
-func (this *Bitopro) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Bitopro) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if ccxt.SafeMapIsNil(this.Markets) {
@@ -479,7 +473,6 @@ func (this *Bitopro) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symb
 	}
 	v1, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(v1)}
-	return nil
 }
 
 func (this *Bitopro) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -512,7 +505,11 @@ func (this *Bitopro) HandleTicker(client ccxt.ClientInterface, message map[strin
 	var result map[string]any = ccxt.TickerToMap(this.ParseTicker(message, market))
 	result["symbol"] = this.SafeString(market, "symbol") // symbol returned from REST's parseTicker is distorted for WS, so re-set it from market object
 	var timestamp *int64 = this.SafeInteger(message, "timestamp")
-	result["timestamp"] = timestamp
+	if timestamp != nil {
+		result["timestamp"] = *timestamp
+	} else {
+		result["timestamp"] = nil
+	}
 	result["datetime"] = this.Iso8601(timestamp) // we shouldn't set "datetime" string provided by server, as those values are obviously wrong offset from UTC
 	this.Tickers.Store(symbol, ccxt.TickerFromMap(result))
 	if event != nil {
@@ -577,10 +574,10 @@ func (this *Bitopro) Authenticate(url string) {
  */
 func (this *Bitopro) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Balances] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Balances], 1)
-	go this.watchBalanceBody(ch, optionalArgs...)
+	go this.watchBalanceBody(ch)
 	return ch
 }
-func (this *Bitopro) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Bitopro) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	this.CheckRequiredCredentials(true)
@@ -604,7 +601,6 @@ func (this *Bitopro) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(r1.Value)}
-	return nil
 }
 
 func (this *Bitopro) HandleBalance(client ccxt.ClientInterface, message map[string]any) {

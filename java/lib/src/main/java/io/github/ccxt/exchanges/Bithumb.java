@@ -67,24 +67,20 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#fetchMarkets
      * @description retrieves data on all markets for bithumb
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%ED%98%84%EC%9E%AC%EA%B0%80-%EC%A0%95%EB%B3%B4-%EC%A1%B0%ED%9A%8C-all
      * @see https://apidocs.bithumb.com/reference/%EA%B1%B0%EB%9E%98-%EB%8C%80%EC%83%81-%EB%AA%A9%EB%A1%9D-%EC%A1%B0%ED%9A%8C
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> result = new ArrayList<Object>();
         Map<String, Object> request = new HashMap<String, Object>();
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchMarkets", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchMarkets", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(generation, 2L)) {
@@ -179,7 +175,7 @@ public class Bithumb extends BithumbApi {
             List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd9 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             for (int i3 = 0; i3 < (int) ((long) (quotes).size()); i3++) {
                 String quote2 = ((quotes) == null || (i3) < 0 || (i3) >= (quotes).size() ? null : (quotes).get(i3));
-                Map<String, Object> response2 = this.safeDict(results, i3, (Map<String, Object>) null);
+                Map<String, Object> response2 = this.safeDict(results, i3, null);
                 Map<String, Object> data = this.safeDict(response2, "data", new HashMap<String, Object>());
                 Map<String, Object> extension = this.safeDict(quoteCurrencies, quote2, new HashMap<String, Object>());
                 List<String> currencyIds = new ArrayList<String>((data).keySet());
@@ -278,7 +274,7 @@ public class Bithumb extends BithumbApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        Map<String, Object> balances = this.safeDict(response, "data", (Map<String, Object>) null);
+        Map<String, Object> balances = this.safeDict(response, "data", null);
         if (((balances) != null)) {
             List<String> codes = new ArrayList<String>((this.currencies).keySet());
             for (int i = 0; i < (int) ((long) (codes).size()); i++) {
@@ -296,25 +292,21 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EB%B3%B4%EC%9C%A0%EC%9E%90%EC%82%B0-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%EC%A0%84%EC%B2%B4-%EC%9E%90%EC%82%B0-%EC%A1%B0%ED%9A%8C
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchBalance", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchBalance", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(generation, 2L)) {
@@ -334,7 +326,7 @@ public class Bithumb extends BithumbApi {
             Map<String, Object> result = new HashMap<String, Object>();
             result.put("info", accounts);
             for (int i = 0; i < (int) ((long) (accounts).size()); i++) {
-                Map<String, Object> entry = this.safeDict(accounts, i, (Map<String, Object>) null);
+                Map<String, Object> entry = this.safeDict(accounts, i, null);
                 Map<String, Object> account = this.account();
                 String code = this.safeCurrencyCode(this.safeString(entry, "currency"), null);
                 if (((code) == null)) {
@@ -344,7 +336,7 @@ public class Bithumb extends BithumbApi {
                 (account).put("used", this.safeString(entry, "locked"));
                 (result).put(code, account);
             }
-            return this.safeBalance(result);
+            return new Balances(this.safeBalance(result));
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", "ALL");
@@ -359,36 +351,30 @@ public class Bithumb extends BithumbApi {
         //         }
         //     }
         //
-        return this.parseBalanceList(response);
+        return new Balances(this.parseBalanceList(response));
     }
 
     /**
-     * @method
-     * @name bithumb#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%ED%98%B8%EA%B0%80-%EC%A0%95%EB%B3%B4-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%ED%98%B8%EA%B0%80-%EC%A1%B0%ED%9A%8C
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOrderBook", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchOrderBook", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> data = (Map<String, Object>) null;
+        Map<String, Object> data = null;
         Long timestamp = null;
         if (java.util.Objects.equals(generation, 2L)) {
             (request).put("markets", this.getGen2MarketId(market));
@@ -413,11 +399,11 @@ public class Bithumb extends BithumbApi {
             //
             Map<String, Object> result = this.safeDict(response, 0L, new HashMap<String, Object>());
             timestamp = this.safeInteger(result, "timestamp");
-            List<Object> orderBookUnits = (List<Object>) (Object) (this.safeList(result, "orderbook_units", new ArrayList<Object>()));
+            List<Object> orderBookUnits = this.safeList(result, "orderbook_units", new ArrayList<Object>());
             List<Object> bids = new ArrayList<Object>();
             List<Object> asks = new ArrayList<Object>();
             for (int i = 0; i < (int) ((long) (orderBookUnits).size()); i++) {
-                Map<String, Object> entry = this.safeDict(orderBookUnits, i, (Map<String, Object>) null);
+                Map<String, Object> entry = this.safeDict(orderBookUnits, i, null);
                 Map<String, Object> _m2 = new HashMap<String, Object>();
                 _m2.put("price", this.safeString(entry, "bid_price"));
                 _m2.put("quantity", this.safeString(entry, "bid_size"));
@@ -461,7 +447,7 @@ public class Bithumb extends BithumbApi {
             data = this.safeDict(response2, "data", new HashMap<String, Object>());
             timestamp = this.safeInteger(data, "timestamp");
         }
-        return this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null);
+        return new OrderBook(this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -591,26 +577,22 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%ED%98%84%EC%9E%AC%EA%B0%80-%EC%A0%95%EB%B3%B4-%EC%A1%B0%ED%9A%8C-all
      * @see https://apidocs.bithumb.com/reference/%ED%98%84%EC%9E%AC%EA%B0%80-%EC%A1%B0%ED%9A%8C
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchTickers", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchTickers", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -618,7 +600,7 @@ public class Bithumb extends BithumbApi {
         if (java.util.Objects.equals(generation, 2L)) {
             // Bithumb v2 ticker payloads are inconsistent for all-market calls,
             // so we aggregate 300 markets per request only when symbols are not provided.
-            List<String> marketIds = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> marketIds = new ArrayList<String>();
             List<String> symbolsForMarketIds = this.symbols;
             if (((symbols) != null)) {
                 symbolsForMarketIds = symbols;
@@ -630,9 +612,9 @@ public class Bithumb extends BithumbApi {
             }
             Long marketIdsLength = Long.valueOf((long) (marketIds).size());
             if (java.util.Objects.equals(marketIdsLength, 0L)) {
-                return result;
+                return new Tickers(result);
             }
-            List<String> singleMarketIds = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> singleMarketIds = new ArrayList<String>();
             List<Object> promises = new ArrayList<Object>();
             // the exchange rejects more than 200 market ids per request
             Long maxMarketIdsOption = this.safeInteger(this.options, "fetchTickersGeneration2MaxMarketIdsPerRequest", 200L);
@@ -640,7 +622,7 @@ public class Bithumb extends BithumbApi {
             if ((((((maxMarketIdsOption) != null))) && ((((maxMarketIdsOption) != null && ((maxMarketIdsOption).longValue() >= (1L))))))) {
                 maxMarketIdsPerRequest = this.parseToInt(maxMarketIdsOption);
             }
-            List<String> marketIdsChunk = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> marketIdsChunk = new ArrayList<String>();
             for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(marketIdsLength, 0L).intValue(); i2++) {
                 (marketIdsChunk).add(((marketIds) == null || (i2) < 0 || (i2) >= (marketIds).size() ? null : (marketIds).get(i2)));
                 Long marketIdsChunkLength = Long.valueOf((long) (marketIdsChunk).size());
@@ -653,7 +635,7 @@ public class Bithumb extends BithumbApi {
                     }
                     (request).put("markets", String.join(",", marketIdsChunk));
                     (promises).add(this.publicGetV1Ticker(this.extend(request, paramsGeneration)));
-                    marketIdsChunk = (List<String>) (Object) (new ArrayList<Object>());
+                    marketIdsChunk = new ArrayList<String>();
                 }
             }
             //
@@ -690,16 +672,16 @@ public class Bithumb extends BithumbApi {
             //
             List<CompletableFuture<?>> _pf2 = (promises).stream().map(_pi3 -> (_pi3 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi3).getFuture() : (CompletableFuture<?>) _pi3)).collect(Collectors.toList());
             List<Object> batches = (CompletableFuture.allOf(_pf2.toArray(new CompletableFuture<?>[0])).thenApply(_pd4 -> (List<Object>) new ArrayList<Object>(_pf2.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
-            List<Object> responses = (List<Object>) (Object) (this.toArray(batches));
+            List<Object> responses = this.toArray(batches);
             Long responsesLength = Long.valueOf((long) (responses).size());
             for (int i3 = 0; i3 < java.util.Objects.requireNonNullElse(responsesLength, 0L).intValue(); i3++) {
-                Map<String, Object> envelope = this.safeDict(responses, i3, (Map<String, Object>) null);
+                Map<String, Object> envelope = this.safeDict(responses, i3, null);
                 String expectedMarketId = this.safeString(singleMarketIds, i3);
                 List<Object> tickers = new ArrayList<Object>();
                 if (((envelope) != null)) {
                     Map<String, Object> responseDict = this.extend(new HashMap<String, Object>(), envelope);
                     if ((((((responseDict) != null && (responseDict).containsKey("data")))) && (!(Boolean.TRUE.equals(this.isEmptyString(((responseDict) == null ? null : (responseDict).get("data")))))))) {
-                        tickers = (List<Object>) (Object) (this.safeList(responseDict, "data", new ArrayList<Object>()));
+                        tickers = this.safeList(responseDict, "data", new ArrayList<Object>());
                         responseDict = this.extend(new HashMap<String, Object>(), this.safeDict(responseDict, "data", new HashMap<String, Object>()));
                     }
                     if ((((((((this.safeString(responseDict, "market")) != null))) || ((((this.safeString(responseDict, "trade_date")) != null))))) || ((((this.safeString(responseDict, "trade_timestamp")) != null))))) {
@@ -708,7 +690,7 @@ public class Bithumb extends BithumbApi {
                         List<String> ids = new ArrayList<String>((responseDict).keySet());
                         for (int j = 0; j < (int) ((long) (ids).size()); j++) {
                             String id = ((ids) == null || (j) < 0 || (j) >= (ids).size() ? null : (ids).get(j));
-                            Map<String, Object> ticker = this.safeDict(responseDict, id, (Map<String, Object>) null);
+                            Map<String, Object> ticker = this.safeDict(responseDict, id, null);
                             if (((ticker) != null)) {
                                 (ticker).put("market", this.safeString(ticker, "market", id));
                                 (tickers).add(ticker);
@@ -716,7 +698,7 @@ public class Bithumb extends BithumbApi {
                         }
                     }
                 } else {
-                    tickers = (List<Object>) (Object) (this.toArray(this.safeList(responses, i3, new ArrayList<Object>())));
+                    tickers = this.toArray(this.safeList(responses, i3, new ArrayList<Object>()));
                 }
                 for (int j2 = 0; j2 < (int) ((long) (tickers).size()); j2++) {
                     Object entry = ((tickers) == null || (j2) < 0 || (j2) >= (tickers).size() ? null : (tickers).get(j2));
@@ -724,7 +706,7 @@ public class Bithumb extends BithumbApi {
                     if (((marketId) == null)) {
                         continue;
                     }
-                    Map<String, Object> market2 = this.safeMarket(marketId, (Map<String, Object>) null, null, null);
+                    Map<String, Object> market2 = this.safeMarket(marketId, null, null, null);
                     String symbol = this.safeSymbol(marketId, market2, null, null);
                     if (((symbol) == null)) {
                         continue;
@@ -760,7 +742,7 @@ public class Bithumb extends BithumbApi {
             List<Object> responses2 = (CompletableFuture.allOf(_pf5.toArray(new CompletableFuture<?>[0])).thenApply(_pd7 -> (List<Object>) new ArrayList<Object>(_pf5.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             for (int i6 = 0; i6 < (int) ((long) (quotes).size()); i6++) {
                 String quote = ((quotes) == null || (i6) < 0 || (i6) >= (quotes).size() ? null : (quotes).get(i6));
-                Map<String, Object> response = this.safeDict(responses2, i6, (Map<String, Object>) null);
+                Map<String, Object> response = this.safeDict(responses2, i6, null);
                 Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
                 Long timestamp = this.safeInteger(data, "date");
                 Map<String, Object> tickers2 = this.omit(data, "date");
@@ -773,37 +755,32 @@ public class Bithumb extends BithumbApi {
                         continue;
                     }
                     String symbol3 = ((base + "/") + quote);
-                    Map<String, Object> market4 = this.safeMarket(symbol3, (Map<String, Object>) null, null, null);
+                    Map<String, Object> market4 = this.safeMarket(symbol3, null, null, null);
                     Map<String, Object> _m8 = new HashMap<String, Object>();
                     _m8.put("date", timestamp);
                     (result).put(symbol3, this.parseTicker(this.extend(ticker2, _m8), market4));
                 }
             }
         }
-        return this.filterByArrayTickers(result, "symbol", symbols);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbols));
     }
 
     /**
-     * @method
-     * @name bithumb#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%ED%98%84%EC%9E%AC%EA%B0%80-%EC%A0%95%EB%B3%B4-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%ED%98%84%EC%9E%AC%EA%B0%80-%EC%A1%B0%ED%9A%8C
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchTicker", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchTicker", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = this.market(symbol);
@@ -870,7 +847,7 @@ public class Bithumb extends BithumbApi {
             //
             data = this.safeDict(response2, "data", new HashMap<String, Object>());
         }
-        return this.parseTicker(this.extend(new HashMap<String, Object>(), data), market);
+        return new Ticker(this.parseTicker(this.extend(new HashMap<String, Object>(), data), market));
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -912,45 +889,38 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://apidocs.bithumb.com/v1.2.0/reference/candlestick-rest-api
      * @see https://apidocs.bithumb.com/reference/%EB%B6%84minute-%EC%BA%94%EB%93%A4-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%EC%9D%BCday-%EC%BA%94%EB%93%A4-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%EC%A3%BCweek-%EC%BA%94%EB%93%A4-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%EC%9B%94month-%EC%BA%94%EB%93%A4-%EC%A1%B0%ED%9A%8C
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
      * @param {int} [params.until] generation 2 only, timestamp in ms of the latest candle to fetch
      * @param {boolean} [params.paginate] generation 2 only, default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchOHLCV", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         if (java.util.Objects.equals(generation, 2L)) {
-            Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+            Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
             Boolean paginate = _arr2.first();
             Map<String, Object> paramsPaginate = _arr2.second();
             if (Boolean.TRUE.equals(paginate)) {
-                return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 200L)).join());
+                return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 200L)).join()), OHLCV.class, OHLCV::new);
             }
             Long until = this.safeInteger(paramsGeneration, "until");
             Map<String, Object> requestParams = this.omit(paramsGeneration, new ArrayList<String>(Arrays.asList("until", "paginate")));
@@ -999,13 +969,13 @@ public class Bithumb extends BithumbApi {
             //
             if (java.util.Objects.equals(timeframe, "1d")) {
                 List<Object> days = (this.publicGetV1CandlesDays(this.extend(request, requestParams))).join();
-                return this.parseOHLCVs(days, market, timeframe, since, limit, false);
+                return BaseExchange.toArray(this.parseOHLCVs(days, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
             } else if (java.util.Objects.equals(timeframe, "1w")) {
                 List<Object> weeks = (this.publicGetV1CandlesWeeks(this.extend(request, requestParams))).join();
-                return this.parseOHLCVs(weeks, market, timeframe, since, limit, false);
+                return BaseExchange.toArray(this.parseOHLCVs(weeks, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
             } else if (java.util.Objects.equals(timeframe, "1M")) {
                 List<Object> months = (this.publicGetV1CandlesMonths(this.extend(request, requestParams))).join();
-                return this.parseOHLCVs(months, market, timeframe, since, limit, false);
+                return BaseExchange.toArray(this.parseOHLCVs(months, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
             }
             Long timeframeInteger = this.safeInteger(this.timeframes, timeframe);
             if (((timeframeInteger) == null)) {
@@ -1013,7 +983,7 @@ public class Bithumb extends BithumbApi {
             }
             (request).put("unit", timeframeInteger);
             List<Object> minutes = (this.publicGetV1CandlesMinutesUnit(this.extend(request, requestParams))).join();
-            return this.parseOHLCVs(minutes, market, timeframe, since, limit, false);
+            return BaseExchange.toArray(this.parseOHLCVs(minutes, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
         } else {
             Map<String, Object> legacyTimeframes = new HashMap<String, Object>();
             legacyTimeframes.put("1m", "1m");
@@ -1054,8 +1024,8 @@ public class Bithumb extends BithumbApi {
             //         }
             //     }
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseOHLCVs(data, market, timeframe, since, limit, false);
+            List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
         }
     }
 
@@ -1159,7 +1129,7 @@ public class Bithumb extends BithumbApi {
         String tradeVolume = this.safeString(trade, "trade_volume");
         String amountString = (((((tradeVolume) == null))) ? (this.fixCommaNumber(this.safeString2(trade, "units_traded", "units"))) : (tradeVolume));
         String costString = this.safeString(trade, "total");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCostString = this.safeString(trade, "fee");
         if (((feeCostString) != null)) {
             String feeCurrencyId = this.safeString(trade, "fee_currency");
@@ -1187,28 +1157,21 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EC%B5%9C%EA%B7%BC-%EC%B2%B4%EA%B2%B0-%EB%82%B4%EC%97%AD
      * @see https://apidocs.bithumb.com/reference/%EC%B2%B4%EA%B2%B0-%EB%82%B4%EC%97%AD-%EC%A1%B0%ED%9A%8C
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchTrades", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchTrades", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = this.market(symbol);
@@ -1255,34 +1218,30 @@ public class Bithumb extends BithumbApi {
             //         ]
             //     }
             //
-            data = (List<Object>) (Object) (this.safeList(response2, "data", new ArrayList<Object>()));
+            data = this.safeList(response2, "data", new ArrayList<Object>());
         }
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bithumb#createOrders
      * @description create a list of trade orders, only available for the generation 2 API
      * @see https://apidocs.bithumb.com/reference/%EB%8B%A4%EA%B1%B4-%EC%A3%BC%EB%AC%B8-%EC%9A%94%EC%B2%AD
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] supports 'IOC', 'FOK', and 'PO'
      * @param {bool} [params.postOnly] true or false
      * @param {string} [params.clientOrderId] the clientOrderId of the order
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createOrders", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "createOrders", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -1293,9 +1252,9 @@ public class Bithumb extends BithumbApi {
             throw new ArgumentsRequired((this.id + " createOrders() requires a non-empty orders array"));
         }
         List<Object> ordersRequests = new ArrayList<Object>();
-        List<String> orderSymbols = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> orderSymbols = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String symbol = this.safeString(rawOrder, "symbol");
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " createOrders() requires each order to have a symbol"));
@@ -1334,23 +1293,18 @@ public class Bithumb extends BithumbApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "batch_orders_response", new ArrayList<Object>()));
-        return this.parseOrders(data, market, null, null, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "batch_orders_response", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @ignore
-         * @name bithumb#createOrderRequest
          * @description helper function to build the request *for generation 2 createOrder and createOrders only*
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
          * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} request to be sent to the exchange
          */
         Map<String, Object> market = this.market(symbol);
@@ -1365,9 +1319,9 @@ public class Bithumb extends BithumbApi {
             throw new InvalidOrder(((this.id + " createOrder() invalid side ") + side));
         }
         (request).put("side", sideRequest);
-        String timeInForceRaw = this.safeString2(parameters, "timeInForce", "time_in_force");
+        String timeInForceRaw = this.safeString2(params, "timeInForce", "time_in_force");
         String timeInForce = (((((timeInForceRaw) == null))) ? ("GTC") : (timeInForceRaw));
-        Map<String, Object> paramsTimeInForce = (((((timeInForceRaw) == null))) ? (parameters) : (this.omit(parameters, "timeInForce")));
+        Map<String, Object> paramsTimeInForce = (((((timeInForceRaw) == null))) ? (params) : (this.omit(params, "timeInForce")));
         Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(type, "market"), false, paramsTimeInForce);
         Boolean postOnly = _arr0.first();
         Map<String, Object> paramsPostOnly = _arr0.second();
@@ -1421,38 +1375,33 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#createOrder
      * @description create a trade order
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EC%A7%80%EC%A0%95%EA%B0%80-%EC%A3%BC%EB%AC%B8%ED%95%98%EA%B8%B0
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EC%8B%9C%EC%9E%A5%EA%B0%80-%EB%A7%A4%EC%88%98%ED%95%98%EA%B8%B0
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EC%8B%9C%EC%9E%A5%EA%B0%80-%EB%A7%A4%EB%8F%84%ED%95%98%EA%B8%B0
      * @see https://apidocs.bithumb.com/reference/%EC%A3%BC%EB%AC%B8-%EC%9A%94%EC%B2%AD
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] supports 'IOC', 'FOK', and 'PO'
      * @param {bool} [params.postOnly] true or false
      * @param {string} [params.clientOrderId] the clientOrderId of the order
      * @param {string} [params.cost] *generation 2 only* optional cost parameter for market buy orders instead of setting the price, must also set createMarketBuyOrderRequiresPrice to false
      * @param {bool} [params.createMarketBuyOrderRequiresPrice] *generation 2 only* set to false if passing a cost param or using cost in the amount argument, defaults to true
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> response = (this.submitOrder(market, symbol, type, side, amount, price, parameters)).join();
+        Map<String, Object> response = (this.submitOrder(market, symbol, type, side, amount, price, params)).join();
         String id = this.safeString(response, "order_id");
         if (((id) == null)) {
             throw new InvalidOrder((this.id + " createOrder() did not return an order id"));
@@ -1463,15 +1412,15 @@ public class Bithumb extends BithumbApi {
         _m0.put("type", type);
         _m0.put("side", side);
         _m0.put("id", id);
-        return this.extend(this.parseOrder(response, market), _m0);
+        return new Order(this.extend(this.parseOrder(response, market), _m0));
     }
 
-    public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitOrderCore(market, symbol, type, side, amount, price, parameters));
+    public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.submitOrderCore(market, symbol, type, side, amount, price, params));
     }
 
-    private Map<String, Object> submitOrderCore(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createOrder", "generation", 2L));
+    private Map<String, Object> submitOrderCore(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "createOrder", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(generation, 2L)) {
@@ -1516,26 +1465,21 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
      * @see https://apidocs.bithumb.com/reference/%EC%A3%BC%EB%AC%B8-%EC%9A%94%EC%B2%AD
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createMarketBuyOrderWithCost", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "createMarketBuyOrderWithCost", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -1543,34 +1487,29 @@ public class Bithumb extends BithumbApi {
         }
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("createMarketBuyOrderRequiresPrice", false);
-        return (this.createOrder(symbol, "market", "buy", cost, null, this.extend(paramsGeneration, _m2))).join();
+        return new Order((this.createOrder(symbol, "market", "buy", cost, null, this.extend(paramsGeneration, _m2))).join());
     }
 
     /**
-     * @method
-     * @name bithumb#createTwapOrder
      * @description create a trade order that is executed as a TWAP order over a specified duration.
      * @see https://apidocs.bithumb.com/reference/twap-%EC%A3%BC%EB%AC%B8-%EC%9A%94%EC%B2%AD
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency, only required for sale
      * @param {int} duration the duration of the TWAP order in milliseconds
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.frequency required order interval in seconds, 15, 20, 30, 60 or 120
      * @param {string} [params.price] order price, required for purchase
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createTwapOrder(String symbol, String side, Object amount, Object duration, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createTwapOrderCore(symbol, side, amount, duration, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createTwapOrder(String symbol, String side, Object amount, Object duration, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createTwapOrderCore(symbol, side, amount, duration, params));
     }
 
-    private Object createTwapOrderCore(String symbol, String side, Object amount, Object duration, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createTwapOrderCore(String symbol, String side, Object amount, Object duration, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createTwapOrder", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "createTwapOrder", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -1598,38 +1537,32 @@ public class Bithumb extends BithumbApi {
         //         "algo_order_id": "019f3ed7-4f92-7179-beee-84b4c71e53fa"
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name bithumb#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EA%B1%B0%EB%9E%98-%EC%A3%BC%EB%AC%B8%EB%82%B4%EC%97%AD-%EC%83%81%EC%84%B8-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%EA%B0%9C%EB%B3%84-%EC%A3%BC%EB%AC%B8-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/twap-%EC%A3%BC%EB%AC%B8%EB%82%B4%EC%97%AD-%EC%A1%B0%ED%9A%8C
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] the clientOrderId of the order, alternative to using the order id
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
      * @param {bool} [params.twap] *generation 2 only* if you want to fetch a generation 2 twap order
      * @param {string} [params.state] *generation 2 only* the order state, either wait, watch, done, or cancel. For twap either progress (default), done, or cancel
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOrder", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchOrder", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -1645,7 +1578,7 @@ public class Bithumb extends BithumbApi {
                 }
                 (request).put("uuids", new ArrayList<String>(Arrays.asList(id)));
                 Map<String, Object> twapResponse = (this.privateGetV1Twap(this.extend(request, paramsOmitted))).join();
-                List<Object> orders = (List<Object>) (Object) (this.safeList(twapResponse, "orders", new ArrayList<Object>()));
+                List<Object> orders = this.safeList(twapResponse, "orders", new ArrayList<Object>());
                 //
                 //     {
                 //         "has_next": false,
@@ -1672,7 +1605,7 @@ public class Bithumb extends BithumbApi {
                 //
                 Map<String, Object> data = this.safeDict(orders, 0L, new HashMap<String, Object>());
                 Map<String, Object> twapOrder = this.extend(data, orderData);
-                return this.parseOrder(twapOrder, market);
+                return new Order(this.parseOrder(twapOrder, market));
             } else {
                 String clientOrderId = this.safeString2(paramsOmitted, "clientOrderId", "client_order_id");
                 Map<String, Object> paramsClientOrderId = (((((clientOrderId) != null))) ? (this.omit(paramsOmitted, new ArrayList<String>(Arrays.asList("clientOrderId")))) : (paramsOmitted));
@@ -1705,7 +1638,7 @@ public class Bithumb extends BithumbApi {
                 //     }
                 //
                 Map<String, Object> regularOrder = this.extend(order, orderData);
-                return this.parseOrder(regularOrder, market);
+                return new Order(this.parseOrder(regularOrder, market));
             }
         } else {
             if (((symbol) == null)) {
@@ -1720,7 +1653,7 @@ public class Bithumb extends BithumbApi {
             (request).put("order_currency", base);
             (request).put("payment_currency", quote);
             Map<String, Object> legacyResponse = (this.privatePostInfoOrderDetail(this.extend(request, paramsOmitted))).join();
-            Map<String, Object> data2 = this.safeDict(legacyResponse, "data", (Map<String, Object>) null);
+            Map<String, Object> data2 = this.safeDict(legacyResponse, "data", null);
             //
             //     {
             //         "status": "0000",
@@ -1749,7 +1682,7 @@ public class Bithumb extends BithumbApi {
             //     }
             //
             Map<String, Object> legacyOrder = this.extend(data2, orderData);
-            return this.parseOrder(legacyOrder, market);
+            return new Order(this.parseOrder(legacyOrder, market));
         }
     }
 
@@ -1942,9 +1875,9 @@ public class Bithumb extends BithumbApi {
             symbol = this.safeString(marketResolved, "symbol");
         }
         String id = this.safeStringN(order, new ArrayList<String>(Arrays.asList("order_id", "uuid", "algo_order_id")));
-        List<Object> rawTrades = (List<Object>) (Object) (this.safeList2(order, "contract", "trades", new ArrayList<Object>()));
+        List<Object> rawTrades = this.safeList2(order, "contract", "trades", new ArrayList<Object>());
         Double feeCost = this.safeNumber(order, "reserved_fee", null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             String currency = null;
             if (((marketResolved) != null)) {
@@ -1988,31 +1921,25 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EA%B1%B0%EB%9E%98-%EC%A3%BC%EB%AC%B8%EB%82%B4%EC%97%AD-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%EC%A3%BC%EB%AC%B8-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/twap-%EC%A3%BC%EB%AC%B8%EB%82%B4%EC%97%AD-%EC%A1%B0%ED%9A%8C
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
      * @param {bool} [params.twap] *generation 2 only* if you want to fetch generation 2 twap orders
      * @param {string} [params.state] *generation 2 only* the order state, either wait, watch, done, or cancel. For twap either progress (default), done, or cancel
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOpenOrders", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchOpenOrders", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(generation, 2L)) {
@@ -2021,7 +1948,7 @@ public class Bithumb extends BithumbApi {
             Map<String, Object> _m2 = new HashMap<String, Object>();
             _m2.put("state", state);
             List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, this.extend(paramsGeneration, _m2))).join());
-            return this.filterBySinceLimit(orders, since, limit, "timestamp", false);
+            return BaseExchange.toArray(this.filterBySinceLimit(orders, since, limit, "timestamp", false), Order.class, Order::new);
         } else {
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " fetchOpenOrders() requires a symbol argument"));
@@ -2055,37 +1982,30 @@ public class Bithumb extends BithumbApi {
             //         ]
             //     }
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseOrders(data, market, since, limitResolved, new HashMap<String, Object>());
+            List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOrders(data, market, since, limitResolved, new HashMap<String, Object>()), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name bithumb#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://apidocs.bithumb.com/reference/%EC%A3%BC%EB%AC%B8-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/twap-%EC%A3%BC%EB%AC%B8%EB%82%B4%EC%97%AD-%EC%A1%B0%ED%9A%8C
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] an array of client order ids
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @param {bool} [params.twap] *generation 2 only* if you want to fetch generation 2 twap orders
      * @param {string} [params.state] *generation 2 only* the order state, either wait, watch, done, or cancel. For twap either progress (default), done, or cancel
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOrders", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchOrders", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -2094,15 +2014,15 @@ public class Bithumb extends BithumbApi {
         Map<String, Object> request = new HashMap<String, Object>();
         Boolean twap = this.safeBool(paramsGeneration, "twap", false);
         Map<String, Object> paramsOmitted = this.omit(paramsGeneration, "twap");
-        List<String> clientOrderIds = (List<String>) null;
+        List<String> clientOrderIds = null;
         if (!(Boolean.TRUE.equals(twap))) {
-            clientOrderIds = (List<String>) (Object) (this.safeList2(paramsOmitted, "client_order_ids", "clientOrderIds", (List<Object>) null));
+            clientOrderIds = this.safeList2(paramsOmitted, "client_order_ids", "clientOrderIds", null);
         }
         Map<String, Object> paramsRequest = (((((clientOrderIds) != null))) ? (this.omit(paramsOmitted, new ArrayList<String>(Arrays.asList("clientOrderIds")))) : (paramsOmitted));
         if (((clientOrderIds) != null)) {
             (request).put("client_order_ids", clientOrderIds);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", this.getGen2MarketId(market));
@@ -2137,7 +2057,7 @@ public class Bithumb extends BithumbApi {
             //         ]
             //     }
             //
-            data = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
+            data = this.safeList(response, "orders", new ArrayList<Object>());
         } else {
             List<Object> response2 = (this.privateGetV1Orders(this.extend(request, paramsRequest))).join();
             //
@@ -2165,89 +2085,70 @@ public class Bithumb extends BithumbApi {
             //
             data = response2;
         }
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bithumb#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://apidocs.bithumb.com/reference/%EC%A3%BC%EB%AC%B8-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/twap-%EC%A3%BC%EB%AC%B8%EB%82%B4%EC%97%AD-%EC%A1%B0%ED%9A%8C
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] an array of client order ids
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @param {bool} [params.twap] if you want to fetch generation 2 twap orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (parameters).put("state", "done");
-        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, parameters)).join());
-        return this.filterBySinceLimit(orders, since, limit, "timestamp", false);
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (params).put("state", "done");
+        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, params)).join());
+        return BaseExchange.toArray(this.filterBySinceLimit(orders, since, limit, "timestamp", false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bithumb#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://apidocs.bithumb.com/reference/%EC%A3%BC%EB%AC%B8-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/twap-%EC%A3%BC%EB%AC%B8%EB%82%B4%EC%97%AD-%EC%A1%B0%ED%9A%8C
      * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] an array of client order ids
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @param {bool} [params.twap] if you want to fetch generation 2 twap orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (parameters).put("state", "cancel");
-        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, parameters)).join());
-        return this.filterBySinceLimit(orders, since, limit, "timestamp", false);
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (params).put("state", "cancel");
+        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, params)).join());
+        return BaseExchange.toArray(this.filterBySinceLimit(orders, since, limit, "timestamp", false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bithumb#cancelOrder
      * @description cancels an open order
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EC%A3%BC%EB%AC%B8-%EC%B7%A8%EC%86%8C%ED%95%98%EA%B8%B0
      * @see https://apidocs.bithumb.com/reference/%EC%A3%BC%EB%AC%B8-%EC%B7%A8%EC%86%8C-%EC%A0%91%EC%88%98
      * @see https://apidocs.bithumb.com/reference/twap-%EC%A3%BC%EB%AC%B8-%EC%B7%A8%EC%86%8C
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] the clientOrderId of the order, alternative to using the order id
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
      * @param {bool} [params.twap] if you want to cancel a generation 2 twap order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "cancelOrder", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "cancelOrder", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -2296,7 +2197,7 @@ public class Bithumb extends BithumbApi {
             //
             Map<String, Object> paramsSide = this.omit(paramsRequest, "side");
             Map<String, Object> legacyResponse = (this.privatePostTradeCancel(this.extend(request, paramsSide))).join();
-            return this.extend(this.parseOrder(legacyResponse, market), orderData);
+            return new Order(this.extend(this.parseOrder(legacyResponse, market), orderData));
         }
         if (Boolean.TRUE.equals(twap)) {
             //
@@ -2305,7 +2206,7 @@ public class Bithumb extends BithumbApi {
             //     }
             //
             Map<String, Object> twapResponse = (this.privateDeleteV1Twap(this.extend(request, paramsRequest))).join();
-            return this.extend(this.parseOrder(twapResponse, market), orderData);
+            return new Order(this.extend(this.parseOrder(twapResponse, market), orderData));
         }
         //
         //     {
@@ -2314,42 +2215,37 @@ public class Bithumb extends BithumbApi {
         //     }
         //
         Map<String, Object> response = (this.privateDeleteV2Order(this.extend(request, paramsRequest))).join();
-        return this.extend(this.parseOrder(response, market), orderData);
+        return new Order(this.extend(this.parseOrder(response, market), orderData));
     }
 
     /**
-     * @method
-     * @name bithumb#cancelOrders
      * @description cancel multiple orders
      * @see https://apidocs.bithumb.com/reference/%EB%8B%A4%EA%B1%B4-%EC%A3%BC%EB%AC%B8-%EC%B7%A8%EC%86%8C-%EC%A0%91%EC%88%98
      * @param {string[]} ids order ids
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] alternative to ids, array of client order ids
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "cancelOrders", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "cancelOrders", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " cancelOrders is only supported for the generation 2 API"));
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> clientOrderIds = (List<Object>) (Object) (this.safeList2(paramsGeneration, "client_order_ids", "clientOrderIds", (List<Object>) null));
+        List<Object> clientOrderIds = this.safeList2(paramsGeneration, "client_order_ids", "clientOrderIds", null);
         Map<String, Object> paramsRequest = (((((clientOrderIds) != null))) ? (this.omit(paramsGeneration, new ArrayList<String>(Arrays.asList("clientOrderIds")))) : (paramsGeneration));
         if (((clientOrderIds) != null)) {
             (request).put("client_order_ids", clientOrderIds);
@@ -2368,32 +2264,28 @@ public class Bithumb extends BithumbApi {
         //         "fail": []
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "success", new ArrayList<Object>()));
-        return this.parseOrders(data, market, null, null, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "success", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public CompletableFuture<Order> cancelUnifiedOrder(Object order, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelUnifiedOrderCore(order, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelUnifiedOrder(Object order, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelUnifiedOrderCore(order, params));
     }
 
-    private Object cancelUnifiedOrderCore(Object order, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelUnifiedOrderCore(Object order, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("side", this.safeString(order, "side"));
-        return (this.cancelOrder(this.safeString(order, "id", ""), this.safeString(order, "symbol"), this.extend(request, parameters))).join();
+        return new Order((this.cancelOrder(this.safeString(order, "id", ""), this.safeString(order, "symbol"), this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name bithumb#withdraw
      * @description make a withdrawal
      * @see https://apidocs.bithumb.com/v1.2.0/reference/%EC%BD%94%EC%9D%B8-%EC%B6%9C%EA%B8%88%ED%95%98%EA%B8%B0-%EA%B0%9C%EC%9D%B8
      * @see https://apidocs.bithumb.com/reference/%EA%B0%80%EC%83%81-%EC%9E%90%EC%82%B0-%EC%B6%9C%EA%B8%88-%EC%9A%94%EC%B2%AD
      * @see https://apidocs.bithumb.com/reference/%EC%9B%90%ED%99%94-%EC%B6%9C%EA%B8%88-%EC%9A%94%EC%B2%AD
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
      * @param {string} [params.network] the blockchain network to withdraw on, for example BTC or DASH
@@ -2407,18 +2299,17 @@ public class Bithumb extends BithumbApi {
      * @param {string} [params.receiver_corp_ko_name] *generation 2 only* the corporation receiver name in korean
      * @param {string} [params.receiver_corp_en_name] *generation 2 only* the corporation receiver name in english
      * @param {string} [params.two_factor_type] *generation 2 KRW withdraw only* the two factor type, for example kakao
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "withdraw", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "withdraw", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String tagWithdrawTag = this.safeString(paramsGeneration, "tag");
@@ -2455,7 +2346,7 @@ public class Bithumb extends BithumbApi {
                 Map<String, Object> krwRequest = new HashMap<String, Object>();
                 krwRequest.put("amount", this.numberToString(amount));
                 Map<String, Object> krwWithdrawal = (this.privatePostV1WithdrawsKrw(this.extend(krwRequest, paramsReceiverType))).join();
-                return this.parseTransaction(krwWithdrawal, currency);
+                return new Transaction(this.parseTransaction(krwWithdrawal, currency));
             } else {
                 if (((network) == null)) {
                     throw new ArgumentsRequired((((this.id + " ") + code) + " withdraw() requires a network parameter"));
@@ -2471,7 +2362,7 @@ public class Bithumb extends BithumbApi {
                     (request).put("receiver_type", receiverType);
                 }
                 Map<String, Object> coinWithdrawal = (this.privatePostV1WithdrawsCoin(this.extend(request, paramsReceiverType))).join();
-                return this.parseTransaction(coinWithdrawal, currency);
+                return new Transaction(this.parseTransaction(coinWithdrawal, currency));
             }
         } else {
             (request).put("address", address);
@@ -2498,7 +2389,7 @@ public class Bithumb extends BithumbApi {
             //     }
             //
             Map<String, Object> legacyWithdrawal = (this.privatePostTradeBtcWithdrawal(this.extend(request, paramsReceiverType))).join();
-            return this.parseTransaction(legacyWithdrawal, currency);
+            return new Transaction(this.parseTransaction(legacyWithdrawal, currency));
         }
     }
 
@@ -2591,24 +2482,21 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#fetchWithdrawalWhitelist
      * @description fetch a list of allowed withdrawal addresses
      * @see https://apidocs.bithumb.com/reference/%EC%B6%9C%EA%B8%88-%ED%97%88%EC%9A%A9-%EC%A3%BC%EC%86%8C-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @returns {object[]} a list response from the exchange
      */
-    public CompletableFuture<List<Object>> fetchWithdrawalWhitelist(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalWhitelistCore(parameters));
+    public CompletableFuture<List<Object>> fetchWithdrawalWhitelist(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalWhitelistCore(params));
     }
 
-    private List<Object> fetchWithdrawalWhitelistCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchWithdrawalWhitelistCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchWithdrawalWhitelist", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchWithdrawalWhitelist", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -2633,27 +2521,23 @@ public class Bithumb extends BithumbApi {
     }
 
     /**
-     * @method
-     * @name bithumb#fetchWithdrawal
      * @description fetch data on a currency withdrawal via the withdrawal id
      * @see https://apidocs.bithumb.com/reference/%EA%B0%9C%EB%B3%84-%EC%B6%9C%EA%B8%88-%EC%A1%B0%ED%9A%8C
      * @param {string} id withdrawal id
      * @param {string} [code] the currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.txid] the transaction id for the withdrawal
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, params));
     }
 
-    private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchWithdrawalCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchWithdrawal", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchWithdrawal", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -2684,37 +2568,30 @@ public class Bithumb extends BithumbApi {
         //         "txid": null
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     /**
-     * @method
-     * @name bithumb#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://apidocs.bithumb.com/reference/%EC%B6%9C%EA%B8%88-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%EC%9B%90%ED%99%94-%EC%B6%9C%EA%B8%88-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @param {int} [params.page] the number of pages to return, default is 1
      * @param {string} [params.state] the withdrawal state, either PROCESSING, DONE or CANCELLED
      * @param {string} [params.order_by] either asc or desc, desc is the default
      * @param {string[]} [params.uuids] an array of uuid strings
      * @param {string[]} [params.txids] an array of txid strings
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchWithdrawals", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchWithdrawals", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -2724,10 +2601,10 @@ public class Bithumb extends BithumbApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (java.util.Objects.equals(code, "KRW")) {
             currency = this.currency(code);
-            return this.parseTransactions((this.privateGetV1WithdrawsKrw(this.extend(request, paramsGeneration))).join(), currency, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTransactions((this.privateGetV1WithdrawsKrw(this.extend(request, paramsGeneration))).join(), currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
         }
         if (((code) != null)) {
             currency = this.currency(code);
@@ -2750,31 +2627,26 @@ public class Bithumb extends BithumbApi {
         //         }
         //     ]
         //
-        return this.parseTransactions((this.privateGetV1Withdraws(this.extend(request, paramsGeneration))).join(), currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions((this.privateGetV1Withdraws(this.extend(request, paramsGeneration))).join(), currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name bithumb#fetchDeposit
      * @description fetch information on a deposit
      * @see https://apidocs.bithumb.com/reference/%EA%B0%9C%EB%B3%84-%EC%9E%85%EA%B8%88-%EC%A1%B0%ED%9A%8C
      * @param {string} id deposit id
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.txid] the transaction id for the deposit
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, params));
     }
 
-    private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchDepositCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDeposit", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchDeposit", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -2805,37 +2677,30 @@ public class Bithumb extends BithumbApi {
         //         "txid": null
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     /**
-     * @method
-     * @name bithumb#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://apidocs.bithumb.com/reference/%EC%9E%85%EA%B8%88-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
      * @see https://apidocs.bithumb.com/reference/%EC%9B%90%ED%99%94-%EC%9E%85%EA%B8%88-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%A1%B0%ED%9A%8C
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @param {int} [params.page] the number of pages to return, default is 1
      * @param {string} [params.state] the deposit state, for KRW, PROCESSING, ACCEPTED or CANCELLED, for others, DEPOSIT_PROCESSING, DEPOSIT_ACCEPTED, DEPOSIT_CANCELLED
      * @param {string} [params.order_by] either asc or desc, desc is the default
      * @param {string[]} [params.uuids] an array of uuid strings
      * @param {string[]} [params.txids] an array of txid strings
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDeposits", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchDeposits", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -2845,10 +2710,10 @@ public class Bithumb extends BithumbApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (java.util.Objects.equals(code, "KRW")) {
             currency = this.currency(code);
-            return this.parseTransactions((this.privateGetV1DepositsKrw(this.extend(request, paramsGeneration))).join(), currency, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTransactions((this.privateGetV1DepositsKrw(this.extend(request, paramsGeneration))).join(), currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
         }
         if (((code) != null)) {
             currency = this.currency(code);
@@ -2871,30 +2736,26 @@ public class Bithumb extends BithumbApi {
         //         }
         //     ]
         //
-        return this.parseTransactions((this.privateGetV1Deposits(this.extend(request, paramsGeneration))).join(), currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions((this.privateGetV1Deposits(this.extend(request, paramsGeneration))).join(), currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name bithumb#createDepositAddress
      * @description create a currency deposit address
      * @see https://apidocs.bithumb.com/reference/%EC%9E%85%EA%B8%88-%EC%A3%BC%EC%86%8C-%EC%83%9D%EC%84%B1-%EC%9A%94%EC%B2%AD
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @param {string} [params.network] the blockchain network to create a deposit address on
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createDepositAddress", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "createDepositAddress", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -2918,30 +2779,25 @@ public class Bithumb extends BithumbApi {
         //         "secondary_address": null
         //     }
         //
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     /**
-     * @method
-     * @name bithumb#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://apidocs.bithumb.com/reference/%EA%B0%9C%EB%B3%84-%EC%9E%85%EA%B8%88-%EC%A3%BC%EC%86%8C-%EC%A1%B0%ED%9A%8C
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @param {string} [params.network] network for fetch deposit address
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDepositAddress", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchDepositAddress", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -2965,29 +2821,26 @@ public class Bithumb extends BithumbApi {
         //         "secondary_address": null
         //     }
         //
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     /**
-     * @method
-     * @name bithumb#fetchDepositAddresses
      * @description fetch deposit addresses for multiple currencies (when available)
      * @see https://apidocs.bithumb.com/reference/%EC%A0%84%EC%B2%B4-%EC%9E%85%EA%B8%88-%EC%A3%BC%EC%86%8C-%EC%A1%B0%ED%9A%8C
      * @param {string[]} [codes] list of unified currency codes, default is undefined (all currencies)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by currency code
      */
-    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof DepositAddress ? (DepositAddress) _el : new DepositAddress(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, params));
     }
 
-    private Object fetchDepositAddressesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<DepositAddress> fetchDepositAddressesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDepositAddresses", "generation", 2L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchDepositAddresses", "generation", 2L));
         Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
@@ -3004,7 +2857,7 @@ public class Bithumb extends BithumbApi {
         //         }
         //     ]
         //
-        return this.parseDepositAddresses(response, codes, false, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseDepositAddresses(response, codes, false, new HashMap<String, Object>()), DepositAddress.class, DepositAddress::new);
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> response, Map<String, Object> currency) {
@@ -3056,7 +2909,7 @@ public class Bithumb extends BithumbApi {
         String result = "";
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
-            List<Object> value = (List<Object>) (Object) (this.safeList(query, key, (List<Object>) null));
+            List<Object> value = this.safeList(query, key, null);
             if (((value) != null)) {
                 String encodedKey = (this.encodeURIComponent(key) + "[]");
                 for (int j = 0; j < (int) ((long) (value).size()); j++) {
@@ -3083,20 +2936,20 @@ public class Bithumb extends BithumbApi {
         return result;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         Map<String, Object> requestHeaders = new HashMap<String, Object>();
         String requestBody = null;
-        String endpoint = ("/" + this.implodeParams(path, parameters));
+        String endpoint = ("/" + this.implodeParams(path, params));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (this.implodeHostname(apiUrl) + endpoint);
-        Map<String, Object> query = this.extend(new HashMap<String, Object>(), this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> query = this.extend(new HashMap<String, Object>(), this.omit(params, this.extractParams(path)));
         List<String> queryKeys = new ArrayList<String>((query).keySet());
         Long queryKeysLength = Long.valueOf((long) (queryKeys).size());
         Boolean hasQuery = (((queryKeysLength) != null && ((queryKeysLength).longValue() > (0L))));
@@ -3173,7 +3026,7 @@ public class Bithumb extends BithumbApi {
         //
         //     {"error":{"name":400,"message":"Missing request parameter error. Check the required parameters!"}}
         //
-        Map<String, Object> error = this.safeDict(response, "error", (Map<String, Object>) null);
+        Map<String, Object> error = this.safeDict(response, "error", null);
         if (((error) != null)) {
             String errorName = this.safeString(error, "name");
             String message = this.safeString(error, "message", "");

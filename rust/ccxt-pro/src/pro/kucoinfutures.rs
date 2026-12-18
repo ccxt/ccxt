@@ -102,7 +102,7 @@ impl Kucoinfutures {
 
     pub async fn fetch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("futuresPublicGetAllTickers")); __m };
             return { let __pa0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __pa1 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.parent.call_dynamic("fetch_tickers", &[__pa0, __pa1]).await };
@@ -114,7 +114,7 @@ impl Kucoinfutures {
         let mut amount: f64 = amount;
         let mut fromAccount: String = fromAccount.to_string();
         let mut toAccount: String = toAccount.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -126,7 +126,7 @@ impl Kucoinfutures {
             let mut data: Option<Dict> = None;
             if (((((toAccountString).as_deref()) == Some("TRADE"))) || ((((toAccountString).as_deref()) == Some("MAIN")))) {
                 { let __key = ("recAccountType").to_string(); let __item = Value::from(toAccountString); request.insert(__key, __item); }
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("futures_private_post_transfer_out".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("futures_private_post_transfer_out", __a0).await }).unwrap_or_default();
                 //
                 //     {
                 //         "code": "200000",
@@ -154,7 +154,7 @@ impl Kucoinfutures {
                 data = Some(self.safe_dict_k_t(&(response), "data"));
             } else if (((((((toAccount).as_str()) == ("future"))) || ((((toAccount).as_str()) == ("swap"))))) || ((((toAccount).as_str()) == ("contract")))) {
                 { let __key = ("payAccountType").to_string(); let __item = Value::from(self.parse_transfer_type(Some((fromAccount).as_str()))); request.insert(__key, __item); }
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("futures_private_post_transfer_in".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("futures_private_post_transfer_in", __a0).await }).unwrap_or_default();
                 //
                 //    {
                 //        "code": "200000",
@@ -167,7 +167,7 @@ impl Kucoinfutures {
             } else {
                 panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " transfer() only supports transfers between future/swap, spot and funding accounts")));
             }
-            return Value::Dict({ let __arg_1: Dict = self.parse_transfer((if let Some(__d) = data { Value::Dict(__d) } else { Value::Null }), Some(&(currency))); let __arg_2: Dict = { let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.parse_number(&(amountToPrecision), &[]).as_f64())); __m.insert("fromAccount".to_string(), Value::from(fromAccount)); __m.insert("toAccount".to_string(), Value::from(toAccount)); Arc::new(__m) }; self.extend_t(__arg_1, &[&(__arg_2)]) });
+            return Value::Dict({ let __arg_1: Dict = self.parse_transfer((if let Some(__d) = data { Value::Dict(__d) } else { Value::Null }), Some(&(currency))); let __arg_2: Dict = { let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(amountToPrecision)))); __m.insert("fromAccount".to_string(), Value::from(fromAccount)); __m.insert("toAccount".to_string(), Value::from(toAccount)); Arc::new(__m) }; self.extend_t(__arg_1, &[&(__arg_2)]) });
         }).await?))
     }
 

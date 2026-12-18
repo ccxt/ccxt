@@ -21,7 +21,7 @@ public class TestFeatures extends BaseTest {
             for (int i = 0; i < keys.size(); i += 1) {
                 TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", keys, i, marketTypes);
                 String marketType = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-                Object value = exchange.safeDict(features, marketType, (Map<String, Object>) null);
+                Object value = exchange.safeDict(features, marketType, null);
                 // assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
                 if (Objects.isNull(value)) {
                     continue;
@@ -33,7 +33,7 @@ public class TestFeatures extends BaseTest {
                     for (int j = 0; j < subKeys.size(); j += 1) {
                         String subKey = (subKeys == null || j < 0 || j >= subKeys.size() ? null : subKeys.get(j));
                         TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", subKeys, j, subTypes);
-                        Object subValue = exchange.safeDict(value, subKey, (Map<String, Object>) null);
+                        Object subValue = exchange.safeDict(value, subKey, null);
                         // sometimes it might not be available for exchange, eg. future>inverse)
                         if (!Objects.isNull(subValue)) {
                             testFeaturesInner(exchange, skippedProperties, ((Map<String, Object>) subValue));

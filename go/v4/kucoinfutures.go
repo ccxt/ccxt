@@ -56,7 +56,7 @@ func (this *Kucoinfutures) FetchBidsAsksAsync(optionalArgs ...any) <-chan AsyncR
 	go this.fetchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoinfutures) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Kucoinfutures) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -70,7 +70,6 @@ func (this *Kucoinfutures) fetchBidsAsksBody(ch chan AsyncResult[map[string]Tick
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -89,7 +88,7 @@ func (this *Kucoinfutures) TransferAsync(code string, amount float64, fromAccoun
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -108,7 +107,11 @@ func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code
 	var toAccountString *string = this.ParseTransferType(&toAccount)
 	var transferOut bool = (toAccountString != nil && *toAccountString == "TRADE") || (toAccountString != nil && *toAccountString == "MAIN")
 	if transferOut {
-		request["recAccountType"] = toAccountString
+		if toAccountString != nil {
+			request["recAccountType"] = *toAccountString
+		} else {
+			request["recAccountType"] = nil
+		}
 	} else if ((toAccount == "future") || (toAccount == "swap")) || (toAccount == "contract") {
 		request["payAccountType"] = this.ParseTransferType(&fromAccount)
 	} else {
@@ -140,7 +143,6 @@ func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code
 		"fromAccount": fromAccount,
 		"toAccount":   toAccount,
 	}))}
-	return nil
 }
 
 func (this *Kucoinfutures) ParseTransferType(transferType *string) *string {

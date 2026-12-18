@@ -1145,9 +1145,7 @@ public partial class hibachi : Exchange
         {
             request["startTime"] = since;
         }
-        (Int64?, object) _tuple2 = this.handleOptionIntegerAndParams(parameters, "fetchOrdersByStatus", "until");
-        Int64? until = _tuple2.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchOrdersByStatus", "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -1254,9 +1252,7 @@ public partial class hibachi : Exchange
         {
             request["fromMs"] = since;
         }
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "until");
-        Int64? until = _tuple3.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple3.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "until");
         if ((until != null))
         {
             request["toMs"] = until;
@@ -1792,9 +1788,7 @@ public partial class hibachi : Exchange
         {
             request["limit"] = limit;
         }
-        (Int64?, object) _tuple4 = this.handleOptionIntegerAndParams(parameters, "fetchMySettlementHistory", "until");
-        Int64? until = _tuple4.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple4.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchMySettlementHistory", "until");
         if ((until != null))
         {
             request["endTime"] = this.parseToInt((((double)(until ?? 0L)) / 1000.0));

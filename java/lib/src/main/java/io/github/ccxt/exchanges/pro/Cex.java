@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Cex extends io.github.ccxt.exchanges.Cex {
     public Cex() {
@@ -41,28 +40,24 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     /**
-     * @method
-     * @name cex#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://cex.io/websocket-api#get-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (this.authenticate(parameters)).join();
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (this.authenticate(params)).join();
         String messageHash = String.valueOf(this.requestId());
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Map<String, Object> subscribe = new HashMap<String, Object>();
         subscribe.put("e", "get-balance");
         subscribe.put("data", new HashMap<String, Object>());
         subscribe.put("oid", messageHash);
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, request)).join();
+        Map<String, Object> request = this.deepExtend(subscribe, params);
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, request)).join());
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -115,22 +110,15 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     /**
-     * @method
-     * @name cex#watchTrades
      * @description get the list of most recent trades for a particular symbol. Note: can only watch one symbol at a time.
      * @see https://cex.io/websocket-api#old-pair-room
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String currentSymbol = this.safeString(((this.options) == null ? null : (this.options).get("watchTrades")), "symbol", "");
         if (((!java.util.Objects.equals(currentSymbol, "")) && (!java.util.Objects.equals(currentSymbol, symbol)))) {
             throw new ArgumentsRequired((this.id + " : this exchange only supports watching trades for one symbol per instance. You should either set .options[\"watchTrades\"][\"symbol\"] to new symbol, or create a new instance"));
@@ -166,9 +154,9 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         Map<String, Object> message = new HashMap<String, Object>();
         message.put("e", "subscribe");
         message.put("rooms", new ArrayList<String>(Arrays.asList(((("pair-" + baseId) + "-") + quoteId))));
-        Map<String, Object> request = this.deepExtend(message, parameters);
+        Map<String, Object> request = this.deepExtend(message, params);
         io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, subscriptionHash, null)).join();
-        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limit, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTradesSnapshot(Client client, Map<String, Object> message) {
@@ -234,7 +222,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
 
     public void handleTradesInner(Client client, Map<String, Object> message) {
         // elements are 'side:ts:amount:price:id' strings (history) or lists (history-update), never dicts
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         String symbol = this.safeString(((this.options) == null ? null : (this.options).get("watchTrades")), "symbol");
         if (((symbol) == null)) {
             return;
@@ -248,7 +236,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         Long dataLength = Long.valueOf((long) (data).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(dataLength, 0L).intValue(); i++) {
             Long index = Long.valueOf(((java.util.Objects.requireNonNullElse(dataLength, 0L).longValue() - 1L) - (long) (i)));
-            List<Object> row = (List<Object>) (Object) (this.safeList(data, index, (List<Object>) null));
+            List<Object> row = this.safeList(data, index, null);
             if (((row) != null)) {
                 (stored).append(this.parseWsOldTrade(row, market));
             } else {
@@ -262,21 +250,16 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     /**
-     * @method
-     * @name cex#watchTicker
      * @see https://cex.io/websocket-api#ticker-subscription
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] public or private
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -284,7 +267,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         String messageHash = ("ticker:" + symbolValue);
-        String method = this.safeString(parameters, "method", "private");
+        String method = this.safeString(params, "method", "private");
         Map<String, Object> message = new HashMap<String, Object>();
         message.put("e", "subscribe");
         message.put("rooms", new ArrayList<String>(Arrays.asList("tickers")));
@@ -298,25 +281,21 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
             message = _m1;
             subscriptionHash = ("ticker:" + symbolValue);
         }
-        Map<String, Object> request = this.deepExtend(message, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, subscriptionHash, null)).join();
+        Map<String, Object> request = this.deepExtend(message, params);
+        return new Ticker((this.<Map<String, Object>>watch(url, messageHash, request, subscriptionHash, null)).join());
     }
 
     /**
-     * @method
-     * @name cex#watchTickers
      * @see https://cex.io/websocket-api#ticker-subscription
      * @description watches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -326,37 +305,32 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         Map<String, Object> message = new HashMap<String, Object>();
         message.put("e", "subscribe");
         message.put("rooms", new ArrayList<String>(Arrays.asList("tickers")));
-        Map<String, Object> request = this.deepExtend(message, parameters);
+        Map<String, Object> request = this.deepExtend(message, params);
         Map<String, Object> ticker = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
         String tickerSymbol = this.safeString(ticker, "symbol");
         if (((((symbolsNormalized) != null)) && (!(this.inArray(tickerSymbol, symbolsNormalized))))) {
-            return (this.watchTickers(symbolsNormalized, parameters)).join();
+            return new Tickers((this.watchTickers(symbolsNormalized, params)).join());
         }
         if (this.newUpdates) {
             Map<String, Object> result = new HashMap<String, Object>();
             if (((tickerSymbol) != null)) {
                 (result).put(tickerSymbol, ticker);
             }
-            return result;
+            return new Tickers(result);
         }
-        return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
+        return new Tickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized, true));
     }
 
     /**
-     * @method
-     * @name cex#fetchTickerWs
      * @see https://docs.cex.io/#ws-api-ticker-deprecated
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTickerWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerWsCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTickerWs(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerWsCore(symbol, params));
     }
 
-    private Object fetchTickerWsCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerWsCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -367,8 +341,8 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         _m1.put("e", "ticker");
         _m1.put("oid", messageHash);
         _m1.put("data", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("base")), ((market) == null ? null : (market).get("quote")))));
-        Map<String, Object> request = this.extend(_m1, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> request = this.extend(_m1, params);
+        return new Ticker((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -385,7 +359,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        Map<String, Object> ticker = this.parseWsTicker(data, (Map<String, Object>) null);
+        Map<String, Object> ticker = this.parseWsTicker(data, null);
         String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
         if (((symbol) == null)) {
             return;
@@ -424,7 +398,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         //        "priceChangePercentage": "0.23",
         //        "pair": ["BTC", "USDT"]
         //    }
-        List<Object> pair = (List<Object>) (Object) (this.safeList(ticker, "pair", new ArrayList<Object>()));
+        List<Object> pair = this.safeList(ticker, "pair", new ArrayList<Object>());
         String baseId = this.safeString(ticker, "symbol1");
         if (((baseId) == null)) {
             baseId = this.safeString(pair, 0L);
@@ -465,19 +439,15 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     /**
-     * @method
-     * @name cex#fetchBalanceWs
      * @see https://docs.cex.io/#ws-api-get-balance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalanceWs(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceWsCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalanceWs(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceWsCore(params));
     }
 
-    private Object fetchBalanceWsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceWsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -487,34 +457,27 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("e", "get-balance");
         _m1.put("oid", messageHash);
-        Map<String, Object> request = this.extend(_m1, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> request = this.extend(_m1, params);
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     /**
-     * @method
-     * @name cex#watchOrders
      * @description get the list of orders associated with the user. Note: In CEX.IO system, orders can be present in trade engine or in archive database. There can be time periods (~2 seconds or more), when order is done/canceled, but still not moved to archive database. That means, you cannot see it using calls: archived-orders/open-orders.
      * @see https://docs.cex.io/#ws-api-open-orders
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " watchOrders() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        (this.authenticate(parameters)).join();
+        (this.authenticate(params)).join();
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
@@ -525,39 +488,32 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         _m1.put("pair", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("baseId")), ((market) == null ? null : (market).get("quoteId")))));
         message.put("data", _m1);
         message.put("oid", symbolValue);
-        Map<String, Object> request = this.deepExtend(message, parameters);
+        Map<String, Object> request = this.deepExtend(message, params);
         io.github.ccxt.ws.ArrayCache orders = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, messageHash, request)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolValue, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolValue, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolValue, since, limitResolved, true), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name cex#watchMyTrades
      * @description get the list of trades associated with the user. Note: In CEX.IO system, orders can be present in trade engine or in archive database. There can be time periods (~2 seconds or more), when order is done/canceled, but still not moved to archive database. That means, you cannot see it using calls: archived-orders/open-orders.
      * @see https://docs.cex.io/#ws-api-open-orders
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " watchMyTrades() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        (this.authenticate(parameters)).join();
+        (this.authenticate(params)).join();
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
@@ -569,13 +525,13 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         _m1.put("pair", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("baseId")), ((market) == null ? null : (market).get("quoteId")))));
         message.put("data", _m1);
         message.put("oid", ((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> request = this.deepExtend(message, parameters);
+        Map<String, Object> request = this.deepExtend(message, params);
         io.github.ccxt.ws.ArrayCache orders = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, subscriptionHash, request)).join();
-        return this.filterBySymbolSinceLimit(orders, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), Trade.class, Trade::new);
     }
 
     public void handleTransaction(Client client, Map<String, Object> message) {
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(message, "data", null);
         String symbol2 = this.safeString(data, "symbol2");
         if (((symbol2) == null)) {
             return;
@@ -633,7 +589,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
             this.myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
-        Map<String, Object> trade = this.parseWsTrade(data, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(data, null);
         (stored).append(trade);
         String tradeSymbol = this.safeString(trade, "symbol", "");
         String messageHash = ("myTrades:" + tradeSymbol);
@@ -782,7 +738,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         String remainsPrecision = this.safeString(data, "remains");
         String baseId = this.safeString(data, "symbol");
         String quoteId = this.safeString(data, "symbol2");
-        Map<String, Object> pair = this.safeDict(data, "pair", (Map<String, Object>) null);
+        Map<String, Object> pair = this.safeDict(data, "pair", null);
         if (((pair) != null)) {
             baseId = this.safeString(pair, "symbol1");
             quoteId = this.safeString(pair, "symbol2");
@@ -801,7 +757,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         }
         io.github.ccxt.ws.ArrayCache storedOrders = (io.github.ccxt.ws.ArrayCache) (this.orders);
         Map<String, Object> ordersBySymbol = this.safeDict(((storedOrders) == null ? null : (storedOrders).hashmap), symbol, new HashMap<String, Object>());
-        Map<String, Object> order = this.safeDict(ordersBySymbol, orderId, (Map<String, Object>) null);
+        Map<String, Object> order = this.safeDict(ordersBySymbol, orderId, null);
         if (((order) == null)) {
             // market comes from safeMarket, so the parser never takes its undefined returns here
             order = this.parseWsOrderUpdate(data, market);
@@ -874,7 +830,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         String remaining = null;
         if (((remainsPrecision) != null)) {
             if (((market) == null)) {
-                return (Map<String, Object>) null;
+                return null;
             }
             String remainingBase = this.safeString(market, "base", "");
             remaining = this.currencyFromPrecision(remainingBase, remainsPrecision);
@@ -882,14 +838,14 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         String amount = this.safeString(order, "amount");
         if (!(Boolean.TRUE.equals(isTransaction))) {
             if (((market) == null)) {
-                return (Map<String, Object>) null;
+                return null;
             }
             String amountBase = this.safeString(market, "base", "");
             this.currencyFromPrecision(amountBase, amount);
         }
         String baseId = this.safeString(order, "symbol");
         String quoteId = this.safeString(order, "symbol2");
-        Map<String, Object> pair = this.safeDict(order, "pair", (Map<String, Object>) null);
+        Map<String, Object> pair = this.safeDict(order, "pair", null);
         if (((pair) != null)) {
             baseId = this.safeString(order, "symbol1");
             quoteId = this.safeString(order, "symbol2");
@@ -957,7 +913,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     public String currencyFromPrecision(String currency, String amount) {
-        Long scale = this.safeInteger(this.safeDict(this.currencies, currency, (Map<String, Object>) null), "precision", 0L);
+        Long scale = this.safeInteger(this.safeDict(this.currencies, currency, null), "precision", 0L);
         return this.fromPrecision(amount, scale);
     }
 
@@ -978,7 +934,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         //     }
         //
         String symbol = this.safeString(message, "oid", "");
-        List<Object> rawOrders = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> rawOrders = this.safeList(message, "data", new ArrayList<Object>());
         if (((this.orders) == null)) {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
             this.orders = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
@@ -999,21 +955,15 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     /**
-     * @method
-     * @name cex#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://trade.cex.io/docs/#websocket-public-api-calls-order-book-subscribe
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1031,9 +981,9 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         _m1.put("depth", depth);
         subscribe.put("data", _m1);
         subscribe.put("oid", String.valueOf(this.requestId()));
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
+        Map<String, Object> request = this.deepExtend(subscribe, params);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, request, messageHash, null)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     public void handleOrderBookSnapshot(Client client, Map<String, Object> message) {
@@ -1127,8 +1077,8 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
             Long nonce = this.safeInteger(storedOrderBook, "nonce");
             if ((((((nonce) != null))) && ((java.util.Objects.equals(incrementalId, (java.util.Objects.requireNonNullElse(nonce, 0L).longValue() + 1L)))))) {
                 Long timestamp = this.safeInteger(data, "time");
-                List<Object> asks = (List<Object>) (Object) (this.safeList(data, "asks", new ArrayList<Object>()));
-                List<Object> bids = (List<Object>) (Object) (this.safeList(data, "bids", new ArrayList<Object>()));
+                List<Object> asks = this.safeList(data, "asks", new ArrayList<Object>());
+                List<Object> bids = this.safeList(data, "bids", new ArrayList<Object>());
                 this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((storedOrderBook) == null ? null : (storedOrderBook).get("asks"))), asks);
                 this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((storedOrderBook) == null ? null : (storedOrderBook).get("bids"))), bids);
                 (storedOrderBook).put("timestamp", timestamp);
@@ -1155,24 +1105,17 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     /**
-     * @method
-     * @name cex#watchOHLCV
      * @see https://cex.io/websocket-api#minute-data
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market. It will return the last 120 minutes with the selected timeframe and then 1m candle updates after that.
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents.
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1186,12 +1129,12 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         request.put("e", "init-ohlcv");
         request.put("i", timeframe);
         request.put("rooms", new ArrayList<String>(Arrays.asList(((("pair-" + baseId) + "-") + quoteId))));
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public void handleOHLCVUpdates(Client client, String symbol, List<Object> candles) {
@@ -1242,9 +1185,9 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         }
         String symbol = ((base + "/") + quote);
         Map<String, Object> market = this.safeMarket(symbol, null, null, null);
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         List<Object> candles = new ArrayList<Object>();
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(data, 0L));
+        List<Object> sorted = this.sortBy(data, 0L);
         for (int i = 0; i < (int) ((long) (sorted).size()); i++) {
             List<Object> parsed = this.parseOHLCV(((sorted) == null || (i) < 0 || (i) >= (sorted).size() ? null : (sorted).get(i)), market);
             (candles).add(parsed);
@@ -1299,7 +1242,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         //         "pair": "BTC:USD"
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         String pair = this.safeString(message, "pair");
         String symbol = this.pairToSymbol(pair);
         if (java.util.Objects.equals(symbol, "")) {
@@ -1317,32 +1260,28 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     /**
-     * @method
-     * @name cex#fetchOrderWs
      * @description fetches information on an order made by the user
      * @see https://docs.cex.io/#ws-api-get-order
      * @param {string} id the order id
      * @param {string} symbol not used by cex fetchOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrderWs(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderWsCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrderWs(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderWsCore(id, symbol, params));
     }
 
-    private Object fetchOrderWsCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderWsCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.authenticate(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("order_id", String.valueOf(id));
-        Map<String, Object> data = this.extend(_m0, parameters);
+        Map<String, Object> data = this.extend(_m0, params);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null));
         String messageHash = String.valueOf(this.requestId());
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1350,26 +1289,20 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         request.put("oid", messageHash);
         request.put("data", data);
         Map<String, Object> response = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), market));
     }
 
     /**
-     * @method
-     * @name cex#fetchOpenOrdersWs
      * @see https://docs.cex.io/#ws-api-open-orders
      * @description fetch all unfilled currently open orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrdersWs(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrdersWs(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersWsCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersWsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersWsCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOpenOrdersWs requires a symbol."));
         }
@@ -1382,35 +1315,30 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         String messageHash = String.valueOf(this.requestId());
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("pair", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("baseId")), ((market) == null ? null : (market).get("quoteId")))));
-        Map<String, Object> data = this.extend(_m1, parameters);
+        Map<String, Object> data = this.extend(_m1, params);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("e", "open-orders");
         request.put("oid", messageHash);
         request.put("data", data);
         List<Object> response = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
-        return this.parseOrders(response, market, since, limit, parameters);
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, params), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name cex#createOrderWs
      * @see https://docs.cex.io/#ws-api-order-placement
      * @description create a trade order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} price the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.maker_only] Optional, maker only places an order only if offers best sell (<= max) or buy(>= max) price for this pair, if not order placement will be rejected with an error - "Order is not maker"
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<Order> createOrderWs(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderWsCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrderWs(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderWsCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderWsCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderWsCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((price) == null)) {
             throw new BadRequest((this.id + " createOrderWs requires a price argument"));
         }
@@ -1426,35 +1354,29 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         _m1.put("amount", amount);
         _m1.put("price", price);
         _m1.put("type", side);
-        Map<String, Object> data = this.extend(_m1, parameters);
+        Map<String, Object> data = this.extend(_m1, params);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("e", "place-order");
         request.put("oid", messageHash);
         request.put("data", data);
         Map<String, Object> rawOrder = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), rawOrder), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), rawOrder), market));
     }
 
     /**
-     * @method
-     * @name cex#editOrderWs
      * @description edit a trade order
      * @see https://docs.cex.io/#ws-api-cancel-replace
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float|undefined} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<Order> editOrderWs(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderWsCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrderWs(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderWsCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderWsCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderWsCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((amount) == null)) {
             throw new ArgumentsRequired((this.id + " editOrder() requires a amount argument"));
         }
@@ -1472,7 +1394,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         _m0.put("amount", amount);
         _m0.put("price", price);
         _m0.put("order_id", id);
-        Map<String, Object> data = this.extend(_m0, parameters);
+        Map<String, Object> data = this.extend(_m0, params);
         String messageHash = String.valueOf(this.requestId());
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1480,36 +1402,31 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         request.put("oid", messageHash);
         request.put("data", data);
         Map<String, Object> response = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, messageHash)).join();
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), market));
     }
 
     /**
-     * @method
-     * @name cex#cancelOrderWs
      * @see https://docs.cex.io/#ws-api-order-cancel
      * @description cancels an open order
-     * @param {string} id order id
      * @param {string} symbol not used by cancelOrder ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrderWs(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderWsCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrderWs(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderWsCore(id, symbol, params));
     }
 
-    private Object cancelOrderWsCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderWsCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.authenticate(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("order_id", id);
-        Map<String, Object> data = this.extend(_m0, parameters);
+        Map<String, Object> data = this.extend(_m0, params);
         String messageHash = String.valueOf(this.requestId());
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1517,25 +1434,21 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         request.put("oid", messageHash);
         request.put("data", data);
         Map<String, Object> response = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, messageHash)).join();
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), market));
     }
 
     /**
-     * @method
-     * @name cex#cancelOrdersWs
      * @description cancel multiple orders
      * @see https://docs.cex.io/#ws-api-mass-cancel-place
      * @param {string[]} ids order ids
      * @param {string} symbol not used by cancelOrders()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) != null)) {
             throw new BadRequest((this.id + " cancelOrderWs does not allow filtering by symbol"));
         }
@@ -1546,7 +1459,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         String messageHash = String.valueOf(this.requestId());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("cancel-orders", ids);
-        Map<String, Object> data = this.extend(_m0, parameters);
+        Map<String, Object> data = this.extend(_m0, params);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("e", "mass-cancel-place-orders");
@@ -1563,8 +1476,8 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         //        "placed-cancelled": []
         //    }
         //
-        List<Object> canceledOrders = (List<Object>) (Object) (this.safeList(response, "cancel-orders", (List<Object>) null));
-        return this.parseOrders(canceledOrders, (Map<String, Object>) null, null, null, parameters);
+        List<Object> canceledOrders = this.safeList(response, "cancel-orders", null);
+        return BaseExchange.toArray(this.parseOrders(canceledOrders, null, null, null, params), Order.class, Order::new);
     }
 
     public void resolveData(Client client, Map<String, Object> message) {
@@ -1585,7 +1498,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         //    "ok": "ok"
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", (List<Object>) null));
+        List<Object> data = this.safeList(message, "data", null);
         String messageHash = this.safeString(message, "oid");
         (client).resolve(data, messageHash);
     }
@@ -1700,12 +1613,12 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         }
     }
 
-    public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Boolean> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Boolean authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Client client = this.client(url);
         String messageHash = "authenticated";
@@ -1723,7 +1636,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
             _m1.put("signature", (signature).toUpperCase());
             _m1.put("timestamp", nonce);
             request.put("auth", _m1);
-            this.<Object>watch(url, messageHash, this.extend(request, parameters), messageHash, null);
+            this.<Object>watch(url, messageHash, this.extend(request, params), messageHash, null);
         }
         return (Boolean) ((future).getFuture().join());
     }

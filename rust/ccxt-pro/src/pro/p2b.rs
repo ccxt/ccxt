@@ -142,13 +142,13 @@ impl P2b {
         let mut timeframe: String = timeframe.unwrap_or("15m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut timeframes: Dict = (if let Value::Dict(__d) = self.options.get("timeframes").unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
-            let channel: Option<i64> = self.safe_integer(&(timeframes), &(timeframe), &[]).as_i64();
+            let channel: Option<i64> = self.safe_integer_i64(&(timeframes), &(timeframe));
             if (channel).is_none() {
                 panic!("{}", bad_request(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOHLCV cannot take a timeframe of ", timeframe)));
             }
@@ -166,7 +166,7 @@ impl P2b {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -188,7 +188,7 @@ impl P2b {
 
     pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -223,7 +223,7 @@ impl P2b {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return IntoRaw::into_raw(self.watch_trades_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, since, limit, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -233,7 +233,7 @@ impl P2b {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -269,7 +269,7 @@ impl P2b {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -320,7 +320,7 @@ impl P2b {
             let mut timeframe: Option<String> = (if (timeframeId).is_none() { (channel).clone() } else { timeframeId });
             let mut symbolOhlcvs: Dict = self.safe_dict_or(&(Value::from(&self.ohlcvs)), &(symbol), Value::Null);
             if !((symbolOhlcvs).contains_key((timeframe).as_deref().unwrap_or(""))) {
-                let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+                let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
                 CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
                 { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
             }
@@ -358,7 +358,7 @@ impl P2b {
         let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         if !(self.trades.has(&(symbol))) {
-            let tradesLimit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let tradesLimit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(tradesLimit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut tradesArray: Option<Cache> = self.trades.lookup(&(symbol));
@@ -462,7 +462,7 @@ impl P2b {
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         let mut messageHash: String = format!("{}{}", "orderbook::", symbol);
         let mut subscription: Dict = self.safe_dict_or(&((client).subscriptions), &(messageHash), Value::Null);
-        let limit: Option<i64> = self.safe_integer_k(&(subscription), "limit", &[]).as_i64();
+        let limit: Option<i64> = self.safe_integer_k_i64(&(subscription), "limit");
         if !(self.orderbooks.has(&(symbol))) {
             { let __key = &(symbol); let __book = self.order_book(&[Value::Dict({ let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from((symbol).as_str())); Arc::new(__m) }), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, __key, __book); }
         }
@@ -482,8 +482,8 @@ impl P2b {
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                     let mut bid: Option<List> = self.safe_list_o(&(bids), &(i));
-                    let price: Option<f64> = self.safe_number(&(bid), Value::from(0i64), &[]).as_f64();
-                    let amount: Option<f64> = self.safe_number(&(bid), Value::from(1i64), &[]).as_f64();
+                    let price: Option<f64> = self.safe_number_f64(&(bid), Value::from(0i64));
+                    let amount: Option<f64> = self.safe_number_f64(&(bid), Value::from(1i64));
                     let mut bookSide: Side = Side::of((orderbook).book_field("bids"));
                     { (bookSide).store(price, amount); };
                 }
@@ -497,8 +497,8 @@ impl P2b {
                 let mut __first_6 = true;
                 while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
                     let mut ask: Option<List> = self.safe_list_o(&(asks), &(i));
-                    let price: Option<f64> = self.safe_number(&(ask), Value::from(0i64), &[]).as_f64();
-                    let amount: Option<f64> = self.safe_number(&(ask), Value::from(1i64), &[]).as_f64();
+                    let price: Option<f64> = self.safe_number_f64(&(ask), Value::from(0i64));
+                    let amount: Option<f64> = self.safe_number_f64(&(ask), Value::from(1i64));
                     let mut bookside: Side = Side::of((orderbook).book_field("asks"));
                     { (bookside).store(price, amount); };
                 }
@@ -552,7 +552,7 @@ impl P2b {
         //        id: 1706539608030
         //    }
         //
-        let _ = self.safe_integer_k(message, "id", &[]).as_i64().unwrap_or(self.milliseconds());
+        let _ = self.safe_integer_k_i64(message, "id").unwrap_or(self.milliseconds());
         return Arc::clone(message);
     }
 

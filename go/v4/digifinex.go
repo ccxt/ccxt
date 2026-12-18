@@ -651,7 +651,7 @@ func (this *Digifinex) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Digifinex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -768,7 +768,6 @@ func (this *Digifinex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], 
 		}
 	}
 	ch <- AsyncResult[map[string]any]{Value: result}
-	return nil
 }
 
 /**
@@ -787,7 +786,7 @@ func (this *Digifinex) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Digifinex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -799,14 +798,13 @@ func (this *Digifinex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]MarketInterface]{Value: r.Value}
-		return nil
+		return
 	}
 	r1 := <-this.FetchMarketsV1Async(params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: r1.Value}
-	return nil
 }
 
 func (this *Digifinex) FetchMarketsV2Async(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
@@ -814,7 +812,7 @@ func (this *Digifinex) FetchMarketsV2Async(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchMarketsV2Body(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Digifinex) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1015,7 +1013,6 @@ func (this *Digifinex) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface]
 		})
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
-	return nil
 }
 
 func (this *Digifinex) FetchMarketsV1Async(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
@@ -1023,7 +1020,7 @@ func (this *Digifinex) FetchMarketsV1Async(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchMarketsV1Body(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchMarketsV1Body(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Digifinex) fetchMarketsV1Body(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1113,7 +1110,6 @@ func (this *Digifinex) fetchMarketsV1Body(ch chan AsyncResult[[]MarketInterface]
 		})
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
-	return nil
 }
 
 func (this *Digifinex) ParseBalanceList(response []any) map[string]any {
@@ -1151,9 +1147,17 @@ func (this *Digifinex) ParseBalanceList(response []any) map[string]any {
 		var account map[string]any = this.Account()
 		var free *string = this.SafeString2(balance, "free", "avail_balance")
 		var total *string = this.SafeString2(balance, "total", "equity")
-		account["free"] = free
+		if free != nil {
+			account["free"] = *free
+		} else {
+			account["free"] = nil
+		}
 		account["used"] = Precise.StringSub(total, free)
-		account["total"] = total
+		if total != nil {
+			account["total"] = *total
+		} else {
+			account["total"] = nil
+		}
 		if code != nil {
 			result[*code] = account
 		}
@@ -1177,7 +1181,7 @@ func (this *Digifinex) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Digifinex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1245,7 +1249,6 @@ func (this *Digifinex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalA
 		balances = []any{}
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(balances))}
-	return nil
 }
 
 func (this *Digifinex) FetchBalanceResponseAsync(isMargin bool, marketType string, query map[string]any) <-chan AsyncResult[map[string]any] {
@@ -1253,7 +1256,7 @@ func (this *Digifinex) FetchBalanceResponseAsync(isMargin bool, marketType strin
 	go this.fetchBalanceResponseBody(ch, isMargin, marketType, query)
 	return ch
 }
-func (this *Digifinex) fetchBalanceResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) any {
+func (this *Digifinex) fetchBalanceResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isMargin {
@@ -1262,21 +1265,21 @@ func (this *Digifinex) fetchBalanceResponseBody(ch chan AsyncResult[map[string]a
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	} else if marketType == "spot" {
 		r1 := <-this.PrivateSpotGetSpotAssets(query)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if marketType == "swap" {
 		r2 := <-this.PrivateSwapGetAccountBalance(query)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r2.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchBalance() not support this market type"))
 	}
@@ -1298,7 +1301,7 @@ func (this *Digifinex) FetchOrderBookAsync(symbol string, optionalArgs ...any) <
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Digifinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1313,7 +1316,7 @@ func (this *Digifinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol
 	marketType, query := this.HandleMarketTypeAndParams("fetchOrderBook", market, params)
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	if marketType != nil && *marketType == "swap" {
 		request["instrument_id"] = market["id"]
@@ -1388,7 +1391,6 @@ func (this *Digifinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol
 		timestamp = this.SafeTimestamp(response, "date")
 	}
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderBook, market["symbol"], timestamp))}
-	return nil
 }
 
 /**
@@ -1406,7 +1408,7 @@ func (this *Digifinex) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Digifinex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1504,7 +1506,6 @@ func (this *Digifinex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], 
 		}
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -1522,7 +1523,7 @@ func (this *Digifinex) FetchTickerAsync(symbol string, optionalArgs ...any) <-ch
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Digifinex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1614,14 +1615,13 @@ func (this *Digifinex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol strin
 		ch <- AsyncResult[Ticker]{Value: this.ParseTicker(this.Extend(map[string]any{
 			"date": date,
 		}, firstTicker), market)}
-		return nil
+		return
 	}
 	dict2, _ := response["data"].(map[string]any)
 	if dict2 == nil {
 		dict2 = map[string]any{}
 	}
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(dict2, market)}
-	return nil
 }
 
 func (this *Digifinex) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -1884,7 +1884,7 @@ func (this *Digifinex) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*i
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Digifinex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1900,7 +1900,6 @@ func (this *Digifinex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs .
 	//     }
 	//
 	ch <- AsyncResult[*int64]{Value: this.SafeTimestamp(response, "server_time")}
-	return nil
 }
 
 /**
@@ -1916,7 +1915,7 @@ func (this *Digifinex) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchStatusBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
+func (this *Digifinex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1945,7 +1944,6 @@ func (this *Digifinex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs
 		"url":     nil,
 		"info":    response,
 	})}
-	return nil
 }
 
 /**
@@ -1965,7 +1963,7 @@ func (this *Digifinex) FetchTradesAsync(symbol string, since *int64, limit *int6
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Digifinex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Digifinex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1983,7 +1981,7 @@ func (this *Digifinex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol stri
 		if *this.SafeBool(market, "swap", false) {
 			request["limit"] = min(*limit, 100)
 		} else {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 	}
 	var isSwap bool = *this.SafeBool(market, "swap", false)
@@ -2051,7 +2049,6 @@ func (this *Digifinex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol stri
 	//
 	data, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
-	return nil
 }
 
 func (this *Digifinex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -2092,7 +2089,7 @@ func (this *Digifinex) FetchOHLCVAsync(symbol string, timeframe *string, since *
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Digifinex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Digifinex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -2113,7 +2110,11 @@ func (this *Digifinex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol strin
 	var candles []any
 	if *this.SafeBool(market, "swap", false) {
 		request["instrument_id"] = market["id"]
-		request["granularity"] = timeframe
+		if timeframe != nil {
+			request["granularity"] = *timeframe
+		} else {
+			request["granularity"] = nil
+		}
 		if limit != nil {
 			request["limit"] = min(*limit, 100)
 		}
@@ -2219,7 +2220,6 @@ func (this *Digifinex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol strin
 	//     }
 	//
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 /**
@@ -2246,7 +2246,7 @@ func (this *Digifinex) CreateOrderAsync(symbol string, typeVar string, side stri
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Digifinex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2290,9 +2290,12 @@ func (this *Digifinex) createOrderBody(ch chan AsyncResult[Order], symbol string
 	order["type"] = typeVar
 	order["side"] = side
 	order["amount"] = amount
-	order["price"] = price
+	if price != nil {
+		order["price"] = *price
+	} else {
+		order["price"] = nil
+	}
 	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
-	return nil
 }
 
 func (this *Digifinex) SubmitOrderAsync(request map[string]any, isSwap bool, isMargin bool) <-chan AsyncResult[map[string]any] {
@@ -2300,7 +2303,7 @@ func (this *Digifinex) SubmitOrderAsync(request map[string]any, isSwap bool, isM
 	go this.submitOrderBody(ch, request, isSwap, isMargin)
 	return ch
 }
-func (this *Digifinex) submitOrderBody(ch chan AsyncResult[map[string]any], request map[string]any, isSwap bool, isMargin bool) any {
+func (this *Digifinex) submitOrderBody(ch chan AsyncResult[map[string]any], request map[string]any, isSwap bool, isMargin bool) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isSwap {
@@ -2309,7 +2312,7 @@ func (this *Digifinex) submitOrderBody(ch chan AsyncResult[map[string]any], requ
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	}
 	if isMargin {
 		r1 := <-this.PrivateSpotPostMarginOrderNew(request)
@@ -2317,14 +2320,13 @@ func (this *Digifinex) submitOrderBody(ch chan AsyncResult[map[string]any], requ
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	}
 	r2 := <-this.PrivateSpotPostSpotOrderNew(request)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -2339,10 +2341,10 @@ func (this *Digifinex) submitOrderBody(ch chan AsyncResult[map[string]any], requ
  */
 func (this *Digifinex) CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.createOrdersBody(ch, orders, optionalArgs...)
+	go this.createOrdersBody(ch, orders)
 	return ch
 }
-func (this *Digifinex) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Digifinex) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if SafeMapIsNil(this.Markets) {
@@ -2450,7 +2452,6 @@ func (this *Digifinex) createOrdersBody(ch chan AsyncResult[[]Order], orders []m
 		result = append(result, individualOrder)
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(result, market))}
-	return nil
 }
 
 func (this *Digifinex) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
@@ -2548,8 +2549,16 @@ func (this *Digifinex) CreateOrderRequest(symbol *string, typeVar *string, side 
 		if price != nil {
 			request["price"] = this.PriceToPrecision(symbol, price)
 		}
-		request["order_type"] = orderType
-		request["size"] = amount // swap orders require the amount to be the number of contracts
+		if orderType != nil {
+			request["order_type"] = *orderType
+		} else {
+			request["order_type"] = nil
+		}
+		if amount != nil {
+			request["size"] = *amount
+		} else {
+			request["size"] = nil
+		} // swap orders require the amount to be the number of contracts
 		paramsRequest = this.OmitDict(paramsMarginMode, []string{"reduceOnly", "timeInForce", "postOnly"})
 	} else {
 		var tern13 int64
@@ -2601,7 +2610,11 @@ func (this *Digifinex) CreateOrderRequest(symbol *string, typeVar *string, side 
 		} else {
 			quantity = this.AmountToPrecision(symbol, amount)
 		}
-		request["amount"] = quantity
+		if quantity != nil {
+			request["amount"] = *quantity
+		} else {
+			request["amount"] = nil
+		}
 	}
 	if postOnly {
 		if postOnlyParsed != 0 {
@@ -2628,7 +2641,7 @@ func (this *Digifinex) CreateMarketBuyOrderWithCostAsync(symbol string, cost flo
 	go this.createMarketBuyOrderWithCostBody(ch, symbol, cost, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) any {
+func (this *Digifinex) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2648,7 +2661,6 @@ func (this *Digifinex) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Orde
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -2667,7 +2679,7 @@ func (this *Digifinex) CancelOrderAsync(id string, optionalArgs ...any) <-chan A
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Digifinex) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2693,7 +2705,11 @@ func (this *Digifinex) cancelOrderBody(ch chan AsyncResult[Order], id string, op
 		}
 		request["instrument_id"] = this.SafeString(market, "id")
 	} else {
-		request["market"] = marketType
+		if marketType != nil {
+			request["market"] = *marketType
+		} else {
+			request["market"] = nil
+		}
 	}
 	marginMode, query := this.HandleMarginModeAndParams("cancelOrder", paramsMarketType)
 	var isMargin bool = (marginMode != nil) || (marketType != nil && *marketType == "margin")
@@ -2738,13 +2754,13 @@ func (this *Digifinex) cancelOrderBody(ch chan AsyncResult[Order], id string, op
 			canceled = map[string]any{}
 		}
 		ch <- AsyncResult[Order]{Value: OrderFromMap(canceled)}
-		return nil
+		return
 	} else {
 		ch <- AsyncResult[Order]{Value: this.SafeOrder(map[string]any{
 			"info": response,
 			"id":   this.SafeString(response, "data"),
 		})}
-		return nil
+		return
 	}
 }
 
@@ -2753,7 +2769,7 @@ func (this *Digifinex) CancelOrderResponseAsync(isMargin bool, marketType string
 	go this.cancelOrderResponseBody(ch, isMargin, marketType, query)
 	return ch
 }
-func (this *Digifinex) cancelOrderResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) any {
+func (this *Digifinex) cancelOrderResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isMargin {
@@ -2762,21 +2778,21 @@ func (this *Digifinex) cancelOrderResponseBody(ch chan AsyncResult[map[string]an
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	} else if marketType == "spot" {
 		r1 := <-this.PrivateSpotPostSpotOrderCancel(query)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if marketType == "swap" {
 		r2 := <-this.PrivateSwapPostTradeCancelOrder(query)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r2.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " cancelOrder() not support this market type"))
 	}
@@ -2825,7 +2841,7 @@ func (this *Digifinex) CancelOrdersAsync(ids []string, optionalArgs ...any) <-ch
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Digifinex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2859,7 +2875,7 @@ func (this *Digifinex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []stri
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: r1.Value}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{
 		"market":   marketType,
@@ -2883,7 +2899,6 @@ func (this *Digifinex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []stri
 	//     }
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseCancelOrders(response))}
-	return nil
 }
 
 /**
@@ -2902,7 +2917,7 @@ func (this *Digifinex) CancelOrdersForSymbolsAsync(orders []map[string]any, opti
 	go this.cancelOrdersForSymbolsBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Digifinex) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2990,7 +3005,7 @@ func (this *Digifinex) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], 
 			})))
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(result)}
-		return nil
+		return
 	}
 	requestType, paramsRequest := this.HandleMarketTypeAndParams("cancelOrdersForSymbols", nil, params, "spot")
 	var request map[string]any = map[string]any{
@@ -3015,7 +3030,6 @@ func (this *Digifinex) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], 
 	//     }
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseCancelOrders(response, symbolsById))}
-	return nil
 }
 
 func (this *Digifinex) ParseOrderStatus(status *string) *string {
@@ -3212,7 +3226,7 @@ func (this *Digifinex) FetchOpenOrdersAsync(symbol *string, since *int64, limit 
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Digifinex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Digifinex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3234,13 +3248,17 @@ func (this *Digifinex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	var swap bool = (marketType != nil && *marketType == "swap")
 	if swap {
 		if since != nil {
-			request["start_timestamp"] = since
+			request["start_timestamp"] = *since
 		}
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 	} else {
-		request["market"] = marketType
+		if marketType != nil {
+			request["market"] = *marketType
+		} else {
+			request["market"] = nil
+		}
 	}
 	if market != nil {
 		var ptr1 string = "symbol"
@@ -3310,7 +3328,6 @@ func (this *Digifinex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	//
 	data, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 func (this *Digifinex) FetchOpenOrdersResponseAsync(isMargin bool, marketType string, query map[string]any) <-chan AsyncResult[map[string]any] {
@@ -3318,7 +3335,7 @@ func (this *Digifinex) FetchOpenOrdersResponseAsync(isMargin bool, marketType st
 	go this.fetchOpenOrdersResponseBody(ch, isMargin, marketType, query)
 	return ch
 }
-func (this *Digifinex) fetchOpenOrdersResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) any {
+func (this *Digifinex) fetchOpenOrdersResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isMargin {
@@ -3327,21 +3344,21 @@ func (this *Digifinex) fetchOpenOrdersResponseBody(ch chan AsyncResult[map[strin
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	} else if marketType == "spot" {
 		r1 := <-this.PrivateSpotGetSpotOrderCurrent(query)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if marketType == "swap" {
 		r2 := <-this.PrivateSwapGetTradeOpenOrders(query)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r2.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchOpenOrders() not support this market type"))
 	}
@@ -3364,7 +3381,7 @@ func (this *Digifinex) FetchOrdersAsync(symbol *string, since *int64, limit *int
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Digifinex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Digifinex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3385,10 +3402,14 @@ func (this *Digifinex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 	var request map[string]any = map[string]any{}
 	if marketType != nil && *marketType == "swap" {
 		if since != nil {
-			request["start_timestamp"] = since
+			request["start_timestamp"] = *since
 		}
 	} else {
-		request["market"] = marketType
+		if marketType != nil {
+			request["market"] = *marketType
+		} else {
+			request["market"] = nil
+		}
 		if since != nil {
 			request["start_time"] = int64(*since / 1000) // default 3 days from now, max 30 days
 		}
@@ -3403,7 +3424,7 @@ func (this *Digifinex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 		request[*marketIdRequest] = market["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var isMargin bool = (marginMode != nil) || (marketType != nil && *marketType == "margin")
 	r1 := <-this.FetchOrdersResponseAsync(isMargin, *marketType, this.Extend(request, query))
@@ -3464,7 +3485,6 @@ func (this *Digifinex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 	//
 	data, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 func (this *Digifinex) FetchOrdersResponseAsync(isMargin bool, marketType string, query map[string]any) <-chan AsyncResult[map[string]any] {
@@ -3472,7 +3492,7 @@ func (this *Digifinex) FetchOrdersResponseAsync(isMargin bool, marketType string
 	go this.fetchOrdersResponseBody(ch, isMargin, marketType, query)
 	return ch
 }
-func (this *Digifinex) fetchOrdersResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) any {
+func (this *Digifinex) fetchOrdersResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isMargin {
@@ -3481,21 +3501,21 @@ func (this *Digifinex) fetchOrdersResponseBody(ch chan AsyncResult[map[string]an
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	} else if marketType == "spot" {
 		r1 := <-this.PrivateSpotGetSpotOrderHistory(query)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if marketType == "swap" {
 		r2 := <-this.PrivateSwapGetTradeHistoryOrders(query)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r2.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchOrders() not support this market type"))
 	}
@@ -3517,7 +3537,7 @@ func (this *Digifinex) FetchOrderAsync(id string, optionalArgs ...any) <-chan As
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Digifinex) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3543,7 +3563,11 @@ func (this *Digifinex) fetchOrderBody(ch chan AsyncResult[Order], id string, opt
 			request["instrument_id"] = market["id"]
 		}
 	} else {
-		request["market"] = marketType
+		if marketType != nil {
+			request["market"] = *marketType
+		} else {
+			request["market"] = nil
+		}
 	}
 	var isMargin bool = (marginMode != nil) || (marketType != nil && *marketType == "margin")
 	r1 := <-this.FetchOrderResponseAsync(isMargin, *marketType, this.Extend(request, query))
@@ -3616,7 +3640,6 @@ func (this *Digifinex) fetchOrderBody(ch chan AsyncResult[Order], id string, opt
 		panic(OrderNotFound(this.Id + " fetchOrder() order " + idValue + " not found"))
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, order), market)}
-	return nil
 }
 
 func (this *Digifinex) FetchOrderResponseAsync(isMargin bool, marketType string, query map[string]any) <-chan AsyncResult[map[string]any] {
@@ -3624,7 +3647,7 @@ func (this *Digifinex) FetchOrderResponseAsync(isMargin bool, marketType string,
 	go this.fetchOrderResponseBody(ch, isMargin, marketType, query)
 	return ch
 }
-func (this *Digifinex) fetchOrderResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) any {
+func (this *Digifinex) fetchOrderResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isMargin {
@@ -3633,21 +3656,21 @@ func (this *Digifinex) fetchOrderResponseBody(ch chan AsyncResult[map[string]any
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	} else if marketType == "spot" {
 		r1 := <-this.PrivateSpotGetSpotOrder(query)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if marketType == "swap" {
 		r2 := <-this.PrivateSwapGetTradeOrderInfo(query)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r2.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchOrder() not support this market type"))
 	}
@@ -3670,7 +3693,7 @@ func (this *Digifinex) FetchMyTradesAsync(symbol *string, since *int64, limit *i
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Digifinex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Digifinex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3691,10 +3714,14 @@ func (this *Digifinex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *s
 	marginMode, query := this.HandleMarginModeAndParams("fetchMyTrades", paramsMarketType)
 	if marketType != nil && *marketType == "swap" {
 		if since != nil {
-			request["start_timestamp"] = since
+			request["start_timestamp"] = *since
 		}
 	} else {
-		request["market"] = marketType
+		if marketType != nil {
+			request["market"] = *marketType
+		} else {
+			request["market"] = nil
+		}
 		if since != nil {
 			request["start_time"] = int64(*since / 1000) // default 3 days from now, max 30 days
 		}
@@ -3709,7 +3736,7 @@ func (this *Digifinex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *s
 		request[*marketIdRequest] = this.SafeString(market, "id")
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var isMargin bool = (marginMode != nil) || (marketType != nil && *marketType == "margin")
 	r1 := <-this.FetchMyTradesResponseAsync(isMargin, *marketType, this.Extend(request, query))
@@ -3773,7 +3800,6 @@ func (this *Digifinex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *s
 		data, _ = response[*responseRequest].([]any)
 	}
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
-	return nil
 }
 
 func (this *Digifinex) FetchMyTradesResponseAsync(isMargin bool, marketType string, query map[string]any) <-chan AsyncResult[map[string]any] {
@@ -3781,7 +3807,7 @@ func (this *Digifinex) FetchMyTradesResponseAsync(isMargin bool, marketType stri
 	go this.fetchMyTradesResponseBody(ch, isMargin, marketType, query)
 	return ch
 }
-func (this *Digifinex) fetchMyTradesResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) any {
+func (this *Digifinex) fetchMyTradesResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isMargin {
@@ -3790,21 +3816,21 @@ func (this *Digifinex) fetchMyTradesResponseBody(ch chan AsyncResult[map[string]
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	} else if marketType == "spot" {
 		r1 := <-this.PrivateSpotGetSpotMytrades(query)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if marketType == "swap" {
 		r2 := <-this.PrivateSwapGetTradeHistoryTrades(query)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r2.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchMyTrades() not support this market type"))
 	}
@@ -3883,7 +3909,7 @@ func (this *Digifinex) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchLedgerBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
+func (this *Digifinex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3901,10 +3927,14 @@ func (this *Digifinex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optio
 	marginMode, query := this.HandleMarginModeAndParams("fetchLedger", paramsMarketType)
 	if marketType != nil && *marketType == "swap" {
 		if since != nil {
-			request["start_timestamp"] = since
+			request["start_timestamp"] = *since
 		}
 	} else {
-		request["market"] = marketType
+		if marketType != nil {
+			request["market"] = *marketType
+		} else {
+			request["market"] = nil
+		}
 		if since != nil {
 			request["start_time"] = int64(*since / 1000) // default 3 days from now, max 30 days
 		}
@@ -3921,7 +3951,7 @@ func (this *Digifinex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optio
 		request[*currencyIdRequest] = currency["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var isMargin bool = (marginMode != nil) || (marketType != nil && *marketType == "margin")
 	r1 := <-this.FetchLedgerResponseAsync(isMargin, *marketType, this.Extend(request, query))
@@ -3978,7 +4008,6 @@ func (this *Digifinex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optio
 		ledger = rows4
 	}
 	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(ledger, currency, since, limit))}
-	return nil
 }
 
 func (this *Digifinex) FetchLedgerResponseAsync(isMargin bool, marketType string, query map[string]any) <-chan AsyncResult[map[string]any] {
@@ -3986,7 +4015,7 @@ func (this *Digifinex) FetchLedgerResponseAsync(isMargin bool, marketType string
 	go this.fetchLedgerResponseBody(ch, isMargin, marketType, query)
 	return ch
 }
-func (this *Digifinex) fetchLedgerResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) any {
+func (this *Digifinex) fetchLedgerResponseBody(ch chan AsyncResult[map[string]any], isMargin bool, marketType string, query map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isMargin {
@@ -3995,21 +4024,21 @@ func (this *Digifinex) fetchLedgerResponseBody(ch chan AsyncResult[map[string]an
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	} else if marketType == "spot" {
 		r1 := <-this.PrivateSpotGetSpotFinancelog(query)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if marketType == "swap" {
 		r2 := <-this.PrivateSwapGetAccountFinanceRecord(query)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r2.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchLedger() not support this market type"))
 	}
@@ -4051,7 +4080,7 @@ func (this *Digifinex) FetchDepositAddressAsync(code string, optionalArgs ...any
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Digifinex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4094,7 +4123,6 @@ func (this *Digifinex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddres
 		panic(InvalidAddress(this.Id + " fetchDepositAddress() did not return an address for " + code + " - create the deposit address in the user settings on the exchange website first."))
 	}
 	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(address)}
-	return nil
 }
 
 func (this *Digifinex) FetchTransactionsByTypeAsync(typeVar *string, optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
@@ -4102,7 +4130,7 @@ func (this *Digifinex) FetchTransactionsByTypeAsync(typeVar *string, optionalArg
 	go this.fetchTransactionsByTypeBody(ch, typeVar, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchTransactionsByTypeBody(ch chan AsyncResult[[]Transaction], typeVar *string, optionalArgs ...any) any {
+func (this *Digifinex) fetchTransactionsByTypeBody(ch chan AsyncResult[[]Transaction], typeVar *string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4164,7 +4192,6 @@ func (this *Digifinex) fetchTransactionsByTypeBody(ch chan AsyncResult[[]Transac
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit, map[string]any{
 		"type": typeVar,
 	}))}
-	return nil
 }
 
 /**
@@ -4183,7 +4210,7 @@ func (this *Digifinex) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Digifinex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4196,7 +4223,6 @@ func (this *Digifinex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], opt
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Transaction]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4215,7 +4241,7 @@ func (this *Digifinex) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncRe
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Digifinex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4228,7 +4254,6 @@ func (this *Digifinex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], 
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Transaction]{Value: r.Value}
-	return nil
 }
 
 func (this *Digifinex) ParseTransactionStatus(status *string) *string {
@@ -4399,7 +4424,7 @@ func (this *Digifinex) TransferAsync(code string, amount float64, fromAccount st
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Digifinex) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4430,13 +4455,37 @@ func (this *Digifinex) transferBody(ch chan AsyncResult[TransferEntry], code str
 			tern2 = 2
 		}
 		request["type"] = tern2 // 1 = spot to swap, 2 = swap to spot
-		request["currency"] = currencyId
-		request["transfer_amount"] = amountString
+		if currencyId != nil {
+			request["currency"] = *currencyId
+		} else {
+			request["currency"] = nil
+		}
+		if amountString != nil {
+			request["transfer_amount"] = *amountString
+		} else {
+			request["transfer_amount"] = nil
+		}
 	} else {
-		request["currency_mark"] = currencyId
-		request["num"] = amountString
-		request["from"] = fromId // 1 = SPOT, 2 = MARGIN, 3 = OTC
-		request["to"] = toId     // 1 = SPOT, 2 = MARGIN, 3 = OTC
+		if currencyId != nil {
+			request["currency_mark"] = *currencyId
+		} else {
+			request["currency_mark"] = nil
+		}
+		if amountString != nil {
+			request["num"] = *amountString
+		} else {
+			request["num"] = nil
+		}
+		if fromId != nil {
+			request["from"] = *fromId
+		} else {
+			request["from"] = nil
+		} // 1 = SPOT, 2 = MARGIN, 3 = OTC
+		if toId != nil {
+			request["to"] = *toId
+		} else {
+			request["to"] = nil
+		} // 1 = SPOT, 2 = MARGIN, 3 = OTC
 	}
 	var requestParams map[string]any = this.Extend(request, params)
 	var tern3 map[string]any
@@ -4458,7 +4507,6 @@ func (this *Digifinex) transferBody(ch chan AsyncResult[TransferEntry], code str
 		panic(NullResponse(this.Id + " transfer() returned empty response"))
 	}
 	ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(response, currency)}
-	return nil
 }
 
 /**
@@ -4477,7 +4525,7 @@ func (this *Digifinex) WithdrawAsync(code string, amount float64, address string
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Digifinex) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4497,7 +4545,11 @@ func (this *Digifinex) withdrawBody(ch chan AsyncResult[Transaction], code strin
 		"currency": currency["id"],
 	}
 	if tagWithdrawTag != nil {
-		request["memo"] = tagWithdrawTag
+		if tagWithdrawTag != nil {
+			request["memo"] = *tagWithdrawTag
+		} else {
+			request["memo"] = nil
+		}
 	}
 	r1 := <-this.PrivateSpotPostWithdrawNew(this.Extend(request, paramsWithdrawTag))
 	if r1.Err != nil {
@@ -4511,7 +4563,6 @@ func (this *Digifinex) withdrawBody(ch chan AsyncResult[Transaction], code strin
 	//     }
 	//
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
 
 func (this *Digifinex) FetchBorrowInterestAsync(optionalArgs ...any) <-chan AsyncResult[[]BorrowInterest] {
@@ -4519,7 +4570,7 @@ func (this *Digifinex) FetchBorrowInterestAsync(optionalArgs ...any) <-chan Asyn
 	go this.fetchBorrowInterestBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInterest], optionalArgs ...any) any {
+func (this *Digifinex) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInterest], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4571,7 +4622,6 @@ func (this *Digifinex) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInter
 	}
 	var interest []any = this.ParseBorrowInterests(rows, market)
 	ch <- AsyncResult[[]BorrowInterest]{Value: BorrowInterestsFromList(this.FilterByCurrencySinceLimit(interest, code, since, limit, false))}
-	return nil
 }
 
 func (this *Digifinex) ParseBorrowInterest(info map[string]any, optionalArgs ...any) BorrowInterest {
@@ -4629,7 +4679,7 @@ func (this *Digifinex) FetchCrossBorrowRateAsync(code string, optionalArgs ...an
 	go this.fetchCrossBorrowRateBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowRate], code string, optionalArgs ...any) any {
+func (this *Digifinex) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowRate], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4673,7 +4723,6 @@ func (this *Digifinex) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowR
 	}
 	var currency map[string]any = this.Currency(&code)
 	ch <- AsyncResult[CrossBorrowRate]{Value: CrossBorrowRateFromMap(this.ParseBorrowRate(result, currency))}
-	return nil
 }
 
 /**
@@ -4689,7 +4738,7 @@ func (this *Digifinex) FetchCrossBorrowRatesAsync(optionalArgs ...any) <-chan As
 	go this.fetchCrossBorrowRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[string]CrossBorrowRate], optionalArgs ...any) any {
+func (this *Digifinex) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[string]CrossBorrowRate], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4726,7 +4775,6 @@ func (this *Digifinex) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[string]
 		result = []any{}
 	}
 	ch <- AsyncResult[map[string]CrossBorrowRate]{Value: CrossBorrowRateMapFromMap(this.ParseBorrowRates(result, "currency"))}
-	return nil
 }
 
 func (this *Digifinex) ParseBorrowRate(info any, optionalArgs ...any) map[string]any {
@@ -4786,7 +4834,7 @@ func (this *Digifinex) FetchFundingRateAsync(symbol string, optionalArgs ...any)
 	go this.fetchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *Digifinex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4825,7 +4873,6 @@ func (this *Digifinex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], sy
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(data, market)}
-	return nil
 }
 
 /**
@@ -4842,7 +4889,7 @@ func (this *Digifinex) FetchFundingIntervalAsync(symbol string, optionalArgs ...
 	go this.fetchFundingIntervalBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchFundingIntervalBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *Digifinex) fetchFundingIntervalBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4851,7 +4898,6 @@ func (this *Digifinex) fetchFundingIntervalBody(ch chan AsyncResult[FundingRate]
 		panic(r.Err)
 	}
 	ch <- AsyncResult[FundingRate]{Value: r.Value}
-	return nil
 }
 
 func (this *Digifinex) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
@@ -4920,7 +4966,7 @@ func (this *Digifinex) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan 
 	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) any {
+func (this *Digifinex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4944,10 +4990,10 @@ func (this *Digifinex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]Funding
 		"instrument_id": market["id"],
 	}
 	if since != nil {
-		request["start_timestamp"] = since
+		request["start_timestamp"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PublicSwapGetPublicFundingRateHistory(this.Extend(request, params))
 	if r1.Err != nil {
@@ -4987,7 +5033,6 @@ func (this *Digifinex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]Funding
 	}
 	var sorted []any = this.SortBy(rates, "timestamp")
 	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -5004,7 +5049,7 @@ func (this *Digifinex) FetchTradingFeeAsync(symbol string, optionalArgs ...any) 
 	go this.fetchTradingFeeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) any {
+func (this *Digifinex) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5041,7 +5086,6 @@ func (this *Digifinex) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterfa
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[TradingFeeInterface]{Value: this.ParseTradingFee(data, market)}
-	return nil
 }
 
 func (this *Digifinex) ParseTradingFee(fee map[string]any, optionalArgs ...any) TradingFeeInterface {
@@ -5080,7 +5124,7 @@ func (this *Digifinex) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Digifinex) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5212,7 +5256,6 @@ func (this *Digifinex) fetchPositionsBody(ch chan AsyncResult[[]Position], optio
 		result = append(result, parsedPosition)
 	}
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -5230,7 +5273,7 @@ func (this *Digifinex) FetchPositionAsync(symbol string, optionalArgs ...any) <-
 	go this.fetchPositionBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) any {
+func (this *Digifinex) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5348,12 +5391,12 @@ func (this *Digifinex) fetchPositionBody(ch chan AsyncResult[Position], symbol s
 	var position map[string]any = PositionToMap(this.ParsePosition(dict7, market))
 	if marketType == "swap" {
 		ch <- AsyncResult[Position]{Value: PositionFromMap(position)}
-		return nil
+		return
 	} else {
 		position["collateral"] = this.SafeNumber(response, "margin")
 		position["marginRatio"] = this.SafeNumber(response, "margin_rate")
 		ch <- AsyncResult[Position]{Value: PositionFromMap(position)}
-		return nil
+		return
 	}
 }
 
@@ -5492,7 +5535,7 @@ func (this *Digifinex) SetLeverageAsync(leverage int64, optionalArgs ...any) <-c
 	go this.setLeverageBody(ch, leverage, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+func (this *Digifinex) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5528,7 +5571,11 @@ func (this *Digifinex) setLeverageBody(ch chan AsyncResult[map[string]any], leve
 		}
 		var ptr2 string = tern1
 		marginMode = &ptr2
-		request["margin_mode"] = marginMode
+		if marginMode != nil {
+			request["margin_mode"] = *marginMode
+		} else {
+			request["margin_mode"] = nil
+		}
 	}
 	var omitKeys []string = []string{}
 	if marginMode != nil {
@@ -5539,7 +5586,7 @@ func (this *Digifinex) setLeverageBody(ch chan AsyncResult[map[string]any], leve
 	var isIsolated bool = (marginMode != nil && *marginMode == "isolated")
 	if isIsolated {
 		if side != nil {
-			request["side"] = side
+			request["side"] = *side
 		} else {
 			this.CheckRequiredArgument("setLeverage", side, "side", []string{"long", "short"})
 		}
@@ -5553,7 +5600,6 @@ func (this *Digifinex) setLeverageBody(ch chan AsyncResult[map[string]any], leve
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -5572,7 +5618,7 @@ func (this *Digifinex) FetchTransfersAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchTransfersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) any {
+func (this *Digifinex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5595,10 +5641,10 @@ func (this *Digifinex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], 
 		request["currency"] = this.SafeString(currency, "id")
 	}
 	if since != nil {
-		request["start_timestamp"] = since
+		request["start_timestamp"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit // default 20 max 100
+		request["limit"] = *limit // default 20 max 100
 	}
 	r1 := <-this.PrivateSwapGetAccountTransferRecord(this.Extend(request, params))
 	if r1.Err != nil {
@@ -5625,7 +5671,6 @@ func (this *Digifinex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], 
 		transfers = []any{}
 	}
 	ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(this.ParseTransfers(transfers, currency, since, limit))}
-	return nil
 }
 
 /**
@@ -5642,7 +5687,7 @@ func (this *Digifinex) FetchLeverageTiersAsync(optionalArgs ...any) <-chan Async
 	go this.fetchLeverageTiersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optionalArgs ...any) any {
+func (this *Digifinex) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5693,7 +5738,6 @@ func (this *Digifinex) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers]
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	ch <- AsyncResult[LeverageTiers]{Value: LeverageTiersFromMap(this.ParseLeverageTiers(data, symbolsNormalized, "instrument_id"))}
-	return nil
 }
 
 /**
@@ -5710,7 +5754,7 @@ func (this *Digifinex) FetchMarketLeverageTiersAsync(symbol string, optionalArgs
 	go this.fetchMarketLeverageTiersBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageTier], symbol string, optionalArgs ...any) any {
+func (this *Digifinex) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageTier], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5764,7 +5808,6 @@ func (this *Digifinex) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]Levera
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(this.ParseMarketLeverageTiers(data, market))}
-	return nil
 }
 
 func (this *Digifinex) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
@@ -5862,7 +5905,7 @@ func (this *Digifinex) FetchDepositWithdrawFeesAsync(optionalArgs ...any) <-chan
 	go this.fetchDepositWithdrawFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]DepositWithdrawFee], optionalArgs ...any) any {
+func (this *Digifinex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]DepositWithdrawFee], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var codes []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5909,7 +5952,6 @@ func (this *Digifinex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[stri
 	//
 	data, _ := response["data"].([]any)
 	ch <- AsyncResult[map[string]DepositWithdrawFee]{Value: DepositWithdrawFeeMapFromMap(this.ParseDepositWithdrawFees(data, codes))}
-	return nil
 }
 
 func (this *Digifinex) ParseDepositWithdrawFees(response []any, optionalArgs ...any) map[string]any {
@@ -6029,7 +6071,7 @@ func (this *Digifinex) AddMarginAsync(symbol string, amount float64, optionalArg
 	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Digifinex) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -6041,7 +6083,6 @@ func (this *Digifinex) addMarginBody(ch chan AsyncResult[MarginModification], sy
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -6060,7 +6101,7 @@ func (this *Digifinex) ReduceMarginAsync(symbol string, amount float64, optional
 	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Digifinex) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -6072,7 +6113,6 @@ func (this *Digifinex) reduceMarginBody(ch chan AsyncResult[MarginModification],
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 func (this *Digifinex) ModifyMarginHelperAsync(symbol string, amount *float64, typeVar *int64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
@@ -6080,7 +6120,7 @@ func (this *Digifinex) ModifyMarginHelperAsync(symbol string, amount *float64, t
 	go this.modifyMarginHelperBody(ch, symbol, amount, typeVar, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount *float64, typeVar *int64, optionalArgs ...any) any {
+func (this *Digifinex) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount *float64, typeVar *int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -6128,7 +6168,6 @@ func (this *Digifinex) modifyMarginHelperBody(ch chan AsyncResult[MarginModifica
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(data, market), map[string]any{
 		"status": status,
 	}))}
-	return nil
 }
 
 func (this *Digifinex) ParseMarginModification(data map[string]any, optionalArgs ...any) map[string]any {
@@ -6181,7 +6220,7 @@ func (this *Digifinex) FetchFundingHistoryAsync(optionalArgs ...any) <-chan Asyn
 	go this.fetchFundingHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
+func (this *Digifinex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -6202,10 +6241,10 @@ func (this *Digifinex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHist
 		requestUntil["instrument_id"] = market["id"]
 	}
 	if limit != nil {
-		requestUntil["limit"] = limit
+		requestUntil["limit"] = *limit
 	}
 	if since != nil {
-		requestUntil["start_timestamp"] = since
+		requestUntil["start_timestamp"] = *since
 	}
 	r1 := <-this.PrivateSwapGetAccountFundingFee(this.Extend(requestUntil, paramsUntil))
 	if r1.Err != nil {
@@ -6230,7 +6269,6 @@ func (this *Digifinex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHist
 		data = []any{}
 	}
 	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.ParseIncomes(data, market, since, limit))}
-	return nil
 }
 
 func (this *Digifinex) ParseIncome(income map[string]any, optionalArgs ...any) map[string]any {
@@ -6272,7 +6310,7 @@ func (this *Digifinex) SetMarginModeAsync(marginMode string, optionalArgs ...any
 	go this.setMarginModeBody(ch, marginMode, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) any {
+func (this *Digifinex) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -6304,7 +6342,6 @@ func (this *Digifinex) setMarginModeBody(ch chan AsyncResult[map[string]any], ma
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Digifinex) Sign(path string, optionalArgs ...any) map[string]any {

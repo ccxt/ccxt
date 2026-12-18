@@ -27,9 +27,7 @@ public partial class kucoin : Exchange
     public async override Task<Int64> FetchTime(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple1 = this.handleMarketTypeAndParams("fetchTime", null, parameters);
-        string type = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple1[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTime", null, parameters);
         if ((((type != "spot")) && ((type != "margin"))))
         {
             //
@@ -72,12 +70,8 @@ public partial class kucoin : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         bool uta = false;
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchStatus", "uta", uta);
-        bool? utaOption = _tuple2.Item1;
-        IDictionary<string, object> paramsUta = _tuple2.Item2;
-        IList<object> _tuple3 = this.handleMarketTypeAndParams("fetchStatus", null, paramsUta);
-        string type = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple3[1]);
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchStatus", "uta", uta);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchStatus", null, paramsUta);
         if ((utaOption == true))
         {
             string defaultType = this.safeString(this.options, "defaultType", "spot");
@@ -155,13 +149,9 @@ public partial class kucoin : Exchange
         parameters ??= new Dictionary<string, object>();
         bool? fetchTickersFees = true;
         IDictionary<string, object> paramsRequest = null;
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "fetchTickersFees", true);
-        fetchTickersFees = _tuple4.Item1;
-        paramsRequest = _tuple4.Item2;
+        (fetchTickersFees, paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "fetchTickersFees", true);
         bool? uta = false;
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(paramsRequest, "fetchMarkets", "uta", uta);
-        uta = _tuple5.Item1;
-        paramsRequest = _tuple5.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "fetchMarkets", "uta", uta);
         if ((uta == true))
         {
             return await this.FetchUTAMarkets(paramsRequest);
@@ -179,20 +169,20 @@ public partial class kucoin : Exchange
         }
         bool fetchSpotMarkets = this.inArray("spot", types);
         fetchTickersFees = ((fetchTickersFees == true) && fetchSpotMarkets);
-        Task<Dictionary<string, object>>? _pt6 = null;
-        Task<Dictionary<string, object>>? _pt7 = null;
-        Task<Dictionary<string, object>>? _pt8 = null;
-        Task<Dictionary<string, object>>? _pt9 = null;
-        Task<List<ccxt.MarketInterface>>? _pt10 = null;
-        Task<bool>? _pt11 = null;
+        Task<Dictionary<string, object>>? _pt1 = null;
+        Task<Dictionary<string, object>>? _pt2 = null;
+        Task<Dictionary<string, object>>? _pt3 = null;
+        Task<Dictionary<string, object>>? _pt4 = null;
+        Task<List<ccxt.MarketInterface>>? _pt5 = null;
+        Task<bool>? _pt6 = null;
         List<Task> promises = new List<Task>();
         if (fetchSpotMarkets)
         {
-            promises.Add(_pt6 = this.publicGetSymbols(paramsRequest));
+            promises.Add(_pt1 = this.publicGetSymbols(paramsRequest));
         }
         if (requestMarginables)
         {
-            promises.Add(_pt7 = this.privateGetMarginSymbols(paramsRequest));
+            promises.Add(_pt2 = this.privateGetMarginSymbols(paramsRequest));
             //
             //    {
             //        "code": "200000",
@@ -204,7 +194,7 @@ public partial class kucoin : Exchange
             //                    "minFunds": "0.1"
             //                },
             //
-            promises.Add(_pt8 = this.privateGetIsolatedSymbols(paramsRequest));
+            promises.Add(_pt3 = this.privateGetIsolatedSymbols(paramsRequest));
         }
         if ((fetchTickersFees == true))
         {
@@ -233,25 +223,25 @@ public partial class kucoin : Exchange
             //                     "makerCoefficient": "1" // Maker Fee Coefficient
             //                 }
             //
-            promises.Add(_pt9 = this.publicGetMarketAllTickers(paramsRequest));
+            promises.Add(_pt4 = this.publicGetMarketAllTickers(paramsRequest));
         }
         if ((fetchContractMarkets == true))
         {
-            promises.Add(_pt10 = this.FetchContractMarkets(paramsRequest));
+            promises.Add(_pt5 = this.FetchContractMarkets(paramsRequest));
         }
         if (credentialsSet)
         {
             // load migration status for account
-            promises.Add(_pt11 = this.loadMigrationStatus());
+            promises.Add(_pt6 = this.loadMigrationStatus());
         }
         await Task.WhenAll(promises);
         List<object> responses = new List<object>();
+        if (_pt1 != null) { responses.Add(_pt1.Result); }
+        if (_pt2 != null) { responses.Add(_pt2.Result); }
+        if (_pt3 != null) { responses.Add(_pt3.Result); }
+        if (_pt4 != null) { responses.Add(_pt4.Result); }
+        if (_pt5 != null) { responses.Add(ccxt.BaseExchange.FromMarketInterfaceList(_pt5.Result)); }
         if (_pt6 != null) { responses.Add(_pt6.Result); }
-        if (_pt7 != null) { responses.Add(_pt7.Result); }
-        if (_pt8 != null) { responses.Add(_pt8.Result); }
-        if (_pt9 != null) { responses.Add(_pt9.Result); }
-        if (_pt10 != null) { responses.Add(ccxt.BaseExchange.FromMarketInterfaceList(_pt10.Result)); }
-        if (_pt11 != null) { responses.Add(_pt11.Result); }
         List<object> symbolsData = new List<object>();
         if (fetchSpotMarkets)
         {
@@ -622,7 +612,7 @@ public partial class kucoin : Exchange
         return true;
     }
 
-    public virtual List<object> handleHfAndParams(IDictionary<string, object> parameters = null)
+    public virtual (bool?, IDictionary<string, object>) handleHfAndParams(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         bool? migrated = this.safeBool(this.options, "hf", false);
@@ -631,14 +621,12 @@ public partial class kucoin : Exchange
         {
             hf = true;
         }
-        IList<object> _tuple12 = this.handleParamBool(parameters, "hf");
-        bool? hfParam = ((bool?)_tuple12[0]);
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)_tuple12[1]);
+        (bool? hfParam, IDictionary<string, object> paramsOmitted) = this.handleParamBool(parameters, "hf");
         if ((hfParam != null))
         {
             hf = ((hfParam == true));
         }
-        return new List<object>() { hf, paramsOmitted };
+        return (hf, paramsOmitted);
     }
 
     /**
@@ -659,9 +647,7 @@ public partial class kucoin : Exchange
         {
             uta = await this.isUTAEnabled();
         }
-        (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "uta", uta);
-        bool? utaOption = _tuple13.Item1;
-        IDictionary<string, object> paramsUta = _tuple13.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "uta", uta);
         List<object> currencies = new List<object>();
         if ((utaOption == true))
         {
@@ -753,9 +739,7 @@ public partial class kucoin : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple14 = this.handleOptionBoolAndParams(parameters, "fetchAccounts", "uta", uta);
-        bool? utaOption = _tuple14.Item1;
-        IDictionary<string, object> paramsUta = _tuple14.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchAccounts", "uta", uta);
         List<object> data = new List<object>();
         if ((utaOption == true))
         {
@@ -836,9 +820,7 @@ public partial class kucoin : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple15 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple15.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple15.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode != null))
         {
             string _netIdTmp = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));
@@ -873,9 +855,7 @@ public partial class kucoin : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple16 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple16.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple16.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode != null))
         {
             string _netIdTmp = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));
@@ -1241,9 +1221,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true);
         bool uta = false;
-        (bool?, IDictionary<string, object>) _tuple17 = this.handleOptionBoolAndParams(parameters, "fetchTickers", "uta", uta);
-        bool? utaOption = _tuple17.Item1;
-        IDictionary<string, object> paramsUta = _tuple17.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchTickers", "uta", uta);
         string tradeType = this.safeString(paramsUta, "tradeType");
         IDictionary<string, object> firstMarket = null;
         if ((symbolsNormalized != null))
@@ -1254,9 +1232,7 @@ public partial class kucoin : Exchange
                 firstMarket = this.market(firstSymbol);
             }
         }
-        IList<object> _tuple18 = this.handleMarketTypeAndParams("fetchTickers", firstMarket, paramsUta);
-        string type = ((string)_tuple18[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple18[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", firstMarket, paramsUta);
         if ((((tradeType != null)) || (utaOption == true)))
         {
             if ((tradeType == null))
@@ -1352,9 +1328,7 @@ public partial class kucoin : Exchange
     public async override Task<ccxt.Tickers> FetchContractTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple19 = this.handleOptionStringAndParams(parameters, "fetchTickers", "method", "futuresPublicGetContractsActive");
-        string method = _tuple19.Item1;
-        IDictionary<string, object> paramsMethod = _tuple19.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(parameters, "fetchTickers", "method", "futuresPublicGetContractsActive");
         Dictionary<string, object> response = ((((method == "futuresPublicGetAllTickers"))) ? await this.futuresPublicGetAllTickers(paramsMethod) : await this.futuresPublicGetContractsActive(paramsMethod));
         //
         //    {
@@ -1467,13 +1441,9 @@ public partial class kucoin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         bool uta = false;
-        (bool?, IDictionary<string, object>) _tuple20 = this.handleOptionBoolAndParams(parameters, "fetchTicker", "uta", uta);
-        bool? utaOption = _tuple20.Item1;
-        IDictionary<string, object> paramsUta = _tuple20.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchTicker", "uta", uta);
         IDictionary<string, object> result = null;
-        IList<object> _tuple21 = this.handleMarketTypeAndParams("fetchTicker", market, paramsUta);
-        string type = ((string)_tuple21[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple21[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTicker", market, paramsUta);
         if ((utaOption == true))
         {
             request["tradeType"] = this.typeToTradeType(type);
@@ -1650,9 +1620,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) _tuple22 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "uta", false);
-        bool? uta = _tuple22.Item1;
-        IDictionary<string, object> paramsRequest = _tuple22.Item2;
+        (bool? uta, IDictionary<string, object> paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "uta", false);
         string priceType = this.safeString(paramsRequest, "price");
         // mark, index, premiumIndex price types are only available for UTA
         if (((uta == true) || ((priceType != null))))
@@ -1691,9 +1659,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         Int64 maxLimit = 1500L;
-        (bool?, IDictionary<string, object>) _tuple23 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple23.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple23.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchUTAOHLCV", this.FetchUTAOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
@@ -1722,9 +1688,7 @@ public partial class kucoin : Exchange
             request["startAt"] = this.parseToInt(Math.Floor(((((double)(now - ((limit ?? 0L) * duration)))) / ((double)denominator))));
         }
         request["endAt"] = this.parseToInt(Math.Floor((((double)(endAt ?? 0L)) / ((double)denominator))));
-        IList<object> _tuple24 = this.handleMarketTypeAndParams("fetchOHLCV", market, paramsPaginate);
-        string type = ((string)_tuple24[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple24[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOHLCV", market, paramsPaginate);
         if ((((type == "spot")) || ((type == "margin"))))
         {
             request["tradeType"] = "SPOT";
@@ -1734,9 +1698,7 @@ public partial class kucoin : Exchange
             request["tradeType"] = "FUTURES";
         }
         string priceType = null;
-        (string?, IDictionary<string, object>) _tuple25 = this.handleOptionStringAndParams(paramsMarketType, "fetchOHLCV", "price", priceType);
-        string priceTypePrice = _tuple25.Item1;
-        IDictionary<string, object> paramsPrice = _tuple25.Item2;
+        (string priceTypePrice, IDictionary<string, object> paramsPrice) = this.handleOptionStringAndParams(paramsMarketType, "fetchOHLCV", "price", priceType);
         if ((priceTypePrice != null))
         {
             Dictionary<string, object> priceTypes = new Dictionary<string, object>() { { "mark", "mark-price" }, { "index", "index-price" }, { "premiumIndex", "premium-index" } };
@@ -1789,9 +1751,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         Int64 maxLimit = 1500L;
-        (bool?, IDictionary<string, object>) _tuple26 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple26.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple26.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchSpotOHLCV", this.FetchSpotOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
@@ -1857,9 +1817,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         Int64 maxLimit = 200L;
-        (bool?, IDictionary<string, object>) _tuple27 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple27.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple27.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchContractOHLCV", this.FetchContractOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
@@ -1933,9 +1891,7 @@ public partial class kucoin : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple28 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple28.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple28.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode != null))
         {
             request["chain"] = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));
@@ -1982,15 +1938,11 @@ public partial class kucoin : Exchange
         }
         string accountType = "main";
         IDictionary<string, object> paramsRequest = null;
-        (string?, IDictionary<string, object>) _tuple29 = this.handleOptionStringAndParams(parameters, "fetchDepositAddress", "accountType", accountType);
-        accountType = _tuple29.Item1;
-        paramsRequest = _tuple29.Item2;
+        (accountType, paramsRequest) = this.handleOptionStringAndParams(parameters, "fetchDepositAddress", "accountType", accountType);
         IDictionary<string, object> accountsByType = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("accountsByType") ? this.options["accountsByType"] : null));
         string accountId = this.safeString(accountsByType, accountType, accountType);
         bool? uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple30 = this.handleOptionBoolAndParams(paramsRequest, "fetchDepositAddress", "uta", uta);
-        uta = _tuple30.Item1;
-        paramsRequest = _tuple30.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "fetchDepositAddress", "uta", uta);
         if ((accountId == "contract"))
         {
             return await this.FetchContractDepositAddress(code, paramsRequest);
@@ -2002,9 +1954,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
         string networkCode = null;
-        (string?, IDictionary<string, object>) _tuple31 = this.handleNetworkCodeAndParams(paramsRequest);
-        networkCode = _tuple31.Item1;
-        paramsRequest = _tuple31.Item2;
+        (networkCode, paramsRequest) = this.handleNetworkCodeAndParams(paramsRequest);
         if ((networkCode != null))
         {
             string _netIdTmp = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));
@@ -2111,16 +2061,12 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
         bool? uta = await this.isUTAEnabled();
         IDictionary<string, object> paramsRequest = null;
-        (bool?, IDictionary<string, object>) _tuple32 = this.handleOptionBoolAndParams(parameters, "fetchDepositAddressesByNetwork", "uta", uta);
-        uta = _tuple32.Item1;
-        paramsRequest = _tuple32.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchDepositAddressesByNetwork", "uta", uta);
         List<object> chains = new List<object>();
         if ((uta == true))
         {
             string networkCode = null;
-            (string?, IDictionary<string, object>) _tuple33 = this.handleNetworkCodeAndParams(paramsRequest);
-            networkCode = _tuple33.Item1;
-            paramsRequest = _tuple33.Item2;
+            (networkCode, paramsRequest) = this.handleNetworkCodeAndParams(paramsRequest);
             if ((networkCode != null))
             {
                 string _netIdTmp = this.networkCodeToId(networkCode, code);
@@ -2203,12 +2149,8 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         bool isAuthenticated = this.checkRequiredCredentials(false);
         bool uta = false;
-        (bool?, IDictionary<string, object>) _tuple34 = this.handleOptionBoolAndParams(parameters, "fetchOrderBook", "uta", uta);
-        bool? utaOption = _tuple34.Item1;
-        IDictionary<string, object> paramsUta = _tuple34.Item2;
-        IList<object> _tuple35 = this.handleMarketTypeAndParams("fetchOrderBook", market, paramsUta);
-        string type = ((string)_tuple35[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple35[1]);
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchOrderBook", "uta", uta);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrderBook", market, paramsUta);
         if ((utaOption == true))
         {
             // the endpoint returns a single level when limit is omitted and rejects values above 1000, so request the full book instead
@@ -2421,9 +2363,7 @@ public partial class kucoin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple36 = this.handleOptionBoolAndParams(parameters, "createOrder", "uta", uta);
-        bool? utaOption = _tuple36.Item1;
-        IDictionary<string, object> paramsUta = _tuple36.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "createOrder", "uta", uta);
         if ((utaOption == true))
         {
             return await this.CreateUtaOrder(symbol, type, side, amount, price, paramsUta);
@@ -2496,12 +2436,8 @@ public partial class kucoin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         bool? testOrder = this.safeBool(parameters, "test", false);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "test");
-        IList<object> _tuple37 = this.handleHfAndParams(paramsOmitted);
-        bool? hf = ((bool?)_tuple37[0]);
-        IDictionary<string, object> paramsHf = ((IDictionary<string, object>)_tuple37[1]);
-        (bool?, IDictionary<string, object>) _tuple38 = this.handleOptionBoolAndParams(paramsHf, "createOrder", "sync", false);
-        bool? useSync = _tuple38.Item1;
-        IDictionary<string, object> paramsSync = _tuple38.Item2;
+        (bool? hf, IDictionary<string, object> paramsHf) = this.handleHfAndParams(paramsOmitted);
+        (bool? useSync, IDictionary<string, object> paramsSync) = this.handleOptionBoolAndParams(paramsHf, "createOrder", "sync", false);
         this.checkTriggerPrices(paramsSync);
         double? triggerPrice = this.safeNumber2(paramsSync, "triggerPrice", "stopPrice");
         double? stopLossPrice = this.safeNumber(paramsSync, "stopLossPrice");
@@ -2583,9 +2519,7 @@ public partial class kucoin : Exchange
         string amountString = null;
         string costString = null;
         string marginMode = null;
-        (string?, IDictionary<string, object>) _tuple39 = this.handleMarginModeAndParams("createOrder", paramsOmitted);
-        marginMode = _tuple39.Item1;
-        paramsOmitted = _tuple39.Item2;
+        (marginMode, paramsOmitted) = this.handleMarginModeAndParams("createOrder", paramsOmitted);
         if ((type == "market"))
         {
             if ((quoteAmount != null))
@@ -2652,9 +2586,7 @@ public partial class kucoin : Exchange
             }
         }
         bool? postOnly = null;
-        IList<object> _tuple40 = this.handlePostOnly((type == "market"), false, paramsOmitted);
-        postOnly = ((bool?)_tuple40[0]);
-        paramsOmitted = ((IDictionary<string, object>)_tuple40[1]);
+        (postOnly, paramsOmitted) = this.handlePostOnly((type == "market"), false, paramsOmitted);
         if ((postOnly == true))
         {
             request["postOnly"] = true;
@@ -2867,9 +2799,7 @@ public partial class kucoin : Exchange
             }
         }
         bool? postOnly = null;
-        IList<object> _tuple41 = this.handlePostOnly((type == "market"), false, paramsOmitted);
-        postOnly = ((bool?)_tuple41[0]);
-        paramsOmitted = ((IDictionary<string, object>)_tuple41[1]);
+        (postOnly, paramsOmitted) = this.handlePostOnly((type == "market"), false, paramsOmitted);
         if ((postOnly == true))
         {
             request["postOnly"] = true;
@@ -2890,9 +2820,7 @@ public partial class kucoin : Exchange
         }
         bool? reduceOnly = this.safeBool(paramsOmitted, "reduceOnly", false);
         bool? hedged = null;
-        IList<object> _tuple42 = this.handleParamBool(paramsOmitted, "hedged", false);
-        hedged = ((bool?)_tuple42[0]);
-        paramsOmitted = ((IDictionary<string, object>)_tuple42[1]);
+        (hedged, paramsOmitted) = this.handleParamBool(paramsOmitted, "hedged", false);
         if ((reduceOnly == true))
         {
             request["reduceOnly"] = reduceOnly;
@@ -2996,14 +2924,10 @@ public partial class kucoin : Exchange
         bool isContract = (((bool?)(market != null && market.ContainsKey("contract") ? market["contract"] : null)) == true);
         string accountMode = "unified";
         IDictionary<string, object> paramsRequest = null;
-        (string?, IDictionary<string, object>) _tuple43 = this.handleOptionStringAndParams(parameters, "createOrder", "accountMode", accountMode);
-        accountMode = _tuple43.Item1;
-        paramsRequest = _tuple43.Item2;
+        (accountMode, paramsRequest) = this.handleOptionStringAndParams(parameters, "createOrder", "accountMode", accountMode);
         bool isUnified = ((accountMode == "unified"));
         string marginMode = null;
-        (string?, IDictionary<string, object>) _tuple44 = this.handleMarginModeAndParams("createOrder", paramsRequest);
-        marginMode = _tuple44.Item1;
-        paramsRequest = _tuple44.Item2;
+        (marginMode, paramsRequest) = this.handleMarginModeAndParams("createOrder", paramsRequest);
         string tradeType = this.handleTradeType(isContract, marginMode, isUnified, paramsRequest);
         string clientOrderId = this.safeString2(paramsRequest, "clientOid", "clientOrderId", this.uuid());
         paramsRequest = this.omit(paramsRequest, new List<object>() { "clientOid", "clientOrderId" });
@@ -3033,9 +2957,7 @@ public partial class kucoin : Exchange
             string sizeUnit = "BASECCY";
             if ((isContract == true))
             {
-                (string?, IDictionary<string, object>) _tuple45 = this.handleOptionStringAndParams(paramsRequest, "createOrder", "sizeUnit", "UNIT");
-                sizeUnit = _tuple45.Item1;
-                paramsRequest = _tuple45.Item2;
+                (sizeUnit, paramsRequest) = this.handleOptionStringAndParams(paramsRequest, "createOrder", "sizeUnit", "UNIT");
             }
             request["sizeUnit"] = sizeUnit;
             request["size"] = this.amountToPrecision(symbol, amount);
@@ -3045,9 +2967,7 @@ public partial class kucoin : Exchange
             request["price"] = this.priceToPrecision(symbol, price);
         }
         bool? postOnly = null;
-        IList<object> _tuple46 = this.handlePostOnly(isMarketOrder, false, paramsRequest);
-        postOnly = ((bool?)_tuple46[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple46[1]);
+        (postOnly, paramsRequest) = this.handlePostOnly(isMarketOrder, false, paramsRequest);
         string timeInForce = this.handleTimeInForce(paramsRequest);
         IDictionary<string, object> paramsOmitted = ((((timeInForce != null))) ? this.omit(paramsRequest, "timeInForce") : paramsRequest);
         if (((timeInForce != null)))
@@ -3076,9 +2996,7 @@ public partial class kucoin : Exchange
                 }
                 bool? reduceOnly = this.safeBool(paramsOmitted, "reduceOnly", false);
                 bool? hedged = false;
-                IList<object> _tuple47 = this.handleParamBool(paramsOmitted, "hedged", false);
-                hedged = ((bool?)_tuple47[0]);
-                paramsOmitted = ((IDictionary<string, object>)_tuple47[1]);
+                (hedged, paramsOmitted) = this.handleParamBool(paramsOmitted, "hedged", false);
                 if ((hedged == true))
                 {
                     string positionSide = "SHORT";
@@ -3339,12 +3257,8 @@ public partial class kucoin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "orderList", ordersRequests } };
-        IList<object> _tuple48 = this.handleHfAndParams(parameters);
-        bool? hf = ((bool?)_tuple48[0]);
-        IDictionary<string, object> paramsHf = ((IDictionary<string, object>)_tuple48[1]);
-        (bool?, IDictionary<string, object>) _tuple49 = this.handleOptionBoolAndParams(paramsHf, "createOrders", "sync", false);
-        bool? useSync = _tuple49.Item1;
-        IDictionary<string, object> paramsSync = _tuple49.Item2;
+        (bool? hf, IDictionary<string, object> paramsHf) = this.handleHfAndParams(parameters);
+        (bool? useSync, IDictionary<string, object> paramsSync) = this.handleOptionBoolAndParams(paramsHf, "createOrders", "sync", false);
         Dictionary<string, object> response = await this.submitSpotOrders(this.extend(request, paramsSync), (useSync == true), (hf == true));
         //
         // {
@@ -3544,9 +3458,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple50 = this.handleOptionBoolAndParams(parameters, "cancelOrder", "uta", uta);
-        bool? utaOption = _tuple50.Item1;
-        IDictionary<string, object> paramsUta = _tuple50.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "cancelOrder", "uta", uta);
         if ((utaOption == true))
         {
             return await this.CancelUtaOrder(id, symbol, paramsUta);
@@ -3556,9 +3468,7 @@ public partial class kucoin : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple51 = this.handleMarketTypeAndParams("cancelOrder", market, paramsUta);
-        string marketType = ((string)_tuple51[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple51[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelOrder", market, paramsUta);
         if ((((marketType == "spot")) || ((marketType == "margin"))))
         {
             return await this.CancelSpotOrder(id, symbol, paramsMarketType);
@@ -3602,15 +3512,9 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         string clientOrderId = this.safeString2(parameters, "clientOid", "clientOrderId");
         bool? trigger = this.safeBool2(parameters, "stop", "trigger", false);
-        IList<object> _tuple52 = this.handleHfAndParams(parameters);
-        bool? hf = ((bool?)_tuple52[0]);
-        IDictionary<string, object> paramsHf = ((IDictionary<string, object>)_tuple52[1]);
-        (bool?, IDictionary<string, object>) _tuple53 = this.handleOptionBoolAndParams(paramsHf, "cancelOrder", "sync", false);
-        bool? useSync = _tuple53.Item1;
-        IDictionary<string, object> paramsSync = _tuple53.Item2;
-        (string?, IDictionary<string, object>) _tuple54 = this.handleMarginModeAndParams("cancelOrder", paramsSync);
-        string marginMode = _tuple54.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple54.Item2;
+        (bool? hf, IDictionary<string, object> paramsHf) = this.handleHfAndParams(parameters);
+        (bool? useSync, IDictionary<string, object> paramsSync) = this.handleOptionBoolAndParams(paramsHf, "cancelOrder", "sync", false);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("cancelOrder", paramsSync);
         string tradeType = this.safeString(paramsMarginMode, "tradeType");
         bool isMarginOrder = ((tradeType == "MARGIN_TRADE") || (marginMode != null));
         if (((((hf == true)) || (useSync == true)) || isMarginOrder))
@@ -3858,14 +3762,10 @@ public partial class kucoin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         string accountMode = "unified";
-        (string?, IDictionary<string, object>) _tuple55 = this.handleOptionStringAndParams(paramsOmitted, "cancelOrder", "accountMode", accountMode);
-        accountMode = _tuple55.Item1;
-        paramsOmitted = _tuple55.Item2;
+        (accountMode, paramsOmitted) = this.handleOptionStringAndParams(paramsOmitted, "cancelOrder", "accountMode", accountMode);
         request["accountMode"] = accountMode;
         string marginMode = null;
-        (string?, IDictionary<string, object>) _tuple56 = this.handleMarginModeAndParams("cancelOrder", paramsOmitted);
-        marginMode = _tuple56.Item1;
-        paramsOmitted = _tuple56.Item2;
+        (marginMode, paramsOmitted) = this.handleMarginModeAndParams("cancelOrder", paramsOmitted);
         bool isUnified = ((accountMode == "unified"));
         string tradeType = this.handleTradeType(((bool?)(market != null && market.ContainsKey("contract") ? market["contract"] : null)), marginMode, isUnified, paramsOmitted);
         request["tradeType"] = tradeType;
@@ -3913,9 +3813,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple57 = this.handleOptionBoolAndParams(parameters, "cancelAllOrders", "uta", uta);
-        bool? utaOption = _tuple57.Item1;
-        IDictionary<string, object> paramsUta = _tuple57.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "cancelAllOrders", "uta", uta);
         if ((utaOption == true))
         {
             return await this.CancelAllUtaOrders(symbol, paramsUta);
@@ -3925,9 +3823,7 @@ public partial class kucoin : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple58 = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsUta);
-        string marketType = ((string)_tuple58[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple58[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsUta);
         if ((((marketType == "spot")) || ((marketType == "margin"))))
         {
             return await this.CancelAllSpotOrders(symbol, paramsMarketType);
@@ -3964,13 +3860,9 @@ public partial class kucoin : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         bool? trigger = this.safeBool2(parameters, "trigger", "stop", false);
-        IList<object> _tuple59 = this.handleHfAndParams(parameters);
-        bool? hf = ((bool?)_tuple59[0]);
-        IDictionary<string, object> paramsHf = ((IDictionary<string, object>)_tuple59[1]);
+        (bool? hf, IDictionary<string, object> paramsHf) = this.handleHfAndParams(parameters);
         Dictionary<string, object> paramsOmitted = this.omit(paramsHf, new List<object>() { "stop", "trigger" });
-        (string?, IDictionary<string, object>) _tuple60 = this.handleMarginModeAndParams("cancelAllOrders", paramsOmitted);
-        string marginMode = _tuple60.Item1;
-        IDictionary<string, object> query = _tuple60.Item2;
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("cancelAllOrders", paramsOmitted);
         bool isMarginOrders = (marginMode != null);
         if ((symbol != null))
         {
@@ -4089,9 +3981,7 @@ public partial class kucoin : Exchange
             tradeType = "FUTURES";
         }
         bool? trigger = false;
-        IList<object> _tuple61 = this.handleParamBool(parameters, "trigger", trigger);
-        bool? triggerOption = ((bool?)_tuple61[0]);
-        IDictionary<string, object> paramsTrigger = ((IDictionary<string, object>)_tuple61[1]);
+        (bool? triggerOption, IDictionary<string, object> paramsTrigger) = this.handleParamBool(parameters, "trigger", trigger);
         string orderFilter = "NORMAL";
         if ((triggerOption == true))
         {
@@ -4150,9 +4040,7 @@ public partial class kucoin : Exchange
         }
         bool? uta = await this.isUTAEnabled();
         IDictionary<string, object> paramsRequest = null;
-        (bool?, IDictionary<string, object>) _tuple62 = this.handleOptionBoolAndParams(parameters, "fetchOrdersByStatus", "uta", uta);
-        uta = _tuple62.Item1;
-        paramsRequest = _tuple62.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchOrdersByStatus", "uta", uta);
         string marketType = null;
         if ((symbol == null))
         {
@@ -4234,17 +4122,13 @@ public partial class kucoin : Exchange
         string lowercaseStatus = (status).ToLower();
         Int64? until = this.safeInteger(parameters, "until");
         bool? trigger = this.safeBool2(parameters, "stop", "trigger", false);
-        IList<object> _tuple63 = this.handleHfAndParams(parameters);
-        bool? hf = ((bool?)_tuple63[0]);
-        IDictionary<string, object> paramsHf = ((IDictionary<string, object>)_tuple63[1]);
+        (bool? hf, IDictionary<string, object> paramsHf) = this.handleHfAndParams(parameters);
         if ((((hf == true)) && ((symbol == null))))
         {
             throw new ArgumentsRequired((this.id + " fetchOrdersByStatus() requires a symbol parameter for hf orders"));
         }
         Dictionary<string, object> paramsOmitted = this.omit(paramsHf, new List<object>() { "stop", "trigger", "till", "until" });
-        (string?, IDictionary<string, object>) _tuple64 = this.handleMarginModeAndParams("fetchOrdersByStatus", paramsOmitted);
-        string marginMode = _tuple64.Item1;
-        IDictionary<string, object> query = _tuple64.Item2;
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchOrdersByStatus", paramsOmitted);
         bool isMarginOrder = (marginMode != null);
         if ((lowercaseStatus == "open"))
         {
@@ -4398,9 +4282,7 @@ public partial class kucoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple65 = this.handleOptionBoolAndParams(parameters, "fetchOrdersByStatus", "paginate", false);
-        bool? paginate = _tuple65.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple65.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrdersByStatus", "paginate", false);
         if ((paginate == true))
         {
             // paginate a (symbol, since, limit, params) method pinned to the contract endpoint
@@ -4527,9 +4409,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         Int64 maxLimit = 200L;
-        (bool?, IDictionary<string, object>) _tuple66 = this.handleOptionBoolAndParams(parameters, "fetchOrdersByStatus", "paginate", false);
-        bool? paginate = _tuple66.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple66.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrdersByStatus", "paginate", false);
         if ((paginate == true))
         {
             // paginate a (symbol, since, limit, params) method pinned to the uta endpoint
@@ -4545,9 +4425,7 @@ public partial class kucoin : Exchange
             return await this.fetchPaginatedCallDynamic("fetchClosedOrders", this.FetchClosedOrders, symbol, since, limit, paramsUtaPaginate, maxLimit);
         }
         string accountMode = "unified";
-        (string?, IDictionary<string, object>) _tuple67 = this.handleOptionStringAndParams(paramsPaginate, "fetchUtaOrdersByStatus", "accountMode", accountMode);
-        string accountModeOption = _tuple67.Item1;
-        IDictionary<string, object> paramsAccountMode = _tuple67.Item2;
+        (string accountModeOption, IDictionary<string, object> paramsAccountMode) = this.handleOptionStringAndParams(paramsPaginate, "fetchUtaOrdersByStatus", "accountMode", accountMode);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "accountMode", accountModeOption } };
         string marketType = null;
         IDictionary<string, object> market = null;
@@ -4567,9 +4445,7 @@ public partial class kucoin : Exchange
         {
             throw new ArgumentsRequired((this.id + " fetchOrdersByStatus() requires a symbol argument for spot and margin markets when using uta endpoint"));
         }
-        (string?, IDictionary<string, object>) _tuple68 = this.handleMarginModeAndParams("fetchOrdersByStatus", paramsOmitted);
-        string marginMode = _tuple68.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple68.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchOrdersByStatus", paramsOmitted);
         bool isUnified = ((accountModeOption == "unified"));
         string tradeType = this.handleTradeType(isContract, marginMode, isUnified, paramsMarginMode);
         Dictionary<string, object> paramsTradeType = this.extend(paramsMarginMode, new Dictionary<string, object>() { { "tradeType", tradeType } });
@@ -4577,9 +4453,7 @@ public partial class kucoin : Exchange
         {
             request["startAt"] = since;
         }
-        IList<object> _tuple69 = this.handleUntilOption("endAt", request, paramsTradeType);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple69[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple69[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endAt", request, paramsTradeType);
         if ((limit != null))
         {
             requestUntil["pageSize"] = limit;
@@ -4687,9 +4561,7 @@ public partial class kucoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple70 = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
-        bool? paginate = _tuple70.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple70.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchClosedOrders", this.FetchClosedOrders, symbol, since, limit, paramsPaginate);
@@ -4731,9 +4603,7 @@ public partial class kucoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple71 = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
-        bool? paginate = _tuple71.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple71.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate);
@@ -4777,9 +4647,7 @@ public partial class kucoin : Exchange
             throw new ArgumentsRequired((this.id + " fetchOrder() requires an id argument or a clientOrderId parameter"));
         }
         bool utaEnabled = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple72 = this.handleOptionBoolAndParams(parameters, "fetchOrder", "uta", utaEnabled);
-        bool? uta = _tuple72.Item1;
-        IDictionary<string, object> paramsRequest = _tuple72.Item2;
+        (bool? uta, IDictionary<string, object> paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchOrder", "uta", utaEnabled);
         IDictionary<string, object> paramsOmitted = paramsRequest;
         if ((uta == true))
         {
@@ -4789,9 +4657,7 @@ public partial class kucoin : Exchange
         string marketType = null;
         if ((symbol == null))
         {
-            IList<object> _tuple73 = this.handleMarketTypeAndParams("fetchOrder", null, paramsOmitted);
-            marketType = ((string)_tuple73[0]);
-            paramsOmitted = ((IDictionary<string, object>)_tuple73[1]);
+            (marketType, paramsOmitted) = this.handleMarketTypeAndParams("fetchOrder", null, paramsOmitted);
         }
         else
         {
@@ -4839,12 +4705,8 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         string clientOrderId = this.safeString2(parameters, "clientOid", "clientOrderId");
         bool? trigger = this.safeBool2(parameters, "stop", "trigger", false);
-        IList<object> _tuple74 = this.handleHfAndParams(parameters);
-        bool? hf = ((bool?)_tuple74[0]);
-        IDictionary<string, object> paramsHf = ((IDictionary<string, object>)_tuple74[1]);
-        (string?, IDictionary<string, object>) _tuple75 = this.handleMarginModeAndParams("fetchOrder", paramsHf);
-        string marginMode = _tuple75.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple75.Item2;
+        (bool? hf, IDictionary<string, object> paramsHf) = this.handleHfAndParams(parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchOrder", paramsHf);
         bool isMarginOrder = (marginMode != null);
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -5057,14 +4919,10 @@ public partial class kucoin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         string accountMode = "unified";
-        (string?, IDictionary<string, object>) _tuple76 = this.handleOptionStringAndParams(paramsOmitted, "fetchOrder", "accountMode", accountMode);
-        accountMode = _tuple76.Item1;
-        paramsOmitted = _tuple76.Item2;
+        (accountMode, paramsOmitted) = this.handleOptionStringAndParams(paramsOmitted, "fetchOrder", "accountMode", accountMode);
         request["accountMode"] = accountMode;
         string marginMode = null;
-        (string?, IDictionary<string, object>) _tuple77 = this.handleMarginModeAndParams("fetchOrder", paramsOmitted);
-        marginMode = _tuple77.Item1;
-        paramsOmitted = _tuple77.Item2;
+        (marginMode, paramsOmitted) = this.handleMarginModeAndParams("fetchOrder", paramsOmitted);
         bool isUnified = ((accountMode == "unified"));
         string tradeType = this.handleTradeType(((bool?)(market != null && market.ContainsKey("contract") ? market["contract"] : null)), marginMode, isUnified, paramsOmitted);
         request["tradeType"] = tradeType;
@@ -5604,13 +5462,9 @@ public partial class kucoin : Exchange
             market = this.market(symbol);
         }
         IDictionary<string, object> paramsRequest = null;
-        IList<object> _tuple78 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
-        marketType = ((string)_tuple78[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple78[1]);
+        (marketType, paramsRequest) = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
         bool? uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple79 = this.handleOptionBoolAndParams(paramsRequest, "fetchMyTrades", "uta", uta);
-        uta = _tuple79.Item1;
-        paramsRequest = _tuple79.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "fetchMyTrades", "uta", uta);
         if ((uta == true))
         {
             paramsRequest = this.extend(paramsRequest, new Dictionary<string, object>() { { "marketType", marketType } });
@@ -5651,22 +5505,16 @@ public partial class kucoin : Exchange
         }
         bool? paginate = false;
         IDictionary<string, object> paramsRequest = null;
-        (bool?, IDictionary<string, object>) _tuple80 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        paginate = _tuple80.Item1;
-        paramsRequest = _tuple80.Item2;
+        (paginate, paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsRequest);
         }
         IDictionary<string, object> request = new Dictionary<string, object>() {};
         bool? hf = null;
-        IList<object> _tuple81 = this.handleHfAndParams(paramsRequest);
-        hf = ((bool?)_tuple81[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple81[1]);
+        (hf, paramsRequest) = this.handleHfAndParams(paramsRequest);
         string marginMode = null;
-        (string?, IDictionary<string, object>) _tuple82 = this.handleMarginModeAndParams("fetchMyTrades", paramsRequest);
-        marginMode = _tuple82.Item1;
-        paramsRequest = _tuple82.Item2;
+        (marginMode, paramsRequest) = this.handleMarginModeAndParams("fetchMyTrades", paramsRequest);
         bool isMargin = (marginMode != null);
         if (isMargin)
         {
@@ -5685,9 +5533,7 @@ public partial class kucoin : Exchange
         }
         string method = this.safeString(this.options, "fetchMyTradesMethod");
         List<object> tradesList = new List<object>();
-        IList<object> _tuple83 = this.handleUntilOption("endAt", request, paramsRequest);
-        request = ((IDictionary<string, object>)_tuple83[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple83[1]);
+        (request, paramsRequest) = this.handleUntilOption("endAt", request, paramsRequest);
         if ((hf == true))
         {
             // does not return trades earlier than 2019-02-18T00:00:00Z
@@ -5793,9 +5639,7 @@ public partial class kucoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple84 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple84.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple84.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
@@ -5815,9 +5659,7 @@ public partial class kucoin : Exchange
         {
             request["pageSize"] = Math.Min(1000L, (limit ?? 0L));
         }
-        IList<object> _tuple85 = this.handleUntilOption("endAt", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple85[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple85[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endAt", request, paramsPaginate);
         Dictionary<string, object> response = await this.futuresPrivateGetFills(this.extend(requestUntil, paramsUntil));
         //
         //    {
@@ -5885,9 +5727,7 @@ public partial class kucoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple86 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple86.Item1;
-        IDictionary<string, object> paramsRequest = _tuple86.Item2;
+        (bool? paginate, IDictionary<string, object> paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsRequest);
@@ -5912,14 +5752,10 @@ public partial class kucoin : Exchange
             isContract = true;
         }
         string accountMode = "unified";
-        (string?, IDictionary<string, object>) _tuple87 = this.handleOptionStringAndParams(paramsOmitted, "fetchMyTrades", "accountMode", accountMode);
-        accountMode = _tuple87.Item1;
-        paramsOmitted = _tuple87.Item2;
+        (accountMode, paramsOmitted) = this.handleOptionStringAndParams(paramsOmitted, "fetchMyTrades", "accountMode", accountMode);
         request["accountMode"] = accountMode;
         string marginMode = null;
-        (string?, IDictionary<string, object>) _tuple88 = this.handleMarginModeAndParams("fetchMyTrades", paramsOmitted);
-        marginMode = _tuple88.Item1;
-        paramsOmitted = _tuple88.Item2;
+        (marginMode, paramsOmitted) = this.handleMarginModeAndParams("fetchMyTrades", paramsOmitted);
         bool isUnified = ((accountMode == "unified"));
         string tradeType = this.handleTradeType(isContract, marginMode, isUnified, paramsOmitted);
         request["tradeType"] = tradeType;
@@ -5931,9 +5767,7 @@ public partial class kucoin : Exchange
         {
             request["pageSize"] = limit;
         }
-        IList<object> _tuple89 = this.handleUntilOption("endAt", request, paramsOmitted);
-        request = ((IDictionary<string, object>)_tuple89[0]);
-        paramsOmitted = ((IDictionary<string, object>)_tuple89[1]);
+        (request, paramsOmitted) = this.handleUntilOption("endAt", request, paramsOmitted);
         Dictionary<string, object> response = await this.utaPrivateGetAccountModeOrderExecution(this.extend(request, paramsOmitted));
         //
         //     {
@@ -6003,13 +5837,9 @@ public partial class kucoin : Exchange
         //     request['pageSize'] = limit;
         // }
         bool uta = false;
-        (bool?, IDictionary<string, object>) _tuple90 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "uta", uta);
-        bool? utaOption = _tuple90.Item1;
-        IDictionary<string, object> paramsUta = _tuple90.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "uta", uta);
         IList<object> trades = null;
-        IList<object> _tuple91 = this.handleMarketTypeAndParams("fetchTrades", market, paramsUta);
-        string type = ((string)_tuple91[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple91[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTrades", market, paramsUta);
         if ((utaOption == true))
         {
             if ((((type == "spot")) || ((type == "margin"))))
@@ -6411,9 +6241,7 @@ public partial class kucoin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple92 = this.handleOptionBoolAndParams(parameters, "fetchTradingFee", "uta", uta);
-        bool? utaOption = _tuple92.Item1;
-        IDictionary<string, object> paramsUta = _tuple92.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchTradingFee", "uta", uta);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((utaOption == true))
         {
@@ -6508,9 +6336,7 @@ public partial class kucoin : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple93 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple93[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple93[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -6522,9 +6348,7 @@ public partial class kucoin : Exchange
         {
             request["memo"] = tagWithdrawTag;
         }
-        (string?, IDictionary<string, object>) _tuple94 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple94.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple94.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         if ((networkCode != null))
         {
             string _netIdTmp = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));
@@ -6538,9 +6362,7 @@ public partial class kucoin : Exchange
         {
             request["amount"] = Double.Parse(amountString, System.Globalization.CultureInfo.InvariantCulture);
         }
-        (bool?, IDictionary<string, object>) _tuple95 = this.handleOptionBoolAndParams(paramsNetworkCode, "withdraw", "includeFee", false);
-        bool? includeFee = _tuple95.Item1;
-        IDictionary<string, object> paramsIncludeFee = _tuple95.Item2;
+        (bool? includeFee, IDictionary<string, object> paramsIncludeFee) = this.handleOptionBoolAndParams(paramsNetworkCode, "withdraw", "includeFee", false);
         if ((includeFee == true))
         {
             request["feeDeductType"] = "INTERNAL";
@@ -6706,9 +6528,7 @@ public partial class kucoin : Exchange
         }
         string accountType = "main";
         IDictionary<string, object> paramsRequest = null;
-        (string?, IDictionary<string, object>) _tuple96 = this.handleOptionStringAndParams(parameters, "fetchDeposits", "accountType", accountType);
-        accountType = _tuple96.Item1;
-        paramsRequest = _tuple96.Item2;
+        (accountType, paramsRequest) = this.handleOptionStringAndParams(parameters, "fetchDeposits", "accountType", accountType);
         IDictionary<string, object> accountsByType = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("accountsByType") ? this.options["accountsByType"] : null));
         string accountId = this.safeString(accountsByType, accountType, accountType);
         if ((accountId == "contract"))
@@ -6716,9 +6536,7 @@ public partial class kucoin : Exchange
             return await this.FetchContractDeposits(code, since, limit, paramsRequest);
         }
         bool? paginate = false;
-        (bool?, IDictionary<string, object>) _tuple97 = this.handleOptionBoolAndParams(paramsRequest, "fetchDeposits", "paginate", false);
-        paginate = _tuple97.Item1;
-        paramsRequest = _tuple97.Item2;
+        (paginate, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "fetchDeposits", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchDeposits", this.FetchDeposits, code, since, limit, paramsRequest);
@@ -6741,9 +6559,7 @@ public partial class kucoin : Exchange
                 request["pageSize"] = limit;
             }
         }
-        IList<object> _tuple98 = this.handleUntilOption("endAt", request, paramsRequest);
-        request = ((IDictionary<string, object>)_tuple98[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple98[1]);
+        (request, paramsRequest) = this.handleUntilOption("endAt", request, paramsRequest);
         bool historical = (((since != null)) && ((since < 1550448000000L)));
         if (historical)
         {
@@ -6888,9 +6704,7 @@ public partial class kucoin : Exchange
         }
         string accountType = "main";
         IDictionary<string, object> paramsRequest = null;
-        (string?, IDictionary<string, object>) _tuple99 = this.handleOptionStringAndParams(parameters, "fetchWithdrawals", "accountType", accountType);
-        accountType = _tuple99.Item1;
-        paramsRequest = _tuple99.Item2;
+        (accountType, paramsRequest) = this.handleOptionStringAndParams(parameters, "fetchWithdrawals", "accountType", accountType);
         IDictionary<string, object> accountsByType = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("accountsByType") ? this.options["accountsByType"] : null));
         string accountId = this.safeString(accountsByType, accountType, accountType);
         if ((accountId == "contract"))
@@ -6899,9 +6713,7 @@ public partial class kucoin : Exchange
         }
         Int64 maxLimit = 500L;
         bool? paginate = false;
-        (bool?, IDictionary<string, object>) _tuple100 = this.handleOptionBoolAndParams(paramsRequest, "fetchWithdrawals", "paginate", false);
-        paginate = _tuple100.Item1;
-        paramsRequest = _tuple100.Item2;
+        (paginate, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "fetchWithdrawals", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchWithdrawals", this.FetchWithdrawals, code, since, limit, paramsRequest, maxLimit);
@@ -6924,9 +6736,7 @@ public partial class kucoin : Exchange
                 request["pageSize"] = limit;
             }
         }
-        IList<object> _tuple101 = this.handleUntilOption("endAt", request, paramsRequest);
-        request = ((IDictionary<string, object>)_tuple101[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple101[1]);
+        (request, paramsRequest) = this.handleUntilOption("endAt", request, paramsRequest);
         bool historical = (((since != null)) && ((since < 1550448000000L)));
         if (historical)
         {
@@ -7085,9 +6895,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple102 = this.handleOptionBoolAndParams(parameters, "fetchBalance", "uta", uta);
-        bool? utaOption = _tuple102.Item1;
-        IDictionary<string, object> paramsUta = _tuple102.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchBalance", "uta", uta);
         if ((utaOption == true))
         {
             return await this.FetchUtaBalance(paramsUta);
@@ -7099,9 +6907,7 @@ public partial class kucoin : Exchange
         {
             currency = this.currency(code);
         }
-        IList<object> _tuple103 = this.handleMarketTypeAndParams("fetchBalance", null, paramsUta);
-        string requestedType = ((string)_tuple103[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple103[1]);
+        (string requestedType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, paramsUta);
         IDictionary<string, object> accountsByType = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("accountsByType") ? this.options["accountsByType"] : null));
         string type = this.safeString(accountsByType, requestedType, requestedType);
         Dictionary<string, object> paramsOmitted = this.omit(paramsMarketType, "type");
@@ -7109,16 +6915,12 @@ public partial class kucoin : Exchange
         {
             return await this.FetchContractBalance(paramsOmitted);
         }
-        IList<object> _tuple104 = this.handleHfAndParams(paramsOmitted);
-        bool? hf = ((bool?)_tuple104[0]);
-        IDictionary<string, object> paramsHf = ((IDictionary<string, object>)_tuple104[1]);
+        (bool? hf, IDictionary<string, object> paramsHf) = this.handleHfAndParams(paramsOmitted);
         if ((((hf == true)) && ((type != "main"))))
         {
             type = "trade_hf";
         }
-        (string?, IDictionary<string, object>) _tuple105 = this.handleMarginModeAndParams("fetchBalance", paramsHf);
-        string marginMode = _tuple105.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple105.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchBalance", paramsHf);
         bool isolated = (((marginMode == "isolated")) || ((type == "isolated")));
         bool cross = (((marginMode == "cross")) || ((type == "margin")));
         if (isolated)
@@ -7366,16 +7168,12 @@ public partial class kucoin : Exchange
         }
         string requestedType = "unified";
         IDictionary<string, object> paramsRequest = null;
-        IList<object> _tuple106 = this.handleMarketTypeAndParams("fetchUtaBalance", null, parameters, requestedType);
-        requestedType = ((string)_tuple106[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple106[1]);
+        (requestedType, paramsRequest) = this.handleMarketTypeAndParams("fetchUtaBalance", null, parameters, requestedType);
         if ((requestedType == "margin"))
         {
             // assume cross margin if margin is specified but marginMode is not specified
             string marginMode = "cross";
-            (string?, IDictionary<string, object>) _tuple107 = this.handleOptionStringAndParams(paramsRequest, "fetchUtaBalance", "marginMode", marginMode);
-            marginMode = _tuple107.Item1;
-            paramsRequest = _tuple107.Item2;
+            (marginMode, paramsRequest) = this.handleOptionStringAndParams(paramsRequest, "fetchUtaBalance", "marginMode", marginMode);
             requestedType = marginMode;
         }
         IDictionary<string, object> utaAccountsByType = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("utaAccountsByType") ? this.options["utaAccountsByType"] : null));
@@ -7456,9 +7254,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple108 = this.handleOptionBoolAndParams(parameters, "transfer", "uta", uta);
-        bool? utaOption = _tuple108.Item1;
-        IDictionary<string, object> paramsUta = _tuple108.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "transfer", "uta", uta);
         if ((utaOption == true))
         {
             return await this.TransferUta(code, amount, fromAccount, toAccount, paramsUta);
@@ -7492,17 +7288,11 @@ public partial class kucoin : Exchange
         string requestedAmount = this.currencyToPrecision(code, amount);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "amount", requestedAmount } };
         string transferType = "INTERNAL";
-        IList<object> _tuple109 = this.handleParamString2(parameters, "transferType", "type", transferType);
-        string transferTypeOption = ((string)_tuple109[0]);
-        IDictionary<string, object> paramsTransferType = ((IDictionary<string, object>)_tuple109[1]);
+        (string transferTypeOption, IDictionary<string, object> paramsTransferType) = this.handleParamString2(parameters, "transferType", "type", transferType);
         string fromUserId = null;
-        IList<object> _tuple110 = this.handleParamString2(paramsTransferType, "fromUserId", "fromUid", fromUserId);
-        string fromUserIdOption = ((string)_tuple110[0]);
-        IDictionary<string, object> paramsFromUserId = ((IDictionary<string, object>)_tuple110[1]);
+        (string fromUserIdOption, IDictionary<string, object> paramsFromUserId) = this.handleParamString2(paramsTransferType, "fromUserId", "fromUid", fromUserId);
         string toUserId = null;
-        IList<object> _tuple111 = this.handleParamString2(paramsFromUserId, "toUserId", "toUid", toUserId);
-        string toUserIdOption = ((string)_tuple111[0]);
-        IDictionary<string, object> paramsToUserId = ((IDictionary<string, object>)_tuple111[1]);
+        (string toUserIdOption, IDictionary<string, object> paramsToUserId) = this.handleParamString2(paramsFromUserId, "toUserId", "toUid", toUserId);
         if (((transferTypeOption == "PARENT_TO_SUB") || (transferTypeOption == "SUB_TO_SUB")))
         {
             if ((toUserIdOption == null))
@@ -7526,9 +7316,7 @@ public partial class kucoin : Exchange
             }
         }
         string clientOid = this.uuid();
-        IList<object> _tuple112 = this.handleParamString2(paramsToUserId, "clientOid", "clientOrderId", clientOid);
-        string clientOidOption = ((string)_tuple112[0]);
-        IDictionary<string, object> paramsClientOid = ((IDictionary<string, object>)_tuple112[1]);
+        (string clientOidOption, IDictionary<string, object> paramsClientOid) = this.handleParamString2(paramsToUserId, "clientOid", "clientOrderId", clientOid);
         request["clientOid"] = clientOidOption;
         string fromId = this.convertTypeToAccount(fromAccount);
         string toId = this.convertTypeToAccount(toAccount);
@@ -7595,9 +7383,7 @@ public partial class kucoin : Exchange
         string requestedAmount = this.currencyToPrecision(code, amount);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "amount", requestedAmount } };
         string transferType = "INTERNAL";
-        IList<object> _tuple113 = this.handleParamString2(parameters, "transferType", "type", transferType);
-        string transferTypeOption = ((string)_tuple113[0]);
-        IDictionary<string, object> paramsTransferType = ((IDictionary<string, object>)_tuple113[1]);
+        (string transferTypeOption, IDictionary<string, object> paramsTransferType) = this.handleParamString2(parameters, "transferType", "type", transferType);
         if ((transferTypeOption == "PARENT_TO_SUB"))
         {
             if (!(((paramsTransferType != null && paramsTransferType.ContainsKey("toUserId")))))
@@ -7937,25 +7723,17 @@ public partial class kucoin : Exchange
         }
         bool? uta = await this.isUTAEnabled();
         IDictionary<string, object> paramsRequest = null;
-        (bool?, IDictionary<string, object>) _tuple114 = this.handleOptionBoolAndParams(parameters, "fetchLedger", "uta", uta);
-        uta = _tuple114.Item1;
-        paramsRequest = _tuple114.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchLedger", "uta", uta);
         bool? hf = null;
-        IList<object> _tuple115 = this.handleHfAndParams(paramsRequest);
-        hf = ((bool?)_tuple115[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple115[1]);
+        (hf, paramsRequest) = this.handleHfAndParams(paramsRequest);
         string requestedType = null;
         if ((uta == true))
         {
             requestedType = "UNIFIED";
         }
-        IList<object> _tuple116 = this.handleMarketTypeAndParams("fetchLedger", null, paramsRequest, requestedType);
-        requestedType = ((string)_tuple116[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple116[1]);
+        (requestedType, paramsRequest) = this.handleMarketTypeAndParams("fetchLedger", null, paramsRequest, requestedType);
         string marginMode = null;
-        (string?, IDictionary<string, object>) _tuple117 = this.handleMarginModeAndParams("fetchLedger", paramsRequest);
-        marginMode = _tuple117.Item1;
-        paramsRequest = _tuple117.Item2;
+        (marginMode, paramsRequest) = this.handleMarginModeAndParams("fetchLedger", paramsRequest);
         if (((uta == true) && ((requestedType == "margin"))))
         {
             if ((marginMode == null))
@@ -7992,9 +7770,7 @@ public partial class kucoin : Exchange
             }
         }
         bool? paginate = false;
-        (bool?, IDictionary<string, object>) _tuple118 = this.handleOptionBoolAndParams(paramsRequest, "fetchLedger", "paginate", false);
-        paginate = _tuple118.Item1;
-        paramsRequest = _tuple118.Item2;
+        (paginate, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "fetchLedger", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchLedger", this.FetchLedger, code, since, limit, paramsRequest, maxLimit);
@@ -8011,9 +7787,7 @@ public partial class kucoin : Exchange
             currency = this.currency(code);
             request["currency"] = (currency != null && currency.ContainsKey("id") ? currency["id"] : null);
         }
-        IList<object> _tuple119 = this.handleUntilOption("endAt", request, paramsRequest);
-        request = ((IDictionary<string, object>)_tuple119[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple119[1]);
+        (request, paramsRequest) = this.handleUntilOption("endAt", request, paramsRequest);
         if ((limit != null))
         {
             if ((type == "contract"))
@@ -8239,9 +8013,7 @@ public partial class kucoin : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple120 = this.handleMarginModeAndParams("fetchBorrowInterest", parameters, "cross");
-        string marginMode = _tuple120.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple120.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchBorrowInterest", parameters, "cross");
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> currency = null;
         if ((code != null))
@@ -8443,9 +8215,7 @@ public partial class kucoin : Exchange
         {
             request["pageSize"] = limit;
         }
-        IList<object> _tuple121 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple121[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple121[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         Dictionary<string, object> response = await this.privateGetMarginInterest(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -8504,9 +8274,7 @@ public partial class kucoin : Exchange
         {
             request["pageSize"] = limit;
         }
-        IList<object> _tuple122 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple122[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple122[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         Dictionary<string, object> response = await this.privateGetMarginInterest(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -8589,9 +8357,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
         bool utaEnabled = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple123 = this.handleOptionBoolAndParams(parameters, "fetchCrossBorrowRate", "uta", utaEnabled);
-        bool? uta = _tuple123.Item1;
-        IDictionary<string, object> paramsRequest = _tuple123.Item2;
+        (bool? uta, IDictionary<string, object> paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchCrossBorrowRate", "uta", utaEnabled);
         if (!((uta == true)))
         {
             Dictionary<string, object> responseClassic = await this.privateGetMarginBorrowRate(this.extend(request, paramsRequest));
@@ -8840,9 +8606,7 @@ public partial class kucoin : Exchange
     public async override Task<ccxt.Leverage> FetchLeverage(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple124 = this.handleMarginModeAndParams("fetchLeverage", parameters, "cross");
-        string marginMode = _tuple124.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple124.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchLeverage", parameters, "cross");
         if ((marginMode != "cross"))
         {
             throw new NotSupported((this.id + " fetchLeverage() currently supports only params[\"marginMode\"] = \"cross\""));
@@ -8905,9 +8669,7 @@ public partial class kucoin : Exchange
         IDictionary<string, object> market = null;
         string marketType = null;
         IDictionary<string, object> paramsRequest = null;
-        IList<object> _tuple125 = this.handleMarketTypeAndParams("setLeverage", null, parameters);
-        marketType = ((string)_tuple125[0]);
-        paramsRequest = ((IDictionary<string, object>)_tuple125[1]);
+        (marketType, paramsRequest) = this.handleMarketTypeAndParams("setLeverage", null, parameters);
         if ((((symbol != null)) || ((((marketType != "spot")) && ((marketType != "margin"))))))
         {
             if ((symbol == null))
@@ -8922,13 +8684,9 @@ public partial class kucoin : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "leverage", this.numberToString(leverage) } };
         string marginMode = null;
-        (string?, IDictionary<string, object>) _tuple126 = this.handleMarginModeAndParams("setLeverage", paramsRequest);
-        marginMode = _tuple126.Item1;
-        paramsRequest = _tuple126.Item2;
+        (marginMode, paramsRequest) = this.handleMarginModeAndParams("setLeverage", paramsRequest);
         bool? uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple127 = this.handleOptionBoolAndParams(paramsRequest, "setLeverage", "uta", uta);
-        uta = _tuple127.Item1;
-        paramsRequest = _tuple127.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "setLeverage", "uta", uta);
         if ((uta == true))
         {
             if ((marginMode == "isolated"))
@@ -8937,9 +8695,7 @@ public partial class kucoin : Exchange
             }
             request["accountMode"] = "unified";
             string code = null;
-            (string?, IDictionary<string, object>) _tuple128 = this.handleOptionStringAndParams2(paramsRequest, "setLeverage", "currency", "code");
-            code = _tuple128.Item1;
-            paramsRequest = _tuple128.Item2;
+            (code, paramsRequest) = this.handleOptionStringAndParams2(paramsRequest, "setLeverage", "currency", "code");
             if ((code == null))
             {
                 throw new ArgumentsRequired((this.id + " setLeverage requires a currency code in the params[\"code\"] for unified trading account"));
@@ -8985,9 +8741,7 @@ public partial class kucoin : Exchange
         {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
-        (string?, IDictionary<string, object>) _tuple129 = this.handleMarginModeAndParams("setLeverage", parameters);
-        string marginMode = _tuple129.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple129.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("setLeverage", parameters);
         if ((((marginMode != null)) && ((marginMode != "cross"))))
         {
             throw new NotSupported((this.id + " setLeverage() currently supports only params[\"marginMode\"] = \"cross\" for contracts"));
@@ -8999,9 +8753,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "leverage", this.numberToString(leverage) } };
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple130 = this.handleOptionBoolAndParams(paramsMarginMode, "setLeverage", "uta", uta);
-        bool? utaOption = _tuple130.Item1;
-        IDictionary<string, object> paramsUta = _tuple130.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(paramsMarginMode, "setLeverage", "uta", uta);
         if ((utaOption == true))
         {
             request["accountMode"] = "unified";
@@ -9057,9 +8809,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         bool uta = false;
-        (bool?, IDictionary<string, object>) _tuple131 = this.handleOptionBoolAndParams(parameters, "fetchFundingRate", "uta", uta);
-        bool? utaOption = _tuple131.Item1;
-        IDictionary<string, object> paramsUta = _tuple131.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchFundingRate", "uta", uta);
         if ((utaOption == true))
         {
             //
@@ -9228,9 +8978,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Int64? until = this.safeInteger(parameters, "until");
         bool uta = false;
-        (bool?, IDictionary<string, object>) _tuple132 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "uta", uta);
-        bool? utaOption = _tuple132.Item1;
-        IDictionary<string, object> paramsUta = _tuple132.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "uta", uta);
         Dictionary<string, object> paramsOmitted = this.omit(paramsUta, "until");
         Int64? start = since;
         Int64? end = until;
@@ -9329,9 +9077,7 @@ public partial class kucoin : Exchange
         }
         bool? uta = await this.isUTAEnabled();
         IDictionary<string, object> paramsRequest = null;
-        (bool?, IDictionary<string, object>) _tuple133 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "uta", uta);
-        uta = _tuple133.Item1;
-        paramsRequest = _tuple133.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "uta", uta);
         IDictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -9355,9 +9101,7 @@ public partial class kucoin : Exchange
             {
                 request["pageSize"] = limit;
             }
-            IList<object> _tuple134 = this.handleUntilOption("endAt", request, paramsRequest);
-            request = ((IDictionary<string, object>)_tuple134[0]);
-            paramsRequest = ((IDictionary<string, object>)_tuple134[1]);
+            (request, paramsRequest) = this.handleUntilOption("endAt", request, paramsRequest);
             Dictionary<string, object> response = await this.utaPrivateGetPositionFundingHistory(this.extend(request, paramsRequest));
             //
             //     {
@@ -9449,9 +9193,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple135 = this.handleOptionBoolAndParams(parameters, "fetchPosition", "uta", uta);
-        bool? utaOption = _tuple135.Item1;
-        IDictionary<string, object> paramsUta = _tuple135.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchPosition", "uta", uta);
         if ((utaOption == true))
         {
             request["accountMode"] = "unified";
@@ -9556,9 +9298,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         bool uta = await this.isUTAEnabled();
-        (bool?, IDictionary<string, object>) _tuple136 = this.handleOptionBoolAndParams(parameters, "fetchPositions", "uta", uta);
-        bool? utaOption = _tuple136.Item1;
-        IDictionary<string, object> paramsUta = _tuple136.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchPositions", "uta", uta);
         if ((utaOption == true))
         {
             Dictionary<string, object> response = await this.utaPrivateGetAccountModePositionOpenList(this.extend(new Dictionary<string, object>() { { "accountMode", "unified" }, { "limit", 200 } }, paramsUta));
@@ -9643,9 +9383,7 @@ public partial class kucoin : Exchange
         }
         bool? uta = await this.isUTAEnabled();
         IDictionary<string, object> paramsRequest = null;
-        (bool?, IDictionary<string, object>) _tuple137 = this.handleOptionBoolAndParams(parameters, "fetchPositionsHistory", "uta", uta);
-        uta = _tuple137.Item1;
-        paramsRequest = _tuple137.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchPositionsHistory", "uta", uta);
         IDictionary<string, object> request = new Dictionary<string, object>() {};
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
@@ -9667,9 +9405,7 @@ public partial class kucoin : Exchange
             {
                 request["pageSize"] = limit;
             }
-            IList<object> _tuple138 = this.handleUntilOption("endAt", request, paramsRequest);
-            request = ((IDictionary<string, object>)_tuple138[0]);
-            paramsRequest = ((IDictionary<string, object>)_tuple138[1]);
+            (request, paramsRequest) = this.handleUntilOption("endAt", request, paramsRequest);
         }
         else
         {
@@ -9911,9 +9647,7 @@ public partial class kucoin : Exchange
         }
         bool? uta = await this.isUTAEnabled();
         IDictionary<string, object> paramsRequest = null;
-        (bool?, IDictionary<string, object>) _tuple139 = this.handleOptionBoolAndParams(parameters, "cancelOrders", "uta", uta);
-        uta = _tuple139.Item1;
-        paramsRequest = _tuple139.Item2;
+        (uta, paramsRequest) = this.handleOptionBoolAndParams(parameters, "cancelOrders", "uta", uta);
         IDictionary<string, object> market = null;
         bool? isContractMarket = true;
         if ((symbol != null))
@@ -9962,14 +9696,10 @@ public partial class kucoin : Exchange
         if ((uta == true))
         {
             string accountMode = "unified";
-            (string?, IDictionary<string, object>) _tuple140 = this.handleOptionStringAndParams(paramsRequest, "cancelOrders", "accountMode", accountMode);
-            accountMode = _tuple140.Item1;
-            paramsRequest = _tuple140.Item2;
+            (accountMode, paramsRequest) = this.handleOptionStringAndParams(paramsRequest, "cancelOrders", "accountMode", accountMode);
             request["accountMode"] = accountMode;
             string marginMode = null;
-            (string?, IDictionary<string, object>) _tuple141 = this.handleMarginModeAndParams("cancelOrders", paramsRequest);
-            marginMode = _tuple141.Item1;
-            paramsRequest = _tuple141.Item2;
+            (marginMode, paramsRequest) = this.handleMarginModeAndParams("cancelOrders", paramsRequest);
             bool isUnified = ((accountMode == "unified"));
             string tradeType = this.handleTradeType(isContractMarket, marginMode, isUnified, paramsRequest);
             request["tradeType"] = tradeType;
@@ -10373,13 +10103,11 @@ public partial class kucoin : Exchange
             throw new BadRequest((this.id + " fetchMarketLeverageTiers() supports contract markets only"));
         }
         bool uta = false;
-        (bool?, IDictionary<string, object>) _tuple142 = this.handleOptionBoolAndParams(parameters, "fetchMarketLeverageTiers", "uta", uta);
-        bool? utaOption = _tuple142.Item1;
-        IDictionary<string, object> paramsUta = _tuple142.Item2;
+        (bool? utaOption, IDictionary<string, object> paramsUta) = this.handleOptionBoolAndParams(parameters, "fetchMarketLeverageTiers", "uta", uta);
         if ((utaOption == true))
         {
             ccxt.LeverageTiers result = await this.FetchLeverageTiers(new List<object>() { symbol }, paramsUta);
-            List<ccxt.LeverageTier> tiers = ((symbol) is string _key144 && (result).tiers?.TryGetValue(_key144, out var _item143) == true ? _item143 : new List<ccxt.LeverageTier>());
+            List<ccxt.LeverageTier> tiers = ((symbol) is string _key8 && (result).tiers?.TryGetValue(_key8, out var _item7) == true ? _item7 : new List<ccxt.LeverageTier>());
             return tiers;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
@@ -10470,9 +10198,7 @@ public partial class kucoin : Exchange
             throw new ArgumentsRequired((this.id + " fetchLeverageTiers() requires a symbols argument"));
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, "swap", false, true);
-        (string?, IDictionary<string, object>) _tuple145 = this.handleOptionStringAndParams(parameters, "fetchLeverageTiers", "marginMode", "cross");
-        string marginMode = _tuple145.Item1;
-        IDictionary<string, object> paramsRequest = _tuple145.Item2;
+        (string marginMode, IDictionary<string, object> paramsRequest) = this.handleOptionStringAndParams(parameters, "fetchLeverageTiers", "marginMode", "cross");
         if (((marginMode).ToUpper() != "CROSS"))
         {
             throw new BadRequest((this.id + " fetchLeverageTiers() supports cross margin only"));
@@ -10511,7 +10237,7 @@ public partial class kucoin : Exchange
         for (int i = 0; i < ((tiers)?.Count ?? 0); i++)
         {
             ccxt.LeverageTier tier = (tiers != null && i >= 0 && i < tiers.Count ? tiers[(int)i] : default(ccxt.LeverageTier));
-            string symbol = (tier.symbol is { Length: > 0 } _text146 ? _text146 : null);
+            string symbol = (tier.symbol is { Length: > 0 } _text9 ? _text9 : null);
             if ((symbol != null))
             {
                 if (!(((result != null && symbol != null && result.ContainsKey(symbol)))))
@@ -10616,9 +10342,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Int64 maxLimit = 200L;
         bool paginate = false;
-        (bool?, IDictionary<string, object>) _tuple147 = this.handleOptionBoolAndParams(parameters, "fetchOpenInterestHistory", "paginate", paginate);
-        bool? paginateOption = _tuple147.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple147.Item2;
+        (bool? paginateOption, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOpenInterestHistory", "paginate", paginate);
         if ((paginateOption == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", this.FetchOpenInterestHistory, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
@@ -10632,9 +10356,7 @@ public partial class kucoin : Exchange
         {
             request["pageSize"] = limit;
         }
-        IList<object> _tuple148 = this.handleUntilOption("endAt", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple148[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple148[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endAt", request, paramsPaginate);
         Dictionary<string, object> response = await this.utaGetMarketOpenInterest(this.extend(requestUntil, paramsUntil));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return this.parseOpenInterestsHistory(data, market, since, limit);
@@ -10841,9 +10563,7 @@ public partial class kucoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple149 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
-        bool? paginate = _tuple149.Item1;
-        IDictionary<string, object> paramsRequest = _tuple149.Item2;
+        (bool? paginate, IDictionary<string, object> paramsRequest) = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, code, since, limit, paramsRequest);
@@ -10873,9 +10593,7 @@ public partial class kucoin : Exchange
         {
             request["pageSize"] = 500;
         }
-        IList<object> _tuple150 = this.handleUntilOption("endAt", request, paramsOmitted);
-        request = ((IDictionary<string, object>)_tuple150[0]);
-        paramsOmitted = ((IDictionary<string, object>)_tuple150[1]);
+        (request, paramsOmitted) = this.handleUntilOption("endAt", request, paramsOmitted);
         Dictionary<string, object> response = await this.privateGetAccountsLedgers(this.extend(request, paramsOmitted));
         //
         // {

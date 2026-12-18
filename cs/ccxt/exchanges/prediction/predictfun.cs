@@ -1632,9 +1632,7 @@ public partial class predictfun : PredictionExchange
         // read through the extractor rather than off the instance, so one call can opt in without
         // reconfiguring the exchange - and so the key is taken out of params instead of riding
         // along into the request body
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "createOrder", "warnOnMarketOrderWithoutPrice", true);
-        bool? warnOnMarketOrderWithoutPrice = _tuple1.Item1;
-        IDictionary<string, object> paramsWarnOnMarketOrderWithoutPrice = _tuple1.Item2;
+        (bool? warnOnMarketOrderWithoutPrice, IDictionary<string, object> paramsWarnOnMarketOrderWithoutPrice) = this.handleOptionBoolAndParams(parameters, "createOrder", "warnOnMarketOrderWithoutPrice", true);
         if ((price == null))
         {
             // a priceless limit order already threw above, so this is a market order
@@ -1701,18 +1699,14 @@ public partial class predictfun : PredictionExchange
         Int64? nonce = this.incrementingNonce();
         string salt = this.safeString(paramsWarnOnMarketOrderWithoutPrice, "salt", this.numberToString(nonce));
         string taker = "0x0000000000000000000000000000000000000000";
-        IList<object> _tuple2 = this.handleOptionAndParams(paramsWarnOnMarketOrderWithoutPrice, "createOrder", "taker", taker);
-        string takerOption = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsTaker = ((IDictionary<string, object>)_tuple2[1]);
+        (string takerOption, IDictionary<string, object> paramsTaker) = this.handleOptionStringAndParams(paramsWarnOnMarketOrderWithoutPrice, "createOrder", "taker", taker);
         Int64 sideValue = ((isBuy) ? 0L : 1L);
         Dictionary<string, object> contractOrder = new Dictionary<string, object>() { { "salt", salt }, { "maker", this.walletAddress }, { "signer", this.walletAddress }, { "taker", takerOption }, { "tokenId", tokenId }, { "makerAmount", this.decimalToPrecision(makerAmount, TRUNCATE, 0, DECIMAL_PLACES) }, { "takerAmount", this.decimalToPrecision(takerAmount, TRUNCATE, 0, DECIMAL_PLACES) }, { "expiration", expiration }, { "nonce", this.safeString(paramsTaker, "nonce", "0") }, { "feeRateBps", feeRateBps }, { "side", sideValue }, { "signatureType", 0 } };
         Dictionary<string, object> signed = this.signPredictfunOrder(contractOrder, isNegRisk, isYieldBearing);
         Dictionary<string, object> orderPayload = this.extend(contractOrder, new Dictionary<string, object>() { { "hash", this.safeString(signed, "hash") }, { "signature", this.safeString(signed, "signature") } });
         Dictionary<string, object> data = new Dictionary<string, object>() { { "order", orderPayload }, { "pricePerShare", this.decimalToPrecision(priceWei, TRUNCATE, 0, DECIMAL_PLACES) }, { "strategy", strategy } };
         bool? postOnly = this.safeBool(paramsTaker, "isPostOnly", false);
-        IList<object> _tuple3 = this.handlePostOnly(isMarket, (postOnly == true), paramsTaker);
-        bool? postOnlyOption = ((bool?)_tuple3[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple3[1]);
+        (bool? postOnlyOption, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly(isMarket, (postOnly == true), paramsTaker);
         if ((postOnlyOption == true))
         {
             data["isPostOnly"] = postOnlyOption;
@@ -1821,7 +1815,7 @@ public partial class predictfun : PredictionExchange
         for (int i = 0; i < ((int)parsedLength); i++)
         {
             ccxt.PredictionPosition position = parsed[i];
-            string outcomeId = (position.outcomeId is { Length: > 0 } _text4 ? _text4 : null);
+            string outcomeId = (position.outcomeId is { Length: > 0 } _text1 ? _text1 : null);
             if ((((outcomeId != null)) && ((wanted != null && outcomeId != null && wanted.ContainsKey(outcomeId)))))
             {
                 result.Add(position);

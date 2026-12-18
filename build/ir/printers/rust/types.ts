@@ -146,6 +146,8 @@ export interface TypedExpr {
     borrowsSelf?: boolean;
     /** IR variable name when `code` is a direct local/param place. */
     varName?: string;
+    /** Optional dispatch is valid only when the consumer asks for this exact endpoint shape. */
+    endpoint?: { shape: 'Dict' | 'List'; code: string };
     /** Originating IRExpr AST node. */
     node?: IRExpr;
 }
@@ -492,7 +494,11 @@ export function irTypeToRustTy(t: IRType, rawTypeName?: string): RustTy {
 // ---------------------------------------------------------------------------
 
 export function coerce(expr: TypedExpr, target: RustTy, ctx?: RustMethodContext): string {
-    const { code: c, ty } = expr;
+    const { code: c, ty, endpoint } = expr;
+    if (endpoint) {
+        if (target === `Opt${endpoint.shape}`) return endpoint.code;
+        if (target === endpoint.shape) return `(${endpoint.code}).unwrap_or_default()`;
+    }
     if (ty === target) {
         return isRefTy(target) ? c : owned(ctx, expr);
     }

@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Kalshi extends KalshiApi {
     public Kalshi() {
@@ -39,21 +38,18 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @method
-     * @name kalshi#fetchMarkets
      * @description retrieves USD-settled perpetuals across crypto, stocks, ETFs, indices, FX and metals. Amounts are contracts.
      * @see https://docs.kalshi.com/margin-rest/market/get-markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of market structures
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetMarkets(parameters)).join();
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "markets", new ArrayList<Object>()));
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetMarkets(params)).join();
+        List<Object> markets = this.safeList(response, "markets", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (markets).size()); i++) {
             Map<String, Object> market = this.safeDict(markets, i, new HashMap<String, Object>());
@@ -65,9 +61,6 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parsePerpetualTicker
      * @description strips the version digits the demo environment appends to a ticker
      * @param {object} market a row of the markets endpoint
      * @returns {string} the ticker without its version, KXBTCPERP for KXBTCPERP2
@@ -86,9 +79,6 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#parseBaseId
      * @description reads the base of a perpetual from its index for crypto and equities, and from its ticker for FX, metals and indices
      * @param {object} market a row of the markets endpoint
      * @returns {string|undefined} the base id, undefined for an asset class or a crypto index that is not supported
@@ -120,9 +110,6 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name kalshi#isListedPerpetual
      * @description tells if a row of the markets endpoint is a perpetual this class supports, the endpoint also returns event contracts and dated or finalized rows
      * @param {object} market a row of the markets endpoint
      * @returns {boolean} true if parseMarket can parse the row
@@ -236,46 +223,39 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @method
-     * @name kalshi#fetchTicker
      * @description fetches the ticker for a perpetual
      * @see https://docs.kalshi.com/margin-rest/market/get-market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a ticker structure
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("ticker", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetMarketsTicker(this.extend(parameters, _m0))).join();
-        return this.parseTicker(this.safeDict(response, "market", new HashMap<String, Object>()), market);
+        Map<String, Object> response = (this.publicGetMarketsTicker(this.extend(params, _m0))).join();
+        return new Ticker(this.parseTicker(this.safeDict(response, "market", new HashMap<String, Object>()), market));
     }
 
     /**
-     * @method
-     * @name kalshi#fetchTickers
      * @description fetches tickers for perpetuals
      * @see https://docs.kalshi.com/margin-rest/market/get-markets
      * @param {string[]} [symbols] unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} tickers indexed by symbol
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> response = (this.publicGetMarkets(parameters)).join();
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "markets", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetMarkets(params)).join();
+        List<Object> markets = this.safeList(response, "markets", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         List<String> requested = this.marketSymbols(symbols, null, true, false, false);
         for (int i = 0; i < (int) ((long) (markets).size()); i++) {
@@ -289,7 +269,7 @@ public class Kalshi extends KalshiApi {
                 }
             }
         }
-        return result;
+        return new Tickers(result);
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -334,21 +314,17 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @method
-     * @name kalshi#fetchOrderBook
      * @description fetches a two-sided perpetual order book
      * @see https://docs.kalshi.com/margin-rest/market/get-market-orderbook
-     * @param {string} symbol unified market symbol
      * @param {int} [limit] maximum levels per side
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an order book structure
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -356,7 +332,7 @@ public class Kalshi extends KalshiApi {
         if (((limit) != null)) {
             (request).put("depth", limit);
         }
-        Map<String, Object> response = (this.publicGetMarketsTickerOrderbook(this.extend(parameters, request))).join();
+        Map<String, Object> response = (this.publicGetMarketsTickerOrderbook(this.extend(params, request))).join();
         //
         //     {
         //         "orderbook": {
@@ -368,28 +344,24 @@ public class Kalshi extends KalshiApi {
         Map<String, Object> book = this.safeDict(response, "orderbook", new HashMap<String, Object>());
         String size = this.safeString(market, "contractSize");
         Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("bids", this.parseContractLevels((List<Object>) (Object) (this.safeList(book, "bids", new ArrayList<Object>())), size));
-        _m0.put("asks", this.parseContractLevels((List<Object>) (Object) (this.safeList(book, "asks", new ArrayList<Object>())), size));
-        return this.parseOrderBook(_m0, ((market) == null ? null : (market).get("symbol")), null, null, null, null, null, null);
+        _m0.put("bids", this.parseContractLevels(this.safeList(book, "bids", new ArrayList<Object>()), size));
+        _m0.put("asks", this.parseContractLevels(this.safeList(book, "asks", new ArrayList<Object>()), size));
+        return new OrderBook(this.parseOrderBook(_m0, ((market) == null ? null : (market).get("symbol")), null, null, null, null, null, null));
     }
 
     /**
-     * @method
-     * @name kalshi#fetchTrades
      * @description fetches recent public trades
      * @see https://docs.kalshi.com/margin-rest/market/get-trades
-     * @param {string} symbol unified market symbol
      * @param {int} [since] earliest timestamp in milliseconds
      * @param {int} [limit] maximum trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of trade structures
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -400,7 +372,7 @@ public class Kalshi extends KalshiApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Map<String, Object> response = (this.publicGetTrades(this.extend(parameters, request))).join();
+        Map<String, Object> response = (this.publicGetTrades(this.extend(params, request))).join();
         //
         //     {
         //         "trades": [
@@ -415,7 +387,7 @@ public class Kalshi extends KalshiApi {
         //         ]
         //     }
         //
-        return this.parseTrades(this.safeList(response, "trades", new ArrayList<Object>()), market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(this.safeList(response, "trades", new ArrayList<Object>()), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public String parseBookSide(String side) {
@@ -455,26 +427,22 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @method
-     * @name kalshi#fetchFundingRate
      * @description fetches the provisional rate for the current funding window
      * @see https://docs.kalshi.com/margin-rest/funding/get-funding-rate-estimate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a funding rate structure
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("ticker", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetFundingRatesEstimate(this.extend(parameters, _m0))).join();
-        return this.parseFundingRate(response, market);
+        Map<String, Object> response = (this.publicGetFundingRatesEstimate(this.extend(params, _m0))).join();
+        return new FundingRate(this.parseFundingRate(response, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -515,22 +483,18 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @method
-     * @name kalshi#fetchFundingRateHistory
      * @description fetches settled funding rates in chronological order
      * @see https://docs.kalshi.com/margin-rest/funding/get-historical-funding-rates
-     * @param {string} symbol unified market symbol
      * @param {int} [since] earliest timestamp in milliseconds
      * @param {int} [limit] maximum number of rates
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of historical funding rates
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
@@ -541,7 +505,7 @@ public class Kalshi extends KalshiApi {
         if (((since) != null)) {
             (request).put("start_ts", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
         }
-        Map<String, Object> response = (this.publicGetFundingRatesHistorical(this.extend(parameters, request))).join();
+        Map<String, Object> response = (this.publicGetFundingRatesHistorical(this.extend(params, request))).join();
         //
         //     {
         //         "funding_rates": [
@@ -553,7 +517,7 @@ public class Kalshi extends KalshiApi {
         //         ]
         //     }
         //
-        List<Object> rates = (List<Object>) (Object) (this.safeList(response, "funding_rates", new ArrayList<Object>()));
+        List<Object> rates = this.safeList(response, "funding_rates", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rates).size()); i++) {
             Object rate = ((rates) == null || (i) < 0 || (i) >= (rates).size() ? null : (rates).get(i));
@@ -566,26 +530,23 @@ public class Kalshi extends KalshiApi {
             _m0.put("datetime", this.iso8601(timestamp));
             (result).add(_m0);
         }
-        return this.filterBySymbolSinceLimit(this.sortBy(result, "timestamp"), (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(this.sortBy(result, "timestamp"), (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchBalance
      * @description fetches USD equity and available margin across accessible subaccounts
      * @see https://docs.kalshi.com/margin-rest/portfolio/get-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a balance structure
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("compute_available_balance", true);
-        Map<String, Object> response = (this.privateGetBalance(this.extend(parameters, _m0))).join();
+        Map<String, Object> response = (this.privateGetBalance(this.extend(params, _m0))).join();
         //
         //     {
         //         "settled_funds": "980.000000",
@@ -603,7 +564,7 @@ public class Kalshi extends KalshiApi {
         //         ]
         //     }
         //
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "subaccount_balances", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(response, "subaccount_balances", new ArrayList<Object>());
         String free = "0";
         String total = "0";
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
@@ -617,27 +578,24 @@ public class Kalshi extends KalshiApi {
         _m2.put("free", free);
         _m2.put("total", total);
         _m1.put("USD", _m2);
-        return this.safeBalance(_m1);
+        return new Balances(this.safeBalance(_m1));
     }
 
     /**
-     * @method
-     * @name kalshi#fetchPositions
      * @description fetches perpetual positions, preserving separate subaccounts
      * @see https://docs.kalshi.com/margin-rest/portfolio/get-positions
      * @param {string[]} [symbols] unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.subaccount] restrict results to one subaccount
      * @returns {object[]} an array of position structures
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> response = (this.privateGetPositions(parameters)).join();
+        Map<String, Object> response = (this.privateGetPositions(params)).join();
         //
         //     {
         //         "positions": [
@@ -650,7 +608,7 @@ public class Kalshi extends KalshiApi {
         //         ]
         //     }
         //
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "positions", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(response, "positions", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (positions).size()); i++) {
             Object position = ((positions) == null || (i) < 0 || (i) >= (positions).size() ? null : (positions).get(i));
@@ -661,7 +619,7 @@ public class Kalshi extends KalshiApi {
                 (result).add(position);
             }
         }
-        return this.parsePositions(result, symbols, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(result, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -700,31 +658,27 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @method
-     * @name kalshi#createOrder
      * @description submits a limit order, with the price in USD per underlying asset
      * @see https://docs.kalshi.com/margin-rest/orders/create-order
-     * @param {string} symbol unified market symbol
      * @param {string} type only limit orders are supported
      * @param {string} side buy or sell
      * @param {float} amount number of contracts
      * @param {float} price limit price
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] unique client order identifier
      * @param {string} [params.timeInForce] GTC, IOC, FOK or PO
      * @param {boolean} [params.postOnly] only rest on the book
      * @param {boolean} [params.reduceOnly] only reduce a position, requires IOC or FOK
      * @returns {object} an order structure
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<String> conditional = new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit", "trailingPercent", "trailingAmount"));
         for (int i = 0; i < (int) ((long) (conditional).size()); i++) {
-            if (((parameters) != null && (parameters).containsKey(((conditional) == null || (i) < 0 || (i) >= (conditional).size() ? null : (conditional).get(i))))) {
+            if (((params) != null && (params).containsKey(((conditional) == null || (i) < 0 || (i) >= (conditional).size() ? null : (conditional).get(i))))) {
                 throw new NotSupported(((this.id + " createOrder() does not support ") + ((conditional) == null || (i) < 0 || (i) >= (conditional).size() ? null : (conditional).get(i))));
             }
         }
@@ -736,8 +690,8 @@ public class Kalshi extends KalshiApi {
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Boolean exchangeSpecificPostOnly = this.safeBool(parameters, "post_only", false);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(false, java.util.Objects.equals(exchangeSpecificPostOnly, true), parameters);
+        Boolean exchangeSpecificPostOnly = this.safeBool(params, "post_only", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(false, java.util.Objects.equals(exchangeSpecificPostOnly, true), params);
         Boolean postOnly = _arr0.first();
         Map<String, Object> rest = _arr0.second();
         String tif = this.safeStringUpper(rest, "timeInForce", "GTC");
@@ -792,29 +746,25 @@ public class Kalshi extends KalshiApi {
         timeInForces.put("immediate_or_cancel", "IOC");
         timeInForces.put("fill_or_kill", "FOK");
         (order).put("timeInForce", this.safeString(timeInForces, timeInForce));
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @method
-     * @name kalshi#fetchOrder
      * @description fetches a perpetual order by exchange order ID, the endpoint does not return the original amount, so an order with fills and no cancel reason is reported as closed, including a partly filled order canceled by a market halt or an order group
      * @see https://docs.kalshi.com/margin-rest/orders/get-order
      * @param {string} id exchange order ID
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an order structure
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("order_id", id);
-        Map<String, Object> response = (this.privateGetOrdersOrderId(this.extend(parameters, _m0))).join();
+        Map<String, Object> response = (this.privateGetOrdersOrderId(this.extend(params, _m0))).join();
         //
         //     {
         //         "order": {
@@ -830,7 +780,7 @@ public class Kalshi extends KalshiApi {
         //
         Map<String, Object> order = this.safeDict(response, "order", new HashMap<String, Object>());
         Map<String, Object> market = this.market(this.safeString(order, "ticker", symbol));
-        return this.parseOrder(order, market);
+        return new Order(this.parseOrder(order, market));
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -902,7 +852,7 @@ public class Kalshi extends KalshiApi {
         }
         String side = this.parseBookSide(this.safeString(order, "side"));
         String feePerContract = this.safeString(order, "average_fee_paid");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feePerContract) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("currency", "USD");
@@ -935,26 +885,22 @@ public class Kalshi extends KalshiApi {
     }
 
     /**
-     * @method
-     * @name kalshi#cancelOrder
      * @description cancels a resting perpetual order
      * @see https://docs.kalshi.com/margin-rest/orders/cancel-order
      * @param {string} id exchange order ID
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an order structure
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = (((((symbol) == null))) ? (null) : (this.market(symbol)));
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("order_id", id);
-        Map<String, Object> response = (this.privateDeleteOrdersOrderId(this.extend(parameters, _m0))).join();
+        Map<String, Object> response = (this.privateDeleteOrdersOrderId(this.extend(params, _m0))).join();
         //
         //     {
         //         "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
@@ -967,16 +913,16 @@ public class Kalshi extends KalshiApi {
         _m1.put("clientOrderId", this.safeString(response, "client_order_id"));
         _m1.put("symbol", this.safeString(market, "symbol"));
         _m1.put("status", "canceled");
-        return this.safeOrder(_m1, market);
+        return new Order(this.safeOrder(_m1, market));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String endpoint = ("/trade-api/v2/margin/" + this.implodeParams(path, parameters));
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String endpoint = ("/trade-api/v2/margin/" + this.implodeParams(path, params));
         String url = (this.safeString(((this.urls) == null ? null : (this.urls).get("api")), "rest", "") + endpoint);
-        Object query = this.omit(parameters, this.extractParams(path));
+        Object query = this.omit(params, this.extractParams(path));
         String body = null;
         Map<String, Object> headers = new HashMap<String, Object>();
         if (java.util.Objects.equals(((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0)), "private")) {

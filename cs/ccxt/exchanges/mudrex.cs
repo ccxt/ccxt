@@ -377,9 +377,7 @@ public partial class mudrex : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple1 = this.handleMarketTypeAndParams("fetchBalance", null, parameters, "swap");
-        string type = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple1[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, parameters, "swap");
         string requested = this.safeStringN(paramsMarketType, new List<object>() { "trade_currency", "tradeCurrency", "currency" });
         Dictionary<string, object> paramsOmitted = this.omit(paramsMarketType, new List<object>() { "trade_currency", "tradeCurrency", "currency" });
         Dictionary<string, object> request = new Dictionary<string, object>() {};
@@ -967,7 +965,7 @@ public partial class mudrex : Exchange
             if ((numCandidates > 0L))
             {
                 ccxt.Position found = candidates[0];
-                positionId = (found.id is { Length: > 0 } _text2 ? _text2 : null);
+                positionId = (found.id is { Length: > 0 } _text1 ? _text1 : null);
             }
         }
         if ((positionId == null))
@@ -1023,7 +1021,7 @@ public partial class mudrex : Exchange
             if ((numMatches > 0L))
             {
                 ccxt.Position found = matches[0];
-                positionId = (found.id is { Length: > 0 } _text3 ? _text3 : null);
+                positionId = (found.id is { Length: > 0 } _text2 ? _text2 : null);
             }
         }
         if ((positionId == null))
@@ -1077,9 +1075,7 @@ public partial class mudrex : Exchange
         {
             market = this.market(symbol);
         }
-        (Int64?, object) _tuple4 = this.handleOptionIntegerAndParams(parameters, "fetchMyTrades", "paginationCalls", 10);
-        Int64? maxCalls = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple4.Item2);
+        (Int64? maxCalls, IDictionary<string, object> paramsPaginationCalls) = this.handleOptionIntegerAndParams(parameters, "fetchMyTrades", "paginationCalls", 10);
         // every fill produces a TRANSACTION row plus a REBATE row and funding rows share the page, so over-request and paginate until the unified limit is satisfied
         Int64 pageSize = ((((limit == null))) ? 0L : ((limit ?? 0L) * 2L));
         List<object> allRows = new List<object>();

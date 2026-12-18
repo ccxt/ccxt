@@ -603,9 +603,7 @@ public partial class kalshi : Exchange
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         bool? exchangeSpecificPostOnly = this.safeBool(parameters, "post_only", false);
-        IList<object> _tuple2 = this.handlePostOnly(false, (exchangeSpecificPostOnly == true), parameters);
-        bool? postOnly = ((bool?)_tuple2[0]);
-        IDictionary<string, object> rest = ((IDictionary<string, object>)_tuple2[1]);
+        (bool? postOnly, IDictionary<string, object> rest) = this.handlePostOnly(false, (exchangeSpecificPostOnly == true), parameters);
         string tif = this.safeStringUpper(rest, "timeInForce", "GTC");
         string timeInForce = this.safeString(rest, "time_in_force", this.safeString((this.options != null && this.options.ContainsKey("timeInForce") ? this.options["timeInForce"] : null), tif));
         bool immediate = (((timeInForce == "immediate_or_cancel")) || ((timeInForce == "fill_or_kill")));

@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
     public Bitrue() {
@@ -36,19 +35,15 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
     }
 
     /**
-     * @method
-     * @name bitrue#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://github.com/Bitrue-exchange/Spot-official-api-docs#balance-update
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (this.authenticate(new HashMap<String, Object>())).join();
         String messageHash = "balance";
         Map<String, Object> message = new HashMap<String, Object>();
@@ -56,8 +51,8 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("channel", "user_balance_update");
         message.put("params", _m0);
-        Map<String, Object> request = this.deepExtend(message, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> request = this.deepExtend(message, params);
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -106,7 +101,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         //      "u": 2285311
         //    }
         //
-        List<Object> balances = (List<Object>) (Object) (this.safeList(message, "B", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(message, "B", new ArrayList<Object>());
         this.parseWSBalances(balances);
         String messageHash = "balance";
         (client).resolve(this.balance, messageHash);
@@ -131,7 +126,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         //
         (this.balance).put("info", balances);
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String currencyId = this.safeString(balance, "a");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -157,22 +152,18 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
     }
 
     /**
-     * @method
-     * @name bitrue#watchOrders
      * @description watches information on user orders
      * @see https://github.com/Bitrue-exchange/Spot-official-api-docs#order-update
      * @param {string} symbol
      * @param {int} [since] timestamp in ms of the earliest order
-     * @param {int} [limit] the maximum amount of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order structure]{@link https://docs.ccxt.com/?id=order-structure} indexed by market symbols
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -188,13 +179,13 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("channel", "user_order_update");
         message.put("params", _m0);
-        Map<String, Object> request = this.deepExtend(message, parameters);
+        Map<String, Object> request = this.deepExtend(message, params);
         io.github.ccxt.ws.ArrayCache orders = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     public void handleOrder(Client client, Map<String, Object> message) {
@@ -221,7 +212,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         //        "Y": "0"
         //    }
         //
-        Map<String, Object> parsed = this.parseWsOrder(message, (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parseWsOrder(message, null);
         if (((this.orders) == null)) {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
             this.orders = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
@@ -295,12 +286,12 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         return this.safeOrder(_m0, market);
     }
 
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -328,8 +319,8 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         _m4.put("cb_id", cbId);
         _m4.put("channel", channel);
         message.put("params", _m4);
-        Map<String, Object> request = this.deepExtend(message, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> request = this.deepExtend(message, params);
+        return new OrderBook((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -369,7 +360,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         List<String> parts = new ArrayList<String>(Arrays.asList(((channel)).split(java.util.regex.Pattern.quote("_"), -1)));
         String channelKind = this.safeString(parts, 1L);
         Boolean isFutures = (java.util.Objects.equals(channelKind, "e"));
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (Boolean.TRUE.equals(isFutures)) {
             String wsBaseQuote = this.safeStringLower(parts, 2L, "");
             market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
@@ -388,8 +379,8 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         }
         Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
         if (Boolean.TRUE.equals(isFutures)) {
-            List<Object> rawAsks = (List<Object>) (Object) (this.safeList(tick, "asks", new ArrayList<Object>()));
-            List<Object> rawBuys = (List<Object>) (Object) (this.safeList(tick, "buys", new ArrayList<Object>()));
+            List<Object> rawAsks = this.safeList(tick, "asks", new ArrayList<Object>());
+            List<Object> rawBuys = this.safeList(tick, "buys", new ArrayList<Object>());
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("asks", this.parseContractBidsAsks(rawAsks, symbol));
             _m0.put("buys", this.parseContractBidsAsks(rawBuys, symbol));
@@ -410,7 +401,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         List<String> symbols = new ArrayList<String>((markets).keySet());
         for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
             String symbolId = ((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i));
-            Map<String, Object> candidate = this.safeDict(markets, symbolId, (Map<String, Object>) null);
+            Map<String, Object> candidate = this.safeDict(markets, symbolId, null);
             if (!(Boolean.TRUE.equals(this.safeBool(candidate, "swap", false)))) {
                 continue;
             }
@@ -430,7 +421,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
     public List<Object> parseContractBidsAsks(List<Object> bidsAsks, String symbol) {
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (bidsAsks).size()); i++) {
-            List<Object> level = (List<Object>) (Object) (this.safeList(bidsAsks, i, (List<Object>) null));
+            List<Object> level = this.safeList(bidsAsks, i, null);
             Double price = this.safeNumber(level, 0L, null);
             Double rawAmount = this.safeNumber(level, 1L, null);
             Object amount = this.convertFromRawQuantity(symbol, rawAmount);
@@ -455,22 +446,19 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
     }
 
     /**
-     * @ignore
-     * @method
      * @description sends an unsubscribe request and drops the subscription and its cache
      * @param {string} subHash the messageHash the watch method subscribed with
      * @param {string} channel the channel the watch method subscribed to
      * @param {string} cbId the cb_id the watch method subscribed with
      * @param {object} subscription the cache to clean, see cleanCache
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    public CompletableFuture<Boolean> unSubscribe(String subHash, String channel, String cbId, Map<String, Object> subscription, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(subHash, channel, cbId, subscription, parameters));
+    public CompletableFuture<Boolean> unSubscribe(String subHash, String channel, String cbId, Map<String, Object> subscription, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(subHash, channel, cbId, subscription, params));
     }
 
-    private Boolean unSubscribeCore(String subHash, String channel, String cbId, Map<String, Object> subscription, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean unSubscribeCore(String subHash, String channel, String cbId, Map<String, Object> subscription, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("futurePublic") : null));
         Client client = this.client(url);
         Map<String, Object> _m2 = client.subscriptions;
@@ -482,7 +470,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
             _m3.put("channel", channel);
             request.put("params", _m3);
             try {
-                ((client).send(this.deepExtend(request, parameters))).join();
+                ((client).send(this.deepExtend(request, params))).join();
             } catch (Throwable _ex4) {
                 Throwable e = (_ex4 instanceof java.util.concurrent.CompletionException && _ex4.getCause() != null) ? _ex4.getCause() : _ex4;
                 // the socket is not open (yet), so the queued subscribe has not gone out either -
@@ -499,22 +487,15 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
     }
 
     /**
-     * @method
-     * @name bitrue#watchTrades
      * @description watches public trades for a swap (futures) market
      * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -535,30 +516,27 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         _m2.put("cb_id", wsId);
         _m2.put("channel", channel);
         message.put("params", _m2);
-        Map<String, Object> request = this.deepExtend(message, parameters);
+        Map<String, Object> request = this.deepExtend(message, params);
         io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitrue#unWatchTrades
      * @description unWatches public trades for a swap (futures) market
      * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
      * @param {string} symbol unified symbol of the market to unwatch trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (bitrue does not acknowledge it)
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -574,7 +552,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("topic", "trades");
         subscription.put("symbols", new ArrayList<String>(Arrays.asList(symbolValue)));
-        return (this.unSubscribe(("trades:" + symbolValue), channel, wsId, subscription, parameters)).join();
+        return (this.unSubscribe(("trades:" + symbolValue), channel, wsId, subscription, params)).join();
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -614,7 +592,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
             return;
         }
         Map<String, Object> tick = this.safeDict(message, "tick", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(tick, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(tick, "data", new ArrayList<Object>());
         Long dataLength = Long.valueOf((long) (data).size());
         if (java.util.Objects.equals(dataLength, 0L)) {
             return;
@@ -656,24 +634,17 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
     }
 
     /**
-     * @method
-     * @name bitrue#watchOHLCV
      * @description watches OHLCV candles for a swap (futures) market
      * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -698,32 +669,28 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         _m2.put("cb_id", wsId);
         _m2.put("channel", channel);
         message.put("params", _m2);
-        Map<String, Object> request = this.deepExtend(message, parameters);
+        Map<String, Object> request = this.deepExtend(message, params);
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, request, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbol, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name bitrue#unWatchOHLCV
      * @description unWatches OHLCV candles for a swap (futures) market
      * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
      * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (bitrue does not acknowledge it)
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Boolean unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -744,7 +711,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("topic", "ohlcv");
         subscription.put("symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<String>(Arrays.asList(symbolValue, timeframe)))));
-        return (this.unSubscribe(((("ohlcv:" + symbolValue) + ":") + timeframe), channel, wsId, subscription, parameters)).join();
+        return (this.unSubscribe(((("ohlcv:" + symbolValue) + ":") + timeframe), channel, wsId, subscription, params)).join();
     }
 
     public void handleOHLCV(Client client, Map<String, Object> message) {
@@ -786,7 +753,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
             // a late push for a channel that was unwatched, see handleTrades
             return;
         }
-        Map<String, Object> tick = this.safeDict(message, "tick", (Map<String, Object>) null);
+        Map<String, Object> tick = this.safeDict(message, "tick", null);
         if (((tick) == null)) {
             return;
         }
@@ -818,20 +785,15 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
     }
 
     /**
-     * @method
-     * @name bitrue#watchTicker
      * @description watches a 24h ticker for a swap (futures) market
      * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -851,8 +813,8 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         _m2.put("cb_id", wsId);
         _m2.put("channel", channel);
         message.put("params", _m2);
-        Map<String, Object> request = this.deepExtend(message, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> request = this.deepExtend(message, params);
+        return new Ticker((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -880,7 +842,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         if (((symbol) == null)) {
             return;
         }
-        Map<String, Object> tick = this.safeDict(message, "tick", (Map<String, Object>) null);
+        Map<String, Object> tick = this.safeDict(message, "tick", null);
         if (((tick) == null)) {
             return;
         }
@@ -998,12 +960,12 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         }
     }
 
-    public CompletableFuture<String> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<String> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private String authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private String authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String listenKey = this.safeString(this.options, "listenKey");
         if (((listenKey) == null)) {
             // single-flight leader election on a never-dialed client, see
@@ -1027,7 +989,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
             // authenticate () while this one is inside the fetch sees the flight
             io.github.ccxt.ws.Future future = (client).reusableFuture(messageHash);
             try {
-                Map<String, Object> response = (this.openV1PrivatePostPoseidonApiV1ListenKey(parameters)).join();
+                Map<String, Object> response = (this.openV1PrivatePostPoseidonApiV1ListenKey(params)).join();
                 //
                 //     {
                 //         "msg": "succ",
@@ -1074,17 +1036,17 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
         return this.safeString(this.options, "listenKeyUrl");
     }
 
-    public CompletableFuture<Object> keepAliveListenKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.keepAliveListenKeyCore(parameters));
+    public CompletableFuture<Object> keepAliveListenKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.keepAliveListenKeyCore(params));
     }
 
-    private Object keepAliveListenKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object keepAliveListenKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String listenKey = this.safeString(this.options, "listenKey");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("listenKey", listenKey);
         try {
-            (this.openV1PrivatePutPoseidonApiV1ListenKeyListenKey(this.extend(request, parameters))).join();
+            (this.openV1PrivatePutPoseidonApiV1ListenKeyListenKey(this.extend(request, params))).join();
         } catch (Throwable _ex0) {
             Throwable error = (_ex0 instanceof java.util.concurrent.CompletionException && _ex0.getCause() != null) ? _ex0.getCause() : _ex0;
             (this.options).put("listenKey", null);
