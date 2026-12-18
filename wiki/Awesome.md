@@ -35,7 +35,6 @@ Suggestions and contributions are always welcome! Make sure to read the [contrib
 - [trader0](https://github.com/kebnekaise-io/trader0)
 - [bakuchi](https://github.com/tsu-nera/bakuchi) - arbitrage bot
 - [Superalgos](https://github.com/superalgos/superalgos) - Trading bot platform, node.js, tensorflow
-- [funding-arb](https://github.com/flatdelta/funding-arb) - #python, cross-exchange funding rate arbitrage on perpetual futures with a data daemon, trading engine, backtester and dry-run; most venues go through ccxt.
 
 ## Signals
 
