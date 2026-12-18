@@ -77,7 +77,7 @@ func (this *Hollaex) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-c
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Hollaex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -97,7 +97,6 @@ func (this *Hollaex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	v1, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Hollaex) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -166,7 +165,7 @@ func (this *Hollaex) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Hollaex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -193,7 +192,6 @@ func (this *Hollaex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Hollaex) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -250,7 +248,7 @@ func (this *Hollaex) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Hollaex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -282,7 +280,6 @@ func (this *Hollaex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Hollaex) HandleMyTrades(client ccxt.ClientInterface, message map[string]any, optionalArgs ...any) {
@@ -309,7 +306,7 @@ func (this *Hollaex) HandleMyTrades(client ccxt.ClientInterface, message map[str
 	// }
 	//
 	var channel *string = this.SafeString(message, "topic")
-	var rawTrades []map[string]any = this.SafeListMapsTyped(message, "data")
+	rawTrades, _ := message["data"].([]any)
 	// usually the first message is an empty array
 	// when the user does not have any trades yet
 	var dataLength int64 = int64(len(rawTrades))
@@ -323,7 +320,7 @@ func (this *Hollaex) HandleMyTrades(client ccxt.ClientInterface, message map[str
 	var stored ccxt.WsArrayCache = this.MyTrades
 	var marketIds map[string]any = map[string]any{}
 	for i := int64(0); i < int64(len(rawTrades)); i++ {
-		var trade map[string]any = rawTrades[i]
+		trade, _ := rawTrades[i].(map[string]any)
 		var parsed map[string]any = ccxt.TradeToMap(this.ParseTrade(trade))
 		stored.Append(parsed)
 		var symbol *string = this.SafeString(trade, "symbol")
@@ -365,7 +362,7 @@ func (this *Hollaex) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Hollaex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -397,7 +394,6 @@ func (this *Hollaex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Hollaex) HandleOrder(client ccxt.ClientInterface, message map[string]any, optionalArgs ...any) {
@@ -522,7 +518,7 @@ func (this *Hollaex) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Hollaex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -533,7 +529,6 @@ func (this *Hollaex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	}
 	v1, _ := r.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(v1)}
-	return nil
 }
 
 func (this *Hollaex) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -603,7 +598,7 @@ func (this *Hollaex) WatchPublicAsync(messageHash string, optionalArgs ...any) <
 	go this.watchPublicBody(ch, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) watchPublicBody(ch chan ccxt.AsyncResult[any], messageHash string, optionalArgs ...any) any {
+func (this *Hollaex) watchPublicBody(ch chan ccxt.AsyncResult[any], messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -618,7 +613,6 @@ func (this *Hollaex) watchPublicBody(ch chan ccxt.AsyncResult[any], messageHash 
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 func (this *Hollaex) WatchPrivateAsync(messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
@@ -626,7 +620,7 @@ func (this *Hollaex) WatchPrivateAsync(messageHash string, optionalArgs ...any) 
 	go this.watchPrivateBody(ch, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHash string, optionalArgs ...any) any {
+func (this *Hollaex) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -660,7 +654,6 @@ func (this *Hollaex) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHash
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 func (this *Hollaex) HandleErrorMessage(client ccxt.ClientInterface, message map[string]any) bool {

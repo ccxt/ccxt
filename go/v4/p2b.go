@@ -360,7 +360,7 @@ func (this *P2b) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]Mar
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *P2b) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *P2b) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -403,7 +403,6 @@ func (this *P2b) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], option
 		markets = []any{}
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(markets))}
-	return nil
 }
 
 func (this *P2b) ParseMarket(market any) map[string]any {
@@ -484,7 +483,7 @@ func (this *P2b) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[s
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *P2b) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *P2b) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -530,7 +529,6 @@ func (this *P2b) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], option
 		result = map[string]any{}
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(result, symbols))}
-	return nil
 }
 
 /**
@@ -547,7 +545,7 @@ func (this *P2b) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan Asy
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *P2b) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *P2b) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -591,7 +589,6 @@ func (this *P2b) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, opt
 		result = map[string]any{}
 	}
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(result, market)}
-	return nil
 }
 
 func (this *P2b) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -675,7 +672,7 @@ func (this *P2b) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *P2b) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *P2b) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -691,7 +688,7 @@ func (this *P2b) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol strin
 		"market": market["id"],
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PublicGetDepthResult(this.Extend(request, params))
 	if r1.Err != nil {
@@ -729,7 +726,6 @@ func (this *P2b) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol strin
 	}
 	var timestamp *int64 = this.SafeIntegerProduct(response, "current_time", 1000)
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(result, market["symbol"], timestamp, "bids", "asks", 0, 1))}
-	return nil
 }
 
 /**
@@ -749,7 +745,7 @@ func (this *P2b) FetchTradesAsync(symbol string, since *int64, limit *int64, par
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *P2b) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *P2b) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -771,7 +767,7 @@ func (this *P2b) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, si
 		"lastId": lastId,
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PublicGetHistory(this.Extend(request, params))
 	if r1.Err != nil {
@@ -799,7 +795,6 @@ func (this *P2b) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, si
 	//
 	result, _ := response["result"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(result, market, since, limit))}
-	return nil
 }
 
 func (this *P2b) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -891,7 +886,7 @@ func (this *P2b) FetchOHLCVAsync(symbol string, timeframe *string, since *int64,
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *P2b) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *P2b) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -947,7 +942,6 @@ func (this *P2b) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, tim
 		result = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(result, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 func (this *P2b) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -979,7 +973,7 @@ func (this *P2b) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balan
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *P2b) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *P2b) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1016,7 +1010,6 @@ func (this *P2b) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ..
 		result = map[string]any{}
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalance(result))}
-	return nil
 }
 
 func (this *P2b) ParseBalance(response map[string]any) map[string]any {
@@ -1074,7 +1067,7 @@ func (this *P2b) CreateOrderAsync(symbol string, typeVar string, side string, am
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *P2b) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *P2b) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1125,7 +1118,6 @@ func (this *P2b) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 	dict1, _ := response["result"].(map[string]any)
 	var result map[string]any = dict1
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, result), market)}
-	return nil
 }
 
 /**
@@ -1143,7 +1135,7 @@ func (this *P2b) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncRe
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *P2b) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *P2b) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1192,7 +1184,6 @@ func (this *P2b) cancelOrderBody(ch chan AsyncResult[Order], id string, optional
 	dict1, _ := response["result"].(map[string]any)
 	var result map[string]any = dict1
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, result))}
-	return nil
 }
 
 /**
@@ -1214,7 +1205,7 @@ func (this *P2b) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *P2b) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *P2b) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1234,7 +1225,7 @@ func (this *P2b) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 		"market": market["id"],
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivatePostOrders(this.Extend(request, params))
 	if r1.Err != nil {
@@ -1268,7 +1259,6 @@ func (this *P2b) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 	//
 	result, _ := response["result"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(result, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1291,7 +1281,7 @@ func (this *P2b) FetchOrderTradesAsync(id string, optionalArgs ...any) <-chan As
 	go this.fetchOrderTradesBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *P2b) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, optionalArgs ...any) any {
+func (this *P2b) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1309,7 +1299,7 @@ func (this *P2b) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, o
 		"orderId": id,
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivatePostAccountOrder(this.Extend(request, params))
 	if r1.Err != nil {
@@ -1342,7 +1332,6 @@ func (this *P2b) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, o
 	result, _ := response["result"].(map[string]any)
 	records, _ := result["records"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(records, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1365,7 +1354,7 @@ func (this *P2b) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, 
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *P2b) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *P2b) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1411,7 +1400,7 @@ func (this *P2b) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string,
 		"endTime":   untilSec,
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivatePostAccountMarketDealHistory(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
@@ -1447,7 +1436,6 @@ func (this *P2b) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string,
 	result, _ := response["result"].(map[string]any)
 	deals, _ := result["deals"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(deals, market, sinceResolved, limit))}
-	return nil
 }
 
 /**
@@ -1470,7 +1458,7 @@ func (this *P2b) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *P2b) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *P2b) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1518,7 +1506,7 @@ func (this *P2b) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 		request["market"] = market["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivatePostAccountOrderHistory(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
@@ -1569,7 +1557,6 @@ func (this *P2b) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 		orders = this.ArrayConcat(orders, parsedOrders)
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(orders)}
-	return nil
 }
 
 func (this *P2b) ParseOrder(order map[string]any, optionalArgs ...any) Order {

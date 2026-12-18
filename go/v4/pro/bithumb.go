@@ -59,7 +59,7 @@ func (this *Bithumb) PongAsync(client ccxt.ClientInterface, message any) <-chan 
 	go this.pongBody(ch, client, message)
 	return ch
 }
-func (this *Bithumb) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, message any) any {
+func (this *Bithumb) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, message any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var ping *int64 = this.SafeInteger(message, "ping")
@@ -77,7 +77,6 @@ func (this *Bithumb) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.Client
 		}
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Bithumb) HandlePing(client ccxt.ClientInterface, message any) {
@@ -105,7 +104,7 @@ func (this *Bithumb) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Bithumb) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -139,7 +138,7 @@ func (this *Bithumb) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symb
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
-		return nil
+		return
 	}
 	s5, _ := market["base"].(string)
 	s6, _ := market["quote"].(string)
@@ -153,7 +152,6 @@ func (this *Bithumb) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symb
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r2.Value)}
-	return nil
 }
 
 func (this *Bithumb) Gen2Subscription(typeVar string, codes []string, params map[string]any) []any {
@@ -182,7 +180,7 @@ func (this *Bithumb) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Bithumb) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -249,7 +247,7 @@ func (this *Bithumb) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 		}
 		var ticker map[string]any = r1.Value
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.GetWatchedTickers(ticker, symbolsResolved))}
-		return nil
+		return
 	}
 	var message map[string]any = map[string]any{
 		"type":      "ticker",
@@ -262,7 +260,6 @@ func (this *Bithumb) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	}
 	var newTicker map[string]any = r2.Value
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.GetWatchedTickers(newTicker, symbolsResolved))}
-	return nil
 }
 
 func (this *Bithumb) GetWatchedTickers(newTicker map[string]any, symbolsResolved []string) map[string]any {
@@ -441,13 +438,19 @@ func (this *Bithumb) ParseWsTicker(ticker map[string]any, optionalArgs ...any) m
 	}
 	var date *string = this.SafeString(ticker, "date", "")
 	var time *string = this.SafeString(ticker, "time", "")
-	var kstDatetime string = (*date)[:4] + "-" + (*date)[4:6] + "-" + (*date)[6:8] + "T" + (*time)[:2] + ":" + (*time)[2:4] + ":" + (*time)[4:6]
+	sliceStr1 := *date
+	sliceStr2 := *date
+	sliceStr3 := *date
+	sliceStr4 := *time
+	sliceStr5 := *time
+	sliceStr6 := *time
+	var kstDatetime string = sliceStr1[:min(4, len(sliceStr1))] + "-" + sliceStr2[min(4, len(sliceStr2)):min(6, len(sliceStr2))] + "-" + sliceStr3[min(6, len(sliceStr3)):min(8, len(sliceStr3))] + "T" + sliceStr4[:min(2, len(sliceStr4))] + ":" + sliceStr5[min(2, len(sliceStr5)):min(4, len(sliceStr5))] + ":" + sliceStr6[min(4, len(sliceStr6)):min(6, len(sliceStr6))]
 	// date/time are the exchange's local KST wall-clock, not UTC — shift -9h like parseWsTrade
 	var timestamp *int64 = nil
 	var kstTimestamp *int64 = this.Parse8601(kstDatetime)
 	if kstTimestamp != nil {
-		var ptr1 int64 = *kstTimestamp - 32400000
-		timestamp = &ptr1
+		var ptr7 int64 = *kstTimestamp - 32400000
+		timestamp = &ptr7
 	}
 	var marketId *string = this.SafeString(ticker, "symbol")
 	return ccxt.TickerToMap(this.SafeTicker(map[string]any{
@@ -492,7 +495,7 @@ func (this *Bithumb) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-c
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Bithumb) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -526,7 +529,7 @@ func (this *Bithumb) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 		v4, _ := r1.Value.(ccxt.OrderBookInterface)
 		var book ccxt.OrderBookInterface = v4
 		ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: book.Limit()}
-		return nil
+		return
 	}
 	s5, _ := market["base"].(string)
 	s6, _ := market["quote"].(string)
@@ -541,7 +544,6 @@ func (this *Bithumb) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	v7, _ := r2.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v7
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Bithumb) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -609,7 +611,8 @@ func (this *Bithumb) HandleOrderBook(client ccxt.ClientInterface, message map[st
 		if timestampStr == nil {
 			return
 		}
-		var legacyTimestamp int64 = this.ParseToInt((*timestampStr)[:13])
+		sliceStr1 := *timestampStr
+		var legacyTimestamp int64 = this.ParseToInt(sliceStr1[:min(13, len(sliceStr1))])
 		if !(this.Orderbooks.Get(legacySymbol) != nil) {
 			var ob ccxt.OrderBookInterface = this.OrderBook()
 			ob.SetSymbol(legacySymbol)
@@ -638,7 +641,8 @@ func (this *Bithumb) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	var gen2TimestampStr *string = this.SafeString2(message, "timestamp", "datetime")
 	var timestamp int64 = this.Milliseconds()
 	if gen2TimestampStr != nil {
-		timestamp = this.ParseToInt((*gen2TimestampStr)[:13])
+		sliceStr2 := *gen2TimestampStr
+		timestamp = this.ParseToInt(sliceStr2[:min(13, len(sliceStr2))])
 	}
 	var bidsSnapshot []any = []any{}
 	var asksSnapshot []any = []any{}
@@ -709,7 +713,7 @@ func (this *Bithumb) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Bithumb) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -748,7 +752,7 @@ func (this *Bithumb) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 			limitResolved = trades.GetLimit(symbolValue, limit)
 		}
 		ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-		return nil
+		return
 	} else {
 		s4, _ := market["base"].(string)
 		s5, _ := market["quote"].(string)
@@ -765,7 +769,7 @@ func (this *Bithumb) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 			limitResolved = trades.GetLimit(symbolValue, limit)
 		}
 		ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-		return nil
+		return
 	}
 }
 
@@ -989,7 +993,7 @@ func (this *Bithumb) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Bithumb) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1019,7 +1023,6 @@ func (this *Bithumb) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	}
 	var balance map[string]any = r2.Value
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(balance)}
-	return nil
 }
 
 func (this *Bithumb) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -1104,10 +1107,10 @@ func (this *Bithumb) BuildGen2SubscriptionRequest(subscriptionType string, subsc
 
 func (this *Bithumb) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.ClientInterface] {
 	ch := make(chan ccxt.AsyncResult[ccxt.ClientInterface], 1)
-	go this.authenticateBody(ch, optionalArgs...)
+	go this.authenticateBody(ch)
 	return ch
 }
-func (this *Bithumb) authenticateBody(ch chan ccxt.AsyncResult[ccxt.ClientInterface], optionalArgs ...any) any {
+func (this *Bithumb) authenticateBody(ch chan ccxt.AsyncResult[ccxt.ClientInterface]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	this.CheckRequiredCredentials(true)
@@ -1136,7 +1139,6 @@ func (this *Bithumb) authenticateBody(ch chan ccxt.AsyncResult[ccxt.ClientInterf
 	var url string = v2
 	var client ccxt.ClientInterface = this.Client(url)
 	ch <- ccxt.AsyncResult[ccxt.ClientInterface]{Value: client}
-	return nil
 }
 
 /**
@@ -1157,7 +1159,7 @@ func (this *Bithumb) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Bithumb) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1206,7 +1208,6 @@ func (this *Bithumb) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Bithumb) HandleOrders(client ccxt.ClientInterface, message map[string]any) {

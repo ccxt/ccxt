@@ -113,7 +113,7 @@ func (this *Kucoin) NegotiateAsync(privateChannel bool, isFuturesMethod bool, pa
 	go this.negotiateBody(ch, privateChannel, isFuturesMethod, params)
 	return ch
 }
-func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChannel bool, isFuturesMethod bool, params map[string]any) any {
+func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChannel bool, isFuturesMethod bool, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -133,7 +133,7 @@ func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChan
 	var url *string = this.SafeString(urls, connectId)
 	if url != nil {
 		ch <- ccxt.AsyncResult[*string]{Value: url}
-		return nil
+		return
 	}
 	// The socket URL is not known yet. Share the in-flight negotiation on
 	// a never-dialed client and cache only completed URLs in options.
@@ -151,7 +151,6 @@ func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChan
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r1.Value)}
-	return nil
 }
 
 func (this *Kucoin) NegotiateHelperAsync(privateChannel bool, connectId string, optionalArgs ...any) <-chan ccxt.AsyncResult[string] {
@@ -159,7 +158,7 @@ func (this *Kucoin) NegotiateHelperAsync(privateChannel bool, connectId string, 
 	go this.negotiateHelperBody(ch, privateChannel, connectId, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) negotiateHelperBody(ch chan ccxt.AsyncResult[string], privateChannel bool, connectId string, optionalArgs ...any) any {
+func (this *Kucoin) negotiateHelperBody(ch chan ccxt.AsyncResult[string], privateChannel bool, connectId string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -271,10 +270,9 @@ func (this *Kucoin) negotiateHelperBody(ch chan ccxt.AsyncResult[string], privat
 		flights.Reject(e, connectId)
 	}
 	if tryReturned2 {
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[string]{Value: ""}
-	return nil
 }
 
 func (this *Kucoin) RequestId() int64 {
@@ -287,7 +285,7 @@ func (this *Kucoin) SubscribeAsync(url string, messageHash string, subscriptionH
 	go this.subscribeBody(ch, url, messageHash, subscriptionHash, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) subscribeBody(ch chan ccxt.AsyncResult[any], url string, messageHash string, subscriptionHash string, optionalArgs ...any) any {
+func (this *Kucoin) subscribeBody(ch chan ccxt.AsyncResult[any], url string, messageHash string, subscriptionHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -309,7 +307,6 @@ func (this *Kucoin) subscribeBody(ch chan ccxt.AsyncResult[any], url string, mes
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 func (this *Kucoin) SubscribePublicUtaAsync(messageHash string, channel string, symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
@@ -317,7 +314,7 @@ func (this *Kucoin) SubscribePublicUtaAsync(messageHash string, channel string, 
 	go this.subscribePublicUtaBody(ch, messageHash, channel, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) subscribePublicUtaBody(ch chan ccxt.AsyncResult[any], messageHash string, channel string, symbol string, optionalArgs ...any) any {
+func (this *Kucoin) subscribePublicUtaBody(ch chan ccxt.AsyncResult[any], messageHash string, channel string, symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -361,7 +358,6 @@ func (this *Kucoin) subscribePublicUtaBody(ch chan ccxt.AsyncResult[any], messag
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 func (this *Kucoin) SubscribePrivateUtaAsync(messageHashes []string, subscribeHash string, channel string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
@@ -369,7 +365,7 @@ func (this *Kucoin) SubscribePrivateUtaAsync(messageHashes []string, subscribeHa
 	go this.subscribePrivateUtaBody(ch, messageHashes, subscribeHash, channel, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) subscribePrivateUtaBody(ch chan ccxt.AsyncResult[any], messageHashes []string, subscribeHash string, channel string, optionalArgs ...any) any {
+func (this *Kucoin) subscribePrivateUtaBody(ch chan ccxt.AsyncResult[any], messageHashes []string, subscribeHash string, channel string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -413,7 +409,6 @@ func (this *Kucoin) subscribePrivateUtaBody(ch chan ccxt.AsyncResult[any], messa
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Kucoin) GetUtaUrlAsync() <-chan ccxt.AsyncResult[*string] {
@@ -421,7 +416,7 @@ func (this *Kucoin) GetUtaUrlAsync() <-chan ccxt.AsyncResult[*string] {
 	go this.getUtaUrlBody(ch)
 	return ch
 }
-func (this *Kucoin) getUtaUrlBody(ch chan ccxt.AsyncResult[*string]) any {
+func (this *Kucoin) getUtaUrlBody(ch chan ccxt.AsyncResult[*string]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.AuthenticateUtaAsync()
@@ -438,7 +433,6 @@ func (this *Kucoin) getUtaUrlBody(ch chan ccxt.AsyncResult[*string]) any {
 	}
 	var ptr1 string = *wsUrl + "?token=" + *utaToken
 	ch <- ccxt.AsyncResult[*string]{Value: &ptr1}
-	return nil
 }
 
 func (this *Kucoin) AuthenticateUtaAsync() <-chan ccxt.AsyncResult[*string] {
@@ -446,7 +440,7 @@ func (this *Kucoin) AuthenticateUtaAsync() <-chan ccxt.AsyncResult[*string] {
 	go this.authenticateUtaBody(ch)
 	return ch
 }
-func (this *Kucoin) authenticateUtaBody(ch chan ccxt.AsyncResult[*string]) any {
+func (this *Kucoin) authenticateUtaBody(ch chan ccxt.AsyncResult[*string]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	this.CheckRequiredCredentials(true)
@@ -498,7 +492,6 @@ func (this *Kucoin) authenticateUtaBody(ch chan ccxt.AsyncResult[*string]) any {
 		}
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(this.Options, "utaToken")}
-	return nil
 }
 
 func (this *Kucoin) UnSubscribeAsync(url *string, messageHash string, topic string, subscriptionHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -506,7 +499,7 @@ func (this *Kucoin) UnSubscribeAsync(url *string, messageHash string, topic stri
 	go this.unSubscribeBody(ch, url, messageHash, topic, subscriptionHash, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unSubscribeBody(ch chan ccxt.AsyncResult[bool], url *string, messageHash string, topic string, subscriptionHash string, optionalArgs ...any) any {
+func (this *Kucoin) unSubscribeBody(ch chan ccxt.AsyncResult[bool], url *string, messageHash string, topic string, subscriptionHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -516,7 +509,6 @@ func (this *Kucoin) unSubscribeBody(ch chan ccxt.AsyncResult[bool], url *string,
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
-	return nil
 }
 
 func (this *Kucoin) SubscribeMultipleAsync(url string, messageHashes []string, topic string, subscriptionHashes []string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
@@ -524,7 +516,7 @@ func (this *Kucoin) SubscribeMultipleAsync(url string, messageHashes []string, t
 	go this.subscribeMultipleBody(ch, url, messageHashes, topic, subscriptionHashes, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], url string, messageHashes []string, topic string, subscriptionHashes []string, optionalArgs ...any) any {
+func (this *Kucoin) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], url string, messageHashes []string, topic string, subscriptionHashes []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -549,7 +541,6 @@ func (this *Kucoin) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], url str
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 func (this *Kucoin) UnSubscribeMultipleAsync(url string, messageHashes []string, topic string, subscriptionHashes []string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -557,7 +548,7 @@ func (this *Kucoin) UnSubscribeMultipleAsync(url string, messageHashes []string,
 	go this.unSubscribeMultipleBody(ch, url, messageHashes, topic, subscriptionHashes, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], url string, messageHashes []string, topic string, subscriptionHashes []string, optionalArgs ...any) any {
+func (this *Kucoin) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], url string, messageHashes []string, topic string, subscriptionHashes []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -585,7 +576,6 @@ func (this *Kucoin) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], url 
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r.Value)}
-	return nil
 }
 
 /**
@@ -605,7 +595,7 @@ func (this *Kucoin) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -628,7 +618,7 @@ func (this *Kucoin) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 		}
 		v1, _ := r1.Value.(map[string]any)
 		ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(v1)}
-		return nil
+		return
 	}
 	var isFuturesMethod bool = *this.SafeBool(market, "contract", false)
 	r2 := <-this.NegotiateAsync(false, isFuturesMethod, map[string]any{})
@@ -655,7 +645,6 @@ func (this *Kucoin) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 	}
 	v3, _ := r3.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(v3)}
-	return nil
 }
 
 /**
@@ -675,7 +664,7 @@ func (this *Kucoin) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -705,7 +694,7 @@ func (this *Kucoin) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol str
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-		return nil
+		return
 	} else {
 		r2 := <-this.NegotiateAsync(false, isFuturesMethod, map[string]any{})
 		if r2.Err != nil {
@@ -733,7 +722,7 @@ func (this *Kucoin) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol str
 			panic(r3.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: r3.Value}
-		return nil
+		return
 	}
 }
 
@@ -756,7 +745,7 @@ func (this *Kucoin) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Kucoin) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -809,7 +798,7 @@ func (this *Kucoin) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 		}
 		v1, _ := r2.Value.(map[string]any)
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.GetWatchedTickers(v1, symbolsNormalized))}
-		return nil
+		return
 	}
 	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var symbolsTopic string = method + ":" + strings.Join(marketIds, ",")
@@ -819,7 +808,6 @@ func (this *Kucoin) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 	}
 	v2, _ := r3.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.GetWatchedTickers(v2, symbolsNormalized))}
-	return nil
 }
 
 func (this *Kucoin) GetWatchedTickers(update map[string]any, symbolsNormalized []string) map[string]any {
@@ -843,7 +831,7 @@ func (this *Kucoin) SubscribePublicMultipleUtaAsync(messageHashes []string, chan
 	go this.subscribePublicMultipleUtaBody(ch, messageHashes, channel, symbols, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) subscribePublicMultipleUtaBody(ch chan ccxt.AsyncResult[map[string]any], messageHashes []string, channel string, symbols []string, optionalArgs ...any) any {
+func (this *Kucoin) subscribePublicMultipleUtaBody(ch chan ccxt.AsyncResult[map[string]any], messageHashes []string, channel string, symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -889,7 +877,6 @@ func (this *Kucoin) subscribePublicMultipleUtaBody(ch chan ccxt.AsyncResult[map[
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 func (this *Kucoin) WatchUtaTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]ccxt.Ticker] {
@@ -897,7 +884,7 @@ func (this *Kucoin) WatchUtaTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.watchUtaTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchUtaTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Kucoin) watchUtaTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -925,10 +912,9 @@ func (this *Kucoin) watchUtaTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt
 	var tickers map[string]any = r1.Value
 	if this.NewUpdates {
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(tickers)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 func (this *Kucoin) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -1166,7 +1152,7 @@ func (this *Kucoin) WatchBidsAsksAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Kucoin) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -1196,10 +1182,9 @@ func (this *Kucoin) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 			tickers[*tickerSymbol] = ccxt.TickerFromMap(ticker)
 		}
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: tickers}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 func (this *Kucoin) WatchMultiHelperAsync(methodName string, channelName string, isFuturesChannel bool, optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]any] {
@@ -1207,7 +1192,7 @@ func (this *Kucoin) WatchMultiHelperAsync(methodName string, channelName string,
 	go this.watchMultiHelperBody(ch, methodName, channelName, isFuturesChannel, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchMultiHelperBody(ch chan ccxt.AsyncResult[map[string]any], methodName string, channelName string, isFuturesChannel bool, optionalArgs ...any) any {
+func (this *Kucoin) watchMultiHelperBody(ch chan ccxt.AsyncResult[map[string]any], methodName string, channelName string, isFuturesChannel bool, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -1250,7 +1235,6 @@ func (this *Kucoin) watchMultiHelperBody(ch chan ccxt.AsyncResult[map[string]any
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: r2.Value}
-	return nil
 }
 
 func (this *Kucoin) HandleBidAsk(client ccxt.ClientInterface, message map[string]any) {
@@ -1357,7 +1341,7 @@ func (this *Kucoin) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -1384,7 +1368,6 @@ func (this *Kucoin) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Kucoin) SubscribeOHLCVAsync(market map[string]any, messageHash string, period string, params map[string]any) <-chan ccxt.AsyncResult[ccxt.WsArrayCache] {
@@ -1392,7 +1375,7 @@ func (this *Kucoin) SubscribeOHLCVAsync(market map[string]any, messageHash strin
 	go this.subscribeOHLCVBody(ch, market, messageHash, period, params)
 	return ch
 }
-func (this *Kucoin) subscribeOHLCVBody(ch chan ccxt.AsyncResult[ccxt.WsArrayCache], market map[string]any, messageHash string, period string, params map[string]any) any {
+func (this *Kucoin) subscribeOHLCVBody(ch chan ccxt.AsyncResult[ccxt.WsArrayCache], market map[string]any, messageHash string, period string, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	uta, paramsUta := this.HandleOptionBoolAndParams(params, "watchOHLCV", "uta", false)
@@ -1409,7 +1392,7 @@ func (this *Kucoin) subscribeOHLCVBody(ch chan ccxt.AsyncResult[ccxt.WsArrayCach
 		}
 		v1, _ := r.Value.(ccxt.WsArrayCache)
 		ch <- ccxt.AsyncResult[ccxt.WsArrayCache]{Value: v1}
-		return nil
+		return
 	}
 	var isFuturesMethod bool = *this.SafeBool(market, "contract", false)
 	r1 := <-this.NegotiateAsync(false, isFuturesMethod, map[string]any{})
@@ -1429,7 +1412,6 @@ func (this *Kucoin) subscribeOHLCVBody(ch chan ccxt.AsyncResult[ccxt.WsArrayCach
 	}
 	v2, _ := r2.Value.(ccxt.WsArrayCache)
 	ch <- ccxt.AsyncResult[ccxt.WsArrayCache]{Value: v2}
-	return nil
 }
 
 /**
@@ -1450,7 +1432,7 @@ func (this *Kucoin) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -1487,7 +1469,7 @@ func (this *Kucoin) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-		return nil
+		return
 	} else {
 		var isFuturesMethod bool = *this.SafeBool(market, "contract", false)
 		r2 := <-this.NegotiateAsync(false, isFuturesMethod, map[string]any{})
@@ -1511,7 +1493,7 @@ func (this *Kucoin) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 			panic(r3.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: r3.Value}
-		return nil
+		return
 	}
 }
 
@@ -1671,7 +1653,7 @@ func (this *Kucoin) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1702,14 +1684,13 @@ func (this *Kucoin) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 			limitResolved = trades.GetLimit(tradeSymbol, limit)
 		}
 		ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-		return nil
+		return
 	}
 	r2 := <-this.WatchTradesForSymbolsAsync([]any{symbol}, since, limit, paramsUta)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -1729,7 +1710,7 @@ func (this *Kucoin) WatchTradesForSymbolsAsync(symbols []any, optionalArgs ...an
 	go this.watchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) any {
+func (this *Kucoin) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1781,7 +1762,6 @@ func (this *Kucoin) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Tr
 		limitResolved = trades.GetLimit(tradeSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -1799,7 +1779,7 @@ func (this *Kucoin) UnWatchTradesForSymbolsAsync(symbols []string, optionalArgs 
 	go this.unWatchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *Kucoin) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1847,7 +1827,6 @@ func (this *Kucoin) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -1867,7 +1846,7 @@ func (this *Kucoin) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-cha
 	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1895,14 +1874,13 @@ func (this *Kucoin) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol str
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-		return nil
+		return
 	}
 	r2 := <-this.UnWatchTradesForSymbolsAsync([]string{symbol}, paramsUta)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 func (this *Kucoin) HandleTrade(client ccxt.ClientInterface, message map[string]any) {
@@ -2058,7 +2036,7 @@ func (this *Kucoin) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-ch
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -2098,14 +2076,13 @@ func (this *Kucoin) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 		v1, _ := r1.Value.(ccxt.OrderBookInterface)
 		var orderbook ccxt.OrderBookInterface = v1
 		ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-		return nil
+		return
 	}
 	r2 := <-this.WatchOrderBookForSymbolsAsync([]any{symbol}, limit, paramsUta)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -2130,7 +2107,7 @@ func (this *Kucoin) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2162,14 +2139,13 @@ func (this *Kucoin) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol 
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-		return nil
+		return
 	}
 	r2 := <-this.UnWatchOrderBookForSymbolsAsync([]string{symbol}, paramsUta)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -2193,7 +2169,7 @@ func (this *Kucoin) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs ..
 	go this.watchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) any {
+func (this *Kucoin) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -2268,7 +2244,6 @@ func (this *Kucoin) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.O
 	v5, _ := r2.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v5
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -2291,7 +2266,7 @@ func (this *Kucoin) UnWatchOrderBookForSymbolsAsync(symbols []string, optionalAr
 	go this.unWatchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *Kucoin) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2359,7 +2334,6 @@ func (this *Kucoin) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 func (this *Kucoin) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -2430,18 +2404,13 @@ func (this *Kucoin) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		if nonce == nil {
 			var cache []any = orderbook.GetCache()
 			var cacheLength int64 = int64(len(cache))
-			var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-			keys2 := make([]string, 0, len(subscriptionsByHash))
-			for k := range subscriptionsByHash {
-				keys2 = append(keys2, k)
-			}
-			var subscriptions []string = keys2
+			var subscriptions []string = client.SubscriptionKeys()
 			var subscription map[string]any = nil
 			for i := int64(0); i < int64(len(subscriptions)); i++ {
 				var key string = subscriptions[i]
 				if (((topicSymbol != nil) && (topicChannel != nil)) && (int64(strings.Index(key, *topicSymbol)) >= 0)) && (int64(strings.Index(key, *topicChannel)) >= 0) {
-					v3, _ := client.SubscriptionGet(key).(map[string]any)
-					subscription = v3
+					v2, _ := client.SubscriptionGet(key).(map[string]any)
+					subscription = v2
 					break
 				}
 			}
@@ -2638,7 +2607,11 @@ func (this *Kucoin) HandleOrderBookSubscription(client ccxt.ClientInterface, mes
 			orderbook.ClearNonce()
 			orderbook.SetCache([]any{})
 		}
-		limits[symbol] = limit
+		if limit != nil {
+			limits[symbol] = *limit
+		} else {
+			limits[symbol] = nil
+		}
 	}
 	this.Options.Store("orderBookLimits", limits)
 }
@@ -2661,18 +2634,15 @@ func (this *Kucoin) HandleSubscriptionStatus(client ccxt.ClientInterface, messag
 	if !(client.SubscriptionHas((id))) {
 		return
 	}
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	var subscriptionHash *string = this.SafeString(subscriptions, id)
-	var subscription map[string]any
-	if subscriptionHash != nil {
-		subscription, _ = subscriptions[*subscriptionHash].(map[string]any)
+	var subscriptionHash *string = ccxt.SubscriptionString(client, id)
+	sub1 := client.SubscriptionDict(subscriptionHash)
+	if sub1 == nil {
+		sub1 = map[string]any{}
 	}
-	if subscription == nil {
-		subscription = map[string]any{}
-	}
+	var subscription map[string]any = sub1
 	client.SubscriptionDel((id))
-	_, ok1 := subscription["method"]
-	if ok1 {
+	_, ok2 := subscription["method"]
+	if ok2 {
 		this.HandleOrderBookSubscription(client, message, subscription)
 	}
 	var isUnSub *bool = this.SafeBool(subscription, "unsubscribe", false)
@@ -2689,19 +2659,19 @@ func (this *Kucoin) HandleSubscriptionStatus(client ccxt.ClientInterface, messag
 		var topic *string = this.SafeString(subscription, "topic")
 		if topic != nil && *topic == "fundingRate" {
 			// todo: add fundingRate topic to cleanCache
-			source2 := this.SafeList(subscription, "symbols", []any{})
-			cells3, _ := source2.([]any)
-			if native, ok := source2.([]string); ok {
-				cells3 = ccxt.StringSliceToList(native)
+			source3 := this.SafeList(subscription, "symbols", []any{})
+			cells4, _ := source3.([]any)
+			if native, ok := source3.([]string); ok {
+				cells4 = ccxt.StringSliceToList(native)
 			}
-			var symbols []any = cells3
+			var symbols []any = cells4
 			for i := int64(0); i < int64(len(symbols)); i++ {
 				var symbol *string = this.SafeString(symbols, i, "")
-				var ok4 bool
+				var ok5 bool
 				if this.FundingRates != nil && symbol != nil {
-					_, ok4 = this.FundingRates.Load(*symbol)
+					_, ok5 = this.FundingRates.Load(*symbol)
 				}
-				if ok4 {
+				if ok5 {
 					this.FundingRates.Delete(*symbol)
 				}
 			}
@@ -2759,7 +2729,7 @@ func (this *Kucoin) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Kucoin) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -2810,7 +2780,7 @@ func (this *Kucoin) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 			limitResolved = utaOrders.GetLimit(symbolResolved, limit)
 		}
 		ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(utaOrders, symbolResolved, since, limitResolved, true))}
-		return nil
+		return
 	}
 	var trigger *bool = this.SafeBool2(paramsUta, "stop", "trigger")
 	var paramsOmitted map[string]any = this.OmitDict(paramsUta, []string{"stop", "trigger"})
@@ -2854,7 +2824,6 @@ func (this *Kucoin) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Kucoin) GetOrdersMessageHashSuffix(topic *string) string {
@@ -3270,7 +3239,7 @@ func (this *Kucoin) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Kucoin) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -3303,7 +3272,6 @@ func (this *Kucoin) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Kucoin) SubscribeMyTradesAsync(isFuturesMethod bool, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.WsArrayCache] {
@@ -3311,7 +3279,7 @@ func (this *Kucoin) SubscribeMyTradesAsync(isFuturesMethod bool, optionalArgs ..
 	go this.subscribeMyTradesBody(ch, isFuturesMethod, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) subscribeMyTradesBody(ch chan ccxt.AsyncResult[ccxt.WsArrayCache], isFuturesMethod bool, optionalArgs ...any) any {
+func (this *Kucoin) subscribeMyTradesBody(ch chan ccxt.AsyncResult[ccxt.WsArrayCache], isFuturesMethod bool, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbolResolved *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -3338,7 +3306,7 @@ func (this *Kucoin) subscribeMyTradesBody(ch chan ccxt.AsyncResult[ccxt.WsArrayC
 		}
 		v1, _ := r1.Value.(ccxt.WsArrayCache)
 		ch <- ccxt.AsyncResult[ccxt.WsArrayCache]{Value: v1}
-		return nil
+		return
 	}
 	r2 := <-this.NegotiateAsync(true, isFuturesMethod, map[string]any{})
 	if r2.Err != nil {
@@ -3371,7 +3339,6 @@ func (this *Kucoin) subscribeMyTradesBody(ch chan ccxt.AsyncResult[ccxt.WsArrayC
 	}
 	v6, _ := r3.Value.(ccxt.WsArrayCache)
 	ch <- ccxt.AsyncResult[ccxt.WsArrayCache]{Value: v6}
-	return nil
 }
 
 func (this *Kucoin) GetMyTradesMessageHashSuffix(topic string) string {
@@ -3562,7 +3529,7 @@ func (this *Kucoin) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Kucoin) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3629,7 +3596,7 @@ func (this *Kucoin) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 		}
 		v5, _ := r5.Value.(map[string]any)
 		ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(v5)}
-		return nil
+		return
 	} else {
 		var ptr6 string = "/account/balance"
 		var subscriptionHash *string = &ptr6
@@ -3654,7 +3621,7 @@ func (this *Kucoin) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 			panic(r6.Err)
 		}
 		ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(r6.Value)}
-		return nil
+		return
 	}
 }
 
@@ -3695,7 +3662,7 @@ func (this *Kucoin) LoadBalanceSnapshotAsync(client ccxt.ClientInterface, messag
 	go this.loadBalanceSnapshotBody(ch, client, messageHash, typeVar)
 	return ch
 }
-func (this *Kucoin) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, typeVar string) any {
+func (this *Kucoin) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, typeVar string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var uta bool = (typeVar == "unified")
@@ -3721,7 +3688,6 @@ func (this *Kucoin) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], clie
 		client.Resolve(ccxt.SafeMapGet(this.Balance, typeVar), typeVar+":balance")
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Kucoin) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -3829,7 +3795,11 @@ func (this *Kucoin) HandleBalance(client ccxt.ClientInterface, message map[strin
 		var balance map[string]any = dict4
 		balance["info"] = data
 		var timestamp *int64 = this.SafeInteger2(data, "time", "timestamp")
-		balance["timestamp"] = timestamp
+		if timestamp != nil {
+			balance["timestamp"] = *timestamp
+		} else {
+			balance["timestamp"] = nil
+		}
 		balance["datetime"] = this.Iso8601(timestamp)
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
@@ -3839,7 +3809,11 @@ func (this *Kucoin) HandleBalance(client ccxt.ClientInterface, message map[strin
 			used = ccxt.Precise.StringAdd(used, isolatedPosMargin)
 		}
 		account["free"] = this.SafeString2(data, "available", "availableBalance")
-		account["used"] = used
+		if used != nil {
+			account["used"] = *used
+		} else {
+			account["used"] = nil
+		}
 		account["total"] = this.SafeString(data, "total")
 		if code != nil {
 			balance[*code] = account
@@ -3883,7 +3857,11 @@ func (this *Kucoin) HandleUtaBalance(client ccxt.ClientInterface, message map[st
 	var balance map[string]any = dict2
 	balance["info"] = data
 	var timestamp *int64 = this.SafeIntegerProduct(data, "U", 0.000001)
-	balance["timestamp"] = timestamp
+	if timestamp != nil {
+		balance["timestamp"] = *timestamp
+	} else {
+		balance["timestamp"] = nil
+	}
 	balance["datetime"] = this.Iso8601(timestamp)
 	var account map[string]any = this.Account()
 	account["free"] = this.SafeString(data, "a")
@@ -3911,7 +3889,7 @@ func (this *Kucoin) WatchPositionAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchPositionBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchPositionBody(ch chan ccxt.AsyncResult[ccxt.Position], optionalArgs ...any) any {
+func (this *Kucoin) watchPositionBody(ch chan ccxt.AsyncResult[ccxt.Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -3950,7 +3928,7 @@ func (this *Kucoin) watchPositionBody(ch chan ccxt.AsyncResult[ccxt.Position], o
 		}
 		var snapshot ccxt.Position = ccxt.PositionFromMap(r2.Value)
 		ch <- ccxt.AsyncResult[ccxt.Position]{Value: snapshot}
-		return nil
+		return
 	}
 	r3 := <-this.SubscribeAsync(*url, messageHash, topic, this.Extend(request, params))
 	if r3.Err != nil {
@@ -3958,7 +3936,6 @@ func (this *Kucoin) watchPositionBody(ch chan ccxt.AsyncResult[ccxt.Position], o
 	}
 	v1, _ := r3.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Position]{Value: ccxt.PositionFromMap(v1)}
-	return nil
 }
 
 /**
@@ -3978,7 +3955,7 @@ func (this *Kucoin) WatchPositionsAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], optionalArgs ...any) any {
+func (this *Kucoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -4031,7 +4008,7 @@ func (this *Kucoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 		}
 		var snapshot []any = this.ToArray(r3.Value)
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true))}
-		return nil
+		return
 	}
 	var channel string = "positionAll"
 	var paramsExtended map[string]any = this.Extend(paramsUta, map[string]any{
@@ -4045,10 +4022,9 @@ func (this *Kucoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 	var newPositions []any = v3
 	if this.NewUpdates {
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true))}
-	return nil
 }
 
 func (this *Kucoin) GetCurrentPosition(symbol string) map[string]any {
@@ -4099,7 +4075,7 @@ func (this *Kucoin) LoadPositionsSnapshotAsync(client ccxt.ClientInterface, mess
 	go this.loadPositionsSnapshotBody(ch, client, messageHash, uta)
 	return ch
 }
-func (this *Kucoin) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, uta bool) any {
+func (this *Kucoin) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, uta bool) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.FetchPositionsAsync(nil, map[string]any{
@@ -4126,7 +4102,6 @@ func (this *Kucoin) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 		client.Resolve(cache, "positions")
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Kucoin) SetPositionCache(client ccxt.ClientInterface, symbol string) {
@@ -4146,7 +4121,7 @@ func (this *Kucoin) LoadPositionSnapshotAsync(client ccxt.ClientInterface, messa
 	go this.loadPositionSnapshotBody(ch, client, messageHash, symbol)
 	return ch
 }
-func (this *Kucoin) loadPositionSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, symbol string) any {
+func (this *Kucoin) loadPositionSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, symbol string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.FetchPositionAsync(symbol)
@@ -4165,7 +4140,6 @@ func (this *Kucoin) loadPositionSnapshotBody(ch chan ccxt.AsyncResult[bool], cli
 		client.Resolve(position, "position:"+symbol)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Kucoin) HandlePosition(client ccxt.ClientInterface, message map[string]any) {
@@ -4431,7 +4405,7 @@ func (this *Kucoin) WatchFundingRateAsync(symbol string, optionalArgs ...any) <-
 	go this.watchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.FundingRate], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4450,7 +4424,6 @@ func (this *Kucoin) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.FundingRa
 	}
 	v1, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.FundingRate]{Value: ccxt.FundingRateFromMap(v1)}
-	return nil
 }
 
 /**
@@ -4467,7 +4440,7 @@ func (this *Kucoin) UnWatchFundingRateAsync(symbol string, optionalArgs ...any) 
 	go this.unWatchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unWatchFundingRateBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) unWatchFundingRateBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4493,7 +4466,6 @@ func (this *Kucoin) unWatchFundingRateBody(ch chan ccxt.AsyncResult[bool], symbo
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Kucoin) HandleUtaFundingRate(client ccxt.ClientInterface, message map[string]any) {
@@ -4578,7 +4550,7 @@ func (this *Kucoin) WatchMarkPriceAsync(symbol string, optionalArgs ...any) <-ch
 	go this.watchMarkPriceBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4597,7 +4569,6 @@ func (this *Kucoin) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sy
 	}
 	v1, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(v1)}
-	return nil
 }
 
 /**
@@ -4614,7 +4585,7 @@ func (this *Kucoin) UnWatchMarkPriceAsync(symbol string, optionalArgs ...any) <-
 	go this.unWatchMarkPriceBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) unWatchMarkPriceBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Kucoin) unWatchMarkPriceBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4640,7 +4611,6 @@ func (this *Kucoin) unWatchMarkPriceBody(ch chan ccxt.AsyncResult[bool], symbol 
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Kucoin) HandleSubject(client ccxt.ClientInterface, message map[string]any) {
