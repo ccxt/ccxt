@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createServer } from '../../ts/factory.js';
 import { MARKET, fakeCcxtModule, fakePoolsDeps, makeConfig } from '../helpers/fake-ccxt.js';
 import type { ServerContext } from '../../ts/types.js';
@@ -163,5 +162,21 @@ test ('search_markets: zero matches list the market types the exchange has', asy
     // non-empty results don't carry the hint
     const found = await call (client, { 'type': 'swap' });
     assert.equal (found.meta.marketTypes, undefined);
+    await client.close ();
+});
+
+test ('search_markets: marketType is accepted as the type filter (the name the other tools use)', async () => {
+    const { client, ctx } = await connect ();
+    await seedSwaps (ctx, 2);
+    const byAlias = await call (client, { 'marketType': 'swap', 'fields': [ 'symbol' ] });
+    assert.equal (byAlias.ok, true, JSON.stringify (byAlias));
+    assert.deepEqual (byAlias.data.map ((row: any) => row.symbol), [ 'COIN0/USDT:USDT', 'COIN1/USDT:USDT' ]);
+    // type wins when both are given
+    const both = await call (client, { 'type': 'spot', 'marketType': 'swap', 'fields': [ 'symbol' ] });
+    assert.deepEqual (both.data.map ((row: any) => row.symbol), [ MARKET.symbol ]);
+    // the zero-match notice names the alias value too
+    const none = await call (client, { 'marketType': 'perpetual' });
+    assert.equal (none.data.length, 0);
+    assert.ok (none.meta.notice.includes ('"swap"'), none.meta.notice);
     await client.close ();
 });
