@@ -40,7 +40,7 @@ export default class etoro extends Exchange {
                 'CORS': undefined,
                 'spot': true,
                 'margin': false,
-                'swap': true,
+                'swap': false, // the leveraged undated markets are cfds (type 'cfd'), not perpetual swaps
                 'future': true,
                 'option': false,
                 'addMargin': false,
@@ -345,12 +345,16 @@ export default class etoro extends Exchange {
                     'extends': 'default',
                 },
                 'swap': {
+                    'linear': undefined,
+                    'inverse': undefined,
+                },
+                'future': {
                     'linear': {
                         'extends': 'default',
                     },
                     'inverse': undefined,
                 },
-                'future': {
+                'cfd': {
                     'linear': {
                         'extends': 'default',
                     },
@@ -379,6 +383,7 @@ export default class etoro extends Exchange {
                     '720': InvalidOrder, // minimum position amount
                     '741': InvalidOrder, // Order cannot be placed because the requested position is already closed
                     '759': PermissionDenied, // manual Trading is disallowed for this instrument type(10:CRYPTO)
+                    '2039': InvalidOrder, // Error creating limit (IOC) order - disallowed for instrument(1)
                 },
                 'broad': {
                     'Instrument not found': BadSymbol, // {"message":"Instrument not found for ID: 99999999"}
@@ -1615,6 +1620,7 @@ export default class etoro extends Exchange {
         const lookup: Dict = await this.pollOrder (orderId, false, [ '1', '2' ]);
         const hasLookup = this.isNonEmptyLookup (lookup);
         if (hasLookup) {
+            this.throwOnRejectedOrder (lookup);
             const polled = this.parseOrder (lookup, market);
             const polledClientOrderId = this.safeString (polled, 'clientOrderId');
             if (polledClientOrderId !== undefined) {
@@ -1681,6 +1687,33 @@ export default class etoro extends Exchange {
             }
         }
         return lookup;
+    }
+
+    throwOnRejectedOrder (lookup: Dict): void {
+        //
+        // order lookup
+        //
+        //     {
+        //         "orderId": 401067510,
+        //         "status": { "id": 4, "name": "Rejected", "errorCode": 720, "errorMessage": "Error opening position - Initial Leveraged Position Amount is under the minimum ..." },
+        //         ...
+        //     }
+        //
+        // close order lookup
+        //
+        //     { "orderID": 396982481, "statusID": 4, "errorCode": 741, ... }
+        //
+        const statusDict = this.safeDict (lookup, 'status', {});
+        const statusId = this.safeString (statusDict, 'id', this.safeString (lookup, 'statusID'));
+        if ((statusId !== '4') && (statusId !== '10')) {
+            return;
+        }
+        const errorCode = this.safeString (statusDict, 'errorCode', this.safeString (lookup, 'errorCode'));
+        const errorMessage = this.safeString (statusDict, 'errorMessage', '');
+        const feedback = this.id + ' ' + this.json (lookup);
+        this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
+        this.throwBroadlyMatchedException (this.exceptions['broad'], errorMessage, feedback);
+        throw new InvalidOrder (feedback);
     }
 
     isNonEmptyLookup (lookup: Dict): boolean {
@@ -2355,7 +2388,7 @@ export default class etoro extends Exchange {
             'postOnly': undefined,
             'reduceOnly': reduceOnly,
             'side': this.parseOrderSide (transaction),
-            'price': undefined,
+            'price': this.safeString2 (order, 'requestedLimitRate', 'limitRate'),
             'triggerPrice': triggerPrice,
             'stopLossPrice': this.parseProtectionRate (this.safeString (order, 'openStopLossRate')),
             'takeProfitPrice': this.parseProtectionRate (this.safeString (order, 'openTakeProfitRate')),
@@ -2619,6 +2652,9 @@ export default class etoro extends Exchange {
         const closeOrderId = this.safeString (orderForClose, 'orderID');
         const lookup: Dict = await this.pollOrder (closeOrderId, true, [ '1', '2', '5', '6', '11' ]);
         const hasLookup = this.isNonEmptyLookup (lookup);
+        if (hasLookup) {
+            this.throwOnRejectedOrder (lookup);
+        }
         const closeOrder: Dict = hasLookup ? lookup : orderForClose;
         // parseOrder marks the order as reduceOnly
         const closeOrderExtended: Dict = this.extend (closeOrder, { 'action': 'close' });
